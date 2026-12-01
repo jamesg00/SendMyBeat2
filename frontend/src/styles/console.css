@@ -1373,3 +1373,15 @@ button.smb-toggle-on::after { display: none; }
 .workflow-toolbar-actions .smb-nav-tag { margin-left: 2px; }
 .workflow-metadata-heading { display: grid; gap: 4px; }
 .workflow-status-card--connected { border-color: var(--c-accline) !important; }
+
+/* danger: for deleting things (Settings > Delete account) */
+.smb-btn.smb-btn--danger {
+  background: color-mix(in srgb, var(--c-danger) 12%, transparent) !important;
+  color: var(--c-danger) !important;
+  border: 1px solid color-mix(in srgb, var(--c-danger) 45%, transparent) !important;
+  box-shadow: none !important;
+}
+.smb-btn.smb-btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--c-danger) 22%, transparent) !important;
+}
+.smb-btn.smb-btn--danger:disabled { opacity: 0.5; cursor: not-allowed; }

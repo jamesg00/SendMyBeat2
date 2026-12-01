@@ -21,6 +21,7 @@ import StylePlanCard from "@/components/pros/StylePlanCard";
 import { useStylePlan } from "@/components/pros/prosData";
 import { AccountLinksCard, CreditsCard, FeedbackCard, StylePlanSection, SupportCard, VerificationCard } from "@/components/profile/ProfileExtras";
 import AccountEmailCard from "@/components/profile/AccountEmailCard";
+import DeleteAccountCard from "@/components/profile/DeleteAccountCard";
 import { clearAuthToken } from "@/lib/auth";
 import { identify, reset as resetAnalytics, track, trackOnce } from "@/lib/analytics";
 import { FREE_GENERATIONS_USED, paywallMessage } from "@/lib/utils";
@@ -1416,6 +1417,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
               <FeedbackCard />
               <SupportCard subscription={subscriptionStatus} onFounding={() => handleUpgrade("founding", false)} />
               <AccountLinksCard onNavigate={(path) => navigate(path)} onLogout={handleLogout} />
+              <DeleteAccountCard user={user} subscription={subscriptionStatus} onDeleted={() => { clearAuthToken(); resetAnalytics(); setIsAuthenticated(false); }} />
             </div>
           </TabsContent>
 
