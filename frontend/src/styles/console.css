@@ -705,6 +705,51 @@ html:not(.dark) [role="tab"][data-state="active"] {
 .smb-notice p { flex: 1; min-width: 0; }
 .smb-notice .smb-ico { color: var(--c-t2); }
 
+/* ============================== free Plus offers (FreePlusOffer, streak progress) ============================== */
+
+.smb-fpo { display: grid; gap: 10px; min-width: 0; }
+.smb-fpo--card { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.smb-fpo-panel {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-card);
+  background: linear-gradient(180deg, var(--c-sheen), transparent 120px), var(--c-card);
+  color: var(--c-text);
+}
+.smb-fpo-panel--launch { border-color: var(--c-accline); }
+.smb-fpo-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.smb-fpo-title { margin: 0; font-size: 19px; line-height: 1.25; }
+.smb-fpo-text { margin: 0; font-size: 14px; line-height: 1.55; color: var(--c-t2); }
+.smb-fpo-spots { display: block; height: 6px; border-radius: 999px; background: var(--c-card2); overflow: hidden; }
+.smb-fpo-spots i { display: block; height: 100%; border-radius: inherit; background: var(--c-acc); }
+.smb-fpo-panel .smb-btn { justify-self: start; text-decoration: none; }
+.smb-fpo-strip { align-items: center; }
+.smb-fpo-strip--launch { border-color: var(--c-accline); }
+.smb-fpo-strip-text { margin: 0; line-height: 1.5; }
+.smb-fpo-strip-text b { color: var(--c-text); font-weight: 600; }
+.smb-fpo-strip .smb-btn { flex: none; text-decoration: none; }
+
+.smb-dots { display: inline-flex; align-items: center; gap: 5px; }
+.smb-dots i { display: block; width: 18px; height: 6px; border-radius: 999px; border: 1px solid var(--c-line); background: var(--c-card2); }
+.smb-dots i.is-on { border-color: var(--c-acc); background: var(--c-acc); }
+.smb-dots i.is-next { border-style: dashed; border-color: var(--c-accline); background: transparent; }
+
+.smb-streak-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.smb-streak-body p { margin: 0; }
+.smb-streak-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.smb-streak-count { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--c-text); }
+
+@media (max-width: 640px) {
+  .smb-fpo-panel { padding: 16px; }
+  .smb-fpo-panel .smb-btn { justify-self: stretch; }
+  .smb-fpo-strip { flex-wrap: wrap; }
+  .smb-fpo-strip .smb-btn { width: 100%; }
+}
+
 .smb-tabbar { display: none; }
 
 /* ============================== workflow ============================== */
