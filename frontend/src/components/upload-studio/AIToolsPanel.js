@@ -15,6 +15,7 @@ const AIToolsPanel = ({
   beatAnalysis,
   thumbnailCheckResult,
   onUpgrade,
+  locked = false,
 }) => {
   const { t } = useI18n();
   const actionButtonStyle = (accent) => ({
@@ -27,6 +28,7 @@ const AIToolsPanel = ({
     <StudioSection
       icon={Wand2}
       tone="green"
+      locked={locked}
       title={t("studio.aiChecks")}
       summary={t("studio.aiChecksSummary")}
       collapsible

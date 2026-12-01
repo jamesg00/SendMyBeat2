@@ -352,7 +352,16 @@ const studio = {
   fineTuning: "세부 조정",
   bassInMiddle: "베이스를 가운데에",
   bassInMiddleHint: "꺼짐: 베이스가 왼쪽에",
-  mirrorBars: "바 미러링"
+  mirrorBars: "바 미러링",
+  lockedNote: "영상이 렌더링되는 동안 나머지는 모두 잠겨요. YouTube로 올라가기 전까지 제목, 설명, 태그는 계속 바꿀 수 있어요.",
+  detailsSentNote: "세부 정보를 YouTube로 보냈어요. 이제 제목, 설명, 태그는 바꿀 수 없어요.",
+  detailsSaving: "변경 사항을 저장하는 중…",
+  detailsSaved: "변경 사항을 저장했어요. 영상과 함께 YouTube로 올라가요.",
+  detailsNotSaved: "아직 저장되지 않았어요: 제목은 1~100자여야 하고 설명은 비워 둘 수 없어요.",
+  detailsSaveFailed: "변경 사항을 저장하지 못했어요. 다시 수정하면 다시 시도해요.",
+  detailsAlreadySent: "영상이 이미 YouTube로 올라가는 중이라 제목, 설명, 태그를 바꿀 수 없어요.",
+  lockedToast: "영상이 렌더링되는 동안에는 잠겨 있어요. 제목, 설명, 태그는 계속 바꿀 수 있어요.",
+  filesLockedHint: "영상이 렌더링되는 동안 비트와 아트워크는 잠겨 있어요."
 };
 
 export default studio;

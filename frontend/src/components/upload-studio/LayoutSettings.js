@@ -40,6 +40,7 @@ const LayoutSettings = ({
   subscriptionStatus,
   onUpgrade,
   imagePreviewUrl,
+  locked = false,
 }) => {
   const { t } = useI18n();
   const fpsLabel = (option) => (FPS_TEXT[option.value] ? t(FPS_TEXT[option.value].label) : option.label);
@@ -49,6 +50,7 @@ const LayoutSettings = ({
   const aspect = ASPECTS.find((a) => a.value === videoAspectRatio) || ASPECTS[0];
 
   const toggleWatermark = (next) => {
+    if (locked) return;
     if (!isPaid && next) {
       onUpgrade?.();
       return;
@@ -62,7 +64,7 @@ const LayoutSettings = ({
   else if (!isAnimatedVisual && ["30", "60"].includes(String(videoRenderFps))) note = { tone: "warn", text: t("studio.noteStillArtwork") };
 
   return (
-    <StudioSection icon={Film} tone="amber" title={t("studio.video")} summary={t("studio.videoSummary", { aspect: `${aspect.value} ${t(aspect.label)}`, fps: selectedFpsOption.label.split(" ")[0], background: t(BACKGROUNDS.find((b) => b.value === backgroundColor)?.label || "studio.bgBlack") })}>
+    <StudioSection icon={Film} tone="amber" locked={locked} title={t("studio.video")} summary={t("studio.videoSummary", { aspect: `${aspect.value} ${t(aspect.label)}`, fps: selectedFpsOption.label.split(" ")[0], background: t(BACKGROUNDS.find((b) => b.value === backgroundColor)?.label || "studio.bgBlack") })}>
       <div className="us-field">
         <span className="us-label">{t("studio.shape")}</span>
         <div className="us-aspects" role="radiogroup" aria-label={t("studio.videoShape")}>
@@ -94,7 +96,7 @@ const LayoutSettings = ({
 
       <div className="us-field">
         <span className="us-label">{t("studio.frameRate")}</span>
-        <Select value={String(videoRenderFps || DEFAULT_VIDEO_RENDER_FPS)} onValueChange={setVideoRenderFps}>
+        <Select value={String(videoRenderFps || DEFAULT_VIDEO_RENDER_FPS)} onValueChange={setVideoRenderFps} disabled={locked}>
           <SelectTrigger className="us-input">
             <SelectValue placeholder={t("studio.chooseFps")} />
           </SelectTrigger>

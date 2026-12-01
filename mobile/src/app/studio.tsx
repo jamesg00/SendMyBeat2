@@ -28,7 +28,7 @@ import Svg, { Path } from 'react-native-svg';
 import * as api from '@/api/endpoints';
 import type { YouTubeUploadOptions } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
-import { AiTab, DetailsTab, ImageTab, TABS, TabIcon, VideoTab, VizTab, type AiResults, type Tab } from '@/components/studio-tabs';
+import { AiTab, DetailsTab, ImageTab, JobDetailsCard, LockNote, Locked, TABS, TabIcon, VideoTab, VizTab, type AiResults, type Tab } from '@/components/studio-tabs';
 import { Button, Meter, PlayPauseIcon, TopLight } from '@/components/ui';
 import { UltraFill, gradGlow } from '@/components/ultra';
 import { VisualizerPreview } from '@/components/visualizer-preview';
@@ -190,7 +190,7 @@ function Editor() {
       <StatusBar style="light" hidden={landscape} />
       <View style={[s.preview, { height: previewH }, landscape && s.previewFull]}>
         <View style={{ position: 'absolute', top, left: 0, right: 0, height: availH, alignItems: 'center', justifyContent: 'center' }}>
-          <Stage width={frameW} height={frameH} editing={tab === 'image' && !landscape} onArt={setArt} begin={begin} />
+          <Stage width={frameW} height={frameH} editing={tab === 'image' && !landscape && !studio.locked} onArt={setArt} begin={begin} />
         </View>
 
         {landscape ? (
@@ -252,10 +252,14 @@ function Editor() {
             automaticallyAdjustKeyboardInsets
             showsVerticalScrollIndicator={false}>
             {tab === 'details' && <DetailsTab />}
-            {tab === 'image' && <ImageTab undo={undo} fill={fill} />}
-            {tab === 'video' && <VideoTab />}
-            {tab === 'viz' && <VizTab />}
-            {tab === 'ai' && <AiTab results={ai} setResults={setAi} />}
+            {/* While the video renders only the title, description and tags can change. */}
+            {tab !== 'details' && studio.locked ? <LockNote text={t('studio.lockedNote')} /> : null}
+            <Locked on={tab !== 'details' && studio.locked}>
+              {tab === 'image' && <ImageTab undo={undo} fill={fill} />}
+              {tab === 'video' && <VideoTab />}
+              {tab === 'viz' && <VizTab />}
+              {tab === 'ai' && <AiTab results={ai} setResults={setAi} />}
+            </Locked>
           </ScrollView>
           {keyboard ? null : <UploadBar goTo={setTab} />}
         </View>
@@ -650,7 +654,13 @@ function RenderView({ phase, title }: { phase: Extract<Phase, { kind: 'sending' 
   const stopping = studio.cancelling || !!job?.job.cancel_requested;
 
   return (
-    <View style={{ flex: 1, gap: 18 }}>
+    <ScrollView
+      style={{ flex: 1 }}
+      contentContainerStyle={{ flexGrow: 1, gap: 18, paddingBottom: 4 }}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
+      showsVerticalScrollIndicator={false}>
       <View style={{ gap: 6, paddingTop: 8 }}>
         <View style={s.statusRow}>
           <View style={[s.statusDot, { backgroundColor: C.warn }]} />
@@ -679,13 +689,15 @@ function RenderView({ phase, title }: { phase: Extract<Phase, { kind: 'sending' 
         ))}
       </View>
 
+      <JobDetailsCard />
+
       <View style={s.logPanel}>
         <TopLight />
         <View style={s.logHead}>
           <Text style={[s.sub, { color: C.text, ...font('500') }]}>{t('studio.log')}</Text>
           {job ? <Text style={s.monoSub}>{t('studio.jobId', { id: job.job.id.slice(0, 6) })}</Text> : null}
         </View>
-        <ScrollView contentContainerStyle={{ padding: 14, gap: 7 }}>
+        <ScrollView nestedScrollEnabled contentContainerStyle={{ padding: 14, gap: 7 }}>
           {log.length === 0 ? <Text style={s.logText}>{t('studio.sendingFiles')}</Text> : null}
           {log.map((l, i) => (
             <View key={`${l.at}-${i}`} style={{ flexDirection: 'row', gap: 10 }}>
@@ -701,7 +713,7 @@ function RenderView({ phase, title }: { phase: Extract<Phase, { kind: 'sending' 
         {job ? <Button title={stopping ? t('studio.cancelling') : t('studio.cancelUpload')} variant="secondary" onPress={stopping ? undefined : studio.cancel} style={{ flex: 1 }} /> : null}
         <Button title={t('studio.close')} variant="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
       </View>
-    </View>
+    </ScrollView>
   );
 }
 

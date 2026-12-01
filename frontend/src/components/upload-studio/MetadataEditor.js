@@ -10,6 +10,8 @@ import PublishOptions from "@/components/upload-studio/PublishOptions";
 import { useI18n } from "@/lib/i18n";
 
 // Details: what YouTube shows for the video. Title, description template, tags and privacy.
+// While a video renders, `locked` turns off visibility and the publishing options; the title,
+// description and tags stay editable until `detailsLocked` (the video is going to YouTube).
 
 const TITLE_LIMIT = 100; // YouTube's title limit
 
@@ -29,6 +31,9 @@ const MetadataEditor = ({
   beatName = "",
   onBuildDescription,
   publishOptions = null,
+  locked = false,
+  detailsLocked = false,
+  notice = null,
 }) => {
   const { t } = useI18n();
   const [tagsPreviewOpen, setTagsPreviewOpen] = useState(false);
@@ -36,7 +41,7 @@ const MetadataEditor = ({
   const [building, setBuilding] = useState(false);
   const [buildNotes, setBuildNotes] = useState(null); // {hashtags, bytes, warnings} from the last build
   const buildDescription = async () => {
-    if (!onBuildDescription || !selectedTagsId || building) return;
+    if (!onBuildDescription || !selectedTagsId || building || detailsLocked) return;
     setBuilding(true);
     try {
       const result = await onBuildDescription();
@@ -60,6 +65,7 @@ const MetadataEditor = ({
 
   return (
     <StudioSection icon={Type} tone="blue" title={t("studio.details")} summary={t("studio.detailsSummary")}>
+      {notice}
       <label className="us-field">
         <span className="us-label">
           {t("studio.title")}
@@ -67,14 +73,16 @@ const MetadataEditor = ({
             {titleLength}/{TITLE_LIMIT}
           </span>
         </span>
-        <Input value={uploadTitle} onChange={(e) => setUploadTitle(e.target.value)} placeholder={t("studio.titlePlaceholder")} className="us-input us-input--lg" />
+        <Input value={uploadTitle} onChange={(e) => setUploadTitle(e.target.value)} placeholder={t("studio.titlePlaceholder")} className="us-input us-input--lg" disabled={detailsLocked} />
       </label>
-      <TitleHelper tagRunId={selectedTagsId} beatName={beatName} title={uploadTitle} onPickTitle={setUploadTitle} />
+      <fieldset className="us-lock" disabled={detailsLocked}>
+        <TitleHelper tagRunId={selectedTagsId} beatName={beatName} title={uploadTitle} onPickTitle={setUploadTitle} />
+      </fieldset>
 
       <div className="us-grid2">
         <div className="us-field">
           <span className="us-label">{t("studio.description")}</span>
-          <Select value={selectedDescriptionId} onValueChange={setSelectedDescriptionId}>
+          <Select value={selectedDescriptionId} onValueChange={setSelectedDescriptionId} disabled={detailsLocked}>
             <SelectTrigger className="us-input">
               <SelectValue placeholder={t("studio.pickTemplate")} />
             </SelectTrigger>
@@ -89,7 +97,7 @@ const MetadataEditor = ({
         </div>
         <div className="us-field">
           <span className="us-label">{t("studio.tags")}</span>
-          <Select value={selectedTagsId} onValueChange={setSelectedTagsId}>
+          <Select value={selectedTagsId} onValueChange={setSelectedTagsId} disabled={detailsLocked}>
             <SelectTrigger className="us-input">
               <SelectValue placeholder={t("studio.pickTagRun")} />
             </SelectTrigger>
@@ -123,7 +131,7 @@ const MetadataEditor = ({
 
       {onBuildDescription ? (
         <div className="db-build">
-          <button type="button" className="us-pill-btn" onClick={buildDescription} disabled={!selectedTagsId || building}>
+          <button type="button" className="us-pill-btn" onClick={buildDescription} disabled={!selectedTagsId || building || detailsLocked}>
             <Wand2 className="h-3.5 w-3.5" />
             {building ? t("studio.building") : t("studio.buildFromTags")}
           </button>
@@ -149,10 +157,10 @@ const MetadataEditor = ({
       ) : null}
 
       {(selectedDescriptionId || uploadDescriptionText) && showDescription ? (
-        <Textarea value={uploadDescriptionText} onChange={(e) => setUploadDescriptionText(e.target.value)} rows={8} className="us-input us-textarea" aria-label={t("studio.description")} />
+        <Textarea value={uploadDescriptionText} onChange={(e) => setUploadDescriptionText(e.target.value)} rows={8} className="us-input us-textarea" aria-label={t("studio.description")} disabled={detailsLocked} />
       ) : null}
 
-      <div className="us-field">
+      <fieldset className="us-field us-lock" disabled={locked}>
         <span className="us-label">{t("studio.visibility")}</span>
         <StudioSeg
           label={t("studio.visibility")}
@@ -164,9 +172,9 @@ const MetadataEditor = ({
             { value: "private", label: t("studio.privacyPrivate"), icon: EyeOff, hint: t("studio.privacyPrivateHint") },
           ]}
         />
-      </div>
+      </fieldset>
 
-      {publishOptions ? <PublishOptions {...publishOptions} hasTagRun={Boolean(selectedTagsId)} /> : null}
+      {publishOptions ? <PublishOptions {...publishOptions} hasTagRun={Boolean(selectedTagsId)} locked={locked} /> : null}
 
       <Dialog open={tagsPreviewOpen} onOpenChange={setTagsPreviewOpen}>
         <DialogContent className="max-w-lg bg-[var(--card-bg)] border border-[var(--border-color)]">

@@ -352,7 +352,16 @@ const studio = {
   fineTuning: "Feinabstimmung",
   bassInMiddle: "Bass in der Mitte",
   bassInMiddleHint: "Aus: Bass links",
-  mirrorBars: "Balken spiegeln"
+  mirrorBars: "Balken spiegeln",
+  lockedNote: "Alles andere ist gesperrt, während dein Video gerendert wird. Titel, Beschreibung und Tags kannst du noch ändern, bis es zu YouTube geht.",
+  detailsSentNote: "Details an YouTube gesendet. Titel, Beschreibung und Tags lassen sich jetzt nicht mehr ändern.",
+  detailsSaving: "Deine Änderungen werden gespeichert…",
+  detailsSaved: "Änderungen gespeichert. Sie gehen mit dem Video zu YouTube.",
+  detailsNotSaved: "Noch nicht gespeichert: Der Titel braucht 1 bis 100 Zeichen und die Beschreibung darf nicht leer sein.",
+  detailsSaveFailed: "Deine Änderungen konnten nicht gespeichert werden. Bearbeite sie nochmal, um es erneut zu versuchen.",
+  detailsAlreadySent: "Das Video geht schon zu YouTube, deshalb lassen sich Titel, Beschreibung und Tags nicht mehr ändern.",
+  lockedToast: "Das ist gesperrt, während dein Video gerendert wird. Titel, Beschreibung und Tags kannst du noch ändern.",
+  filesLockedHint: "Beat und Cover sind gesperrt, während dein Video gerendert wird."
 };
 
 export default studio;
