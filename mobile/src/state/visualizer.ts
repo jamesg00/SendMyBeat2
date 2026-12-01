@@ -146,7 +146,12 @@ export const COLOURS_2 = ['#4c8dff', '#8bffd0', '#8cc8ff', '#ffffff', '#ff5c8a',
 
 // ---- The preview renders the video; publish() asks it to through this hook.
 export type BakeProgress = { stage: 'rendering' | 'uploading'; value: number };
-export type Baker = (fps: '30' | '60', onProgress: (p: BakeProgress) => void) => Promise<{ fileId: string; fps: number }>;
+/** watermark: draw the watermark into the video, so the server copies it instead of re-encoding it. */
+export type Baker = (
+  fps: '30' | '60',
+  onProgress: (p: BakeProgress) => void,
+  watermark?: boolean,
+) => Promise<{ fileId: string; fps: number }>;
 let baker: Baker | null = null;
 export const setBaker = (next: Baker | null) => {
   baker = next;

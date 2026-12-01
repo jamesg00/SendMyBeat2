@@ -22,6 +22,7 @@ import { getMediaAspectRatio, getPreviewImageTransform } from "@/lib/mediaLayout
 import FreeTransform, { SCALE_MAX, SCALE_MIN } from "@/components/upload-studio/FreeTransform";
 import { OfflineAnalyser, decodeBeat } from "@/lib/offlineAnalysis";
 import { canExportOffline, exportVisualizerVideo } from "@/lib/visualizerExport";
+import { prepareWatermark } from "@/lib/watermark";
 import { uploadVisualizer, visualizerBitrate } from "@/lib/visualizerUpload";
 import { buildBeatTrack } from "@/lib/viz2/track";
 import { isPremiumMode, isV2Mode } from "@/lib/viz2";
@@ -1147,6 +1148,10 @@ const UploadStudio = ({
       // too much for some phones, or memory runs out on a long beat), try again at 30 fps before
       // falling back to the slow real-time recording.
       const attempts = exportFps > 30 ? [exportFps, 30] : [exportFps];
+      // Draw the watermark into the frames here, so the server can copy the video as is
+      // instead of re-encoding all of it (that re-encode was what made 60 fps uploads slow).
+      // If it can't be prepared, the server adds the watermark itself.
+      const watermark = removeWatermark ? null : await prepareWatermark(API, targetW, targetH);
       for (const fps of attempts) {
         try {
           setVizBakeStatus("rendering");
@@ -1165,10 +1170,11 @@ const UploadStudio = ({
             fps,
             duration: source.duration,
             drawBackdrop: paintBackdrop,
+            watermark,
             onProgress: setVizBakeProgress,
             signal,
           });
-          console.info(`Visualizer export: ${result.frames} frames at ${result.fps} fps, ${result.width}x${result.height}, ${result.codec}, ${(result.blob.size / 1048576).toFixed(1)} MB in ${result.seconds.toFixed(1)}s`);
+          console.info(`Visualizer export: ${result.frames} frames at ${result.fps} fps, ${result.width}x${result.height}, ${result.codec}, ${(result.blob.size / 1048576).toFixed(1)} MB in ${result.seconds.toFixed(1)}s${result.watermarked ? ", watermark drawn in" : ""}`);
           if (fps !== exportFps) toast.info(t("studio.vizRenderedAtFps", { fps, wanted: exportFps }));
           rendered = { blob: result.blob, fps };
           break;

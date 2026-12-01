@@ -422,7 +422,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       }
       setBake({ stage: 'rendering', value: 0 });
       try {
-        baked = await baker(s.fps === '60' ? '60' : '30', setBake);
+        baked = await baker(s.fps === '60' ? '60' : '30', setBake, !s.noWatermark);
       } catch (e) {
         setBake(null);
         setPhase({ kind: 'error', message: e instanceof Error ? e.message : t('studio.vizVideoFailed') });

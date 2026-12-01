@@ -180,9 +180,13 @@ grep YOUTUBE_RENDER_MAX_HEIGHT backend/.env
 `YOUTUBE_RENDER_MAX_HEIGHT=720` downscales every 1080p job to 1280x720 while keeping 60 fps. Set
 it to `1080` (or `0` to disable the cap), recreate the backend container, and retry.
 
-Watermarked jobs still re-encode. Matching browser videos use `YOUTUBE_RENDER_VIDEO_CRF` /
-`YOUTUBE_RENDER_VIDEO_PRESET` (defaults `18` / `fast`). With **Remove watermark** enabled on an
-eligible plan, the server copies the browser stream and keeps its full bitrate.
+The browser draws the watermark into visualizer videos itself (geometry and text picture from
+`GET /api/youtube/watermark-spec`). The server checks three frames, and when the watermark is
+there it copies the browser stream (log line `Baked watermark check ... ok=True`), so a 60 fps
+render takes seconds. If the check fails it re-encodes to add the watermark, using
+`YOUTUBE_RENDER_VIDEO_CRF` / `YOUTUBE_RENDER_VIDEO_PRESET` (defaults `20` / `veryfast`; older
+`.env` files may still pin `18` / `fast`, which is about 1.7x slower). With **Remove watermark**
+on an eligible plan, the server always copies the browser stream.
 
 ### Visualizer upload fails with 413 / a CORS "Network Error"
 

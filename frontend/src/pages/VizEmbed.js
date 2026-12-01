@@ -4,6 +4,7 @@ import { DEFAULT_VISUALIZER_SETTINGS, VISUALIZER_PRESETS, VISUALIZER_STYLES } fr
 import { OfflineAnalyser, decodeBeat } from "@/lib/offlineAnalysis";
 import { buildVisualizerOptions, designSizeFor, outputDimsFor } from "@/lib/visualizerOptions";
 import { canExportOffline, exportVisualizerVideo } from "@/lib/visualizerExport";
+import { prepareWatermark } from "@/lib/watermark";
 import { buildBeatTrack } from "@/lib/viz2/track";
 
 // The visualizer for the mobile app. The app opens this page in a WebView, so phones draw and
@@ -15,7 +16,8 @@ import { buildBeatTrack } from "@/lib/viz2/track";
 //   { type: "settings", settings, aspect, background, scale, scaleX, scaleY, posX, posY, flipH, flipV, rotation }
 //   { type: "logo", dataUrl }              a picture for the middle of the visualizer (null: use the artwork)
 //   { type: "time", t, playing }           where the app's player is
-//   { type: "bake", fps, token }           render the video and upload it with the user's token
+//   { type: "bake", fps, token, watermark } render the video (watermark drawn in when true) and
+//                                          upload it with the user's token
 //   { type: "cancel" }
 // The page answers with window.ReactNativeWebView.postMessage(JSON):
 //   ready, analysed, progress, baked, error.
@@ -225,7 +227,9 @@ export default function VizEmbed() {
     send({ type: "analysed", duration: beat.duration });
   };
 
-  const bake = async ({ fps, token }) => {
+  // watermark: true when the app wants the watermark drawn in (newer app builds send it). Older
+  // builds don't, and then the server adds the watermark itself, as before.
+  const bake = async ({ fps, token, watermark: wantWatermark }) => {
     const st = store.current;
     if (!st.analysis || !st.track) throw new Error("The beat isn't ready yet.");
     if (!canExportOffline()) throw new Error("This phone can't render video here. Update iOS or Android System WebView, or render on sendmybeat.com.");
@@ -241,6 +245,7 @@ export default function VizEmbed() {
       lastSent = t;
       send({ type: "progress", stage, value });
     };
+    const watermark = wantWatermark === true ? await prepareWatermark(API, size[0], size[1]) : null;
     const result = await exportVisualizerVideo({
       analyser: st.analysis.clone(),
       beatTrack: st.track,
@@ -250,6 +255,7 @@ export default function VizEmbed() {
       fps: exportFps,
       duration: st.analysis.duration,
       drawBackdrop: (ctx, w, h) => paintBackdrop(ctx, w, h, st.cover, st.look, st.settings.backgroundOpacity ?? 1),
+      watermark,
       onProgress: (v) => progress("rendering", v),
       signal: abort.signal,
     });

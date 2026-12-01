@@ -2,6 +2,7 @@ import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 import AudioVisualizer from "@/lib/AudioVisualizer";
 import { ANALYSIS_STEP_HZ } from "@/lib/offlineAnalysis";
 import { visualizerBitrate } from "@/lib/visualizerUpload";
+import { drawWatermark } from "@/lib/watermark";
 
 // Renders the visualizer video frame by frame, for the whole song, at the exact output size and
 // frame rate, and encodes it with the browser's own video encoder. Nothing is recorded from the
@@ -52,11 +53,13 @@ async function pickEncoderConfig(width, height, fps, bitrate) {
  * @param {number} job.duration       seconds of video to produce
  * @param {(ctx: CanvasRenderingContext2D, w: number, h: number) => void} job.drawBackdrop
  *        draws everything behind the visualizer (background + artwork); called once
+ * @param {{ spec: object, strip: HTMLImageElement } | null} [job.watermark]  from prepareWatermark; drawn
+ *        on top of every frame so the server can copy the video instead of re-encoding it
  * @param {(fraction: number) => void} [job.onProgress]
  * @param {AbortSignal} [job.signal]
- * @returns {Promise<{ blob: Blob, frames: number, fps: number, width: number, height: number, codec: string, seconds: number }>}
+ * @returns {Promise<{ blob: Blob, frames: number, fps: number, width: number, height: number, codec: string, seconds: number, watermarked: boolean }>}
  */
-export async function exportVisualizerVideo({ analyser, beatTrack, options, size, designSize, fps, duration, drawBackdrop, onProgress, signal }) {
+export async function exportVisualizerVideo({ analyser, beatTrack, options, size, designSize, fps, duration, drawBackdrop, watermark, onProgress, signal }) {
   if (!canExportOffline()) throw new Error("This browser can't encode video.");
   const [width, height] = size;
   const totalFrames = Math.max(1, Math.ceil(duration * fps));
@@ -125,6 +128,7 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
         ctx.drawImage(backdrop, 0, 0);
       }
       ctx.drawImage(vizCanvas, 0, 0);
+      if (watermark) drawWatermark(ctx, watermark, frame, fps);
 
       const videoFrame = new window.VideoFrame(composite, { timestamp: Math.round(frame * frameDuration), duration: Math.round(frameDuration) });
       encoder.encode(videoFrame, { keyFrame: frame % (fps * 2) === 0 });
@@ -159,5 +163,6 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
     height,
     codec: picked.config.codec,
     seconds: (performance.now() - started) / 1000,
+    watermarked: Boolean(watermark),
   };
 }
