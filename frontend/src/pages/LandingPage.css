@@ -473,14 +473,15 @@
 
 /* Visualizer picker under the render. */
 .lp-viz-pick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.lp-viz { display: grid; justify-items: center; gap: 6px; min-height: 44px; padding: 8px 4px 7px; border: 1px solid var(--c-line); border-radius: 9px; background: var(--c-card2); color: var(--c-t2); font-size: 12.5px; line-height: 1.1; cursor: pointer; transition: border-color 0.2s var(--ease), color 0.2s var(--ease), background-color 0.2s var(--ease); }
-.lp-viz img { width: 100%; max-width: 52px !important; height: 26px !important; object-fit: contain; opacity: 0.6; transition: opacity 0.2s var(--ease); }
-.lp-viz span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.lp-viz { display: grid; justify-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 8px 3px 7px; border: 1px solid var(--c-line); border-radius: 9px; background: var(--c-card2); color: var(--c-t2); font-size: 12.5px; line-height: 1.1; cursor: pointer; transition: border-color 0.2s var(--ease), color 0.2s var(--ease), background-color 0.2s var(--ease); }
+.lp-viz img, .lp-viz svg { width: 100%; max-width: 52px !important; height: 26px !important; object-fit: contain; opacity: 0.85; transition: opacity 0.2s var(--ease); }
+.lp-viz svg { color: #DDEFEA; }
+.lp-viz span { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; white-space: nowrap; letter-spacing: -0.01em; }
 .lp-viz .lp-pro { height: 16px; margin-left: 0; padding: 0 4px; font-size: 9.5px; font-style: normal; }
 .lp-viz:hover { color: var(--c-text); border-color: color-mix(in srgb, var(--c-text) 25%, transparent); }
-.lp-viz:hover img { opacity: 0.85; }
+.lp-viz:hover img, .lp-viz:hover svg { opacity: 1; }
 .lp-viz.is-active { color: var(--c-text); border-color: var(--c-accline); background: color-mix(in srgb, var(--c-acc) 8%, var(--c-card2)); }
-.lp-viz.is-active img { opacity: 1; }
+.lp-viz.is-active img, .lp-viz.is-active svg { opacity: 1; }
 .lp-viz:focus-visible { outline: 2px solid var(--c-acc); outline-offset: 2px; }
 .lp-viz-note { margin: -4px 0 0; font-size: 12.5px; color: var(--c-t3); }
 @media (max-width: 480px) {
