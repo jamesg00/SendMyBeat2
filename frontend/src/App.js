@@ -226,6 +226,9 @@ function MainApp() {
             <Route path="/terms" element={<TermsAndConditions />} />
             <Route path="/about" element={<About />} />
             <Route path="/free-tag-generator" element={<FreeTagGenerator />} />
+            {/* Old comparison pages, removed Dec 2026: send old links to the free tag generator. */}
+            <Route path="/rapidtags-alternative" element={<Navigate to="/free-tag-generator" replace />} />
+            <Route path="/vidiq-for-beat-producers" element={<Navigate to="/free-tag-generator" replace />} />
             {/* Guides and blog posts (lib/seoModel.js GUIDES, BLOG_POSTS) */}
             {SEO_PATHS.map((path) => (
               <Route key={path} path={path} element={<TypeBeatSeoPage />} />
