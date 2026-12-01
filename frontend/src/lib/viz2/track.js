@@ -8,6 +8,7 @@
 
 import { BeatEngine, NB, SPEC_FFT, createFrame } from "./engine";
 import { fft, tablesFor } from "../offlineAnalysis";
+import { yieldToPage } from "../yieldToPage";
 
 export const TRACK_STEP_HZ = 60;
 const AUX = 12; // low mid high energy kick kickStrength snare snareStrength hat hatStrength live t
@@ -200,7 +201,7 @@ export async function buildBeatTrack(beat, { signal, onProgress, chunk = 1500 } 
     if (n % chunk === chunk - 1) {
       if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
       onProgress?.(n / steps);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await yieldToPage();
     }
   }
   onProgress?.(1);

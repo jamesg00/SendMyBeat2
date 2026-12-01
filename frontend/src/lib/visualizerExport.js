@@ -3,6 +3,7 @@ import AudioVisualizer from "@/lib/AudioVisualizer";
 import { ANALYSIS_STEP_HZ } from "@/lib/offlineAnalysis";
 import { visualizerBitrate } from "@/lib/visualizerUpload";
 import { drawWatermark } from "@/lib/watermark";
+import { encoderDequeued, yieldToPage } from "@/lib/yieldToPage";
 
 // Renders the visualizer video frame by frame, for the whole song, at the exact output size and
 // frame rate, and encodes it with the browser's own video encoder. Nothing is recorded from the
@@ -135,11 +136,12 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
       videoFrame.close();
 
       // Don't let frames pile up in the encoder, and let the page breathe so progress can show.
+      // Neither wait uses setTimeout, which a hidden tab slows to once a second.
       if (encoder.encodeQueueSize > 6 || frame % 15 === 0) {
         onProgress?.(frame / totalFrames);
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        while (encoder.encodeQueueSize > 6) {
-          await new Promise((resolve) => setTimeout(resolve, 4));
+        await yieldToPage();
+        while (encoder.encodeQueueSize > 6 && !encodeError) {
+          await encoderDequeued(encoder);
         }
       }
     }
