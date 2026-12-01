@@ -12,13 +12,21 @@ import { useRequest } from '@/api/use-request';
 import { Avatar } from '@/components/producer';
 import { PlanCard, usePlan } from '@/components/pros';
 import { manageBilling, monthDay, openPaywall, planName, refreshSubscription, useSubscription } from '@/state/billing';
-import { iconInfo } from '@/data/app-icons';
+import { LANGUAGES, useLanguage, useT } from '@/i18n';
 import { iconFor, useIconPrefs } from '@/state/app-icon';
 import { openTour } from '@/state/tour';
 import { AppIcon, Button, EdgeCard, ListGroup, ListRow, Meter, Screen, SectionLabel } from '@/components/ui';
 import { F, R, font, makeStyles, THEMES, useColors, useThemeId } from '@/theme';
 
-const VERIFICATION: Record<string, string> = { none: 'Get verified', pending: 'Under review', approved: 'Verified ✓', rejected: 'Try again' };
+// Translation keys, looked up at render.
+const VERIFICATION: Record<string, string> = {
+  none: 'prefs.verifyNone',
+  pending: 'prefs.verifyPending',
+  approved: 'prefs.verifyApproved',
+  rejected: 'prefs.verifyRejected',
+};
+
+type T = ReturnType<typeof useT>;
 
 const newFeedback = (summary: api.AdminInboxSummary | null) => {
   const bugs = summary?.bugs.new ?? 0;
@@ -31,6 +39,8 @@ const site = (path: string) => WebBrowser.openBrowserAsync(`https://www.sendmybe
 
 export default function ProfileScreen() {
   const s = useStyles();
+  const t = useT();
+  const language = useLanguage();
   const themeId = useThemeId();
   const { plan: stylePlan, setPlan: setStylePlan } = usePlan();
   const { user, signOut } = useAuth();
@@ -54,16 +64,17 @@ export default function ProfileScreen() {
 
   const plan = planName(sub);
   const iconPrefs = useIconPrefs();
-  const iconName = iconInfo(iconFor(!!sub?.is_subscribed, iconPrefs))?.name ?? 'SendMyBeat';
+  const iconId = iconFor(!!sub?.is_subscribed, iconPrefs);
+  const iconName = iconId ? t(`appSettings.icon${iconId}`) : 'SendMyBeat';
   // Reward Plus has no Stripe subscription, so there's no billing page: show the plans instead.
   const openBilling = () => (sub?.is_subscribed && !sub.reward_plus ? void manageBilling() : openPaywall('needs_plan'));
   const openSpotlight = me.data ? () => router.push({ pathname: '/producer/[id]', params: { id: me.data!.user_id } }) : undefined;
 
   return (
-    <Screen title="Profile" icon={<AppIcon size={26} />}>
+    <Screen title={t('prefs.title')} icon={<AppIcon size={26} />}>
       <EdgeCard glow style={s.card}>
         <View style={s.cardHead}>
-          <Pressable onPress={openSpotlight} disabled={!openSpotlight} accessibilityRole="button" accessibilityLabel="Open your Spotlight profile">
+          <Pressable onPress={openSpotlight} disabled={!openSpotlight} accessibilityRole="button" accessibilityLabel={t('prefs.openSpotlight')}>
             {me.data ? (
               <Avatar producer={me.data} size={56} />
             ) : (
@@ -77,19 +88,19 @@ export default function ProfileScreen() {
               {user?.username}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {sub ? <Text style={[s.chip, sub.is_subscribed && s.chipOn]}>{planChip(sub)}</Text> : null}
+              {sub ? <Text style={[s.chip, sub.is_subscribed && s.chipOn]}>{planChip(sub, t)}</Text> : null}
               <Text style={s.sub} numberOfLines={1}>
-                {planLine(sub)}
+                {planLine(sub, t)}
               </Text>
             </View>
           </View>
-          <Button title="Edit" variant="secondary" size="sm" onPress={() => router.push('/profile-edit')} />
+          <Button title={t('prefs.edit')} variant="secondary" size="sm" onPress={() => router.push('/profile-edit')} />
         </View>
 
         {sub?.is_subscribed ? (
           <View style={s.meters}>
-            <Usage label={sub.trial || sub.reward_plus ? 'AI today' : 'AI this month'} left={sub.daily_credits_remaining} total={sub.daily_credits_total} />
-            <Usage label={sub.trial || sub.reward_plus ? 'Uploads today' : 'Uploads'} left={sub.upload_credits_remaining} total={sub.upload_credits_total} />
+            <Usage label={sub.trial || sub.reward_plus ? t('prefs.aiToday') : t('prefs.aiMonth')} left={sub.daily_credits_remaining} total={sub.daily_credits_total} />
+            <Usage label={sub.trial || sub.reward_plus ? t('prefs.uploadsToday') : t('prefs.uploads')} left={sub.upload_credits_remaining} total={sub.upload_credits_total} />
           </View>
         ) : null}
 
@@ -100,12 +111,12 @@ export default function ProfileScreen() {
             accessibilityRole="button">
             <Text style={s.upgradeText}>
               {sub.reward_plus
-                ? `Choose a plan to keep ${sub.reward_plan === 'max' ? 'Pro' : 'Plus'}`
+                ? t('prefs.keepPlan', { plan: sub.reward_plan === 'max' ? 'Pro' : 'Plus' })
                 : !sub.is_subscribed
                   ? sub.trial_available
-                    ? 'Start your 3-day free trial'
-                    : 'Choose a plan'
-                  : 'Upgrade to Pro: 100 of each, $10/mo'}
+                    ? t('prefs.startTrial')
+                    : t('prefs.choosePlan')
+                  : t('prefs.upgradePro')}
             </Text>
           </Pressable>
         ) : null}
@@ -114,24 +125,30 @@ export default function ProfileScreen() {
       {stylePlan ? <PlanCard plan={stylePlan} onChange={setStylePlan} full /> : null}
 
       <View style={{ gap: 8 }}>
-        <SectionLabel>APP</SectionLabel>
+        <SectionLabel>{t('prefs.sectionApp')}</SectionLabel>
         <ListGroup>
           <ListRow
             left={<Tile icon="check" accent />}
-            title="Verification"
-            value={VERIFICATION[me.data?.verification_status ?? 'none'] ?? 'Get verified'}
+            title={t('prefs.verification')}
+            value={t(VERIFICATION[me.data?.verification_status ?? 'none'] ?? VERIFICATION.none)}
             onPress={() => router.push('/verify')}
           />
-          <ListRow left={<Tile icon="compass" />} title="Take the tour" onPress={openTour} />
-          <ListRow left={<Tile icon="chat" />} title="Report a bug or idea" onPress={() => router.push('/feedback')} />
+          <ListRow left={<Tile icon="compass" />} title={t('prefs.takeTour')} onPress={openTour} />
+          <ListRow left={<Tile icon="chat" />} title={t('prefs.reportBug')} onPress={() => router.push('/feedback')} />
           <ListRow
             left={<Tile icon="theme" />}
-            title="Appearance"
-            value={THEMES.find((t) => t.id === themeId)?.label}
+            title={t('prefs.appearance')}
+            value={THEMES.find((th) => th.id === themeId)?.label}
             onPress={() => router.push('/appearance')}
           />
-          <ListRow left={<AppIcon size={28} />} title="App icon" value={iconName} onPress={() => router.push('/app-icon')} />
-          <ListRow left={<Tile icon="heart" />} title="Support SendMyBeat" onPress={() => router.push('/support')} last={!user?.is_admin} />
+          <ListRow left={<AppIcon size={28} />} title={t('prefs.appIcon')} value={iconName} onPress={() => router.push('/app-icon')} />
+          <ListRow
+            left={<Tile icon="globe" />}
+            title={t('common.language')}
+            value={LANGUAGES.find((l) => l.code === language)?.label}
+            onPress={() => router.push('/language')}
+          />
+          <ListRow left={<Tile icon="heart" />} title={t('prefs.support')} onPress={() => router.push('/support')} last={!user?.is_admin} />
           {user?.is_admin ? <ListRow title="Admin · Pros photos and channels" onPress={() => router.push('/admin-pros')} /> : null}
           {user?.is_admin ? (
             <ListRow
@@ -152,23 +169,23 @@ export default function ProfileScreen() {
       </View>
 
       <View style={{ gap: 8 }}>
-        <SectionLabel>ACCOUNT</SectionLabel>
+        <SectionLabel>{t('prefs.sectionAccount')}</SectionLabel>
         <ListGroup>
           <ListRow
             title="YouTube"
             right={
               <View style={s.status}>
                 {yt.data?.connected ? <View style={s.dot} /> : null}
-                <Text style={s.sub}>{yt.loading ? '…' : yt.data?.connected ? 'Connected' : 'Not connected'}</Text>
+                <Text style={s.sub}>{yt.loading ? '…' : yt.data?.connected ? t('prefs.connected') : t('prefs.notConnected')}</Text>
                 <Text style={s.chevron}>›</Text>
               </View>
             }
             onPress={() => site('/dashboard')}
           />
-          {openSpotlight ? <ListRow title="My Spotlight profile" onPress={openSpotlight} /> : null}
-          <ListRow title="Plan and billing" value={plan} onPress={openBilling} />
+          {openSpotlight ? <ListRow title={t('prefs.mySpotlight')} onPress={openSpotlight} /> : null}
+          <ListRow title={t('prefs.planBilling')} value={plan} onPress={openBilling} />
           <ListRow
-            title="Descriptions"
+            title={t('prefs.descriptions')}
             right={
               <View style={s.status}>
                 <Text style={s.mono}>{descriptions.data?.length ?? '–'}</Text>
@@ -177,16 +194,16 @@ export default function ProfileScreen() {
             }
             onPress={() => site('/dashboard')}
           />
-          <ListRow title="Privacy policy" right={<Text style={s.external}>↗</Text>} onPress={() => site('/privacy-policy')} />
-          <ListRow title="Terms" right={<Text style={s.external}>↗</Text>} onPress={() => site('/terms')} last />
+          <ListRow title={t('prefs.privacy')} right={<Text style={s.external}>↗</Text>} onPress={() => site('/privacy-policy')} />
+          <ListRow title={t('prefs.terms')} right={<Text style={s.external}>↗</Text>} onPress={() => site('/terms')} last />
         </ListGroup>
       </View>
 
       <Pressable onPress={signOut} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
-        <Text style={s.signOut}>Sign out</Text>
+        <Text style={s.signOut}>{t('prefs.signOut')}</Text>
       </Pressable>
 
-      <View style={s.about} accessible accessibilityLabel={`SendMyBeat version ${Constants.expoConfig?.version ?? ''}`}>
+      <View style={s.about} accessible accessibilityLabel={t('prefs.versionA11y', { version: Constants.expoConfig?.version ?? '' })}>
         <AppIcon size={36} />
         <Text style={s.aboutText}>SendMyBeat {Constants.expoConfig?.version ?? ''}</Text>
       </View>
@@ -194,15 +211,29 @@ export default function ProfileScreen() {
   );
 }
 
-const planChip = (sub: SubscriptionStatus) =>
-  sub.trial ? 'TRIAL' : sub.reward_plus ? (sub.reward_plan === 'max' ? 'PRO · FREE' : 'PLUS · FREE') : sub.plan === 'max' || sub.plan === 'pro' ? (sub.founding_member ? 'PRO · FOUNDING' : 'PRO') : sub.plan === 'plus' ? 'PLUS' : 'FREE';
+// Plan names (Plus, Pro, Free) stay in English; the words around them are translated.
+const planChip = (sub: SubscriptionStatus, t: T) =>
+  sub.trial
+    ? t('prefs.chipTrial')
+    : sub.reward_plus
+      ? t('prefs.chipRewardFree', { plan: sub.reward_plan === 'max' ? 'PRO' : 'PLUS' })
+      : sub.plan === 'max' || sub.plan === 'pro'
+        ? sub.founding_member
+          ? t('prefs.chipFounding')
+          : 'PRO'
+        : sub.plan === 'plus'
+          ? 'PLUS'
+          : 'FREE';
 
-function planLine(sub: SubscriptionStatus | null) {
+function planLine(sub: SubscriptionStatus | null, t: T) {
   if (!sub) return '…';
-  if (sub.trial) return sub.trial_ends_at ? `Ends ${monthDay(sub.trial_ends_at)}` : '3 a day';
-  if (sub.reward_plus) return `${sub.daily_credits_total} AI · ${sub.upload_credits_total} uploads a day, free${sub.reward_ends_at ? ` until ${monthDay(sub.reward_ends_at)}` : ''}`;
-  if (sub.is_subscribed) return `${sub.daily_credits_total} AI · ${sub.upload_credits_total} uploads a month`;
-  return 'Browse free. Pick a plan to create.';
+  if (sub.trial) return sub.trial_ends_at ? t('prefs.trialEnds', { date: monthDay(sub.trial_ends_at) }) : t('prefs.trialPerDay');
+  if (sub.reward_plus) {
+    const vars = { ai: sub.daily_credits_total, uploads: sub.upload_credits_total, date: monthDay(sub.reward_ends_at) };
+    return sub.reward_ends_at ? t('prefs.rewardLineUntil', vars) : t('prefs.rewardLine', vars);
+  }
+  if (sub.is_subscribed) return t('prefs.monthLine', { ai: sub.daily_credits_total, uploads: sub.upload_credits_total });
+  return t('prefs.freeLine');
 }
 
 function Usage({ label, left, total }: { label: string; left: number; total: number }) {
@@ -233,6 +264,12 @@ const TILE_ICONS: Record<string, (color: string) => ReactNode> = {
     <>
       <Circle cx={12} cy={12} r={8.5} stroke={c} strokeWidth={2} fill="none" />
       <Path d="M15.2 8.8l-1.9 4.5-4.5 1.9 1.9-4.5z" fill={c} />
+    </>
+  ),
+  globe: (c) => (
+    <>
+      <Circle cx={12} cy={12} r={8.5} stroke={c} strokeWidth={2} fill="none" />
+      <Path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5z" stroke={c} strokeWidth={1.6} fill="none" strokeLinejoin="round" />
     </>
   ),
   heart: (c) => <Path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z" stroke={c} strokeWidth={2} fill="none" strokeLinejoin="round" />,

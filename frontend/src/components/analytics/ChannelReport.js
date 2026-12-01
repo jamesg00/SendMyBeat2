@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Check, CircleAlert } from "lucide-react";
 import UploadInsights from "@/components/analytics/UploadInsights";
+import { useI18n } from "@/lib/i18n";
 
 // The whole channel report, top to bottom: where the channel stands, upload-by-upload detail,
 // what to do next, what works and what doesn't, and the longer playbook behind tabs.
@@ -15,13 +16,23 @@ const healthOf = (raw) => {
   const verdict = text.split(/\s[-–]\s/).slice(1).join(" – ").trim();
   return { score, verdict };
 };
-const healthWord = (score) => (score == null ? "Not scored" : score >= 75 ? "Healthy" : score >= 50 ? "Growing" : score >= 30 ? "Needs work" : "Just starting");
+// Translation keys (analytics namespace), looked up at render.
+const healthWord = (score) =>
+  score == null
+    ? "analytics.healthNotScored"
+    : score >= 75
+      ? "analytics.healthHealthy"
+      : score >= 50
+        ? "analytics.healthGrowing"
+        : score >= 30
+          ? "analytics.healthNeedsWork"
+          : "analytics.healthStarting";
 
 const PLAYBOOK = [
-  ["seo_optimization", "Titles and SEO"],
-  ["content_strategy", "What to upload"],
-  ["discoverability_tactics", "Getting found"],
-  ["internet_money_lessons", "From the pros"],
+  ["seo_optimization", "analytics.playbookSeo"],
+  ["content_strategy", "analytics.playbookContent"],
+  ["discoverability_tactics", "analytics.playbookDiscover"],
+  ["internet_money_lessons", "analytics.playbookPros"],
 ];
 
 const Stat = ({ label, value, hint }) => (
@@ -33,6 +44,7 @@ const Stat = ({ label, value, hint }) => (
 );
 
 const ChannelReport = ({ data }) => {
+  const { t } = useI18n();
   const insights = data.insights || {};
   const { score, verdict } = healthOf(insights.channel_health_score);
   const videos = Array.isArray(data.recent_videos) ? data.recent_videos : [];
@@ -63,17 +75,17 @@ const ChannelReport = ({ data }) => {
           <span>/100</span>
         </div>
         <div className="min-w-0">
-          <p className="smb-eyebrow">Channel health · {healthWord(score)}</p>
+          <p className="smb-eyebrow">{t("analytics.channelHealth", { status: t(healthWord(score)) })}</p>
           <h3 className="an-channel">{data.channel_name}</h3>
           {verdict ? <p className="smb-t2 text-sm">{verdict}</p> : null}
         </div>
         <div className="an-stats">
-          <Stat label="Subscribers" value={compact.format(data.subscriber_count)} />
-          <Stat label="Total views" value={compact.format(data.total_views)} />
-          <Stat label="Videos" value={compact.format(data.total_videos)} />
-          <Stat label="Avg views" value={compact.format(avgViews)} hint={`last ${videos.length} uploads`} />
-          <Stat label="Like rate" value={`${rate("likes").toFixed(1)}%`} hint="likes per view" />
-          <Stat label="Comment rate" value={`${rate("comments").toFixed(2)}%`} hint="comments per view" />
+          <Stat label={t("analytics.subscribers")} value={compact.format(data.subscriber_count)} />
+          <Stat label={t("analytics.totalViews")} value={compact.format(data.total_views)} />
+          <Stat label={t("analytics.videos")} value={compact.format(data.total_videos)} />
+          <Stat label={t("analytics.avgViews")} value={compact.format(avgViews)} hint={t("analytics.lastUploads", { count: videos.length })} />
+          <Stat label={t("analytics.likeRate")} value={`${rate("likes").toFixed(1)}%`} hint={t("analytics.likesPerView")} />
+          <Stat label={t("analytics.commentRate")} value={`${rate("comments").toFixed(2)}%`} hint={t("analytics.commentsPerView")} />
         </div>
       </section>
 
@@ -84,10 +96,10 @@ const ChannelReport = ({ data }) => {
       {insights.growth_roadmap || actions.length ? (
         <section className="smb-card an-next u-edge u-edge--glow">
           <div className="smb-card-head">
-            <h3 className="smb-card-title">Do this next</h3>
+            <h3 className="smb-card-title">{t("analytics.doThisNext")}</h3>
             {actions.length ? (
               <span className="smb-mono smb-t3 text-xs">
-                {done.size}/{actions.length} done
+                {t("analytics.doneCount", { done: done.size, total: actions.length })}
               </span>
             ) : null}
           </div>
@@ -113,8 +125,8 @@ const ChannelReport = ({ data }) => {
         <div className="smb-grid2">
           <section className="smb-card">
             <div className="smb-card-head">
-              <h3 className="smb-card-title">Working well</h3>
-              <span className="smb-pill smb-pill--ok">Keep doing</span>
+              <h3 className="smb-card-title">{t("analytics.workingWell")}</h3>
+              <span className="smb-pill smb-pill--ok">{t("analytics.keepDoing")}</span>
             </div>
             <ul className="an-list an-list--ok">
               {(insights.what_works || []).map((point, i) => (
@@ -127,8 +139,8 @@ const ChannelReport = ({ data }) => {
           </section>
           <section className="smb-card">
             <div className="smb-card-head">
-              <h3 className="smb-card-title">Holding you back</h3>
-              <span className="smb-pill smb-pill--bad">Fix</span>
+              <h3 className="smb-card-title">{t("analytics.holdingBack")}</h3>
+              <span className="smb-pill smb-pill--bad">{t("analytics.fix")}</span>
             </div>
             <ul className="an-list an-list--bad">
               {(insights.critical_issues || []).map((issue, i) => (
@@ -146,11 +158,11 @@ const ChannelReport = ({ data }) => {
       {tabs.length ? (
         <section className="smb-card">
           <div className="smb-card-head an-playbook-head">
-            <h3 className="smb-card-title">Playbook</h3>
-            <div className="pro-seg" role="tablist" aria-label="Playbook topics">
+            <h3 className="smb-card-title">{t("analytics.playbook")}</h3>
+            <div className="pro-seg" role="tablist" aria-label={t("analytics.playbookTopics")}>
               {tabs.map(([key, label]) => (
                 <button key={key} type="button" role="tab" aria-selected={activeTab === key} className={activeTab === key ? "is-active" : ""} onClick={() => setTab(key)}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 
 // Free transform for the artwork, like Photoshop's (ported from Clippr's image editor).
 // The image is a layer on the video frame: drag inside it to move, drag a side handle to stretch or
@@ -45,6 +46,7 @@ const HIT = 12; // hit radius around handles
 const KNOB_GAP = 30; // rotate knob distance above the top edge
 
 const FreeTransform = ({ frameW, frameH, imageRatio, imageUrl, pad = 0, value, lockAspect = true, locked = false, onChange, onGestureStart, onUndo, onRedo }) => {
+  const { t } = useI18n();
   const rootRef = useRef(null);
   const dragRef = useRef(null);
   const pointersRef = useRef(new Map());
@@ -305,7 +307,7 @@ const FreeTransform = ({ frameW, frameH, imageRatio, imageUrl, pad = 0, value, l
       style={{ cursor: cursorFor(dragRef.current ? dragRef.current.h : hover), left: -pad, top: -pad, width: frameW + 2 * pad, height: frameH + 2 * pad }}
       tabIndex={0}
       role="application"
-      aria-label="Image transform. Drag to move, drag handles to resize, drag the knob to rotate, arrow keys nudge."
+      aria-label={t("studio.transformAria")}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endPointer}

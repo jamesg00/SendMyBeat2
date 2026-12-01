@@ -11,17 +11,20 @@ import { useRequest } from '@/api/use-request';
 import { openWebLink, VerifiedBadge } from '@/components/producer';
 import { copyPro, ProHero, Ring, usePlan } from '@/components/pros';
 import { Button, SectionLabel, Segmented, TopLight, useUiStyles } from '@/components/ui';
+import { useT } from '@/i18n';
 import { openPaywall, useSubscription } from '@/state/billing';
 import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
 // A pro producer's page: why they blew up, how their channel works, and how close you are to their style.
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 type Tab = 'story' | 'breakdown' | 'you';
+type TFn = ReturnType<typeof useT>;
 
 export default function ProScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const pro = useRequest(() => api.pro(id));
   const { plan } = usePlan();
@@ -49,7 +52,7 @@ export default function ProScreen() {
             {p.verified ? <VerifiedBadge size={22} /> : null}
           </View>
           <Text style={s.mono}>
-            {[p.channel_title, p.subscribers ? `${compact.format(p.subscribers)} subscribers` : null, p.total_views ? `${compact.format(p.total_views)} views` : null]
+            {[p.channel_title, p.subscribers ? t('pros.subscribersCount', { count: compact.format(p.subscribers) }) : null, p.total_views ? t('pros.viewsCount', { count: compact.format(p.total_views) }) : null]
               .filter(Boolean)
               .join(' · ')}
           </Text>
@@ -60,9 +63,9 @@ export default function ProScreen() {
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'story', label: 'Story' },
-              { value: 'breakdown', label: 'Breakdown' },
-              { value: 'you', label: 'You vs them' },
+              { value: 'story', label: t('pros.tabStory') },
+              { value: 'breakdown', label: t('pros.tabBreakdown') },
+              { value: 'you', label: t('pros.tabYou') },
             ]}
           />
           {locked ? (
@@ -70,13 +73,13 @@ export default function ProScreen() {
             <>
               {p.why ? (
                 <View style={s.quote}>
-                  <Text style={s.kicker}>WHY THEY BLEW UP</Text>
+                  <Text style={s.kicker}>{t('pros.whyKicker')}</Text>
                   <Text style={s.quoteText}>{p.why}</Text>
                 </View>
               ) : null}
               <ProLock
                 name={p.name}
-                what={tab === 'story' ? `how ${p.name} did it` : tab === 'breakdown' ? 'how their channel works' : 'how close you are to their style'}
+                what={tab === 'story' ? t('pros.lockStory', { name: p.name }) : tab === 'breakdown' ? t('pros.lockBreakdown') : t('pros.lockYou')}
               />
             </>
           ) : tab === 'story' ? (
@@ -89,12 +92,12 @@ export default function ProScreen() {
         </View>
       </ScrollView>
 
-      <Pressable onPress={() => router.back()} style={[s.close, { top: 14 }]} accessibilityRole="button" accessibilityLabel="Close">
+      <Pressable onPress={() => router.back()} style={[s.close, { top: 14 }]} accessibilityRole="button" accessibilityLabel={t('pros.close')}>
         <Text style={{ color: C.text, fontSize: 15, ...font('600') }}>✕</Text>
       </Pressable>
       <View style={[s.dock, { paddingBottom: insets.bottom + 12 }]}>
         <Button
-          title={following ? 'Your plan is on' : `Copy ${p.name}’s style${locked ? ' · Pro' : ''}`}
+          title={following ? t('pros.planOn') : `${t('pros.copyNameStyle', { name: p.name })}${locked ? ' · Pro' : ''}`}
           onPress={() => copyPro(p.id)}
           style={{ flex: 1 }}
         />
@@ -107,6 +110,7 @@ export default function ProScreen() {
 // Breakdowns and You vs them are Pro; the story stays free to read.
 function ProLock({ name, what }: { name: string; what: string }) {
   const s = useStyles();
+  const t = useT();
   const sub = useSubscription();
   return (
     <View style={s.lock}>
@@ -115,11 +119,9 @@ function ProLock({ name, what }: { name: string; what: string }) {
         <Line x1={8} y1={11} x2={8} y2={7.5} stroke={s.lockIcon.color} strokeWidth={1.8} strokeLinecap="round" />
         <Line x1={16} y1={11} x2={16} y2={7.5} stroke={s.lockIcon.color} strokeWidth={1.8} strokeLinecap="round" />
       </Svg>
-      <Text style={s.lockTitle}>See {what}</Text>
-      <Text style={[s.fine, { textAlign: 'center' }]}>
-        Pro opens {name}’s full story and moves, their title formula, upload rhythm and best days, and compares your uploads with theirs.
-      </Text>
-      <Button title={sub?.trial_available ? 'Try it free, then see Pro' : 'See Pro'} onPress={() => openPaywall('needs_pro')} />
+      <Text style={s.lockTitle}>{what}</Text>
+      <Text style={[s.fine, { textAlign: 'center' }]}>{t('pros.lockBody', { name })}</Text>
+      <Button title={sub?.trial_available ? t('pros.tryFree') : t('pros.seePro')} onPress={() => openPaywall('needs_pro')} />
     </View>
   );
 }
@@ -129,19 +131,20 @@ function ProLock({ name, what }: { name: string; what: string }) {
 function Story({ p }: { p: ProDetail }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   return (
     <>
       {p.why ? (
         <View style={s.quote}>
           <TopLight />
-          <Text style={s.kicker}>WHY THEY BLEW UP</Text>
+          <Text style={s.kicker}>{t('pros.whyKicker')}</Text>
           <Text style={s.quoteText}>{p.why}</Text>
         </View>
       ) : null}
 
       <View>
         <View style={{ paddingBottom: 10 }}>
-          <SectionLabel>How it happened</SectionLabel>
+          <SectionLabel>{t('pros.howItHappened')}</SectionLabel>
         </View>
         {p.story.map((line, i) => {
           const last = i === p.story.length - 1;
@@ -159,7 +162,7 @@ function Story({ p }: { p: ProDetail }) {
 
       <View>
         <View style={{ paddingBottom: 8 }}>
-          <SectionLabel>Notable</SectionLabel>
+          <SectionLabel>{t('pros.notable')}</SectionLabel>
         </View>
         {p.notable.map((n, i) => (
           <View key={n.text} style={[s.row, i === p.notable.length - 1 && s.rowLast]}>
@@ -170,15 +173,15 @@ function Story({ p }: { p: ProDetail }) {
       </View>
 
       <View style={{ gap: 8 }}>
-        <SectionLabel>Their moves</SectionLabel>
+        <SectionLabel>{t('pros.theirMoves')}</SectionLabel>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
           {p.moves.map((m, i) => (
-            <Pressable key={m.id} onPress={() => copyPro(p.id, [m.id])} style={s.move} accessibilityRole="button" accessibilityHint="Starts a plan with this move">
+            <Pressable key={m.id} onPress={() => copyPro(p.id, [m.id])} style={s.move} accessibilityRole="button" accessibilityHint={t('pros.startsPlan')}>
               <TopLight />
               <Text style={s.kicker}>{String(i + 1).padStart(2, '0')}</Text>
               <Text style={s.moveTitle}>{m.title}</Text>
               <Text style={s.moveBody}>{m.body}</Text>
-              <Text style={[s.kicker, { marginTop: 'auto' }]}>COPY →</Text>
+              <Text style={[s.kicker, { marginTop: 'auto' }]}>{t('pros.copyArrow')}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -187,7 +190,7 @@ function Story({ p }: { p: ProDetail }) {
       {p.latest_uploads.length ? (
         <View>
           <View style={{ paddingBottom: 8 }}>
-            <SectionLabel>Latest uploads</SectionLabel>
+            <SectionLabel>{t('pros.latestUploads')}</SectionLabel>
           </View>
           {p.latest_uploads.slice(0, 5).map((u, i, all) => (
             <Pressable
@@ -200,7 +203,7 @@ function Story({ p }: { p: ProDetail }) {
                 <Text style={s.rowText} numberOfLines={2}>
                   {u.title}
                 </Text>
-                <Text style={s.mono}>{u.views != null ? `${compact.format(u.views)} views` : ''}</Text>
+                <Text style={s.mono}>{u.views != null ? t('pros.viewsCount', { count: compact.format(u.views) }) : ''}</Text>
               </View>
             </Pressable>
           ))}
@@ -208,7 +211,7 @@ function Story({ p }: { p: ProDetail }) {
       ) : null}
 
       <View style={{ gap: 6 }}>
-        <SectionLabel>Sources</SectionLabel>
+        <SectionLabel>{t('pros.sources')}</SectionLabel>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
           {p.sources.map((src) => (
             <Pressable key={src.url} onPress={() => openWebLink(src.url)} accessibilityRole="link" hitSlop={6}>
@@ -217,8 +220,8 @@ function Story({ p }: { p: ProDetail }) {
           ))}
         </View>
         <Text style={s.fine}>
-          {p.photo_source === 'press' ? `Photo: ${p.photo_credit ?? 'press photo, used with permission'}. ` : ''}
-          Stats and uploads from {p.name}’s YouTube channel{p.verified ? ', confirmed by SendMyBeat' : ''}.
+          {p.photo_source === 'press' ? `${t('pros.photoCredit', { credit: p.photo_credit ?? t('pros.pressPermission') })} ` : ''}
+          {p.verified ? t('pros.statsFromVerified', { name: p.name }) : t('pros.statsFrom', { name: p.name })}
         </Text>
       </View>
 
@@ -228,12 +231,12 @@ function Story({ p }: { p: ProDetail }) {
           style={s.claim}
           accessibilityRole="button">
           <VerifiedBadge size={16} />
-          <Text style={[s.claimText, { flex: 1 }]}>{p.name} is on SendMyBeat</Text>
-          <Text style={s.claimText}>Profile ›</Text>
+          <Text style={[s.claimText, { flex: 1 }]}>{t('pros.onSendMyBeat', { name: p.name })}</Text>
+          <Text style={s.claimText}>{t('pros.profile')} ›</Text>
         </Pressable>
       ) : (
         <Pressable onPress={() => router.push({ pathname: '/verify', params: { pro: p.id } })} style={s.claim} accessibilityRole="button">
-          <Text style={[s.claimText, { flex: 1 }]}>Are you {p.name}? Claim this profile</Text>
+          <Text style={[s.claimText, { flex: 1 }]}>{t('pros.claimThis', { name: p.name })}</Text>
           <Text style={s.claimText}>›</Text>
         </Pressable>
       )}
@@ -263,23 +266,24 @@ function anatomy(title: string): { text: string; kind: 'artist' | 'formula' | 'n
 function Breakdown({ p }: { p: ProDetail }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const b = p.breakdown;
-  const t = p.patterns;
-  if (!t.uploads) return <Text style={s.sub}>Their uploads haven’t loaded from YouTube yet. Check back soon.</Text>;
+  const pt = p.patterns;
+  if (!pt.uploads) return <Text style={s.sub}>{t('pros.notLoaded')}</Text>;
   const example = b.breakouts[0]?.title ?? p.latest_uploads[0]?.title ?? '';
   const chip = { artist: [C.accSoft, C.acc], formula: [C.card2, C.text], name: [C.card2, C.t2], rest: ['transparent', C.t3] } as const;
   const bars: [string, number | null][] = [
-    ['Artist named first', t.lead_artist_pct],
-    ['Two artists paired', t.pair_pct],
-    ['Beat name in quotes', t.quotes_pct],
-    ['Year in the title', t.year_pct],
+    [t('pros.barArtistFirst'), pt.lead_artist_pct],
+    [t('pros.barPaired'), pt.pair_pct],
+    [t('pros.barQuotes'), pt.quotes_pct],
+    [t('pros.barYear'), pt.year_pct],
   ];
 
   return (
     <>
       <View style={s.panel}>
         <TopLight />
-        <Text style={s.panelLabel}>Title anatomy</Text>
+        <Text style={s.panelLabel}>{t('pros.titleAnatomy')}</Text>
         {example ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
             {anatomy(example).map((part, i) => (
@@ -307,10 +311,10 @@ function Breakdown({ p }: { p: ProDetail }) {
       <View style={s.panel}>
         <TopLight />
         <View style={s.rowBetween}>
-          <Text style={s.panelLabel}>Views per upload</Text>
+          <Text style={s.panelLabel}>{t('pros.viewsPerUpload')}</Text>
           {b.top_share_pct != null ? (
             <Text style={s.callout}>
-              {b.breakouts.length} uploads = {b.top_share_pct}% of views
+              {t('pros.topShare', { count: b.breakouts.length, pct: b.top_share_pct })}
             </Text>
           ) : null}
         </View>
@@ -331,14 +335,14 @@ function Breakdown({ p }: { p: ProDetail }) {
           </Pressable>
         ))}
         <Text style={s.fine}>
-          × = times their typical upload ({compact.format(b.median_views)} views). Their hits are what to study.
+          {t('pros.timesNote', { views: compact.format(b.median_views) })}
         </Text>
       </View>
 
       <View style={{ gap: 8 }}>
-        <SectionLabel right={<Text style={s.mono}>{t.per_week != null ? `${t.per_week} a week` : ''}</Text>}>When they upload</SectionLabel>
-        <Heatmap t={t} />
-        <Text style={s.fine}>Night · morning · afternoon · evening, UTC.</Text>
+        <SectionLabel right={<Text style={s.mono}>{pt.per_week != null ? t('pros.perWeek', { count: pt.per_week }) : ''}</Text>}>{t('pros.whenUpload')}</SectionLabel>
+        <Heatmap t={pt} />
+        <Text style={s.fine}>{t('pros.heatmapNote')}</Text>
       </View>
     </>
   );
@@ -346,6 +350,7 @@ function Breakdown({ p }: { p: ProDetail }) {
 
 function ViewsChart({ b }: { b: ProBreakdown }) {
   const C = useColors();
+  const t = useT();
   const { width } = useWindowDimensions();
   const w = width - 40 - 32;
   const h = 110;
@@ -354,7 +359,7 @@ function ViewsChart({ b }: { b: ProBreakdown }) {
   const slot = w / n;
   const breakouts = new Set(b.breakout_index);
   return (
-    <Svg width={w} height={h} accessibilityLabel="Views per upload; the brightest bars are their breakout uploads">
+    <Svg width={w} height={h} accessibilityLabel={t('pros.chartA11y')}>
       <Defs>
         <LinearGradient id="proBars" x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={C.gradA} />
@@ -383,13 +388,16 @@ function ViewsChart({ b }: { b: ProBreakdown }) {
 function Heatmap({ t }: { t: TitlePatterns }) {
   const s = useStyles();
   const C = useColors();
+  // `t` is the patterns prop here, so the translator is `tr`.
+  const tr = useT();
+  const days = tr('pros.weekdayLetters').split(',');
   const grid = t.heatmap ?? [];
   const most = Math.max(1, ...grid.flat());
   return (
     <View style={{ gap: 4 }}>
       {grid.map((row, d) => (
         <View key={d} style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-          <Text style={[s.mono, { width: 16 }]}>{'MTWTFSS'.charAt(d)}</Text>
+          <Text style={[s.mono, { width: 16 }]} numberOfLines={1} adjustsFontSizeToFit>{days[d] ?? ''}</Text>
           {row.map((n, i) => (
             <View key={i} style={{ flex: 1, height: 16, borderRadius: 4, backgroundColor: n ? C.acc : C.card2, opacity: n ? 0.25 + 0.75 * (n / most) : 1 }} />
           ))}
@@ -404,6 +412,7 @@ function Heatmap({ t }: { t: TitlePatterns }) {
 function YouVsThem({ p }: { p: ProDetail }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const ui = useUiStyles();
   const res = useRequest(() => api.analyzePro(p.id));
   if (!res.data) return res.error ? <Text style={s.sub}>{res.error}</Text> : <ActivityIndicator color={C.t2} style={{ alignSelf: 'flex-start' }} />;
@@ -412,41 +421,41 @@ function YouVsThem({ p }: { p: ProDetail }) {
   return (
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
-        <Ring value={(r.match ?? 0) / 100} size={112} stroke={10} label={r.match != null ? `${r.match}%` : '–'} sub="match" />
+        <Ring value={(r.match ?? 0) / 100} size={112} stroke={10} label={r.match != null ? `${r.match}%` : '–'} sub={t('pros.match')} />
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={s.verdict}>
             {r.match == null
-              ? 'Upload through SendMyBeat to see your match'
+              ? t('pros.verdictNone')
               : r.match >= 85
-                ? `You already upload like ${p.name}`
+                ? t('pros.verdictSame', { name: p.name })
                 : r.match >= 60
-                  ? `You’re close to ${p.name}’s style`
+                  ? t('pros.verdictClose', { name: p.name })
                   : r.match >= 35
-                    ? `You’re halfway to ${p.name}’s style`
-                    : `${p.name} works very differently`}
+                    ? t('pros.verdictHalf', { name: p.name })
+                    : t('pros.verdictFar', { name: p.name })}
           </Text>
           <Text style={s.fine}>
-            Your {r.you.uploads} SendMyBeat uploads vs their last {r.them.uploads}.
+            {t('pros.compareNote', { you: r.you.uploads, them: r.them.uploads })}
           </Text>
         </View>
       </View>
 
       <View style={{ gap: 16 }}>
         <View style={{ flexDirection: 'row', gap: 16 }}>
-          <Legend color={C.text} label="You" />
+          <Legend color={C.text} label={t('pros.you')} />
           <Legend color={C.acc} label={p.name} />
         </View>
-        {r.traits.map((t) => (
-          <View key={t.id} style={{ gap: 8 }}>
+        {r.traits.map((trait) => (
+          <View key={trait.id} style={{ gap: 8 }}>
             <View style={s.rowBetween}>
-              <Text style={s.barLabel}>{t.label}</Text>
+              <Text style={s.barLabel}>{trait.label}</Text>
               <Text style={s.barValue}>
-                {fmt(t.id, t.you)} vs {fmt(t.id, t.them)}
+                {t('pros.youVsThem', { you: fmt(t, trait.id, trait.you), them: fmt(t, trait.id, trait.them) })}
               </Text>
             </View>
             <View style={[s.track, { height: 6 }]}>
-              <View style={[s.dotMark, { left: `${t.them_pos * 100}%`, backgroundColor: C.acc }]} />
-              <View style={[s.dotMark, { left: `${t.you_pos * 100}%`, backgroundColor: C.text, borderColor: C.bg, borderWidth: 2 }]} />
+              <View style={[s.dotMark, { left: `${trait.them_pos * 100}%`, backgroundColor: C.acc }]} />
+              <View style={[s.dotMark, { left: `${trait.you_pos * 100}%`, backgroundColor: C.text, borderColor: C.bg, borderWidth: 2 }]} />
             </View>
           </View>
         ))}
@@ -455,33 +464,33 @@ function YouVsThem({ p }: { p: ProDetail }) {
       {r.gaps.length ? (
         <View style={s.panel}>
           <TopLight />
-          <Text style={s.kicker}>BIGGEST GAPS</Text>
+          <Text style={s.kicker}>{t('pros.biggestGaps')}</Text>
           {r.gaps.map((g) => (
             <View key={g.trait} style={[s.rowBetween, { minHeight: 44 }]}>
-              <Text style={[s.rowText, { flex: 1 }]}>{gapText(g.trait, p.name)}</Text>
+              <Text style={[s.rowText, { flex: 1 }]}>{gapText(t, g.trait, p.name)}</Text>
               {g.move_id ? (
-                <Pressable onPress={() => copyPro(p.id, [g.move_id as string])} style={s.copyPill} accessibilityRole="button" accessibilityLabel={`Copy: ${g.move}`}>
-                  <Text style={s.copyPillText}>Copy</Text>
+                <Pressable onPress={() => copyPro(p.id, [g.move_id as string])} style={s.copyPill} accessibilityRole="button" accessibilityLabel={t('pros.copyMoveA11y', { move: g.move })}>
+                  <Text style={s.copyPillText}>{t('pros.copy')}</Text>
                 </Pressable>
               ) : null}
             </View>
           ))}
         </View>
       ) : r.match != null ? (
-        <Text style={ui.sectionLabel}>No big gaps. Keep going.</Text>
+        <Text style={ui.sectionLabel}>{t('pros.noGaps')}</Text>
       ) : null}
     </>
   );
 }
 
-const fmt = (id: string, v: number | null) => (v == null ? '–' : id === 'per_week' ? `${v}/wk` : `${v}%`);
-const gapText = (trait: string, name: string) =>
-  ({
-    per_week: `Upload as often as ${name}`,
-    lead_artist: 'Put the artist’s name first',
-    pair: 'Pair two artists in the title',
-    quotes: 'Put the beat name in quotes',
-  })[trait] ?? trait;
+const fmt = (t: TFn, id: string, v: number | null) => (v == null ? '–' : id === 'per_week' ? t('pros.perWk', { count: v }) : `${v}%`);
+const GAP_KEYS: Record<string, string> = {
+  per_week: 'pros.gapPerWeek',
+  lead_artist: 'pros.gapLeadArtist',
+  pair: 'pros.gapPair',
+  quotes: 'pros.gapQuotes',
+};
+const gapText = (t: TFn, trait: string, name: string) => (GAP_KEYS[trait] ? t(GAP_KEYS[trait], { name }) : trait);
 
 function Legend({ color, label }: { color: string; label: string }) {
   const s = useStyles();

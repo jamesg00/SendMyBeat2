@@ -15,8 +15,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Drawer, DrawerContent, DrawerTrigger, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter } from "@/components/ui/drawer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import AudioVisualizer from "@/lib/AudioVisualizer";
+import { t as translateNow, useI18n } from "@/lib/i18n";
 import { track, trackOnce } from "@/lib/analytics";
-import { FREE_GENERATIONS_USED, FREE_UPLOADS_USED, paywallMessage } from "@/lib/utils";
+import { freeGenerationsUsed, freeUploadsUsed, paywallMessage } from "@/lib/utils";
 import { getMediaAspectRatio, getPreviewImageTransform } from "@/lib/mediaLayout";
 import FreeTransform, { SCALE_MAX, SCALE_MIN } from "@/components/upload-studio/FreeTransform";
 import { OfflineAnalyser, decodeBeat } from "@/lib/offlineAnalysis";
@@ -64,6 +65,7 @@ const UploadStudio = ({
   onDisconnectYouTube,
   onConnectYouTube
 }) => {
+  const { t } = useI18n();
   // --- State ---
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioDismissed, setStudioDismissed] = useState(false);
@@ -214,15 +216,15 @@ const UploadStudio = ({
   const formatUploadStage = (job) => {
     const stage = String(job?.stage || "").trim();
     const labels = {
-      queued: "Queued for worker pickup",
-      validate: "Validating upload payload",
-      oauth_refresh: "Refreshing YouTube connection",
-      gif_transcode: "Converting GIF animation",
-      ffmpeg_render: "Encoding video",
-      encoding: "Encoding video",
-      youtube_upload: "Uploading to YouTube",
-      cleanup: "Cleaning up render files",
-      admin_clear: "Cancelled by admin",
+      queued: t("studio.stageQueued"),
+      validate: t("studio.stageValidate"),
+      oauth_refresh: t("studio.stageOauthRefresh"),
+      gif_transcode: t("studio.stageGifTranscode"),
+      ffmpeg_render: t("studio.stageEncoding"),
+      encoding: t("studio.stageEncoding"),
+      youtube_upload: t("studio.stageYoutubeUpload"),
+      cleanup: t("studio.stageCleanup"),
+      admin_clear: t("studio.stageAdminClear"),
     };
     return labels[stage] || "";
   };
@@ -238,7 +240,7 @@ const UploadStudio = ({
   const hasEncodeProgress = Number.isFinite(uploadJobEncodeProgress);
   const uploadJobStage = activeUploadJob
     ? [formatUploadStage(activeUploadJob), activeUploadJob?.message].filter(Boolean).join(" — ")
-    : "Rendering and uploading in the background.";
+    : t("studio.renderingInBackground");
   const uploadJobElapsed = activeUploadJob ? formatUploadElapsed(activeUploadJob) : null;
   const uploadJobStageKey = String(activeUploadJob?.stage || "").trim();
   const isEncodingStage = uploadJobStageKey === "ffmpeg_render" || uploadJobStageKey === "gif_transcode";
@@ -304,14 +306,14 @@ const UploadStudio = ({
       setUploadDescriptionText(upsertBeatMetaInDescription(response.data.content || "", uploadBeatBpm, uploadBeatKey));
       return response.data;
     } catch (error) {
-      toast.error(getApiErrorMessage(error, "Couldn't build the description. Try again."));
+      toast.error(getApiErrorMessage(error, t("studio.errBuildDescription")));
       return null;
     }
   };
 
   const handleThumbnailPick = async (file) => {
     if (!/^image\/(jpeg|png|webp)$/.test(file?.type || "")) {
-      toast.error("Use a JPG, PNG or WEBP for the thumbnail.");
+      toast.error(t("studio.errThumbnailType"));
       return;
     }
     setUploadingThumbnail(true);
@@ -320,9 +322,9 @@ const UploadStudio = ({
     try {
       const response = await axios.post(`${API}/upload/image`, formData);
       setThumbnailFileId(response.data.file_id);
-      setThumbnailName(file.name || "Thumbnail");
+      setThumbnailName(file.name || t("studio.thumbnailFallbackName"));
     } catch (error) {
-      toast.error(getApiErrorMessage(error, "Couldn't upload the thumbnail."));
+      toast.error(getApiErrorMessage(error, t("studio.errThumbnailUpload")));
     } finally {
       setUploadingThumbnail(false);
     }
@@ -333,7 +335,7 @@ const UploadStudio = ({
       const response = await axios.get(`${API}/youtube/auth-url`, { params: { playlists: true } });
       window.location.href = response.data.auth_url;
     } catch (error) {
-      toast.error(getApiErrorMessage(error, "Couldn't open YouTube. Try again."));
+      toast.error(getApiErrorMessage(error, t("studio.errOpenYouTube")));
     }
   };
 
@@ -430,7 +432,7 @@ const UploadStudio = ({
     setImageSettingsOpen(false);
     setDragState(null);
     setPinchState(null);
-    toast.success("Image settings applied. Image is now locked.");
+    toast.success(t("studio.imageSettingsApplied"));
   };
 
   // Decode the beat once the visualizer is on, so the preview and the export share one analysis.
@@ -752,16 +754,16 @@ const UploadStudio = ({
       AUDIO_MIME_TYPES.includes(safeMime) ||
       AUDIO_EXTENSIONS.some((ext) => safeName.endsWith(String(ext).toLowerCase()));
     if (!isKnownAudio) {
-      toast.error("Upload an MP3, WAV, M4A, FLAC, or OGG audio file.");
+      toast.error(t("studio.errAudioType"));
       return;
     }
     if (!youtubeConnected) {
-      toast.error("Connect your YouTube account before uploading audio.");
+      toast.error(t("studio.errConnectBeforeAudio"));
       onConnectYouTube?.();
       return;
     }
     if (file.size / (1024 * 1024) > 200) {
-      toast.error("File too large (>200MB)");
+      toast.error(t("studio.errFileTooLarge"));
       return;
     }
     setUploadingAudio(true);
@@ -776,10 +778,10 @@ const UploadStudio = ({
       setAudioFileId(response.data.file_id);
       setBeatMetaPromptShown(false);
       setAudioPreviewUrl(URL.createObjectURL(file));
-      toast.success("Audio ready!");
+      toast.success(t("studio.audioReady"));
     } catch (error) {
       const detail = error?.response?.data?.detail;
-      toast.error(typeof detail === "string" ? detail : "Failed to upload audio");
+      toast.error(typeof detail === "string" ? detail : t("studio.errUploadAudio"));
     } finally {
       setUploadingAudio(false);
     }
@@ -793,11 +795,11 @@ const UploadStudio = ({
       SUPPORTED_IMAGE_MIME_TYPES.includes(safeMimeType) ||
       SUPPORTED_IMAGE_EXTENSIONS.some((ext) => safeFileName.endsWith(ext));
     if (!isSupportedImage) {
-      toast.error("Unsupported artwork type. Use JPG, PNG, WEBP, or GIF.");
+      toast.error(t("studio.errArtworkType"));
       return;
     }
     if (!youtubeConnected) {
-      toast.error("Connect your YouTube account before uploading artwork.");
+      toast.error(t("studio.errConnectBeforeArtwork"));
       onConnectYouTube?.();
       return;
     }
@@ -809,7 +811,7 @@ const UploadStudio = ({
       });
       setImageFile(file);
       setImageFileId(response.data.file_id);
-      setSelectedImageLabel(file.name || "Uploaded image");
+      setSelectedImageLabel(file.name || t("studio.uploadedImageFallback"));
       setBeatMetaPromptShown(false);
       const url = URL.createObjectURL(file);
       setImagePreviewUrl(url);
@@ -827,13 +829,13 @@ const UploadStudio = ({
         safeFileName.endsWith(".gif");
       if (uploadedIsGif) {
         setVideoRenderFps("30");
-        toast.success("GIF ready — animation is optimized up to 15 fps for faster processing (use 2 fps for quickest uploads).");
+        toast.success(t("studio.gifReady"));
       } else {
-        toast.success("Image ready!");
+        toast.success(t("studio.imageReady"));
       }
     } catch (error) {
       const detail = error?.response?.data?.detail;
-      toast.error(typeof detail === "string" ? detail : "Failed to upload image");
+      toast.error(typeof detail === "string" ? detail : t("studio.errUploadImage"));
     } finally {
       setUploadingImage(false);
     }
@@ -904,7 +906,7 @@ const UploadStudio = ({
     if (!file) return;
     setCenterVisualizerImageUrl(URL.createObjectURL(file));
     setCenterVisualizerImageName(file.name);
-    toast.success("Center image ready.");
+    toast.success(t("studio.centerImageReady"));
   };
 
   const applyVisualizerPreset = (preset) => {
@@ -926,17 +928,17 @@ const UploadStudio = ({
       const response = await axios.get(`${API}/jobs/${jobId}`);
       const job = response?.data?.job;
       if (!job) {
-        throw new Error("Job status response missing job data");
+        throw new Error(t("studio.errJobMissing"));
       }
       if (job.status === "succeeded") {
         return job.result;
       }
       if (job.status === "failed") {
-        throw new Error(job.error || "Background job failed");
+        throw new Error(job.error || t("studio.errJobFailed"));
       }
       await new Promise((resolve) => window.setTimeout(resolve, intervalMs));
     }
-    throw new Error("Background job timed out");
+    throw new Error(t("studio.errJobTimedOut"));
   };
 
   const getApiErrorMessage = (error, fallback) => {
@@ -950,12 +952,12 @@ const UploadStudio = ({
 
   const handleAnalyzeBeat = async () => {
     if (!uploadTitle || !selectedTagsId) {
-      toast.error("Please add a title and select tags.");
+      toast.error(t("studio.errNeedTitleAndTags"));
       return;
     }
     const tags = tagHistory.find(t => t.id === selectedTagsId)?.tags || [];
     if (!tags.length) {
-       toast.error("Selected tag set is empty.");
+       toast.error(t("studio.errTagSetEmpty"));
        return;
     }
     const analyticsSnapshot = analyticsData || user?.channelAnalytics || null;
@@ -977,18 +979,18 @@ const UploadStudio = ({
       });
       const jobId = response?.data?.job?.id;
       if (!jobId) {
-        throw new Error("Beat analysis job was not created");
+        throw new Error(t("studio.errAnalysisNotCreated"));
       }
       const result = await pollBackgroundJobUntilDone(jobId);
       setBeatAnalysis(result);
-      toast.success(`Analysis: ${result.overall_score}/100`);
+      toast.success(t("studio.analysisScore", { score: result.overall_score }));
     } catch (error) {
       if (error.response?.status === 402) {
         track("paywall_shown", { feature: "beat_analysis" });
-        toast.error(getApiErrorMessage(error, "Beat analysis is on paid plans."));
+        toast.error(getApiErrorMessage(error, t("studio.beatAnalysisPaid")));
         onUpgrade();
       } else {
-        toast.error(getApiErrorMessage(error, "Analysis failed"));
+        toast.error(getApiErrorMessage(error, t("studio.errAnalysisFailed")));
       }
     } finally {
       setAnalyzingBeat(false);
@@ -997,7 +999,7 @@ const UploadStudio = ({
 
   const handleThumbnailCheck = async () => {
     if (!imageFile && !imageFileId) {
-      toast.error("Upload an image first");
+      toast.error(t("studio.errUploadImageFirst"));
       return;
     }
     const tags = tagHistory.find(t => t.id === selectedTagsId)?.tags || [];
@@ -1006,15 +1008,15 @@ const UploadStudio = ({
     const safeTags = tags.filter(Boolean).map((t) => String(t).trim()).filter(Boolean);
 
     if (!safeTitle) {
-      toast.error("Add a title before thumbnail check.");
+      toast.error(t("studio.errThumbNeedTitle"));
       return;
     }
     if (!safeTags.length) {
-      toast.error("Select a tag set before thumbnail check.");
+      toast.error(t("studio.errThumbNeedTags"));
       return;
     }
     if (!safeDescription) {
-      toast.error("Add a description before thumbnail check.");
+      toast.error(t("studio.errThumbNeedDescription"));
       return;
     }
 
@@ -1043,22 +1045,22 @@ const UploadStudio = ({
       });
       const jobId = response?.data?.job?.id;
       if (!jobId) {
-        throw new Error("Thumbnail check job was not created");
+        throw new Error(t("studio.errThumbNotCreated"));
       }
       const result = await pollBackgroundJobUntilDone(jobId);
       setThumbnailCheckResult(result);
       setThumbnailProgress(100);
-      toast.success("Thumbnail Checked!");
+      toast.success(t("studio.thumbnailChecked"));
     } catch (error) {
       if (error?.code !== "ERR_CANCELED") {
          if (error.response?.status === 402) {
             track("paywall_shown", { feature: "thumbnail_check" });
-            toast.error(paywallMessage(error, FREE_GENERATIONS_USED));
+            toast.error(paywallMessage(error, freeGenerationsUsed()));
             onUpgrade();
          } else if (error.response?.data?.detail) {
-            toast.error(typeof error.response.data.detail === "string" ? error.response.data.detail : (error.response.data.detail?.message || "Thumbnail check failed"));
+            toast.error(typeof error.response.data.detail === "string" ? error.response.data.detail : (error.response.data.detail?.message || t("studio.errThumbCheckFailed")));
          } else {
-            toast.error(error?.message || "Thumbnail check failed");
+            toast.error(error?.message || t("studio.errThumbCheckFailed"));
          }
       }
     } finally {
@@ -1167,7 +1169,7 @@ const UploadStudio = ({
             signal,
           });
           console.info(`Visualizer export: ${result.frames} frames at ${result.fps} fps, ${result.width}x${result.height}, ${result.codec}, ${(result.blob.size / 1048576).toFixed(1)} MB in ${result.seconds.toFixed(1)}s`);
-          if (fps !== exportFps) toast.info(`Rendered the visualizer at ${fps} fps; this browser couldn't encode ${exportFps} fps.`);
+          if (fps !== exportFps) toast.info(t("studio.vizRenderedAtFps", { fps, wanted: exportFps }));
           rendered = { blob: result.blob, fps };
           break;
         } catch (error) {
@@ -1187,10 +1189,10 @@ const UploadStudio = ({
     // ---- Fallback: record the canvas in real time for the whole beat.
     setVizBakeStatus("recording");
     setVizBakeProgress(0);
-    const fallbackReason = fastRenderError
-      ? `The fast render failed (${String(fastRenderError?.message || fastRenderError).slice(0, 120)}),`
-      : "This browser can't encode video directly,";
-    toast.info(`${fallbackReason} so the visualizer is recorded in real time. Keep this tab open and in front until it finishes.`, { duration: 15000 });
+    const fallbackMessage = fastRenderError
+      ? t("studio.vizFallbackFastFailed", { error: String(fastRenderError?.message || fastRenderError).slice(0, 120) })
+      : t("studio.vizFallbackNoEncoder");
+    toast.info(fallbackMessage, { duration: 15000 });
 
     // Create a full-res hidden canvas for the dedicated baking visualizer.
     // It must be in the DOM so clientWidth/clientHeight return valid values.
@@ -1306,7 +1308,7 @@ const UploadStudio = ({
 
   const handleYouTubeUpload = async () => {
     if (!uploadTitle || !(selectedDescriptionId || uploadDescriptionText.trim()) || !audioFileId || !imageFileId) {
-      toast.error("Please fill title, description, and ensure files are uploaded.");
+      toast.error(t("studio.errFillRequired"));
       return;
     }
     if (scheduleError(publishAt)) {
@@ -1350,27 +1352,27 @@ const UploadStudio = ({
         signal: controller.signal
       });
       if (response.data.video_url) {
-        toast.success("Video Uploaded Successfully! 🎉");
+        toast.success(t("studio.videoUploadedParty"));
         track("upload_completed", { source: "upload_studio", visualizer: false });
         trackOnce("smb_first_upload", "first_upload", { source: "upload_studio", visualizer: false });
         window.open(response.data.video_url, '_blank');
       } else {
-        toast.success(response.data.message || "Upload process started!");
+        toast.success(response.data.message || t("studio.uploadStarted"));
       }
     } catch (error) {
       if (axios.isCancel(error)) return;
       if (error.response?.status === 402) {
          if (error.response.data.detail?.feature === 'remove_watermark') {
              track("paywall_shown", { feature: "remove_watermark" });
-             toast.error("Watermark removal is Pro only!");
+             toast.error(t("studio.watermarkProOnly"));
              setRemoveWatermark(false);
          } else {
              track("paywall_shown", { feature: "uploads" });
-             toast.error(paywallMessage(error, FREE_UPLOADS_USED));
+             toast.error(paywallMessage(error, freeUploadsUsed()));
          }
          onUpgrade();
       } else {
-        toast.error(getApiErrorMessage(error, "Upload failed. Check connection or file size."));
+        toast.error(getApiErrorMessage(error, t("studio.errUploadFailed")));
       }
     } finally {
       setUploadingToYouTube(false);
@@ -1389,7 +1391,7 @@ const UploadStudio = ({
     if (!jobId) {
       setUploadingToYouTube(false);
       setUploadController(null);
-      toast("Upload cancelled.");
+      toast(t("studio.uploadCancelled"));
       return;
     }
     setCancellingUpload(true);
@@ -1397,9 +1399,9 @@ const UploadStudio = ({
       const response = await axios.post(`${API}/jobs/${jobId}/cancel`);
       const job = response?.data?.job;
       if (job) setCurrentUploadJob(job);
-      toast(job?.status === "cancelled" ? "Upload cancelled." : "Cancelling… if YouTube is already receiving the video, it may still finish.");
+      toast(job?.status === "cancelled" ? t("studio.uploadCancelled") : t("studio.cancellingMayFinish"));
     } catch (error) {
-      toast.error(getApiErrorMessage(error, "Couldn't cancel the upload."));
+      toast.error(getApiErrorMessage(error, t("studio.errCancelUpload")));
     } finally {
       setCancellingUpload(false);
     }
@@ -1433,7 +1435,7 @@ const UploadStudio = ({
 
   const handleYouTubeUploadAsync = async () => {
     if (!uploadTitle || !(selectedDescriptionId || uploadDescriptionText.trim()) || !audioFileId || !imageFileId) {
-      toast.error("Please fill title, description, and ensure files are uploaded.");
+      toast.error(t("studio.errFillRequired"));
       return;
     }
     if (scheduleError(publishAt)) {
@@ -1444,7 +1446,7 @@ const UploadStudio = ({
     // Premium styles are for paid plans (Plus, and Pro which is the max plan). The server checks this too.
     if (visualizerEnabled && isPremiumMode(visualizerSettings.mode) && !canUsePremiumVisualizers(subscriptionStatus)) {
       track("paywall_shown", { feature: "premium_visualizer" });
-      toast.error("That visualizer is a premium style. Upgrade to Plus or Pro to upload with it, or pick a free style.");
+      toast.error(t("studio.premiumVizPickFree"));
       onUpgrade();
       return;
     }
@@ -1464,7 +1466,7 @@ const UploadStudio = ({
       try {
         baked = await bakeVisualizerToVideo(controller.signal);
       } catch (error) {
-        if (!controller.signal.aborted) toast.error(error.message || "The visualizer failed. Please try again.", { duration: 15000 });
+        if (!controller.signal.aborted) toast.error(error.message || t("studio.errVisualizerFailed"), { duration: 15000 });
         setVizBakeStatus(null);
         setUploadingToYouTube(false);
         setUploadController(null);
@@ -1481,7 +1483,7 @@ const UploadStudio = ({
         vizFps = baked.fps;
         vizBaked = true;
       } else {
-        toast.error("The visualizer video couldn't be made, so nothing was uploaded. Try again, or turn the visualizer off.");
+        toast.error(t("studio.errVisualizerVideo"));
         setUploadingToYouTube(false);
         setUploadController(null);
         setVizBakeStatus(null);
@@ -1537,12 +1539,12 @@ const UploadStudio = ({
       const nextJob = response?.data?.job || null;
       if (nextJob?.id) {
         setCurrentUploadJob(nextJob);
-        toast.success(response?.data?.message || "Upload queued.");
+        toast.success(response?.data?.message || t("studio.uploadQueued"));
         return;
       }
 
       if (response?.data?.video_url) {
-        toast.success("Video uploaded successfully!");
+        toast.success(t("studio.videoUploaded"));
         track("upload_completed", { source: "upload_studio", visualizer: vizBaked });
         trackOnce("smb_first_upload", "first_upload", { source: "upload_studio", visualizer: vizBaked });
         window.open(response.data.video_url, "_blank");
@@ -1550,7 +1552,7 @@ const UploadStudio = ({
         return;
       }
 
-      toast.success(response?.data?.message || "Upload process started!");
+      toast.success(response?.data?.message || t("studio.uploadStarted"));
       setUploadingToYouTube(false);
     } catch (error) {
       setUploadingToYouTube(false);
@@ -1559,16 +1561,16 @@ const UploadStudio = ({
         const paywallFeature = error.response.data.detail?.feature;
         track("paywall_shown", { feature: paywallFeature === 'remove_watermark' || paywallFeature === 'premium_visualizer' ? paywallFeature : "uploads" });
         if (paywallFeature === 'remove_watermark') {
-          toast.error("Watermark removal is Pro only!");
+          toast.error(t("studio.watermarkProOnly"));
           setRemoveWatermark(false);
         } else if (paywallFeature === 'premium_visualizer') {
-          toast.error("That visualizer is a premium style. Upgrade to Plus or Pro to upload with it.");
+          toast.error(t("studio.premiumVizUpgrade"));
         } else {
-          toast.error(paywallMessage(error, FREE_UPLOADS_USED));
+          toast.error(paywallMessage(error, freeUploadsUsed()));
         }
         onUpgrade();
       } else {
-        toast.error(getApiErrorMessage(error, "Upload failed. Check connection or file size."));
+        toast.error(getApiErrorMessage(error, t("studio.errUploadFailed")));
       }
     } finally {
       setUploadController(null);
@@ -1576,6 +1578,7 @@ const UploadStudio = ({
     }
   };
 
+  // Effects below toast with translateNow (the language active right now) so `t` stays out of their deps.
   useEffect(() => {
     const jobId = currentUploadJob?.id;
     const jobStatus = currentUploadJob?.status;
@@ -1596,7 +1599,7 @@ const UploadStudio = ({
         if (nextJob.status === "succeeded") {
           window.clearInterval(interval);
           setUploadingToYouTube(false);
-          toast.success(nextJob?.result?.message || "Video uploaded successfully!");
+          toast.success(nextJob?.result?.message || translateNow("studio.videoUploaded"));
           track("upload_completed", { source: "upload_studio", queued: true });
           trackOnce("smb_first_upload", "first_upload", { source: "upload_studio", queued: true });
           showUploadWarnings(nextJob?.result);
@@ -1608,8 +1611,8 @@ const UploadStudio = ({
         } else if (nextJob.status === "failed" || nextJob.status === "cancelled") {
           window.clearInterval(interval);
           setUploadingToYouTube(false);
-          if (nextJob.status === "cancelled") toast("Upload cancelled.");
-          else toast.error(nextJob.error || "YouTube upload failed.");
+          if (nextJob.status === "cancelled") toast(translateNow("studio.uploadCancelled"));
+          else toast.error(nextJob.error || translateNow("studio.errYouTubeUpload"));
           setCurrentUploadJob(null);
         }
       } catch (error) {
@@ -1624,7 +1627,7 @@ const UploadStudio = ({
           window.clearInterval(interval);
           setUploadingToYouTube(false);
           setCurrentUploadJob(null);
-          toast.error("Lost connection to the upload job. Refresh and check your recent uploads.");
+          toast.error(translateNow("studio.errLostJob"));
         }
       }
     }, 2000);
@@ -1634,7 +1637,7 @@ const UploadStudio = ({
 
   useEffect(() => {
     if (hasAudioReady && hasImageReady && !studioOpen && !studioDismissed) {
-      toast.success("Files ready! Opening Upload Studio...", { duration: 2000 });
+      toast.success(translateNow("studio.filesReadyOpening"), { duration: 2000 });
       setStudioOpen(true);
     }
   }, [hasAudioReady, hasImageReady, studioOpen, studioDismissed]);
@@ -1660,10 +1663,10 @@ const UploadStudio = ({
 
   // --- Controls Markup ---
   const uploadChecklist = [
-    { label: "Title", ok: Boolean(uploadTitle?.trim()) && uploadTitle.length <= 100 },
-    { label: "Description", ok: Boolean(selectedDescriptionId || uploadDescriptionText.trim()) },
-    ...(publishAt ? [{ label: "Schedule", ok: !scheduleError(publishAt) }] : []),
-    { label: "Tags", ok: Boolean(selectedTagsId), optional: true },
+    { label: t("studio.checkTitle"), ok: Boolean(uploadTitle?.trim()) && uploadTitle.length <= 100 },
+    { label: t("studio.checkDescription"), ok: Boolean(selectedDescriptionId || uploadDescriptionText.trim()) },
+    ...(publishAt ? [{ label: t("studio.checkSchedule"), ok: !scheduleError(publishAt) }] : []),
+    { label: t("studio.checkTags"), ok: Boolean(selectedTagsId), optional: true },
   ];
   const controlsMarkup = (
     <div className="us-panel">
@@ -1672,7 +1675,7 @@ const UploadStudio = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                  Upload Job Progress
+                  {t("studio.uploadJobProgress")}
                 </p>
                 <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                   {uploadJobStage}
@@ -1680,17 +1683,17 @@ const UploadStudio = ({
               </div>
               <div className="text-right">
                 <button type="button" className="smb-btn smb-btn--sm us-cancel-btn" onClick={cancelUpload} disabled={cancellingUpload || activeUploadJob?.cancel_requested}>
-                  {cancellingUpload || activeUploadJob?.cancel_requested ? "Cancelling…" : "Cancel upload"}
+                  {cancellingUpload || activeUploadJob?.cancel_requested ? t("studio.cancelling") : t("studio.cancelUpload")}
                 </button>
                 <p className="text-sm font-semibold text-[var(--accent-primary)]">{uploadJobProgress}%</p>
                 {hasEncodeProgress && isEncodingStage ? (
                   <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                    Encode {uploadJobEncodeProgress}%
+                    {t("studio.encodePercent", { percent: uploadJobEncodeProgress })}
                   </p>
                 ) : null}
                 {uploadJobElapsed && (
                   <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                    Running {uploadJobElapsed}
+                    {t("studio.runningFor", { time: uploadJobElapsed })}
                   </p>
                 )}
               </div>
@@ -1704,7 +1707,7 @@ const UploadStudio = ({
             {hasEncodeProgress && isEncodingStage ? (
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--text-secondary)" }}>
-                  <span>Encoding progress</span>
+                  <span>{t("studio.encodingProgress")}</span>
                   <span>{uploadJobEncodeProgress}%</span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-tertiary)]">
@@ -1717,19 +1720,19 @@ const UploadStudio = ({
             ) : null}
             <div className="flex flex-wrap gap-2 text-[11px]" style={{ color: "var(--text-secondary)" }}>
               <span className={uploadJobStageKey === "queued" ? "text-[var(--accent-primary)] font-medium" : ""}>
-                Queued
+                {t("studio.pipeQueued")}
               </span>
               <span>></span>
               <span className={uploadJobStageKey === "oauth_refresh" ? "text-[var(--accent-primary)] font-medium" : ""}>
-                Token Refresh
+                {t("studio.pipeTokenRefresh")}
               </span>
               <span>></span>
               <span className={isEncodingStage ? "text-[var(--accent-primary)] font-medium" : ""}>
-                Encode
+                {t("studio.pipeEncode")}
               </span>
               <span>></span>
               <span className={isYouTubeUploadStage ? "text-[var(--accent-primary)] font-medium" : ""}>
-                Upload
+                {t("studio.pipeUpload")}
               </span>
             </div>
           </div>
@@ -1834,7 +1837,7 @@ const UploadStudio = ({
 
         {/* Pinned to the bottom of the panel: what's still missing, and the upload button. */}
         <div className="us-upload-bar">
-          <ul className="us-ready" aria-label="Ready to upload">
+          <ul className="us-ready" aria-label={t("studio.readyToUpload")}>
             {uploadChecklist.map((item) => (
               <li key={item.label} className={item.ok ? "is-ok" : item.optional ? "is-optional" : ""}>
                 {item.ok ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <span className="us-ready-dot" aria-hidden="true" />}
@@ -1846,18 +1849,18 @@ const UploadStudio = ({
           <button type="button" className="smb-btn smb-btn--pri smb-btn--lg us-upload-btn" onClick={handleYouTubeUploadAsync} disabled={uploadingToYouTube}>
             <Youtube className="h-5 w-5" aria-hidden="true" />
             {vizBakeStatus === "rendering"
-              ? `Rendering visualizer ${Math.round(vizBakeProgress * 100)}%`
+              ? t("studio.renderingVisualizer", { percent: Math.round(vizBakeProgress * 100) })
               : vizBakeStatus === "recording"
-                ? `Recording visualizer ${Math.round(vizBakeProgress * 100)}%`
+                ? t("studio.recordingVisualizer", { percent: Math.round(vizBakeProgress * 100) })
                 : vizBakeStatus === "uploading"
-                  ? `Uploading video ${Math.round(vizBakeProgress * 100)}%`
+                  ? t("studio.uploadingVideo", { percent: Math.round(vizBakeProgress * 100) })
                   : uploadingToYouTube
-                    ? "Uploading…"
-                    : `Upload to YouTube${privacyStatus !== "public" ? ` · ${privacyStatus}` : ""}`}
+                    ? t("studio.uploading")
+                    : `${t("studio.uploadToYouTube")}${privacyStatus !== "public" ? ` · ${t(privacyStatus === "private" ? "studio.privacyPrivate" : "studio.privacyUnlisted")}` : ""}`}
           </button>
           {uploadingToYouTube || vizBakeStatus ? (
             <button type="button" className="smb-btn smb-btn--lg us-cancel-btn" onClick={cancelUpload} disabled={cancellingUpload || activeUploadJob?.cancel_requested}>
-              {cancellingUpload || activeUploadJob?.cancel_requested ? "Cancelling…" : "Cancel"}
+              {cancellingUpload || activeUploadJob?.cancel_requested ? t("studio.cancelling") : t("studio.cancel")}
             </button>
           ) : null}
           </div>
@@ -1906,18 +1909,18 @@ const UploadStudio = ({
 
       {/* Header */}
       <header className="us-topbar">
-         <button type="button" className="us-back" onClick={closeStudio} aria-label="Leave Upload Studio">
+         <button type="button" className="us-back" onClick={closeStudio} aria-label={t("studio.leaveUploadStudio")}>
             <X className="h-4 w-4" aria-hidden="true" />
          </button>
          <div className="us-topbar-title">
-            <b>Upload Studio</b>
+            <b>{t("studio.uploadStudio")}</b>
             <span className="us-topbar-files">
                {audioFile?.name ? <span title={audioFile.name}><Music2 className="h-3.5 w-3.5" aria-hidden="true" />{audioFile.name}</span> : null}
                {selectedImageLabel ? <span title={selectedImageLabel}><ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />{selectedImageLabel}</span> : null}
             </span>
          </div>
          <button type="button" className="smb-btn smb-btn--sec smb-btn--sm us-topbar-exit" onClick={closeStudio}>
-            Leave studio
+            {t("studio.leaveStudio")}
          </button>
       </header>
 
@@ -1929,18 +1932,18 @@ const UploadStudio = ({
                   <CardHeader className="text-center">
                      <CardTitle className="flex items-center justify-center gap-2 text-lg">
                         <Youtube className="h-5 w-5 text-[var(--accent-primary)]" />
-                        Connect YouTube To Allow Uploads
+                        {t("studio.connectToAllowUploads")}
                      </CardTitle>
                      <CardDescription>
-                        Connect your YouTube account before uploading audio, artwork, or editing this upload.
+                        {t("studio.connectBeforeEditing")}
                      </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3">
                      <Button className="w-full" onClick={onConnectYouTube}>
-                        Connect YouTube Account
+                        {t("studio.connectYouTubeAccount")}
                      </Button>
                      <p className="text-center text-xs" style={{ color: "var(--text-secondary)" }}>
-                        This keeps the upload flow tied to the channel you will publish from.
+                        {t("studio.connectTiedToChannel")}
                      </p>
                   </CardContent>
                </Card>
@@ -2002,7 +2005,7 @@ const UploadStudio = ({
                >
                   <img
                     src={imagePreviewUrl}
-                    alt="preview"
+                    alt={t("studio.previewAlt")}
                     className="upload-preview-image w-full h-full object-contain pointer-events-none select-none"
                     style={{ opacity: visualizerEnabled ? visualizerSettings.backgroundOpacity : 1 }}
                   />
@@ -2029,7 +2032,7 @@ const UploadStudio = ({
 
                {visualizerEnabled && isPremiumMode(visualizerSettings.mode) && !canUsePremiumVisualizers(subscriptionStatus) ? (
                   <button type="button" className="viz-pro-chip" onClick={onUpgrade}>
-                     Premium style · Upgrade to upload
+                     {t("studio.premiumChip")}
                   </button>
                ) : null}
 
@@ -2118,7 +2121,7 @@ const UploadStudio = ({
                 {outputDimsFor(videoAspectRatio).join(" × ")} · {videoAspectRatio} · {visualizerEnabled ? `${Number(videoRenderFps) === 60 ? 60 : 30} fps` : `${videoRenderFps} fps`}
               </span>
             ) : null}
-            <p className={`text-[10px] text-muted-foreground mt-2 text-center lg:mb-0 ${isMobile ? "hidden" : ""}`}>{imageSettingsOpen ? "Transform: drag to move • handles stretch and scale • knob rotates • Ctrl+Z undoes" : "Click preview or press Space to Play/Pause • Open Image › Transform to edit the picture"}</p>
+            <p className={`text-[10px] text-muted-foreground mt-2 text-center lg:mb-0 ${isMobile ? "hidden" : ""}`}>{imageSettingsOpen ? t("studio.hintTransform") : t("studio.hintPreview")}</p>
 
             {/* Mobile Toggle Button */}
             {isMobile && (
@@ -2128,7 +2131,7 @@ const UploadStudio = ({
                         className="rounded-full shadow-xl bg-primary text-primary-foreground font-bold px-8 animate-in slide-in-from-bottom-8"
                         onClick={() => setMobileDrawerOpen(true)}
                     >
-                        <SlidersHorizontal className="mr-2 h-5 w-5" /> Open Controls
+                        <SlidersHorizontal className="mr-2 h-5 w-5" /> {t("studio.openControls")}
                     </Button>
                 </div>
             )}
@@ -2142,8 +2145,8 @@ const UploadStudio = ({
              <Drawer open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen} repositionInputs={false}>
                 <DrawerContent className="us-drawer border-[var(--border-color)] bg-[var(--card-bg)] text-[var(--text-primary)]">
                     <DrawerHeader>
-                        <DrawerTitle>Upload settings</DrawerTitle>
-                        <DrawerDescription>Details, image, video and visualizer</DrawerDescription>
+                        <DrawerTitle>{t("studio.uploadSettings")}</DrawerTitle>
+                        <DrawerDescription>{t("studio.uploadSettingsDesc")}</DrawerDescription>
                     </DrawerHeader>
                     <div className="us-drawer-body flex-1 min-h-0 px-4 pb-8 overflow-y-auto overscroll-contain bg-[var(--card-bg)] text-[var(--text-primary)]" onFocus={keepFieldInView}>
                        {controlsMarkup}
@@ -2159,19 +2162,19 @@ const UploadStudio = ({
       <Dialog open={showBeatMetaDialog} onOpenChange={setShowBeatMetaDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Set Beat Metadata</DialogTitle>
+            <DialogTitle>{t("studio.beatMetaTitle")}</DialogTitle>
             <DialogDescription>
-              Add BPM and Key once now. We will append it to your upload description automatically.
+              {t("studio.beatMetaDesc")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <Input
-              placeholder="BPM (e.g. 140)"
+              placeholder={t("studio.bpmPlaceholder")}
               value={uploadBeatBpm}
               onChange={(e) => setUploadBeatBpm(e.target.value)}
             />
             <Input
-              placeholder="Key (e.g. C# Min)"
+              placeholder={t("studio.keyPlaceholder")}
               value={uploadBeatKey}
               onChange={(e) => setUploadBeatKey(e.target.value)}
             />
@@ -2183,10 +2186,10 @@ const UploadStudio = ({
                   setShowBeatMetaDialog(false);
                 }}
               >
-                Save & Continue
+                {t("studio.saveAndContinue")}
               </Button>
               <Button variant="outline" className="flex-1" onClick={() => setShowBeatMetaDialog(false)}>
-                Skip
+                {t("studio.skip")}
               </Button>
             </div>
           </div>

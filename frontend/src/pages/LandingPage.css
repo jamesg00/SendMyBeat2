@@ -502,3 +502,15 @@
 }
 .lp-intent-links a { color: var(--c-t2); text-decoration: underline; text-underline-offset: 2px; }
 .lp-intent-links a:hover { color: var(--c-text); }
+
+/* Language picker in the nav, beside Log in (base look in App.css .smb-lang-picker). */
+.lp-nav-actions .lp-lang { color: var(--c-t2); }
+.lp-nav-actions .lp-lang:hover { color: var(--c-text); }
+.lp-nav-actions .lp-lang select { height: 32px; border-color: var(--c-line); background: var(--c-card); }
+@media (max-width: 640px) {
+  .lp-nav-actions .lp-lang select { max-width: 6rem; }
+}
+@media (max-width: 420px) {
+  .lp-nav-actions .lp-lang .smb-lang-icon { display: none; }
+  .lp-nav-actions .lp-lang select { max-width: 4.75rem; padding: 0.2rem 0.45rem; }
+}

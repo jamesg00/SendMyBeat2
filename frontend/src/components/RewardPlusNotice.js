@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Flame, Gift, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { track, trackOnce } from "@/lib/analytics";
+import { useI18n } from "@/lib/i18n";
 
 // Free "reward Plus" (launch week or a 7-day streak) and the streak progress note. Reward Plus has
 // no Stripe subscription behind it, so billing UI checks status.reward_plus before offering billing.
@@ -32,6 +33,7 @@ const isDismissed = (key) => {
 };
 
 const RewardPlusNotice = ({ status, onPlans }) => {
+  const { t } = useI18n();
   const reward = Boolean(status?.reward_plus);
   const key = reward ? dismissKey(status) : null;
   const [dismissed, setDismissed] = useState(() => (key ? isDismissed(key) : false));
@@ -50,14 +52,15 @@ const RewardPlusNotice = ({ status, onPlans }) => {
     if (dismissed) return null;
     const ends = formatRewardEnd(status.reward_ends_at);
     const planName = status.reward_plan === "max" ? "Pro" : "Plus";
-    const text =
+    const textKey =
       status.reward_kind === "beat_battle"
-        ? `You won the beat battle, so ${planName} is free until ${ends}.`
+        ? "plans.rewardBattle"
         : status.reward_kind === "admin"
-          ? `${planName} is free until ${ends}, a gift from SendMyBeat.`
+          ? "plans.rewardAdmin"
           : status.reward_kind === "streak"
-            ? `You used SendMyBeat 7 days in a row, so ${planName} is free until ${ends}.`
-            : `You're one of our first 50 producers, so ${planName} is free for a week. Ends ${ends}.`;
+            ? "plans.rewardStreak"
+            : "plans.rewardLaunch";
+    const text = t(textKey, { plan: planName, date: ends });
     const dismiss = () => {
       setDismissed(true);
       try {
@@ -77,9 +80,9 @@ const RewardPlusNotice = ({ status, onPlans }) => {
           }}
           className="smb-btn smb-btn--ghost smb-btn--sm"
         >
-          See plans
+          {t("plans.seePlans")}
         </Button>
-        <button type="button" onClick={dismiss} className="smb-btn smb-btn--ghost smb-btn--sm" aria-label="Dismiss">
+        <button type="button" onClick={dismiss} className="smb-btn smb-btn--ghost smb-btn--sm" aria-label={t("plans.dismiss")}>
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
@@ -94,23 +97,23 @@ const RewardPlusNotice = ({ status, onPlans }) => {
   const round = days > 0 ? ((days - 1) % goal) + 1 : 0;
   const today = Boolean(status.streak_today);
   let todayText;
-  if (today) todayText = "Today counts. Come back tomorrow to keep it going.";
-  else if (days === 0) todayText = "Make tags or upload a video today to start your streak.";
-  else todayText = "Today doesn't count yet. Make tags or upload a video to keep your streak.";
+  if (today) todayText = t("plans.streakTodayCounts");
+  else if (days === 0) todayText = t("plans.streakTodayStart");
+  else todayText = t("plans.streakTodayNotYet");
   return (
     <div className="smb-notice smb-streak" data-testid="streak-notice">
       <Flame className={`smb-ico ${days > 0 ? "smb-acc" : ""}`} aria-hidden="true" />
       <div className="smb-streak-body">
         <div className="smb-streak-row">
-          <b className="smb-streak-count">{`${round} of ${goal} days`}</b>
-          <span className="smb-dots" role="img" aria-label={`${round} of ${goal} days in a row`}>
+          <b className="smb-streak-count">{t("plans.streakRound", { round, goal })}</b>
+          <span className="smb-dots" role="img" aria-label={t("plans.streakRoundAria", { round, goal })}>
             {Array.from({ length: goal }, (_, i) => (
               <i key={i} className={i < round ? "is-on" : i === round && !today ? "is-next" : ""} />
             ))}
           </span>
-          {days > goal ? <span className="smb-mono smb-t3 text-xs">{`${days} days in a row`}</span> : null}
+          {days > goal ? <span className="smb-mono smb-t3 text-xs">{t("plans.streakDaysInRow", { days })}</span> : null}
         </div>
-        <p className="text-sm">{`${todayText} ${goal} days in a row gets you a free day of Plus.`}</p>
+        <p className="text-sm">{`${todayText} ${t("plans.streakReward", { goal })}`}</p>
       </div>
     </div>
   );

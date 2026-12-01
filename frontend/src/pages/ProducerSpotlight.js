@@ -14,6 +14,7 @@ import AppShell from "@/components/AppShell";
 import SpotlightParticles from "@/components/SpotlightParticles";
 import ProsGallery from "@/components/pros/ProsGallery";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 import { undergroundPath } from "@/lib/underground";
 import SpotlightCard, { playableBeatUrl, spotlightRoleLabel } from "@/components/profile/SpotlightCard";
 import SpotlightProfileEditor from "@/components/profile/SpotlightProfileEditor";
@@ -62,6 +63,12 @@ function apiDetail(error) {
 }
 
 export default function ProducerSpotlight() {
+  const { t } = useI18n();
+  // Verification states come from the API in English; show them translated.
+  const verificationStatusLabel = (status) => {
+    const key = { none: "spotlight.statusNone", pending: "spotlight.statusPending", approved: "spotlight.statusApproved", rejected: "spotlight.statusRejected" }[status];
+    return key ? t(key) : status;
+  };
   // One shared player, so starting a beat stops the one before it.
   const beatAudioRef = useRef(null);
   const [beatPlayer, setBeatPlayer] = useState({ id: null, state: "idle" }); // idle | loading | playing
@@ -82,7 +89,7 @@ export default function ProducerSpotlight() {
       audio.addEventListener("ended", () => setBeatPlayer({ id: null, state: "idle" }));
       audio.addEventListener("error", () => {
         setBeatPlayer({ id: null, state: "idle" });
-        toast.error("Couldn't play this beat.");
+        toast.error(t("spotlight.errPlayBeat"));
       });
       beatAudioRef.current = audio;
     }
@@ -99,7 +106,7 @@ export default function ProducerSpotlight() {
     audio.play().catch((err) => {
       if (err?.name === "AbortError") return;
       setBeatPlayer({ id: null, state: "idle" });
-      toast.error("Couldn't play this beat.");
+      toast.error(t("spotlight.errPlayBeat"));
     });
   };
   const navigate = useNavigate();
@@ -203,9 +210,9 @@ export default function ProducerSpotlight() {
         window.location.href = response.data.auth_url;
         return;
       }
-      toast.error("Failed to connect Google account");
+      toast.error(t("spotlight.errConnectGoogle"));
     } catch (error) {
-      toast.error(error?.response?.data?.detail || "Failed to connect Google account");
+      toast.error(error?.response?.data?.detail || t("spotlight.errConnectGoogle"));
     } finally {
       setConnectingYouTube(false);
     }
@@ -213,7 +220,7 @@ export default function ProducerSpotlight() {
 
   const handleUpdateProfile = async () => {
     if (!isAuthenticated) {
-      toast.error("Sign in to edit your producer profile.");
+      toast.error(t("spotlight.signInToEdit"));
       navigate("/");
       return;
     }
@@ -231,15 +238,15 @@ export default function ProducerSpotlight() {
       };
 
       await axios.put(`${API}/producers/me`, updateData);
-      toast.success(youtubeConnected ? "Profile saved. Your Spotlight card is updated." : "Profile saved. Connect Google next to show fuller stats on your card.");
+      toast.success(youtubeConnected ? t("spotlight.profileSaved") : t("spotlight.profileSavedConnect"));
       setIsEditing(false);
       fetchMyProfile();
       fetchSpotlight(); // Refresh list to see if we appear (if algorithm picks us)
     } catch (error) {
       if (error?.response?.status === 404) {
-        toast.error("Spotlight backend routes are not deployed yet (404).");
+        toast.error(t("spotlight.errBackend404"));
       } else {
-        toast.error(apiDetail(error) || "Failed to update profile");
+        toast.error(apiDetail(error) || t("spotlight.errUpdateProfile"));
       }
     } finally {
       setSavingProfile(false);
@@ -249,18 +256,18 @@ export default function ProducerSpotlight() {
   // Pictures save on the server as soon as they upload; keep the saved copy in step.
   const handleBannerUpload = async (file) => {
     if (!isAuthenticated) {
-      toast.error("Sign in to edit your producer profile.");
+      toast.error(t("spotlight.signInToEdit"));
       navigate("/");
       return;
     }
     if (!file) return;
     const allowed = ["image/jpeg", "image/png", "image/webp"];
     if (!allowed.includes(file.type)) {
-      toast.error("Use JPG, PNG, or WEBP for banner.");
+      toast.error(t("spotlight.errBannerType"));
       return;
     }
     if (file.size > 4 * 1024 * 1024) {
-      toast.error("Banner must be under 4MB.");
+      toast.error(t("spotlight.errBannerSize"));
       return;
     }
     setUploadingBanner(true);
@@ -272,9 +279,9 @@ export default function ProducerSpotlight() {
       });
       setEditForm((prev) => ({ ...prev, banner_url: response.data.banner_url }));
       setMyProfile((prev) => (prev ? { ...prev, banner_url: response.data.banner_url } : prev));
-      toast.success("Banner uploaded.");
+      toast.success(t("spotlight.bannerUploaded"));
     } catch (error) {
-      toast.error(apiDetail(error) || "Failed to upload banner.");
+      toast.error(apiDetail(error) || t("spotlight.errUploadBanner"));
     } finally {
       setUploadingBanner(false);
     }
@@ -282,7 +289,7 @@ export default function ProducerSpotlight() {
 
   const handleAvatarUpload = async (file) => {
     if (!isAuthenticated) {
-      toast.error("Sign in to edit your producer profile.");
+      toast.error(t("spotlight.signInToEdit"));
       navigate("/");
       return;
     }
@@ -290,12 +297,12 @@ export default function ProducerSpotlight() {
 
     const allowed = ["image/jpeg", "image/png", "image/webp"];
     if (!allowed.includes(file.type)) {
-      toast.error("Use JPG, PNG, or WEBP for avatar.");
+      toast.error(t("spotlight.errAvatarType"));
       return;
     }
 
     if (file.size > 2 * 1024 * 1024) {
-      toast.error("Avatar must be under 2MB.");
+      toast.error(t("spotlight.errAvatarSize"));
       return;
     }
 
@@ -308,9 +315,9 @@ export default function ProducerSpotlight() {
       });
       setEditForm((prev) => ({ ...prev, avatar_url: response.data.avatar_url }));
       setMyProfile((prev) => (prev ? { ...prev, avatar_url: response.data.avatar_url } : prev));
-      toast.success("Avatar uploaded.");
+      toast.success(t("spotlight.avatarUploaded"));
     } catch (error) {
-      toast.error(apiDetail(error) || "Failed to upload avatar.");
+      toast.error(apiDetail(error) || t("spotlight.errUploadAvatar"));
     } finally {
       setUploadingAvatar(false);
     }
@@ -320,7 +327,7 @@ export default function ProducerSpotlight() {
   // plays on the card; the profile form then sends its link back unchanged.
   const handleTopBeatUpload = async (file) => {
     if (!isAuthenticated) {
-      toast.error("Sign in to edit your producer profile.");
+      toast.error(t("spotlight.signInToEdit"));
       navigate("/");
       return;
     }
@@ -339,9 +346,9 @@ export default function ProducerSpotlight() {
       const topBeat = response.data?.top_beat || null;
       setEditForm((prev) => ({ ...prev, top_beat_url: topBeat?.url || "" }));
       setMyProfile((prev) => (prev ? { ...prev, top_beat: topBeat, top_beat_url: topBeat?.url || "" } : prev));
-      toast.success("Beat uploaded. It plays right on your card.");
+      toast.success(t("spotlight.beatUploaded"));
     } catch (error) {
-      toast.error(apiDetail(error) || "Failed to upload beat.");
+      toast.error(apiDetail(error) || t("spotlight.errUploadBeat"));
     } finally {
       setUploadingBeat(false);
     }
@@ -349,13 +356,13 @@ export default function ProducerSpotlight() {
 
   const handleVerificationApply = async () => {
     if (!isAuthenticated) {
-      toast.error("Sign in to apply for verification.");
+      toast.error(t("spotlight.signInToVerify"));
       navigate("/");
       return;
     }
     const reason = (verificationForm.reason || "").trim();
     if (reason.length < 20) {
-      toast.error("Please add a stronger reason (at least 20 characters).");
+      toast.error(t("spotlight.errReasonShort"));
       return;
     }
 
@@ -367,11 +374,11 @@ export default function ProducerSpotlight() {
         notable_work: verificationForm.notable_work,
         reason
       });
-      toast.success("Verification application submitted.");
+      toast.success(t("spotlight.verificationSubmitted"));
       await fetchMyProfile();
       await fetchSpotlight();
     } catch (error) {
-      toast.error(error?.response?.data?.detail || "Failed to submit verification.");
+      toast.error(error?.response?.data?.detail || t("spotlight.errSubmitVerification"));
     } finally {
       setApplyingVerification(false);
     }
@@ -417,7 +424,7 @@ export default function ProducerSpotlight() {
       setProducerStats(response.data);
       setProducerStatsCache((prev) => ({ ...prev, [producer.user_id]: response.data }));
     } catch (error) {
-      toast.error(error?.response?.data?.detail || "Failed to load producer stats.");
+      toast.error(error?.response?.data?.detail || t("spotlight.errLoadStats"));
     } finally {
       setLoadingProducerStats(false);
     }
@@ -485,7 +492,7 @@ export default function ProducerSpotlight() {
       <span className="sp-mini-body">
         <span className="sp-mini-name" title={producer.username}>{producer.username}</span>
         <span className="sp-mini-meta">
-          <b>{producer.current_streak || 0}</b> streak · <b>{producer.total_days_completed || 0}</b>d
+          <b>{producer.current_streak || 0}</b> {t("spotlight.miniStreak")} · <b>{producer.total_days_completed || 0}</b>{t("spotlight.miniDaysShort")}
         </span>
       </span>
       <span className="sp-mini-tier">{producer.spotlight_tier || "Bronze"}</span>
@@ -503,22 +510,22 @@ export default function ProducerSpotlight() {
       <div className="dashboard-card spotlight-hero sp-hero">
         <span className="spotlight-hero-glow" aria-hidden="true" />
         <div className="sp-hero-copy">
-          <p className="smb-eyebrow">SendMyBeat network</p>
-          <h1 className="spotlight-hero-title sp-rainbow-text" data-text="Producer Spotlight">Producer Spotlight</h1>
+          <p className="smb-eyebrow">{t("spotlight.network")}</p>
+          <h1 className="spotlight-hero-title sp-rainbow-text" data-text={t("spotlight.producerSpotlight")}>{t("spotlight.producerSpotlight")}</h1>
           <p className="smb-t2">
             {!isAuthenticated
-              ? "Find producers, follow their streaks and open their stats. Sign in to add your own profile."
+              ? t("spotlight.heroSignedOut")
               : youtubeConnected
-                ? "Find producers, follow their streaks and open their stats."
-                : "Find producers, follow their streaks and open their stats. Connect Google to show fuller stats on your card."}
+                ? t("spotlight.heroConnected")
+                : t("spotlight.heroNotConnected")}
           </p>
         </div>
         <div className="sp-hero-stats">
           {[
-            ["Producers", allProducers.length],
-            ["Trending", spotlightData?.trending_producers?.length || 0],
-            ["New this week", spotlightData?.new_producers?.length || 0],
-            ["Featured", spotlightData?.featured_producers?.length || 0],
+            [t("spotlight.statProducers"), allProducers.length],
+            [t("spotlight.statTrending"), spotlightData?.trending_producers?.length || 0],
+            [t("spotlight.statNewThisWeek"), spotlightData?.new_producers?.length || 0],
+            [t("spotlight.statFeatured"), spotlightData?.featured_producers?.length || 0],
           ].map(([label, value]) => (
             <div key={label}>
               <b>{value}</b>
@@ -531,10 +538,10 @@ export default function ProducerSpotlight() {
           <DialogTrigger asChild>
             <Button className="smb-btn smb-btn--pri sp-hero-cta sp-rainbow-btn">
               {!isAuthenticated
-                ? "Sign In to Join"
+                ? t("spotlight.signInToJoin")
                 : youtubeConnected
-                  ? (myProfile?.bio ? "Edit My Profile" : "Join the Spotlight")
-                  : "Connect Google to Join"}
+                  ? (myProfile?.bio ? t("spotlight.editMyProfile") : t("spotlight.joinSpotlight"))
+                  : t("spotlight.connectGoogleToJoin")}
             </Button>
           </DialogTrigger>
           <DialogContent className="pe-dialog bg-[var(--card-bg)] border border-[var(--border-color)]">
@@ -556,7 +563,7 @@ export default function ProducerSpotlight() {
               saving={savingProfile}
               dirty={profileDirty}
               onSave={handleUpdateProfile}
-              verificationStatus={`${getRoleTagLabel(myProfile?.role_tag)} · ${myProfile?.verification_status || "none"}`}
+              verificationStatus={`${getRoleTagLabel(myProfile?.role_tag)} · ${verificationStatusLabel(myProfile?.verification_status || "none")}`}
               verification={isAuthenticated ? (
                 <>
                   <div className="flex items-center justify-between gap-2">
@@ -567,37 +574,37 @@ export default function ProducerSpotlight() {
                       {getRoleTagLabel(myProfile?.role_tag)}
                     </span>
                     <span className="text-xs">
-                      Status: <span className="font-semibold">{(myProfile?.verification_status || "none").toUpperCase()}</span>
+                      {t("spotlight.statusLabel")} <span className="font-semibold">{verificationStatusLabel(myProfile?.verification_status || "none").toUpperCase()}</span>
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Verification is manual and reserved for notable producers. Pro status does not auto-grant verification.
+                    {t("spotlight.verificationManual")}
                   </p>
                   {myProfile?.verification_status !== "approved" && myProfile?.verification_status !== "pending" && (
                     <>
                       <div className="grid md:grid-cols-2 gap-2">
                         <Input
-                          placeholder="Stage name"
-                          aria-label="Stage name"
+                          placeholder={t("spotlight.stageName")}
+                          aria-label={t("spotlight.stageName")}
                           value={verificationForm.stage_name}
                           onChange={(e) => setVerificationForm((prev) => ({ ...prev, stage_name: e.target.value }))}
                         />
                         <Input
-                          placeholder="Main platform URL"
-                          aria-label="Main platform URL"
+                          placeholder={t("spotlight.mainPlatformUrl")}
+                          aria-label={t("spotlight.mainPlatformUrl")}
                           value={verificationForm.main_platform_url}
                           onChange={(e) => setVerificationForm((prev) => ({ ...prev, main_platform_url: e.target.value }))}
                         />
                       </div>
                       <Input
-                        placeholder="Notable work / placements (optional)"
-                        aria-label="Notable work or placements (optional)"
+                        placeholder={t("spotlight.notableWorkPlaceholder")}
+                        aria-label={t("spotlight.notableWorkAria")}
                         value={verificationForm.notable_work}
                         onChange={(e) => setVerificationForm((prev) => ({ ...prev, notable_work: e.target.value }))}
                       />
                       <Textarea
-                        placeholder="Why should you be verified? (minimum 20 chars)"
-                        aria-label="Why should you be verified? (minimum 20 characters)"
+                        placeholder={t("spotlight.whyVerifiedPlaceholder")}
+                        aria-label={t("spotlight.whyVerifiedAria")}
                         value={verificationForm.reason}
                         onChange={(e) => setVerificationForm((prev) => ({ ...prev, reason: e.target.value }))}
                       />
@@ -607,7 +614,7 @@ export default function ProducerSpotlight() {
                         onClick={handleVerificationApply}
                         disabled={applyingVerification}
                       >
-                        {applyingVerification ? "Submitting..." : "Apply for Verification"}
+                        {applyingVerification ? t("spotlight.submitting") : t("spotlight.applyForVerification")}
                       </button>
                     </>
                   )}
@@ -619,15 +626,15 @@ export default function ProducerSpotlight() {
 
         {(spotlightApiMissing || profileApiMissing) && (
           <p className="text-sm smb-danger max-w-3xl mx-auto">
-            Spotlight API returned 404. Backend is running an older version. Deploy/restart backend with latest `server.py` routes.
+            {t("spotlight.api404")}
           </p>
         )}
         {isAuthenticated && !youtubeConnected && (
           <div className="smb-notice mx-auto max-w-3xl text-left">
             <Youtube className="smb-ico" aria-hidden="true" />
-            <p>Connect Google to verify your channel and show fuller stats on your Spotlight card.</p>
+            <p>{t("spotlight.connectGoogleNotice")}</p>
             <Button onClick={connectYouTube} disabled={connectingYouTube} className="smb-btn smb-btn--sec smb-btn--sm sp-rainbow-btn">
-              {connectingYouTube ? "Connecting..." : "Connect"}
+              {connectingYouTube ? t("spotlight.connecting") : t("spotlight.connect")}
             </Button>
           </div>
         )}
@@ -639,7 +646,7 @@ export default function ProducerSpotlight() {
         <section aria-labelledby="sp-underground-title">
           <div className="usx-sec-head flex items-center gap-2 mb-2">
             <Gem className="h-5 w-5" aria-hidden="true" />
-            <h2 id="sp-underground-title" className="text-2xl font-bold">Underground</h2>
+            <h2 id="sp-underground-title" className="text-2xl font-bold">{t("spotlight.underground")}</h2>
             {isAdmin && (
               <Button onClick={() => navigate("/admin/underground")} className="smb-btn smb-btn--sec smb-btn--sm ml-auto">
                 Add producer
@@ -648,7 +655,7 @@ export default function ProducerSpotlight() {
           </div>
           {undergroundProducers.length > 0 ? (
             <>
-              <p className="smb-t2 mb-6">Producers we found and verified. Is one of them you? Claim it.</p>
+              <p className="smb-t2 mb-6">{t("spotlight.undergroundLead")}</p>
               <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
                 {undergroundProducers.map((p) => (
                   <ProducerCard key={p.underground_id || p.user_id} producer={p} />
@@ -656,6 +663,7 @@ export default function ProducerSpotlight() {
               </div>
             </>
           ) : (
+            // Admin only (visitors don't see an empty section), so this stays English.
             <p className="smb-t2 mb-6">
               No Underground producers yet, so visitors don't see this section. Add your first one and it shows here for everyone.
             </p>
@@ -664,13 +672,13 @@ export default function ProducerSpotlight() {
       )}
 
       <section className="space-y-4">
-        <div className="pro-seg" role="tablist" aria-label="Spotlight views">
+        <div className="pro-seg" role="tablist" aria-label={t("spotlight.views")}>
           {[
-            ["trending", "Trending"],
-            ["new", "New"],
-            ["streaks", "Streaks"],
-            ["network", "Network"],
-            ["pros", "Pros"],
+            ["trending", t("spotlight.tabTrending")],
+            ["new", t("spotlight.tabNew")],
+            ["streaks", t("spotlight.tabStreaks")],
+            ["network", t("spotlight.tabNetwork")],
+            ["pros", t("spotlight.tabPros")],
           ].map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={activeView === id} className={`${activeView === id ? "is-active" : ""} ${id === "pros" ? "sp-gold-tab" : ""}`} onClick={() => setActiveView(id)}>
               {label}
@@ -684,7 +692,7 @@ export default function ProducerSpotlight() {
         <section>
           <div className="usx-sec-head flex items-center gap-2 mb-6">
             <Trophy className="h-5 w-5" />
-            <h2 className="text-2xl font-bold">Featured Producers</h2>
+            <h2 className="text-2xl font-bold">{t("spotlight.featuredProducers")}</h2>
           </div>
           <div className="usx-featured grid grid-cols-1 xl:grid-cols-2 gap-4">
             {spotlightData.featured_producers.map(p => (
@@ -699,9 +707,9 @@ export default function ProducerSpotlight() {
           <ProsGallery />
         ) : (
           <section className="smb-card">
-            <h2 className="smb-card-title">Sign in to see the Pros</h2>
-            <p className="smb-t2">See why the biggest type-beat producers blew up, read their numbers and copy their moves.</p>
-            <Button onClick={() => navigate("/")} className="smb-btn smb-btn--pri">Log in</Button>
+            <h2 className="smb-card-title">{t("spotlight.signInToSeePros")}</h2>
+            <p className="smb-t2">{t("spotlight.signInToSeeProsLead")}</p>
+            <Button onClick={() => navigate("/")} className="smb-btn smb-btn--pri">{t("spotlight.logIn")}</Button>
           </section>
         )
       )}
@@ -710,7 +718,7 @@ export default function ProducerSpotlight() {
         <section>
           <div className="usx-sec-head flex items-center gap-2 mb-6">
             <TrendingUp className="h-6 w-6 text-blue-500" />
-            <h2 className="text-2xl font-bold">Trending Now</h2>
+            <h2 className="text-2xl font-bold">{t("spotlight.trendingNow")}</h2>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
             {spotlightData?.trending_producers.length > 0 ? (
@@ -719,7 +727,7 @@ export default function ProducerSpotlight() {
               ))
             ) : (
               <p className="col-span-3 text-center text-muted-foreground py-10">
-                No trending producers yet. Be the first!
+                {t("spotlight.noTrending")}
               </p>
             )}
           </div>
@@ -730,7 +738,7 @@ export default function ProducerSpotlight() {
         <section>
           <div className="usx-sec-head flex items-center gap-2 mb-6">
             <Sparkles className="h-6 w-6 text-purple-500" />
-            <h2 className="text-2xl font-bold">New Users</h2>
+            <h2 className="text-2xl font-bold">{t("spotlight.newUsers")}</h2>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
             {(spotlightData?.new_producers || []).map(p => (
@@ -744,7 +752,7 @@ export default function ProducerSpotlight() {
         <section>
           <div className="usx-sec-head flex items-center gap-2 mb-6">
             <Flame className="h-6 w-6 text-orange-500" />
-            <h2 className="text-2xl font-bold">Streak Leaders (Ranked by Days)</h2>
+            <h2 className="text-2xl font-bold">{t("spotlight.streakLeaders")}</h2>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
             {streakLeaders.map((p, idx) => (
@@ -759,9 +767,9 @@ export default function ProducerSpotlight() {
           <div className="flex items-center justify-between gap-2 mb-6">
             <div className="usx-sec-head flex items-center gap-2">
               <Globe className="h-5 w-5" />
-              <h2 className="text-2xl font-bold">Producer Network</h2>
+              <h2 className="text-2xl font-bold">{t("spotlight.producerNetwork")}</h2>
             </div>
-            <Button variant="outline" onClick={() => setShowAllOpen(true)}>Show All</Button>
+            <Button variant="outline" onClick={() => setShowAllOpen(true)}>{t("spotlight.showAll")}</Button>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-4">
             {visibleNetwork.map((p) => (
@@ -774,14 +782,14 @@ export default function ProducerSpotlight() {
       <Dialog open={showAllOpen} onOpenChange={setShowAllOpen}>
         <DialogContent className="sp-all w-[calc(100vw-1rem)] sm:max-w-4xl max-h-[85vh] overflow-hidden bg-[var(--card-bg)] border border-[var(--border-color)] p-0">
           <DialogHeader className="sp-all-head">
-            <DialogTitle>All producers · {allProducers.length}</DialogTitle>
-            <DialogDescription>Open anyone to see their stats and top beat.</DialogDescription>
+            <DialogTitle>{t("spotlight.allProducers", { count: allProducers.length })}</DialogTitle>
+            <DialogDescription>{t("spotlight.allProducersDesc")}</DialogDescription>
             <input
               type="search"
               value={allQuery}
               onChange={(e) => setAllQuery(e.target.value)}
-              placeholder="Search producers"
-              aria-label="Search producers"
+              placeholder={t("spotlight.searchProducers")}
+              aria-label={t("spotlight.searchProducers")}
               className="sp-all-search"
             />
           </DialogHeader>
@@ -792,7 +800,7 @@ export default function ProducerSpotlight() {
                 <MiniProducerCard key={`mini-${p.user_id}`} producer={p} />
               ))}
             {allQuery.trim() && !allProducers.some((p) => String(p.username || "").toLowerCase().includes(allQuery.trim().toLowerCase())) ? (
-              <p className="smb-t3 text-sm">No producer called "{allQuery.trim()}".</p>
+              <p className="smb-t3 text-sm">{t("spotlight.noProducerCalled", { query: allQuery.trim() })}</p>
             ) : null}
           </div>
         </DialogContent>
@@ -802,9 +810,9 @@ export default function ProducerSpotlight() {
         <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl max-h-[calc(100dvh-1rem)] overflow-hidden bg-[var(--card-bg)] border border-[var(--border-color)] p-0">
           <div className="flex max-h-[calc(100dvh-1rem)] flex-col">
             <DialogHeader className="sticky top-0 z-10 border-b border-[var(--border-color)] bg-[var(--card-bg)] px-4 py-4 pr-16 sm:px-6">
-              <DialogTitle>{selectedProducer?.username || "Producer"} Stats</DialogTitle>
+              <DialogTitle>{t("spotlight.producerStats", { name: selectedProducer?.username || t("spotlight.producer") })}</DialogTitle>
               <DialogDescription>
-                Spotlight profile, activity metrics, streak, and top beat.
+                {t("spotlight.statsDesc")}
               </DialogDescription>
             </DialogHeader>
 
@@ -815,53 +823,53 @@ export default function ProducerSpotlight() {
                 size="sm"
                 className="absolute right-4 top-4 z-20"
               >
-                Close
+                {t("spotlight.close")}
               </Button>
             </DialogClose>
 
             <div className="overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
               {loadingProducerStats && (
-                <div className="py-6 text-sm text-muted-foreground">Loading producer stats...</div>
+                <div className="py-6 text-sm text-muted-foreground">{t("spotlight.loadingStats")}</div>
               )}
 
               {!loadingProducerStats && producerStats && (
                 <div className="space-y-4">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground flex items-center gap-1"><Flame className="h-3 w-3" /> Streak</p>
+                  <p className="text-xs text-muted-foreground flex items-center gap-1"><Flame className="h-3 w-3" /> {t("spotlight.statStreak")}</p>
                   <p className="font-bold text-lg">{producerStats.stats?.current_streak || 0}</p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground flex items-center gap-1"><Trophy className="h-3 w-3" /> Best</p>
+                  <p className="text-xs text-muted-foreground flex items-center gap-1"><Trophy className="h-3 w-3" /> {t("spotlight.statBest")}</p>
                   <p className="font-bold text-lg">{producerStats.stats?.longest_streak || 0}</p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground flex items-center gap-1"><Eye className="h-3 w-3" /> Views</p>
+                  <p className="text-xs text-muted-foreground flex items-center gap-1"><Eye className="h-3 w-3" /> {t("spotlight.statViews")}</p>
                   <p className="font-bold text-lg">{producerStats.stats?.views || 0}</p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground flex items-center gap-1"><BarChart3 className="h-3 w-3" /> Likes</p>
+                  <p className="text-xs text-muted-foreground flex items-center gap-1"><BarChart3 className="h-3 w-3" /> {t("spotlight.statLikes")}</p>
                   <p className="font-bold text-lg">{producerStats.stats?.likes || 0}</p>
                 </div>
               </div>
 
               <div className="rounded-lg border p-3 space-y-2">
-                <p className="text-sm font-semibold">Spotlight Tier</p>
+                <p className="text-sm font-semibold">{t("spotlight.spotlightTier")}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-semibold ${getTierClass(selectedProducer?.spotlight_tier)}`}>
-                    {selectedProducer?.spotlight_tier || "Bronze"} Tier
+                    {t("spotlight.tierName", { tier: selectedProducer?.spotlight_tier || "Bronze" })}
                   </span>
                   <span className="text-sm text-muted-foreground">
-                    Score: {selectedProducer?.spotlight_score || 0}
+                    {t("spotlight.score", { score: selectedProducer?.spotlight_score || 0 })}
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Tier rises with consistency, spotlight activity, channel traction, and verified/featured status.
+                  {t("spotlight.tierExplain")}
                 </p>
               </div>
 
               <div className="rounded-lg border p-3 space-y-2">
-                <p className="text-sm font-semibold">Top Beat / Top Song</p>
+                <p className="text-sm font-semibold">{t("spotlight.topBeatSong")}</p>
                 {(producerStats.top_beats || []).length > 0 ? (
                   <div className="space-y-2">
                     {producerStats.top_beats.slice(0, 5).map((song, idx) => (
@@ -873,10 +881,10 @@ export default function ProducerSpotlight() {
                             rel="noreferrer"
                             className="text-blue-500 hover:underline break-all"
                           >
-                            {song.title || `Top Beat ${idx + 1}`}
+                            {song.title || t("spotlight.topBeatN", { n: idx + 1 })}
                           </a>
                         ) : (
-                          <span className="text-muted-foreground">{song?.title || `Top Beat ${idx + 1}`}</span>
+                          <span className="text-muted-foreground">{song?.title || t("spotlight.topBeatN", { n: idx + 1 })}</span>
                         )}
                       </div>
                     ))}
@@ -891,25 +899,25 @@ export default function ProducerSpotlight() {
                     {producerStats.top_song}
                   </a>
                 ) : (
-                  <p className="text-sm text-muted-foreground">No top beats added yet.</p>
+                  <p className="text-sm text-muted-foreground">{t("spotlight.noTopBeats")}</p>
                 )}
               </div>
 
               <div className="rounded-lg border p-3 space-y-2">
-                <p className="text-sm font-semibold">Channel / Activity</p>
+                <p className="text-sm font-semibold">{t("spotlight.channelActivity")}</p>
                 <p className="text-sm text-muted-foreground">
-                  YouTube Connected: {producerStats.channel?.connected ? "Yes" : "No"}
+                  {t("spotlight.youtubeConnected", { answer: producerStats.channel?.connected ? t("spotlight.yes") : t("spotlight.no") })}
                 </p>
                 {producerStats.channel?.performance && (
                   <p className="text-sm text-muted-foreground">
-                    Subs: {producerStats.channel.performance.subscriber_count || 0} • Views: {producerStats.channel.performance.total_views || 0} • Videos: {producerStats.channel.performance.total_videos || 0}
+                    {t("spotlight.channelNumbers", { subs: producerStats.channel.performance.subscriber_count || 0, views: producerStats.channel.performance.total_views || 0, videos: producerStats.channel.performance.total_videos || 0 })}
                   </p>
                 )}
                 <p className="text-sm text-muted-foreground">
-                  Descriptions: {producerStats.stats?.descriptions_created || 0} | Tag Sets: {producerStats.stats?.tag_sets_created || 0}
+                  {t("spotlight.toolCounts", { descriptions: producerStats.stats?.descriptions_created || 0, tagSets: producerStats.stats?.tag_sets_created || 0 })}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Uploads: {producerStats.stats?.audio_uploads || 0} audio / {producerStats.stats?.image_uploads || 0} image
+                  {t("spotlight.uploadCounts", { audio: producerStats.stats?.audio_uploads || 0, image: producerStats.stats?.image_uploads || 0 })}
                 </p>
               </div>
                 </div>
@@ -928,8 +936,8 @@ export default function ProducerSpotlight() {
         <AppShell
           active="spotlight"
           onSelect={handleShellSelect}
-          title="Spotlight"
-          crumb="Producers on SendMyBeat"
+          title={t("spotlight.spotlight")}
+          crumb={t("spotlight.crumb")}
           username={myProfile?.username}
           onAdmin={(path) => navigate(path)}
         >
@@ -943,9 +951,9 @@ export default function ProducerSpotlight() {
     <div className="min-h-screen dashboard-parallax-bg">
       <SpotlightParticles />
       <header className="spotlight-public-nav">
-        <a href="/" className="smb-brand" aria-label="SendMyBeat home"><BrandLogo /></a>
+        <a href="/" className="smb-brand" aria-label={t("spotlight.homeAria")}><BrandLogo /></a>
         <Button onClick={() => navigate("/")} className="smb-btn smb-btn--pri smb-btn--sm">
-          Log in
+          {t("spotlight.logIn")}
         </Button>
       </header>
       <main className="spotlight-public-main">{pageBody}</main>

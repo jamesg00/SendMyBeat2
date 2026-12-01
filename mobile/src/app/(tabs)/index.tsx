@@ -8,6 +8,7 @@ import * as api from '@/api/endpoints';
 import type { Description, SubscriptionStatus, TagRun } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
 import { Checklist } from '@/components/checklist';
+import { getLanguage, useT } from '@/i18n';
 import { monthDay, openPaywall, planName, refreshSubscription, requireCredit, useSubscription } from '@/state/billing';
 import { Button, Card, EdgeCard, IconTile, JobProgress, ListGroup, ListRow, Meter, Pill, PlayPauseIcon, Screen, SectionLabel, Segmented, SwipeToDelete, confirmAction, useUiStyles } from '@/components/ui';
 import { DescriptionEditor, TagEditor } from '@/components/editors';
@@ -22,14 +23,8 @@ import { F, R, font, makeStyles, useColors } from '@/theme';
 type Step = 'build' | 'review' | 'upload';
 
 
-const TAG_STEPS = [
-  'Reading your search…',
-  'Searching YouTube for top type beats…',
-  'Pulling tags from similar videos…',
-  'Asking AI for type beat variations…',
-  'Scoring and ranking tags…',
-  'Almost there…',
-];
+// Translation keys, shown in order while tags generate.
+const TAG_STEPS = ['home.stepReading', 'home.stepSearching', 'home.stepPulling', 'home.stepAsking', 'home.stepScoring', 'home.stepAlmost'];
 
 function upsert<T extends { id: string }>(list: T[] | null, item: T) {
   return [item, ...(list ?? []).filter((x) => x.id !== item.id)];
@@ -37,6 +32,7 @@ function upsert<T extends { id: string }>(list: T[] | null, item: T) {
 
 export default function WorkflowScreen() {
   const s = useStyles();
+  const t = useT();
   const { user } = useAuth();
   const [step, setStep] = useState<Step>('build');
   const draft = useDraft();
@@ -76,11 +72,11 @@ export default function WorkflowScreen() {
 
   return (
     <Screen
-      title="Workflow"
+      title={t('home.title')}
       accessory={
         <View style={s.header}>
           {sub ? (
-            <Pressable onPress={() => openPaywall('needs_plan')} hitSlop={6} accessibilityRole="button" accessibilityLabel="Plans">
+            <Pressable onPress={() => openPaywall('needs_plan')} hitSlop={6} accessibilityRole="button" accessibilityLabel={t('home.plansA11y')}>
               <Pill label={planName(sub)} tone="muted" />
             </Pressable>
           ) : null}
@@ -90,7 +86,7 @@ export default function WorkflowScreen() {
             hitSlop={6}
             style={({ pressed }) => pressed && { opacity: 0.7 }}
             accessibilityRole="button"
-            accessibilityLabel="Your Spotlight profile">
+            accessibilityLabel={t('home.profileA11y')}>
             {me.data ? (
               <Avatar producer={me.data} size={32} />
             ) : (
@@ -109,14 +105,14 @@ export default function WorkflowScreen() {
           starter={sub.counter === 'starter'}
         />
       ) : (
-        <Pressable onPress={() => openPaywall('needs_plan')} style={s.usage} accessibilityRole="button" accessibilityLabel="Credits and plans">
+        <Pressable onPress={() => openPaywall('needs_plan')} style={s.usage} accessibilityRole="button" accessibilityLabel={t('home.creditsA11y')}>
           {sub ? (
             <>
-              <UsageMeter label="AI credits left" left={sub.daily_credits_remaining} total={sub.daily_credits_total} />
-              <UsageMeter label="Uploads left" left={sub.upload_credits_remaining} total={sub.upload_credits_total} />
+              <UsageMeter label={t('home.aiCreditsLeft')} left={sub.daily_credits_remaining} total={sub.daily_credits_total} />
+              <UsageMeter label={t('home.uploadsLeft')} left={sub.upload_credits_remaining} total={sub.upload_credits_total} />
             </>
           ) : (
-            <Text style={s.muted}>Loading your plan…</Text>
+            <Text style={s.muted}>{t('home.loadingPlan')}</Text>
           )}
         </Pressable>
       )}
@@ -129,9 +125,9 @@ export default function WorkflowScreen() {
         value={step}
         onChange={setStep}
         options={[
-          { value: 'build', label: 'Build' },
-          { value: 'review', label: 'Review' },
-          { value: 'upload', label: 'Upload' },
+          { value: 'build', label: t('home.stepBuild') },
+          { value: 'review', label: t('home.stepReview') },
+          { value: 'upload', label: t('home.stepUpload') },
         ]}
       />
 
@@ -170,33 +166,34 @@ function openStudio(open: () => void) {
 function StudioBanner() {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const studio = useStudio();
   if (!studio.active) return null;
   const { phase, audio, image } = studio;
 
-  let title = 'Upload Studio draft saved';
-  let detail = [audio && 'beat', image && 'artwork'].filter(Boolean).join(' + ') || 'Settings saved';
+  let title = t('home.draftSaved');
+  let detail = [audio && t('home.draftBeat'), image && t('home.draftArtwork')].filter(Boolean).join(' + ') || t('home.settingsSaved');
   if (phase.kind === 'sending') {
-    title = 'Upload starting…';
+    title = t('home.uploadStarting');
   } else if (phase.kind === 'job') {
-    title = `Uploading · ${Math.round(phase.job.progress ?? 0)}%`;
-    detail = phase.job.message ?? 'Rendering and uploading to YouTube';
+    title = t('home.uploadingPct', { pct: Math.round(phase.job.progress ?? 0) });
+    detail = phase.job.message ?? t('home.renderingUploading');
   } else if (phase.kind === 'done') {
-    title = 'Upload finished';
+    title = t('home.uploadFinished');
     detail = phase.message;
   } else if (phase.kind === 'error') {
-    title = 'Upload failed';
+    title = t('home.uploadFailed');
     detail = phase.message;
   }
 
   const running = phase.kind === 'job' || phase.kind === 'sending';
   const askToDelete = () =>
     running
-      ? confirmAction('Cancel this upload?', 'SendMyBeat stops rendering and uploading it, and the draft is deleted.', 'Cancel upload', () => void studio.discard())
-      : confirmAction('Delete this draft?', 'The beat, artwork and settings in Upload Studio are removed.', 'Delete', () => void studio.discard());
+      ? confirmAction(t('home.cancelUploadTitle'), t('home.cancelUploadBody'), t('home.cancelUpload'), () => void studio.discard())
+      : confirmAction(t('home.deleteDraftTitle'), t('home.deleteDraftBody'), t('home.delete'), () => void studio.discard());
 
   return (
-    <SwipeToDelete onDelete={askToDelete} label={running ? 'Cancel upload' : 'Delete'}>
+    <SwipeToDelete onDelete={askToDelete} label={running ? t('home.cancelUpload') : t('home.delete')}>
       <Card style={s.banner}>
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={[s.cardTitle, { fontSize: 15, ...font() }, phase.kind === 'error' && { color: C.danger }]}>{title}</Text>
@@ -204,12 +201,12 @@ function StudioBanner() {
             {detail}
           </Text>
           {phase.kind === 'job' ? <Meter value={(phase.job.progress ?? 0) / 100} gradient /> : null}
-          <Text style={s.swipeHint}>Swipe left to {running ? 'cancel' : 'delete'}</Text>
+          <Text style={s.swipeHint}>{running ? t('home.swipeToCancel') : t('home.swipeToDelete')}</Text>
         </View>
         {phase.kind === 'error' ? (
-          <Button title="Retry" size="sm" onPress={() => void studio.retry()} />
+          <Button title={t('home.retry')} size="sm" onPress={() => void studio.retry()} />
         ) : (
-          <Button title="Open" size="sm" onPress={() => openStudio(studio.open)} />
+          <Button title={t('home.open')} size="sm" onPress={() => openStudio(studio.open)} />
         )}
       </Card>
     </SwipeToDelete>
@@ -230,30 +227,31 @@ function FreePlanCard({
   starter: boolean;
 }) {
   const s = useStyles();
+  const t = useT();
   const hasFree = starter && (aiLeft > 0 || uploadsLeft > 0);
   return (
     <Card>
       <View style={{ gap: 6 }}>
         <Text style={s.cardTitle}>
           {trialAvailable
-            ? 'Try SendMyBeat free for 3 days'
+            ? t('home.freeTrialTitle')
             : hasFree
-              ? 'Your free credits'
+              ? t('home.freeCreditsTitle')
               : starter
-                ? 'Free generations used for today'
-                : 'Pick a plan to keep going'}
+                ? t('home.freeUsedTitle')
+                : t('home.pickPlanTitle')}
         </Text>
         <Text style={s.muted}>
           {trialAvailable
-            ? '3 generations and 3 uploads a day, then Plus at $5/month. Cancel any time.'
+            ? t('home.freeTrialBody')
             : hasFree
-              ? `${aiLeft} AI generations left today, and they come back every day. ${uploadsLeft} free Upload Studio ${uploadsLeft === 1 ? 'video' : 'videos'} left (one-time). Plus is $5/month for 50 of each.`
+              ? t(uploadsLeft === 1 ? 'home.freeCreditsBodyOne' : 'home.freeCreditsBodyOther', { ai: aiLeft, uploads: uploadsLeft })
               : starter
-                ? 'Your free AI generations come back tomorrow. Plus is 50 generations and 50 uploads a month for $5. Pro is 100 of each, plus pro styles and analytics, for $10.'
-                : 'Plus is 50 generations and 50 uploads a month for $5. Pro is 100 of each, plus pro styles and analytics, for $10.'}
+                ? t('home.freeUsedBody')
+                : t('home.pickPlanBody')}
         </Text>
       </View>
-      <Button title={trialAvailable ? 'Start free trial' : 'See plans'} onPress={() => openPaywall('needs_plan')} />
+      <Button title={trialAvailable ? t('home.startTrial') : t('home.seePlans')} onPress={() => openPaywall('needs_plan')} />
     </Card>
   );
 }
@@ -261,24 +259,25 @@ function FreePlanCard({
 // Free Plus from a reward (launch week or a streak), or how far along the streak is.
 function RewardNote({ sub }: { sub: SubscriptionStatus }) {
   const s = useStyles();
+  const t = useT();
   const end = monthDay(sub.reward_ends_at);
   const days = sub.streak_days ?? 0;
   const goal = sub.streak_goal ?? 7;
   let text: string;
   const rewardName = sub.reward_plan === 'max' ? 'Pro' : 'Plus';
   if (sub.reward_plus && sub.reward_kind === 'beat_battle') {
-    text = `You won the beat battle, so ${rewardName} is free${end ? ` until ${end}` : ''}.`;
+    text = t(end ? 'home.rewardBattleUntil' : 'home.rewardBattle', { plan: rewardName, date: end });
   } else if (sub.reward_plus && sub.reward_kind === 'admin') {
-    text = `${rewardName} is free${end ? ` until ${end}` : ''}, a gift from SendMyBeat.`;
+    text = t(end ? 'home.rewardGiftUntil' : 'home.rewardGift', { plan: rewardName, date: end });
   } else if (sub.reward_plus && sub.reward_kind === 'launch_week') {
-    text = `You're one of our first 50 producers, so Plus is free for a week.${end ? ` Ends ${end}.` : ''}`;
+    text = t(end ? 'home.rewardLaunchEnds' : 'home.rewardLaunch', { date: end });
   } else if (sub.reward_plus && sub.reward_kind === 'streak') {
-    text = `You used SendMyBeat ${goal} days in a row, so Plus is free${end ? ` until ${end}` : ''}.`;
+    text = t(end ? 'home.rewardStreakUntil' : 'home.rewardStreak', { goal, date: end });
   } else if (sub.streak_reward_available) {
     text =
       days === 0
-        ? `Make tags or upload today to start a streak. ${goal} days in a row gets you a free Plus day.`
-        : `Day ${days} of ${goal}: use SendMyBeat ${goal} days in a row for a free Plus day.${sub.streak_today ? '' : ' Make tags or upload today to keep it going.'}`;
+        ? t('home.streakStart', { goal })
+        : t(sub.streak_today ? 'home.streakDay' : 'home.streakDayKeep', { days, goal });
   } else {
     return null;
   }
@@ -330,21 +329,26 @@ function BuildStep({
 }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const { generation, generationError, lastGenerated, run, setRun } = useDraft();
   const [query, setQuery] = useState('');
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const askToDeleteRun = (r: TagRun) =>
-    confirmAction(`Delete “${r.query}”?`, `Its ${r.tags.length} tags are removed from your history.`, 'Delete', async () => {
+    confirmAction(t('home.deleteRunTitle', { query: r.query }), t(r.tags.length === 1 ? 'home.deleteRunBodyOne' : 'home.deleteRunBodyOther', { count: r.tags.length }), t('home.delete'), async () => {
       setDeleteError(null);
       try {
         await api.deleteTagRun(r.id);
         onRunDeleted(r.id);
         if (run?.id === r.id) setRun(null);
       } catch (e) {
-        setDeleteError(e instanceof Error ? e.message : 'Could not delete it.');
+        setDeleteError(e instanceof Error ? e.message : t('home.deleteError'));
       }
     });
+
+  // "{count} tags ready for {query}", with the query drawn brighter wherever it falls in the line.
+  const readyCount = lastGenerated?.tags.length ?? 0;
+  const [readyBefore, readyAfter = ''] = t(readyCount === 1 ? 'home.tagsReadyOne' : 'home.tagsReadyOther', { count: readyCount }).split('{query}');
 
   const generate = () => {
     if (!query.trim() || generation) return;
@@ -361,33 +365,33 @@ function BuildStep({
             startedAt={generation.startedAt}
             expectedSec={45}
             progress={generation.progress}
-            steps={TAG_STEPS}
+            steps={TAG_STEPS.map((k) => t(k))}
           />
-          <Text style={s.muted}>Runs in the background. You can switch tabs or close the app.</Text>
+          <Text style={s.muted}>{t('home.runsInBackground')}</Text>
         </View>
       ) : (
         // The main tool on this screen gets the traveling gradient edge.
         <EdgeCard glow>
           <View style={s.cardHead}>
-            <Text style={s.cardTitle}>Generate tags</Text>
-            <Text style={s.mono}>Up to 50 tags · 1 credit</Text>
+            <Text style={s.cardTitle}>{t('home.generateTags')}</Text>
+            <Text style={s.mono}>{t('home.generateMeta')}</Text>
           </View>
           <View style={s.inputRow}>
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Artist or vibe, e.g. travis scott"
+              placeholder={t('home.queryPlaceholder')}
               placeholderTextColor={C.t3}
               style={s.inputBare}
               returnKeyType="go"
               onSubmitEditing={generate}
               autoCapitalize="none"
-              accessibilityLabel="Search query"
+              accessibilityLabel={t('home.queryA11y')}
             />
-            <Text style={s.kbd}>return</Text>
+            <Text style={s.kbd}>{t('home.returnKey')}</Text>
           </View>
           {generationError ? <Text style={s.error}>{generationError}</Text> : null}
-          <Button title="Generate" onPress={generate} />
+          <Button title={t('home.generate')} onPress={generate} />
         </EdgeCard>
       )}
 
@@ -396,9 +400,11 @@ function BuildStep({
           <AccentBar />
           <Text style={{ color: C.acc, fontSize: 13, fontFamily: F.mono }}>✓</Text>
           <Text style={[s.sub, { flex: 1 }]}>
-            {lastGenerated.tags.length} tags ready for <Text style={{ color: C.text }}>{lastGenerated.query}</Text>
+            {readyBefore}
+            <Text style={{ color: C.text }}>{lastGenerated.query}</Text>
+            {readyAfter}
           </Text>
-          <Text style={[s.sub, { color: C.text }]}>Review ›</Text>
+          <Text style={[s.sub, { color: C.text }]}>{t('home.reviewArrow')}</Text>
         </Pressable>
       ) : null}
 
@@ -406,7 +412,7 @@ function BuildStep({
 
       <View>
         <View style={s.runsHead}>
-          <SectionLabel right={runs.length ? <Text style={s.swipeHint}>Swipe left to delete</Text> : undefined}>Recent runs</SectionLabel>
+          <SectionLabel right={runs.length ? <Text style={s.swipeHint}>{t('home.swipeToDelete')}</Text> : undefined}>{t('home.recentRuns')}</SectionLabel>
         </View>
         {deleteError ? <Text style={s.error}>{deleteError}</Text> : null}
         {historyLoading ? (
@@ -414,10 +420,10 @@ function BuildStep({
         ) : historyError ? (
           <Text style={s.error}>{historyError}</Text>
         ) : runs.length === 0 ? (
-          <Text style={s.muted}>Your generated tag sets will show up here.</Text>
+          <Text style={s.muted}>{t('home.runsEmpty')}</Text>
         ) : (
           runs.slice(0, 8).map((r, i, arr) => (
-            <SwipeToDelete key={r.id} onDelete={() => askToDeleteRun(r)} label="Delete" radius={0}>
+            <SwipeToDelete key={r.id} onDelete={() => askToDeleteRun(r)} label={t('home.delete')} radius={0}>
               <Pressable
                 onPress={() => onOpen(r)}
                 accessibilityRole="button"
@@ -425,8 +431,8 @@ function BuildStep({
                 <Text style={s.hairTitle} numberOfLines={1}>
                   {r.query}
                 </Text>
-                <Text style={s.mono}>{r.tags.length} tags</Text>
-                <Text style={s.hairDate}>{shortDate(r.created_at)}</Text>
+                <Text style={s.mono}>{t(r.tags.length === 1 ? 'home.tagCountOne' : 'home.tagCountOther', { count: r.tags.length })}</Text>
+                <Text style={s.hairDate}>{shortDate(t, r.created_at)}</Text>
               </Pressable>
             </SwipeToDelete>
           ))
@@ -436,13 +442,13 @@ function BuildStep({
   );
 }
 
-function shortDate(iso?: string) {
+function shortDate(t: ReturnType<typeof useT>, iso?: string) {
   if (!iso) return '';
   const d = new Date(iso);
   const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
-  if (days < 1) return 'Today';
-  if (days < 2) return 'Yesterday';
-  return d.toLocaleDateString('en', { month: 'short', day: 'numeric' });
+  if (days < 1) return t('home.today');
+  if (days < 2) return t('home.yesterday');
+  return d.toLocaleDateString(getLanguage(), { month: 'short', day: 'numeric' });
 }
 
 function ReviewStep({
@@ -455,15 +461,16 @@ function ReviewStep({
   onTagsSaved: (r: TagRun) => void;
 }) {
   const s = useStyles();
+  const t = useT();
   const { run, setRun, description } = useDraft();
   const [copied, setCopied] = useState(false);
 
   if (!run) {
     return (
       <Card>
-        <Text style={s.cardTitle}>No tags yet</Text>
-        <Text style={s.muted}>Generate tags or open a recent run first.</Text>
-        <Button title="Go to Build" variant="secondary" size="md" onPress={onBack} />
+        <Text style={s.cardTitle}>{t('home.noTagsTitle')}</Text>
+        <Text style={s.muted}>{t('home.noTagsBody')}</Text>
+        <Button title={t('home.goToBuild')} variant="secondary" size="md" onPress={onBack} />
       </Card>
     );
   }
@@ -490,28 +497,29 @@ function ReviewStep({
           <Text style={s.cardTitle} numberOfLines={1}>
             {description.title}
           </Text>
-          <Button title="Change" variant="secondary" size="sm" onPress={onBack} />
+          <Button title={t('home.change')} variant="secondary" size="sm" onPress={onBack} />
         </View>
         <Text style={s.description} numberOfLines={8}>
           {description.content}
         </Text>
-        <Button title={copied ? 'Copied ✓' : 'Copy description'} variant="secondary" size="md" onPress={copyDescription} />
+        <Button title={copied ? t('home.copied') : t('home.copyDescription')} variant="secondary" size="md" onPress={copyDescription} />
       </Card>
 
       <Checklist
-        title="BEFORE YOU UPLOAD"
+        title={t('home.beforeUpload')}
         items={[
-          { label: 'Tags', done: run.tags.length > 0 },
-          { label: 'Description', done: !!description.content.trim(), onPress: onBack },
+          { label: t('home.checkTags'), done: run.tags.length > 0 },
+          { label: t('home.checkDescription'), done: !!description.content.trim(), onPress: onBack },
         ]}
       />
-      <Button title="Continue to upload" onPress={onDone} />
+      <Button title={t('home.continueUpload')} onPress={onDone} />
     </>
   );
 }
 
 function UploadStep({ run, onBuild }: { run: TagRun | null; onBuild: () => void }) {
   const C = useColors();
+  const t = useT();
   const { description } = useDraft();
   const yt = useRequest(api.youtubeStatus);
   const studio = useStudio();
@@ -520,8 +528,8 @@ function UploadStep({ run, onBuild }: { run: TagRun | null; onBuild: () => void 
       <SectionLabel>YouTube</SectionLabel>
       <ListGroup>
         <ListRow
-          title={yt.loading ? 'Checking…' : yt.data?.connected ? 'Connected' : 'Not connected'}
-          subtitle={yt.data?.connected ? (yt.data.email ?? yt.data.name ?? undefined) : yt.error ?? 'Connect on sendmybeat.com for now'}
+          title={yt.loading ? t('home.checking') : yt.data?.connected ? t('home.connected') : t('home.notConnected')}
+          subtitle={yt.data?.connected ? (yt.data.email ?? yt.data.name ?? undefined) : yt.error ?? t('home.connectOnSite')}
           height={60}
           last
           left={
@@ -533,15 +541,20 @@ function UploadStep({ run, onBuild }: { run: TagRun | null; onBuild: () => void 
       </ListGroup>
 
       <Checklist
-        title="BEFORE YOU OPEN UPLOAD STUDIO"
+        title={t('home.beforeStudio')}
         items={[
-          { label: 'YouTube connected', done: !!yt.data?.connected },
-          { label: run ? `${run.tags.length} tags` : 'Tags', done: !!run, optional: true, onPress: onBuild },
-          { label: 'Description', done: !!description.content.trim(), onPress: onBuild },
+          { label: t('home.checkYoutube'), done: !!yt.data?.connected },
+          {
+            label: run ? t(run.tags.length === 1 ? 'home.tagCountOne' : 'home.tagCountOther', { count: run.tags.length }) : t('home.checkTags'),
+            done: !!run,
+            optional: true,
+            onPress: onBuild,
+          },
+          { label: t('home.checkDescription'), done: !!description.content.trim(), onPress: onBuild },
         ]}
       />
 
-      <Button title={studio.active ? 'Resume Upload Studio' : 'Open Upload Studio'} onPress={() => openStudio(studio.open)} />
+      <Button title={studio.active ? t('home.resumeStudio') : t('home.openStudio')} onPress={() => openStudio(studio.open)} />
     </>
   );
 }

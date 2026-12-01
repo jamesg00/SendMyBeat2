@@ -30,6 +30,7 @@ import { useFocusEffect } from 'expo-router';
 import Svg, { Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Wallpaper } from '@/components/wallpaper';
+import { t as tNow, useT } from '@/i18n';
 import { useKnownSubscription } from '@/state/billing';
 import { useWallpaperId, wallpaperColors } from '@/state/wallpaper';
 import { F, R, display, font, makeStyles, useColors } from '@/theme';
@@ -480,8 +481,8 @@ export function Meter({ value, color, height = 2, gradient }: { value: number; c
 }
 
 function clock(sec: number) {
-  const t = Math.max(0, Math.floor(sec));
-  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
 // Live progress for a background job, shown like a deploy log. Servers report progress in big
@@ -504,10 +505,11 @@ export function JobProgress({
 }) {
   const C = useColors();
   const styles = useUiStyles();
+  const t = useT();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 300);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 300);
+    return () => clearInterval(timer);
   }, []);
 
   const elapsed = (now - startedAt) / 1000;
@@ -518,7 +520,7 @@ export function JobProgress({
   const current = steps?.length ? Math.min(steps.length - 1, Math.floor(elapsed / per)) : 0;
   const lines = steps?.length
     ? steps.map((label, i) => ({ label, at: i * per, state: i < current ? 'done' : i === current ? 'now' : 'next' }))
-    : [{ label: message ?? 'Working…', at: 0, state: 'now' }];
+    : [{ label: message ?? t('ui.working'), at: 0, state: 'now' }];
 
   return (
     <View style={styles.job} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}>
@@ -549,7 +551,7 @@ export function JobProgress({
           </View>
         ))}
       </View>
-      <Text style={styles.jobTime}>{left > 1 ? `~${clock(left)} left` : `${clock(elapsed)} elapsed`}</Text>
+      <Text style={styles.jobTime}>{left > 1 ? t('ui.timeLeft', { time: clock(left) }) : t('ui.timeElapsed', { time: clock(elapsed) })}</Text>
     </View>
   );
 }
@@ -576,7 +578,7 @@ export function confirmAction(title: string, message: string, action: string, on
     return;
   }
   Alert.alert(title, message, [
-    { text: 'Keep', style: 'cancel' },
+    { text: tNow('ui.keep'), style: 'cancel' },
     { text: action, style: 'destructive', onPress: onYes },
   ]);
 }
@@ -597,6 +599,7 @@ export function AppIcon({ size = 32 }: { size?: number }) {
  * row's corners (cards are rounded, list rows are square). */
 export function SwipeToDelete({ children, onDelete, label, radius = R.card }: { children: ReactNode; onDelete: () => void; label: string; radius?: number }) {
   const styles = useUiStyles();
+  const t = useT();
   const [x] = useState(() => new RNAnimated.Value(0));
   const [open, setOpen] = useState(false);
 
@@ -666,7 +669,7 @@ export function SwipeToDelete({ children, onDelete, label, radius = R.card }: { 
             onPress={() => snap('closed')}
             style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
             accessibilityRole="button"
-            accessibilityLabel="Close"
+            accessibilityLabel={t('ui.close')}
           />
         ) : null}
       </RNAnimated.View>

@@ -18,6 +18,7 @@ import * as api from '@/api/endpoints';
 import type { PlanStep, ProCard, StylePlan } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
 import { VerifiedBadge } from '@/components/producer';
+import { useT } from '@/i18n';
 import { requirePro } from '@/state/billing';
 import { Button, Card, GradientFill, Meter, SectionLabel, TopLight } from '@/components/ui';
 import { GradientSpan } from '@/components/ultra';
@@ -52,6 +53,7 @@ export function usePlan() {
 export function ProsGallery() {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const list = useRequest(api.pros);
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
@@ -73,8 +75,8 @@ export function ProsGallery() {
   if (list.error || !list.data) {
     return (
       <Card>
-        <Text style={s.error}>{list.error ?? 'Could not load the pros.'}</Text>
-        <Button title="Try again" variant="secondary" size="md" onPress={list.reload} />
+        <Text style={s.error}>{list.error ?? t('pros.loadFailed')}</Text>
+        <Button title={t('pros.tryAgain')} variant="secondary" size="md" onPress={list.reload} />
       </Card>
     );
   }
@@ -85,11 +87,11 @@ export function ProsGallery() {
   return (
     <View style={{ gap: 16 }}>
       <View style={{ gap: 4 }}>
-        <Text style={s.kicker}>PROS · {items.length} PRODUCERS</Text>
+        <Text style={s.kicker}>{t('pros.kicker', { count: items.length })}</Text>
         <Text style={s.headline} accessibilityRole="header">
-          They blew up <GradientSpan>on YouTube.</GradientSpan>
+          {t('pros.headlineA')} <GradientSpan>{t('pros.headlineB')}</GradientSpan>
         </Text>
-        <Text style={s.tagline}>See why, read their numbers, and copy the moves into your own uploads.</Text>
+        <Text style={s.tagline}>{t('pros.tagline')}</Text>
       </View>
       <Animated.ScrollView
         horizontal
@@ -111,15 +113,15 @@ export function ProsGallery() {
       </View>
       {current ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button title={`Why ${current.name} blew up`} onPress={() => openPro(current.id)} style={{ flex: 1 }} />
-          <Button title="Copy style" variant="secondary" onPress={() => copyPro(current.id)} />
+          <Button title={t('pros.whyBlewUp', { name: current.name })} onPress={() => openPro(current.id)} style={{ flex: 1 }} />
+          <Button title={t('pros.copyStyle')} variant="secondary" onPress={() => copyPro(current.id)} />
         </View>
       ) : null}
 
       {closest.length ? (
         <View>
           <View style={{ paddingBottom: 8 }}>
-            <SectionLabel>Closest to your style</SectionLabel>
+            <SectionLabel>{t('pros.closest')}</SectionLabel>
           </View>
           {closest.map((p, i) => (
             <Pressable
@@ -127,7 +129,7 @@ export function ProsGallery() {
               onPress={() => openPro(p.id)}
               style={({ pressed }) => [s.matchRow, i === closest.length - 1 && s.matchLast, pressed && { opacity: 0.7 }]}
               accessibilityRole="button"
-              accessibilityLabel={`${p.name}, ${p.match}% match`}>
+              accessibilityLabel={t('pros.matchA11y', { name: p.name, pct: p.match })}>
               {p.photo ? <Image source={{ uri: p.photo }} style={s.avatar} contentFit="cover" /> : <View style={s.avatar} />}
               <Text style={s.matchName}>{p.name}</Text>
               <View style={s.matchBar}>
@@ -138,7 +140,7 @@ export function ProsGallery() {
               <Text style={s.matchPct}>{p.match}%</Text>
             </Pressable>
           ))}
-          <Text style={[s.fine, { paddingTop: 8 }]}>From your SendMyBeat uploads vs their last 50.</Text>
+          <Text style={[s.fine, { paddingTop: 8 }]}>{t('pros.matchNote')}</Text>
         </View>
       ) : null}
     </View>
@@ -160,6 +162,7 @@ function DeckDot({ index, step, x }: { index: number; step: number; x: SharedVal
 function DeckCard({ pro, width, index, step, x }: { pro: ProCard; width: number; index: number; step: number; x: SharedValue<number> }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const tilt = useAnimatedStyle(() => {
     const d = (x.value - index * step) / step;
     return {
@@ -188,9 +191,9 @@ function DeckCard({ pro, width, index, step, x }: { pro: ProCard; width: number;
             {pro.why ?? pro.tagline}
           </Text>
           <View style={s.stats}>
-            <Stat value={pro.subscribers ? compact.format(pro.subscribers) : '–'} label="subscribers" />
-            <Stat value={pro.match != null ? `${pro.match}%` : '–'} label="your match" accent />
-            <Stat value={pro.sound[0] ?? '–'} label="known for" />
+            <Stat value={pro.subscribers ? compact.format(pro.subscribers) : '–'} label={t('pros.subscribers')} />
+            <Stat value={pro.match != null ? `${pro.match}%` : '–'} label={t('pros.yourMatch')} accent />
+            <Stat value={pro.sound[0] ?? '–'} label={t('pros.knownFor')} />
           </View>
         </ProHero>
       </Pressable>
@@ -216,7 +219,8 @@ function Stat({ value, label, accent }: { value: string; label: string; accent?:
 export function ProHero({ pro, height, children }: { pro: ProCard; height: number; children?: ReactNode }) {
   const s = useStyles();
   const C = useColors();
-  const credit = pro.photo_source === 'press' ? (pro.photo_credit ?? 'Press photo') : pro.photo_source === 'youtube' ? 'YouTube channel' : pro.photo_source === 'video' ? 'From their top upload' : null;
+  const t = useT();
+  const credit = pro.photo_source === 'press' ? (pro.photo_credit ?? t('pros.pressPhoto')) : pro.photo_source === 'youtube' ? t('pros.youtubeChannel') : pro.photo_source === 'video' ? t('pros.fromTopUpload') : null;
   return (
     <View style={[s.hero, { height }]}>
       {pro.photo ? (
@@ -226,7 +230,7 @@ export function ProHero({ pro, height, children }: { pro: ProCard; height: numbe
           contentFit="cover"
           contentPosition="top"
           transition={200}
-          accessibilityLabel={pro.photo_source === 'press' ? `${pro.name}, ${credit}` : `${pro.name}’s picture from YouTube`}
+          accessibilityLabel={pro.photo_source === 'press' ? `${pro.name}, ${credit}` : t('pros.pictureFromYoutube', { name: pro.name })}
         />
       ) : (
         <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
@@ -289,12 +293,14 @@ export function Ring({ value, size, stroke, label, sub }: { value: number; size:
   );
 }
 
-const describeStep = (step: PlanStep) => (step.target ? `${step.count ?? 0}/${step.target} · from your uploads` : step.done ? 'Done' : 'Tap when done');
+const describeStep = (t: ReturnType<typeof useT>, step: PlanStep) =>
+  step.target ? t('pros.stepCount', { count: step.count ?? 0, target: step.target }) : step.done ? t('pros.done') : t('pros.tapWhenDone');
 
 // Your plan: the compact card on Workflow, or the full checklist on Profile.
 export function PlanCard({ plan, full, onChange }: { plan: StylePlan; full?: boolean; onChange: (plan: StylePlan | null) => void }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const [busy, setBusy] = useState<string | null>(null);
 
   const tick = async (step: PlanStep) => {
@@ -318,12 +324,12 @@ export function PlanCard({ plan, full, onChange }: { plan: StylePlan; full?: boo
         onPress={() => openPro(plan.pro_id)}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}
         accessibilityRole="button"
-        accessibilityHint="Opens the producer's page">
+        accessibilityHint={t('pros.opensProducer')}>
         <Ring value={plan.total ? plan.done / plan.total : 0} size={56} stroke={6} label={`${plan.done}/${plan.total}`} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={s.kicker}>YOUR PLAN · {plan.pro_name.toUpperCase()}’S STYLE</Text>
+          <Text style={s.kicker}>{t('pros.planKicker', { name: plan.pro_name.toUpperCase() })}</Text>
           <Text style={s.planTitle} numberOfLines={2}>
-            {plan.next ? plan.next.text : 'Every step done'}
+            {plan.next ? plan.next.text : t('pros.allDone')}
           </Text>
         </View>
         <Text style={{ color: C.t3, fontSize: 18, ...font() }}>›</Text>
@@ -342,13 +348,13 @@ export function PlanCard({ plan, full, onChange }: { plan: StylePlan; full?: boo
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[s.stepText, step.done && { color: C.t3 }]}>{step.text}</Text>
                 <Text style={s.stepMeta}>
-                  {step.move} · {busy === step.id ? 'Saving…' : describeStep(step)}
+                  {step.move} · {busy === step.id ? t('pros.saving') : describeStep(t, step)}
                 </Text>
               </View>
             </Pressable>
           ))}
           <Pressable onPress={() => void end()} style={s.endBtn} accessibilityRole="button">
-            <Text style={s.endText}>End this plan</Text>
+            <Text style={s.endText}>{t('pros.endPlan')}</Text>
           </Pressable>
         </View>
       ) : plan.next ? (
@@ -356,14 +362,14 @@ export function PlanCard({ plan, full, onChange }: { plan: StylePlan; full?: boo
           <View style={{ gap: 6 }}>
             <Meter value={(plan.next.count ?? 0) / plan.next.target} color={C.acc} height={3} gradient />
             <Text style={s.next}>
-              {plan.next.count ?? 0} of {plan.next.target} so far · ticks off from your uploads
+              {t('pros.soFar', { count: plan.next.count ?? 0, target: plan.next.target })}
             </Text>
           </View>
         ) : (
-          <Text style={s.next}>Tap the plan to tick this off when it’s done.</Text>
+          <Text style={s.next}>{t('pros.tapToTick')}</Text>
         )
       ) : (
-        <Text style={s.next}>Pick another producer to keep going.</Text>
+        <Text style={s.next}>{t('pros.pickAnother')}</Text>
       )}
     </View>
   );

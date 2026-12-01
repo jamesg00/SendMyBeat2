@@ -20,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { POS_LIMIT, SCALE_MAX, SCALE_MIN } from "@/components/upload-studio/FreeTransform";
 import StudioSection from "@/components/upload-studio/StudioSection";
+import { useI18n } from "@/lib/i18n";
 
 // Image Settings: turns on free transform on the preview and gives exact controls beside it.
 
@@ -92,6 +93,8 @@ const ImageEditorControls = ({
   imageRatio,
   frameRatio,
 }) => {
+  // `t` is the transform here, so the translator is `tr`.
+  const { t: tr } = useI18n();
   const t = transform;
   const change = (patch) => {
     pushHistory();
@@ -120,17 +123,17 @@ const ImageEditorControls = ({
     <StudioSection
       icon={Move}
       tone="pink"
-      title="Image"
+      title={tr("studio.image")}
       className="ft-panel"
-      summary={imageSettingsOpen ? "Drag on the preview to move, stretch and rotate" : `W ${pct(t.sx)}% · H ${pct(t.sy)}% · ${Math.round(t.rot)}°${t.flipH || t.flipV ? " · flipped" : ""}`}
+      summary={imageSettingsOpen ? tr("studio.imageSummaryEditing") : `W ${pct(t.sx)}% · H ${pct(t.sy)}% · ${Math.round(t.rot)}°${t.flipH || t.flipV ? ` · ${tr("studio.flipped")}` : ""}`}
       action={
         imageSettingsOpen ? (
           <button type="button" className="smb-btn smb-btn--pri smb-btn--sm" onClick={applyImageSettings}>
-            Done
+            {tr("studio.done")}
           </button>
         ) : (
           <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={() => setImageSettingsOpen(true)}>
-            <Expand className="h-4 w-4" aria-hidden="true" /> Transform
+            <Expand className="h-4 w-4" aria-hidden="true" /> {tr("studio.transform")}
           </button>
         )
       }
@@ -140,30 +143,30 @@ const ImageEditorControls = ({
       {!imageSettingsOpen ? (
         <div className="ft-summary">
           <button type="button" className="us-pill-btn" onClick={() => studioImageInputRef.current?.click()}>
-            <ImageUp className="h-3.5 w-3.5" aria-hidden="true" /> Change photo
+            <ImageUp className="h-3.5 w-3.5" aria-hidden="true" /> {tr("studio.changePhoto")}
           </button>
           <button type="button" className="us-pill-btn" onClick={() => setImageSettingsOpen(true)}>
-            <Expand className="h-3.5 w-3.5" aria-hidden="true" /> Stretch, rotate or flip
+            <Expand className="h-3.5 w-3.5" aria-hidden="true" /> {tr("studio.stretchRotateFlip")}
           </button>
         </div>
       ) : (
         <>
-          <div className="ft-toolbar" role="toolbar" aria-label="Image tools">
+          <div className="ft-toolbar" role="toolbar" aria-label={tr("studio.imageTools")}>
             <div className="ft-tool-group">
-              <ToolBtn icon={Undo2} label="Undo (Ctrl+Z)" onClick={undo} disabled={!canUndo} />
-              <ToolBtn icon={Redo2} label="Redo (Ctrl+Shift+Z)" onClick={redo} disabled={!canRedo} />
+              <ToolBtn icon={Undo2} label={tr("studio.toolUndo")} onClick={undo} disabled={!canUndo} />
+              <ToolBtn icon={Redo2} label={tr("studio.toolRedo")} onClick={redo} disabled={!canRedo} />
             </div>
             <div className="ft-tool-group">
-              <ToolBtn icon={RotateCcw} label="Rotate left 90°" onClick={() => rotateBy(-90)} />
-              <ToolBtn icon={RotateCw} label="Rotate right 90°" onClick={() => rotateBy(90)} />
-              <ToolBtn icon={FlipHorizontal2} label="Flip horizontally" active={t.flipH} onClick={() => change({ flipH: !t.flipH })} />
-              <ToolBtn icon={FlipVertical2} label="Flip vertically" active={t.flipV} onClick={() => change({ flipV: !t.flipV })} />
+              <ToolBtn icon={RotateCcw} label={tr("studio.toolRotateLeft")} onClick={() => rotateBy(-90)} />
+              <ToolBtn icon={RotateCw} label={tr("studio.toolRotateRight")} onClick={() => rotateBy(90)} />
+              <ToolBtn icon={FlipHorizontal2} label={tr("studio.toolFlipH")} active={t.flipH} onClick={() => change({ flipH: !t.flipH })} />
+              <ToolBtn icon={FlipVertical2} label={tr("studio.toolFlipV")} active={t.flipV} onClick={() => change({ flipV: !t.flipV })} />
             </div>
             <div className="ft-tool-group">
-              <ToolBtn icon={Maximize2} label="Fit inside the frame" onClick={() => change({ sx: 1, sy: 1, posX: 0, posY: 0, rot: 0 })} />
-              <ToolBtn icon={Expand} label="Fill the frame" onClick={fill} />
-              <ToolBtn icon={Crosshair} label="Center" onClick={() => change({ posX: 0, posY: 0 })} />
-              <ToolBtn icon={RefreshCcw} label="Reset everything" onClick={() => change({ sx: 1, sy: 1, posX: 0, posY: 0, rot: 0, flipH: false, flipV: false })} />
+              <ToolBtn icon={Maximize2} label={tr("studio.toolFit")} onClick={() => change({ sx: 1, sy: 1, posX: 0, posY: 0, rot: 0 })} />
+              <ToolBtn icon={Expand} label={tr("studio.toolFill")} onClick={fill} />
+              <ToolBtn icon={Crosshair} label={tr("studio.toolCenter")} onClick={() => change({ posX: 0, posY: 0 })} />
+              <ToolBtn icon={RefreshCcw} label={tr("studio.toolReset")} onClick={() => change({ sx: 1, sy: 1, posX: 0, posY: 0, rot: 0, flipH: false, flipV: false })} />
             </div>
           </div>
 
@@ -174,8 +177,8 @@ const ImageEditorControls = ({
                 type="button"
                 className={`ft-chain ${lockImageScale ? "is-active" : ""}`}
                 onClick={() => setLockImageScale(!lockImageScale)}
-                title={lockImageScale ? "Proportions kept: corners scale evenly (Shift frees them)" : "Free: stretch and squash each side (Shift keeps proportions)"}
-                aria-label="Keep proportions"
+                title={lockImageScale ? tr("studio.proportionsKept") : tr("studio.proportionsFree")}
+                aria-label={tr("studio.keepProportions")}
                 aria-pressed={lockImageScale}
               >
                 {lockImageScale ? <Link2 className="h-4 w-4" /> : <Unlink2 className="h-4 w-4" />}
@@ -190,7 +193,7 @@ const ImageEditorControls = ({
           </div>
 
           <div className="ft-rotate">
-            <span className="ft-num-label">Rotate</span>
+            <span className="ft-num-label">{tr("studio.rotate")}</span>
             <input
               type="range"
               min="-180"
@@ -201,14 +204,14 @@ const ImageEditorControls = ({
               onKeyDown={pushHistory}
               onChange={(e) => setTransform({ ...t, rot: parseFloat(e.target.value) })}
               className="studio-slider ft-range"
-              aria-label="Rotation in degrees"
+              aria-label={tr("studio.rotationAria")}
             />
             <NumBox label="" suffix="°" value={Math.round(t.rot)} min={-180} max={180} onCommit={(v) => change({ rot: v })} />
           </div>
 
           <div className="ft-actions">
             <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={() => studioImageInputRef.current?.click()}>
-              <ImageUp className="h-4 w-4" aria-hidden="true" /> Change photo
+              <ImageUp className="h-4 w-4" aria-hidden="true" /> {tr("studio.changePhoto")}
             </button>
             <button
               type="button"
@@ -221,14 +224,14 @@ const ImageEditorControls = ({
               aria-pressed={centerLockEnabled}
             >
               {centerLockEnabled ? <Lock className="h-4 w-4" aria-hidden="true" /> : <Unlock className="h-4 w-4" aria-hidden="true" />}
-              {centerLockEnabled ? "Position locked" : "Lock position"}
+              {centerLockEnabled ? tr("studio.positionLocked") : tr("studio.lockPosition")}
             </button>
           </div>
 
           <ul className="ft-tips">
-            <li><b>Drag</b> the picture to move it. It snaps to the centre and edges (hold Ctrl to stop).</li>
-            <li><b>Side handles</b> stretch or squash one side (Shift scales evenly). <b>Corners</b> scale, keeping proportions while the link is on; Shift flips that, Alt scales from the centre.</li>
-            <li><b>The round knob</b> rotates (Shift snaps to 15°). On a phone, pinch to scale and twist to rotate.</li>
+            <li><b>{tr("studio.tipDragLead")}</b> {tr("studio.tipDragText")}</li>
+            <li><b>{tr("studio.tipSidesLead")}</b> {tr("studio.tipSidesText")} <b>{tr("studio.tipCornersLead")}</b> {tr("studio.tipCornersText")}</li>
+            <li><b>{tr("studio.tipKnobLead")}</b> {tr("studio.tipKnobText")}</li>
           </ul>
         </>
       )}

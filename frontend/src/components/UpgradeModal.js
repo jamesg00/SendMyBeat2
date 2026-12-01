@@ -2,34 +2,30 @@ import React, { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 // The plans, matching the app's paywall and backend/server.py (TRIAL_DAILY_*, PLUS_V2_* and PRO_V2_*).
-// Plus is "plus" and Pro is "max" to the server.
+// Plus is "plus" and Pro is "max" to the server. blurbKey and bulletKeys are "plans" translation keys.
 
 const PLANS = [
   {
     id: "plus",
     name: "Plus",
     price: "$5",
-    blurb: "50 generations and 50 uploads a month, no watermark.",
-    bullets: ["50 AI generations a month", "50 YouTube uploads a month", "Tags, descriptions and Upload Studio", "No watermark"],
+    blurbKey: "plans.plusBlurb",
+    bulletKeys: ["plans.plusB1", "plans.plusB2", "plans.plusB3", "plans.plusB4"],
   },
   {
     id: "max",
     name: "Pro",
     price: "$10",
-    blurb: "Double the credits, plus the plan agent and analytics.",
-    bullets: [
-      "100 AI generations a month",
-      "100 YouTube uploads a month",
-      "Copy a pro producer's style with the plan agent",
-      "Pro breakdowns and channel analytics",
-      "Run several jobs at once",
-    ],
+    blurbKey: "plans.proBlurb",
+    bulletKeys: ["plans.proB1", "plans.proB2", "plans.proB3", "plans.proB4", "plans.proB5"],
   },
 ];
 
 const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription, initialPlan }) => {
+  const { t } = useI18n();
   const trialAvailable = Boolean(subscription?.trial_available);
   const onTrial = Boolean(subscription?.trial);
   // Free reward Plus has no Stripe subscription: choosing a plan works like it does for free users.
@@ -51,10 +47,10 @@ const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription, initial
   const isCurrent = currentPlan === choice.id;
   const startsTrial = trialAvailable && choice.id === "plus";
 
-  let cta = `${subscribed ? "Switch to" : "Get"} ${choice.name}`;
-  if (startsTrial) cta = "Start 3-day free trial";
-  else if (onTrial && choice.id === "max") cta = "Switch to Pro (billed today)";
-  if (isCurrent) cta = "Your plan";
+  let cta = t(subscribed ? "plans.switchToPlan" : "plans.getPlan", { plan: choice.name });
+  if (startsTrial) cta = t("plans.startTrial");
+  else if (onTrial && choice.id === "max") cta = t("plans.switchProToday");
+  if (isCurrent) cta = t("plans.yourPlan");
 
   const dueToday = startsTrial ? "$0.00" : `${choice.price}.00`;
 
@@ -63,15 +59,13 @@ const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription, initial
       <DialogContent className="smb-sheet max-w-[480px]" data-testid="upgrade-modal">
         <span className="smb-grab" aria-hidden="true" />
         <DialogHeader className="text-left">
-          <DialogTitle className="smb-sheet-title">Choose a plan</DialogTitle>
+          <DialogTitle className="smb-sheet-title">{t("plans.choosePlan")}</DialogTitle>
           <DialogDescription className="smb-t2">
-            {trialAvailable
-              ? "Try Plus free for 3 days: 3 generations and 3 uploads a day, then $5/month."
-              : "Plus covers producers uploading every week. Pro doubles that and adds the pro tools."}
+            {trialAvailable ? t("plans.descTrial") : t("plans.descDefault")}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="smb-opts" role="radiogroup" aria-label="Plan">
+        <div className="smb-opts" role="radiogroup" aria-label={t("plans.planAria")}>
           {PLANS.map((p) => {
             const on = selected === p.id;
             return (
@@ -88,33 +82,33 @@ const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription, initial
                 <span className="smb-opt-body">
                   <b>
                     SendMyBeat {p.name}
-                    {currentPlan === p.id ? <span className="smb-badge smb-badge--sm">Current</span> : null}
-                    {p.id === "max" && currentPlan !== p.id ? <span className="smb-badge smb-badge--sm usx-badge-acc">Most popular</span> : null}
+                    {currentPlan === p.id ? <span className="smb-badge smb-badge--sm">{t("plans.current")}</span> : null}
+                    {p.id === "max" && currentPlan !== p.id ? <span className="smb-badge smb-badge--sm usx-badge-acc">{t("plans.mostPopular")}</span> : null}
                   </b>
-                  <span>{p.blurb}</span>
+                  <span>{t(p.blurbKey)}</span>
                 </span>
-                <span className="smb-opt-price">{p.price}<small>/mo</small></span>
+                <span className="smb-opt-price">{p.price}<small>{t("plans.perMonth")}</small></span>
               </button>
             );
           })}
         </div>
 
         <ul className="smb-checklist">
-          {choice.bullets.map((b) => (
+          {choice.bulletKeys.map((b) => (
             <li key={b}>
               <Check aria-hidden="true" />
-              <span>{b}</span>
+              <span>{t(b)}</span>
             </li>
           ))}
         </ul>
 
         <div className="smb-sum">
           <div>
-            <span className="smb-t2">{startsTrial ? "After the trial" : "Billed monthly"}</span>
-            <span className="smb-mono">{choice.price}/mo</span>
+            <span className="smb-t2">{startsTrial ? t("plans.afterTrial") : t("plans.billedMonthly")}</span>
+            <span className="smb-mono">{t("plans.pricePerMonth", { price: choice.price })}</span>
           </div>
           <div className="smb-sum-total">
-            <span>Due today</span>
+            <span>{t("plans.dueToday")}</span>
             <span className="smb-mono">{dueToday}</span>
           </div>
         </div>
@@ -125,9 +119,9 @@ const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription, initial
           className="smb-btn smb-btn--pri smb-btn--lg smb-btn--full"
           data-testid="upgrade-confirm-btn"
         >
-          {loading ? "Opening checkout..." : cta}
+          {loading ? t("plans.openingCheckout") : cta}
         </Button>
-        <p className="smb-fineprint">Cancel anytime. Secure checkout with Stripe.</p>
+        <p className="smb-fineprint">{t("plans.fineprint")}</p>
       </DialogContent>
     </Dialog>
   );

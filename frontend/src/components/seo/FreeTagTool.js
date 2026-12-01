@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import ProgressBar from "@/components/ProgressBar";
 import TrendingArtistsBox from "@/components/seo/TrendingArtistsBox";
 import { track } from "@/lib/analytics";
+import { useI18n } from "@/lib/i18n";
 import { youtubeTagChars } from "@/lib/seoModel";
 import { scoreTone, verdictFor } from "@/lib/seoTools";
 import "@/components/seo/FreeTagTool.css";
@@ -50,20 +51,19 @@ const allowanceFrom = (data, previous) => {
 };
 
 // When the runs come back, in the visitor's own time: "tomorrow at 12:00 AM PST".
-const formatReset = (iso) => {
+const formatReset = (iso, t) => {
   if (!iso) return null;
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return null;
   const time = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
   const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((dayStart(at) - dayStart(new Date())) / 86400000);
-  if (days <= 0) return `today at ${time}`;
-  if (days === 1) return `tomorrow at ${time}`;
-  return `${at.toLocaleDateString(undefined, { weekday: "long" })} at ${time}`;
+  if (days <= 0) return t("tools.resetToday", { time });
+  if (days === 1) return t("tools.resetTomorrow", { time });
+  return t("tools.resetWeekday", { day: at.toLocaleDateString(undefined, { weekday: "long" }), time });
 };
 
-const usedMessage = (runsPerDay) => `You've used today's ${runsPerDay} free tag runs. Come back tomorrow for more.`;
-const SIGNUP_PITCH = "Sign up free for 5 tag generations a day, plus 3 Upload Studio videos. No card.";
+const usedMessage = (runsPerDay, t) => t(runsPerDay === 1 ? "tools.usedRunsOne" : "tools.usedRunsOther", { count: runsPerDay });
 
 // Results saved before scores were kept have no scored_tags; they still show, without colours.
 const savedResult = () => {
@@ -77,27 +77,38 @@ const savedResult = () => {
 };
 
 // The free run happens in one request, so these steps follow the clock, in the order the server works.
+// Each step's text is a translation key, looked up at render.
 const STEPS = [
-  { at: 0, text: "Reading your search" },
-  { at: 4000, text: "Checking what people search on YouTube" },
-  { at: 11000, text: "Pulling tags from videos that already rank" },
-  { at: 20000, text: "Scoring each tag for search intent" },
-  { at: 30000, text: "Trimming to YouTube's 500-character limit" },
-  { at: 40000, text: "Almost done, finishing your list" },
+  { at: 0, text: "tools.step0" },
+  { at: 4000, text: "tools.step1" },
+  { at: 11000, text: "tools.step2" },
+  { at: 20000, text: "tools.step3" },
+  { at: 30000, text: "tools.step4" },
+  { at: 40000, text: "tools.step5" },
 ];
 const RUN_MS = 45000;
 
-const DEMAND = { high: "High demand", medium: "Some demand", low: "Low demand" };
-const COMPETITION = { low: "Low competition", medium: "Medium competition", high: "High competition" };
+const DEMAND = { high: "tools.demandHigh", medium: "tools.demandMedium", low: "tools.demandLow" };
+const COMPETITION = { low: "tools.competitionLow", medium: "tools.competitionMedium", high: "tools.competitionHigh" };
+// verdictFor (seoTools.js) answers in English; same thresholds here, translated.
+const VERDICT = { "Strong tag": "tools.verdictStrong", "Good tag": "tools.verdictGood", "Okay tag": "tools.verdictOkay", "Weak tag": "tools.verdictWeak" };
 
-const chipTitle = (entry) => {
+const chipTitle = (entry, t) => {
   const score = Number(entry?.score);
   if (!Number.isFinite(score) || score <= 0) return undefined;
   const signals = entry.signals || {};
-  return [`${verdictFor(score)}: ${Math.round(score)} of 100`, DEMAND[signals.demand], COMPETITION[signals.competition]].filter(Boolean).join(" · ");
+  const verdict = verdictFor(score);
+  return [
+    t("tools.scoreOf100", { verdict: VERDICT[verdict] ? t(VERDICT[verdict]) : verdict, score: Math.round(score) }),
+    DEMAND[signals.demand] ? t(DEMAND[signals.demand]) : null,
+    COMPETITION[signals.competition] ? t(COMPETITION[signals.competition]) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 };
 
-const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initialQuery = "", showTrending = true }) => {
+const FreeTagTool = ({ heading, placeholder, initialQuery = "", showTrending = true }) => {
+  const { t } = useI18n();
   const [query, setQuery] = useState(() => String(initialQuery || "").slice(0, 120));
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(0);
@@ -187,7 +198,7 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
       if (detail?.code === "free_tags_used") {
         setAllowance((prev) => ({ ...allowanceFrom(detail, prev), runsLeft: 0 }));
       } else {
-        toast.error(typeof detail === "string" ? detail : detail?.message || "Couldn't generate tags. Try again.");
+        toast.error(typeof detail === "string" ? detail : detail?.message || t("tools.generateFailed"));
       }
     } finally {
       setLoading(false);
@@ -197,9 +208,9 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
   const copyAll = async () => {
     try {
       await navigator.clipboard.writeText(result.tags.join(", "));
-      toast.success("Tags copied");
+      toast.success(t("tools.tagsCopied"));
     } catch {
-      toast.error("Couldn't copy. Select the tags and copy them yourself.");
+      toast.error(t("tools.copyFailedTags"));
     }
   };
 
@@ -213,7 +224,8 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
   const hasScores = Boolean(result) && result.tags.some((tag) => scoreTone(scores[tag.toLowerCase()]?.score));
   const chars = result ? youtubeTagChars(result.tags) : 0;
 
-  const resetText = formatReset(resetsAt);
+  const resetText = formatReset(resetsAt, t);
+  const signupPitch = t("tools.signupPitch");
 
   return (
     <>
@@ -224,18 +236,18 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={placeholder}
+            placeholder={placeholder || t("tools.placeholderExample", { example: "ken carson type beat" })}
             maxLength={120}
-            aria-label="Artist or vibe"
+            aria-label={t("tools.artistOrVibe")}
             required
           />
           <Button type="submit" className="smb-btn smb-btn--pri smb-btn--lg" disabled={loading || query.trim().length < 2}>
             <Sparkles className="h-4 w-4" aria-hidden="true" />
-            {loading ? "Generating..." : result ? "Generate again" : "Generate my tags"}
+            {loading ? t("tools.generating") : result ? t("tools.generateAgain") : t("tools.generateMyTags")}
           </Button>
           {runsLeft !== null ? (
             <p className="ftt-runs smb-mono" aria-live="polite">
-              {runsLeft} of {runsPerDay} free {runsPerDay === 1 ? "run" : "runs"} left today
+              {t(runsPerDay === 1 ? "tools.runsLeftOne" : "tools.runsLeftOther", { left: runsLeft, total: runsPerDay })}
             </p>
           ) : null}
         </form>
@@ -243,14 +255,14 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
 
       {showTrending && !loading ? <TrendingArtistsBox onPick={usedUp ? undefined : pickQuery} /> : null}
 
-      <ProgressBar isActive={loading} message={`${STEPS[step].text}...`} duration={RUN_MS} />
+      <ProgressBar isActive={loading} message={`${t(STEPS[step].text)}...`} duration={RUN_MS} />
 
       {result ? (
         <section className="ftg-result" aria-live="polite">
           <div className="ftg-result-head">
-            <h2 className="policy-title">Tags for "{result.query}"</h2>
+            <h2 className="policy-title">{t("tools.tagsForQuery", { query: result.query })}</h2>
             <span className={`smb-mono text-xs ${chars > 500 ? "smb-warn" : "smb-t3"}`}>
-              {result.tags.length} tags, {chars} of 500 characters
+              {t("tools.tagsAndChars", { count: result.tags.length, chars, limit: 500 })}
             </span>
           </div>
           <ul className="ftg-tags">
@@ -258,7 +270,7 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
               const entry = scores[tag.toLowerCase()];
               const tone = scoreTone(entry?.score);
               return (
-                <li key={tag} className={tone ? `ftt-chip ftt-chip--${tone}` : undefined} title={chipTitle(entry)}>
+                <li key={tag} className={tone ? `ftt-chip ftt-chip--${tone}` : undefined} title={chipTitle(entry, t)}>
                   {tag}
                   {tone ? <span className="ftt-score">{Math.round(Number(entry.score))}</span> : null}
                 </li>
@@ -266,46 +278,46 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
             })}
           </ul>
           {hasScores ? (
-            <div className="ftt-legend" aria-label="What the colours mean">
+            <div className="ftt-legend" aria-label={t("tools.legendAria")}>
               <span className="ftt-legend-item ftt-chip--good"><i aria-hidden="true" />60+</span>
-              <span className="ftt-legend-item ftt-chip--ok"><i aria-hidden="true" />45 to 59</span>
-              <span className="ftt-legend-item ftt-chip--weak"><i aria-hidden="true" />Under 45</span>
-              <span className="ftt-legend-words">Scores out of 100: Strong 80+, Good 60+, Okay 40+, Weak below 40.</span>
+              <span className="ftt-legend-item ftt-chip--ok"><i aria-hidden="true" />{t("tools.legendMid")}</span>
+              <span className="ftt-legend-item ftt-chip--weak"><i aria-hidden="true" />{t("tools.legendLow")}</span>
+              <span className="ftt-legend-words">{t("tools.legendWords")}</span>
             </div>
           ) : null}
           <Button type="button" onClick={copyAll} className="smb-btn smb-btn--sec">
-            <Copy className="h-4 w-4" aria-hidden="true" /> Copy all tags
+            <Copy className="h-4 w-4" aria-hidden="true" /> {t("tools.copyAllTags")}
           </Button>
         </section>
       ) : null}
 
       {usedUp ? (
         <section className="ftg-cta policy-feature-card u-cta" aria-live="polite">
-          <h2 className="policy-title">You've used today's free runs.</h2>
+          <h2 className="policy-title">{t("tools.outOfRunsTitle")}</h2>
           <p>
-            {usedMessage(runsPerDay)} {SIGNUP_PITCH}
+            {usedMessage(runsPerDay, t)} {signupPitch}
           </p>
-          {resetText ? <p className="ftt-reset">Your free runs come back {resetText}.</p> : null}
+          {resetText ? <p className="ftt-reset">{t("tools.runsComeBack", { when: resetText })}</p> : null}
           <Link
             to="/?signup=1"
             className="smb-btn smb-btn--pri smb-btn--lg"
             onClick={() => track("free_signup_click", { placement: "out_of_runs" })}
           >
-            Sign up free
+            {t("tools.signUpFree")}
           </Link>
         </section>
       ) : result ? (
         <section className="ftg-cta policy-feature-card u-cta">
-          <h2 className="policy-title">Want more runs?</h2>
+          <h2 className="policy-title">{t("tools.wantMoreRuns")}</h2>
           <p>
-            {SIGNUP_PITCH} Need more? Plus is $5 a month for 50 generations and 50 uploads, with no watermark.
+            {signupPitch} {t("tools.plusPitch")}
           </p>
           <Link
             to="/?signup=1"
             className="smb-btn smb-btn--pri smb-btn--lg"
             onClick={() => track("free_signup_click", { placement: "after_result" })}
           >
-            Sign up free
+            {t("tools.signUpFree")}
           </Link>
         </section>
       ) : null}

@@ -10,6 +10,7 @@ import type { Producer, TopBeat as TopBeatData } from '@/api/endpoints';
 import { Avatar, markProfileEdited, pickProfileImage, rememberProducers, TopBeat, topBeatOf } from '@/components/producer';
 import { Button, SectionLabel, Segmented, TopLight, useUiStyles } from '@/components/ui';
 import { UltraFill } from '@/components/ultra';
+import { t as tNow, useT } from '@/i18n';
 import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
 const LINKS = [
@@ -26,6 +27,7 @@ const withScheme = (url: string) => (!url.trim() ? '' : /^https?:\/\//i.test(url
 export default function ProfileEditScreen() {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const [me, setMe] = useState<Producer | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -43,7 +45,7 @@ export default function ProfileEditScreen() {
         setTags((p.tags ?? []).join(', '));
         setLinks(Object.fromEntries(Object.entries(p.social_links ?? {}).filter((e): e is [string, string] => typeof e[1] === 'string')));
       },
-      (e: unknown) => setLoadError(e instanceof Error ? e.message : 'Could not load your profile.'),
+      (e: unknown) => setLoadError(e instanceof Error ? e.message : tNow('appSettings.profileLoadError')),
     );
   }, []);
 
@@ -64,7 +66,7 @@ export default function ProfileEditScreen() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong.');
+      setError(e instanceof Error ? e.message : t('appSettings.genericError'));
     } finally {
       setBusy(null);
     }
@@ -91,7 +93,7 @@ export default function ProfileEditScreen() {
       const social_links = Object.fromEntries(Object.entries(links).map(([k, v]) => [k, withScheme(v)]));
       const tagList = tags
         .split(',')
-        .map((t) => t.trim())
+        .map((tag) => tag.trim())
         .filter(Boolean)
         .slice(0, 12);
       const updated = await api.updateMyProducer({ bio: bio.trim(), tags: tagList, social_links });
@@ -112,41 +114,41 @@ export default function ProfileEditScreen() {
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[s.topBar, { paddingTop: 12 }]}>
         <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button">
-          <Text style={s.topAction}>Cancel</Text>
+          <Text style={s.topAction}>{t('appSettings.cancel')}</Text>
         </Pressable>
-        <Text style={s.topTitle}>Edit profile</Text>
+        <Text style={s.topTitle}>{t('appSettings.editProfile')}</Text>
         <Pressable onPress={busy ? undefined : save} hitSlop={10} accessibilityRole="button">
-          <Text style={[s.topAction, { color: C.text, textAlign: 'right', ...font('600') }]}>{busy === 'save' ? 'Saving…' : 'Save'}</Text>
+          <Text style={[s.topAction, { color: C.text, textAlign: 'right', ...font('600') }]}>{busy === 'save' ? t('appSettings.saving') : t('appSettings.save')}</Text>
         </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
-        <Pressable onPress={changeBanner} accessibilityRole="button" accessibilityLabel="Change banner">
+        <Pressable onPress={changeBanner} accessibilityRole="button" accessibilityLabel={t('appSettings.changeBanner')}>
           {me.banner_url ? <Image source={{ uri: me.banner_url }} style={s.banner} contentFit="cover" /> : <View style={s.banner} />}
           <View style={s.bannerHint}>
-            {busy === 'banner' ? <ActivityIndicator color={C.text} size="small" /> : <Text style={s.hintText}>Change banner</Text>}
+            {busy === 'banner' ? <ActivityIndicator color={C.text} size="small" /> : <Text style={s.hintText}>{t('appSettings.changeBanner')}</Text>}
           </View>
         </Pressable>
 
         <View style={s.body}>
-          <Pressable onPress={changeAvatar} style={s.avatarWrap} accessibilityRole="button" accessibilityLabel="Change profile picture">
+          <Pressable onPress={changeAvatar} style={s.avatarWrap} accessibilityRole="button" accessibilityLabel={t('appSettings.changePicture')}>
             <View style={s.avatarRing}>
               <Avatar producer={me} size={84} />
             </View>
             <View style={s.avatarBadge}>
               <UltraFill radius={13} sheen={false} />
-              {busy === 'avatar' ? <ActivityIndicator color={C.onGrad} size="small" /> : <Text style={s.avatarBadgeText}>Edit</Text>}
+              {busy === 'avatar' ? <ActivityIndicator color={C.onGrad} size="small" /> : <Text style={s.avatarBadgeText}>{t('appSettings.edit')}</Text>}
             </View>
           </Pressable>
-          <Text style={s.note}>Pictures save as soon as you pick them. JPG, PNG or WEBP, up to 2 MB (banner 4 MB).</Text>
+          <Text style={s.note}>{t('appSettings.picturesNote')}</Text>
 
           {error ? <Text style={s.error}>{error}</Text> : null}
 
-          <Field label="Bio">
+          <Field label={t('appSettings.bio')}>
             <TextInput
               value={bio}
               onChangeText={setBio}
-              placeholder="What you make, who you've worked with"
+              placeholder={t('appSettings.bioPlaceholder')}
               placeholderTextColor={C.t3}
               style={[s.input, s.area]}
               multiline
@@ -156,7 +158,7 @@ export default function ProfileEditScreen() {
             <Text style={s.counter}>{bio.length}/300</Text>
           </Field>
 
-          <Field label="Tags">
+          <Field label={t('appSettings.tags')}>
             <TextInput
               value={tags}
               onChangeText={setTags}
@@ -170,7 +172,7 @@ export default function ProfileEditScreen() {
           <TopBeatEditor beat={topBeatOf(me)} onChange={(top_beat) => patchMe({ top_beat, top_beat_url: top_beat?.url ?? '' })} />
 
           <View style={{ gap: 8 }}>
-            <SectionLabel>Links</SectionLabel>
+            <SectionLabel>{t('appSettings.links')}</SectionLabel>
             <View style={s.panel}>
               <TopLight />
               {LINKS.map((l, i) => (
@@ -185,12 +187,12 @@ export default function ProfileEditScreen() {
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="url"
-                    accessibilityLabel={`${l.label} link`}
+                    accessibilityLabel={t('appSettings.linkA11y', { name: l.label })}
                   />
                 </View>
               ))}
             </View>
-            <Text style={s.note}>Your YouTube link powers &ldquo;Latest uploads&rdquo; on your profile. If you leave it empty, the channel you connected for uploads is used.</Text>
+            <Text style={s.note}>{t('appSettings.youtubeLinkNote')}</Text>
           </View>
         </View>
       </ScrollView>
@@ -220,6 +222,7 @@ const readableName = (name: string) => {
 function TopBeatEditor({ beat, onChange }: { beat: TopBeatData | null; onChange: (b: TopBeatData | null) => void }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const [mode, setMode] = useState<'youtube' | 'audio'>(beat?.kind === 'audio' ? 'audio' : 'youtube');
   const [url, setUrl] = useState(beat?.kind === 'youtube' ? beat.url : '');
   const [title, setTitle] = useState(beat?.title && beat.title !== 'Top beat' ? beat.title : '');
@@ -232,7 +235,7 @@ function TopBeatEditor({ beat, onChange }: { beat: TopBeatData | null; onChange:
     try {
       onChange(await fn());
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update your top beat.');
+      setError(e instanceof Error ? e.message : t('appSettings.topBeatError'));
     } finally {
       setBusy(false);
     }
@@ -254,13 +257,13 @@ function TopBeatEditor({ beat, onChange }: { beat: TopBeatData | null; onChange:
         right={
           beat ? (
             <Pressable onPress={busy ? undefined : () => go(async () => (await api.clearTopBeat()).top_beat)} hitSlop={8} accessibilityRole="button">
-              <Text style={[s.note, { color: C.danger }]}>Remove</Text>
+              <Text style={[s.note, { color: C.danger }]}>{t('appSettings.remove')}</Text>
             </Pressable>
           ) : undefined
         }>
-        Top beat
+        {t('appSettings.topBeat')}
       </SectionLabel>
-      {beat ? <TopBeat key={beat.url} beat={beat} /> : <Text style={s.note}>Show off your best beat on your profile.</Text>}
+      {beat ? <TopBeat key={beat.url} beat={beat} /> : <Text style={s.note}>{t('appSettings.topBeatEmpty')}</Text>}
 
       <Segmented
         compact
@@ -270,14 +273,14 @@ function TopBeatEditor({ beat, onChange }: { beat: TopBeatData | null; onChange:
           setError(null);
         }}
         options={[
-          { value: 'youtube', label: 'YouTube link' },
-          { value: 'audio', label: 'Upload audio' },
+          { value: 'youtube', label: t('appSettings.youtubeLink') },
+          { value: 'audio', label: t('appSettings.uploadAudio') },
         ]}
       />
       <TextInput
         value={title}
         onChangeText={setTitle}
-        placeholder={mode === 'youtube' ? 'Title (optional, uses the video title)' : 'Beat title (optional)'}
+        placeholder={mode === 'youtube' ? t('appSettings.videoTitlePlaceholder') : t('appSettings.beatTitlePlaceholder')}
         placeholderTextColor={C.t3}
         style={s.input}
         maxLength={100}
@@ -293,14 +296,19 @@ function TopBeatEditor({ beat, onChange }: { beat: TopBeatData | null; onChange:
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
-            accessibilityLabel="YouTube video link"
+            accessibilityLabel={t('appSettings.youtubeVideoLink')}
           />
-          <Button title={busy ? 'Saving…' : 'Use this video'} variant="secondary" size="md" onPress={busy || !url.trim() ? undefined : saveLink} />
+          <Button title={busy ? t('appSettings.saving') : t('appSettings.useVideo')} variant="secondary" size="md" onPress={busy || !url.trim() ? undefined : saveLink} />
         </>
       ) : (
         <>
-          <Button title={busy ? 'Uploading…' : beat?.kind === 'audio' ? 'Replace audio file' : 'Choose audio file'} variant="secondary" size="md" onPress={busy ? undefined : uploadAudio} />
-          <Text style={s.note}>MP3, M4A, WAV, OGG or FLAC, up to 25 MB. Anyone viewing your profile can play it.</Text>
+          <Button
+            title={busy ? t('appSettings.uploading') : beat?.kind === 'audio' ? t('appSettings.replaceAudio') : t('appSettings.chooseAudio')}
+            variant="secondary"
+            size="md"
+            onPress={busy ? undefined : uploadAudio}
+          />
+          <Text style={s.note}>{t('appSettings.audioNote')}</Text>
         </>
       )}
       {error ? <Text style={s.error}>{error}</Text> : null}

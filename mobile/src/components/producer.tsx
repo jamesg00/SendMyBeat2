@@ -9,6 +9,7 @@ import { useAuth } from '@/api/auth';
 import type { PickedFile, Producer, TopBeat as TopBeatData } from '@/api/endpoints';
 import { GradientFill, PlayPauseIcon } from '@/components/ui';
 import { UltraFill, gradGlow } from '@/components/ultra';
+import { t as tNow, useT } from '@/i18n';
 import { followersOf, likesOf, toggleFollow, toggleLike, useSocial } from '@/state/social';
 import { F, font, makeStyles, useColors } from '@/theme';
 
@@ -54,6 +55,7 @@ const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFracti
 export function LikeButton({ producer, size = 'sm' }: { producer: Producer; size?: 'sm' | 'md' }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const social = useSocial();
   const { user } = useAuth();
   const mine = user?.id === producer.user_id;
@@ -66,7 +68,7 @@ export function LikeButton({ producer, size = 'sm' }: { producer: Producer; size
       disabled={mine}
       accessibilityRole="button"
       accessibilityState={{ selected: liked, disabled: mine }}
-      accessibilityLabel={`${liked ? 'Unlike' : 'Like'} ${producer.username}, ${count} likes`}
+      accessibilityLabel={t(liked ? 'spotlight.unlikeA11y' : 'spotlight.likeA11y', { name: producer.username, count })}
       hitSlop={6}
       style={({ pressed }) => [s.pill, { height: h }, liked && s.pillOn, pressed && { transform: [{ scale: 0.94 }] }]}>
       <Text style={{ color: liked ? C.danger : C.t2, fontSize: 13 }}>{liked ? '♥' : '♡'}</Text>
@@ -78,6 +80,7 @@ export function LikeButton({ producer, size = 'sm' }: { producer: Producer; size
 export function FollowButton({ producer }: { producer: Producer }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const social = useSocial();
   const { user } = useAuth();
   if (user?.id === producer.user_id) return null;
@@ -87,14 +90,14 @@ export function FollowButton({ producer }: { producer: Producer }) {
       onPress={() => void toggleFollow(producer)}
       accessibilityRole="button"
       accessibilityState={{ selected: following }}
-      accessibilityLabel={following ? `Unfollow ${producer.username}` : `Follow ${producer.username}`}
+      accessibilityLabel={t(following ? 'spotlight.unfollowA11y' : 'spotlight.followA11y', { name: producer.username })}
       style={({ pressed }) => [
         s.follow,
         following ? { backgroundColor: C.card2, borderWidth: 1, borderColor: C.line } : [{ backgroundColor: C.gradB }, gradGlow(C, 0.6)],
         pressed && { transform: [{ scale: 0.96 }] },
       ]}>
       {following ? null : <UltraFill radius={9} />}
-      <Text style={[s.followText, { color: following ? C.text : C.onGrad }]}>{following ? 'Following' : 'Follow'}</Text>
+      <Text style={[s.followText, { color: following ? C.text : C.onGrad }]}>{following ? t('spotlight.following') : t('spotlight.follow')}</Text>
     </Pressable>
   );
 }
@@ -104,6 +107,7 @@ export const followerCount = (social: ReturnType<typeof useSocial>, p: Producer)
 
 export function Avatar({ producer, size, ring }: { producer: Producer; size: number; ring?: string }) {
   const s = useStyles();
+  const t = useT();
   const box = {
     width: size,
     height: size,
@@ -114,7 +118,7 @@ export function Avatar({ producer, size, ring }: { producer: Producer; size: num
     return <Image source={{ uri: producer.avatar_url! }} style={[s.avatar, box]} contentFit="cover" accessibilityLabel={producer.username} />;
   }
   return (
-    <View style={[s.avatar, box]} accessibilityLabel={`${producer.username}, no profile picture yet`} accessibilityRole="image">
+    <View style={[s.avatar, box]} accessibilityLabel={t('spotlight.noPictureA11y', { name: producer.username })} accessibilityRole="image">
       <DefaultPerson size={size} />
     </View>
   );
@@ -137,8 +141,9 @@ function DefaultPerson({ size }: { size: number }) {
 export function VerifiedBadge({ size = 14 }: { size?: number }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   return (
-    <View style={[s.badge, { width: size, height: size, borderRadius: size / 2 }]} accessibilityLabel="Verified" accessibilityRole="image">
+    <View style={[s.badge, { width: size, height: size, borderRadius: size / 2 }]} accessibilityLabel={t('spotlight.verified')} accessibilityRole="image">
       <Text style={{ color: C.bg, fontSize: size * 0.7, lineHeight: size, ...font('700') }}>✓</Text>
     </View>
   );
@@ -152,7 +157,7 @@ export function topBeatOf(p: Producer): TopBeatData | null {
   if (p.top_beat?.url) return p.top_beat;
   const url = p.top_beat_url?.trim();
   if (!url) return null;
-  return { kind: isYouTube(url) ? 'youtube' : isAudioFile(url) ? 'audio' : 'link', url, title: 'Top beat' };
+  return { kind: isYouTube(url) ? 'youtube' : isAudioFile(url) ? 'audio' : 'link', url, title: tNow('spotlight.topBeat') };
 }
 
 function clock(sec: number) {
@@ -163,15 +168,16 @@ function clock(sec: number) {
 // YouTube top beats show their thumbnail and open in YouTube; uploaded audio plays right here.
 export function TopBeat({ beat }: { beat: TopBeatData }) {
   const s = useStyles();
+  const t = useT();
   if (beat.kind === 'audio' && (isAudioFile(beat.url) || beat.file_id || /\/top-beat\/audio/.test(beat.url))) {
-    return <PlayableBeat url={beat.url} title={beat.title || 'Top beat'} />;
+    return <PlayableBeat url={beat.url} title={beat.title || t('spotlight.topBeat')} />;
   }
   return (
     <Pressable
       onPress={() => openWebLink(beat.url)}
       style={({ pressed }) => [s.beat, pressed && { opacity: 0.7 }]}
       accessibilityRole="link"
-      accessibilityLabel={`${beat.title || 'Top beat'}, opens ${beat.kind === 'youtube' ? 'YouTube' : 'link'}`}>
+      accessibilityLabel={t(beat.kind === 'youtube' ? 'spotlight.opensYoutubeA11y' : 'spotlight.opensLinkA11y', { title: beat.title || t('spotlight.topBeat') })}>
       {beat.thumbnail ? (
         <Image source={{ uri: beat.thumbnail }} style={s.thumb} contentFit="cover" />
       ) : (
@@ -181,7 +187,7 @@ export function TopBeat({ beat }: { beat: TopBeatData }) {
       )}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={s.beatTitle} numberOfLines={2}>
-          {beat.title || 'Top beat'}
+          {beat.title || t('spotlight.topBeat')}
         </Text>
         <Text style={s.beatMeta} numberOfLines={1}>
           {beat.kind === 'youtube' ? 'YouTube ↗' : beat.url.replace(/^https?:\/\/(www\.)?/, '')}
@@ -194,6 +200,7 @@ export function TopBeat({ beat }: { beat: TopBeatData }) {
 function PlayableBeat({ url, title }: { url: string; title: string }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const player = useAudioPlayer(url);
   const status = useAudioPlayerStatus(player);
   const duration = status.duration || 0;
@@ -215,7 +222,7 @@ function PlayableBeat({ url, title }: { url: string; title: string }) {
         onPress={toggle}
         style={[s.play, { backgroundColor: C.gradB }]}
         accessibilityRole="button"
-        accessibilityLabel={status.playing ? `Pause ${title}` : `Play ${title}`}>
+        accessibilityLabel={t(status.playing ? 'spotlight.pauseA11y' : 'spotlight.playA11y', { title })}>
         <UltraFill radius={17} sheen={false} />
         <PlayPauseIcon playing={status.playing} color={C.onGrad} />
       </Pressable>
@@ -229,7 +236,7 @@ function PlayableBeat({ url, title }: { url: string; title: string }) {
           </View>
         </View>
       </View>
-      <Text style={s.beatMeta}>{duration > 0 ? `${clock(status.currentTime)} / ${clock(duration)}` : status.isBuffering ? 'Loading…' : ''}</Text>
+      <Text style={s.beatMeta}>{duration > 0 ? `${clock(status.currentTime)} / ${clock(duration)}` : status.isBuffering ? t('spotlight.loading') : ''}</Text>
     </View>
   );
 }

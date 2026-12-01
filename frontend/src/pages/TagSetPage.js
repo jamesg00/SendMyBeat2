@@ -6,6 +6,8 @@ import { Copy, Sparkles } from "lucide-react";
 import { API } from "@/App";
 import { Button } from "@/components/ui/button";
 import { TAG_HUB_PATH, TAG_SETS, freeTagLink, moreTagSets, searchesFor, tagSetLink, tagSetPage, tagsFor, withYear, youtubeTagChars } from "@/lib/seoModel";
+import { t as tNow, useI18n } from "@/lib/i18n";
+import { richText } from "@/pages/tools/toolKit";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
 
@@ -17,7 +19,7 @@ const copyText = async (text, done) => {
     await navigator.clipboard.writeText(text);
     toast.success(done);
   } catch {
-    toast.error("Couldn't copy. Select the tags and copy them yourself.");
+    toast.error(tNow("tools.copyFailedTags"));
   }
 };
 
@@ -25,6 +27,7 @@ const copyText = async (text, done) => {
 // searches saved in seoModel.js (so the prerendered page carries them too); the backend's weekly
 // autocomplete cache replaces them once it loads. Hidden when there's nothing to show.
 const BuyerSearches = ({ query, initial, checkedOn }) => {
+  const { t } = useI18n();
   const [live, setLive] = useState(null); // null while loading
 
   useEffect(() => {
@@ -50,15 +53,13 @@ const BuyerSearches = ({ query, initial, checkedOn }) => {
   const searches = fresh || saved || (live === null ? null : []);
   if (searches && searches.length === 0) return null;
   const loading = searches === null;
-  const note = fresh
-    ? "Live from YouTube search suggestions, updated weekly."
-    : `From YouTube search suggestions, checked ${checkedOn}.`;
+  const note = fresh ? t("tools.liveNote") : t("tools.checkedNote", { date: checkedOn });
 
   return (
-    <section className="ftg-result" aria-label={`What buyers search for ${query}`} aria-busy={loading}>
+    <section className="ftg-result" aria-label={t("tools.buyersSearchAria", { query })} aria-busy={loading}>
       <div className="ftg-result-head">
-        <h2 className="policy-title">What buyers search on YouTube</h2>
-        <span className="smb-mono smb-t3 text-xs">{loading ? "Loading YouTube search suggestions." : note}</span>
+        <h2 className="policy-title">{t("tools.buyersSearchTitle")}</h2>
+        <span className="smb-mono smb-t3 text-xs">{loading ? t("tools.loadingSuggestions") : note}</span>
       </div>
       {loading ? (
         <ul className="ftg-tags" aria-hidden="true">
@@ -71,12 +72,12 @@ const BuyerSearches = ({ query, initial, checkedOn }) => {
           <ul className="ftg-tags">
             {searches.map((s) => (
               <li key={s} className="inline-flex items-center gap-2">
-                <Link to={freeTagLink(s)} title={`Generate tags for "${s}"`}>{s}</Link>
+                <Link to={freeTagLink(s)} title={t("tools.generateTagsFor", { query: s })}>{s}</Link>
                 <button
                   type="button"
-                  onClick={() => copyText(s, "Tag copied")}
-                  aria-label={`Copy "${s}"`}
-                  title="Copy tag"
+                  onClick={() => copyText(s, t("tools.tagCopied"))}
+                  aria-label={t("tools.copyQuoted", { text: s })}
+                  title={t("tools.copyTag")}
                   className="inline-flex items-center opacity-60 hover:opacity-100"
                 >
                   <Copy className="h-3 w-3" aria-hidden="true" />
@@ -85,8 +86,8 @@ const BuyerSearches = ({ query, initial, checkedOn }) => {
             ))}
           </ul>
           <div className="flex flex-wrap gap-3">
-            <Button type="button" onClick={() => copyText(searches.join(", "), "Searches copied as tags")} className="smb-btn smb-btn--sec">
-              <Copy className="h-4 w-4" aria-hidden="true" /> Copy these
+            <Button type="button" onClick={() => copyText(searches.join(", "), t("tools.searchesCopied"))} className="smb-btn smb-btn--sec">
+              <Copy className="h-4 w-4" aria-hidden="true" /> {t("tools.copyThese")}
             </Button>
           </div>
         </>
@@ -99,6 +100,7 @@ const BuyerSearches = ({ query, initial, checkedOn }) => {
 // and a one-tap route into the free generator with the search already filled in.
 const TagSetPage = () => {
   const { slug } = useParams();
+  const { t } = useI18n();
   const page = tagSetPage(slug);
 
   if (!page) {
@@ -106,10 +108,12 @@ const TagSetPage = () => {
       <div className="policy-shell">
         <div className="policy-wrap container mx-auto px-4 py-6 md:px-6 md:py-10">
           <div className="policy-card ftg p-5 sm:p-8 md:p-10">
-            <h1 className="policy-title ftg-h1">No tag set for that one yet</h1>
+            <h1 className="policy-title ftg-h1">{t("tools.noTagSetTitle")}</h1>
             <p className="policy-muted ftg-lede">
-              Generate tags for any artist with the <Link to="/free-tag-generator">free tag generator</Link>, or pick one from{" "}
-              <Link to={TAG_HUB_PATH}>type beat tags</Link>.
+              {richText(t("tools.noTagSetBody"), {
+                generator: <Link to="/free-tag-generator">{t("tools.freeTagGeneratorLink")}</Link>,
+                hub: <Link to={TAG_HUB_PATH}>{t("tools.typeBeatTagsLink")}</Link>,
+              })}
             </p>
           </div>
         </div>
@@ -118,7 +122,7 @@ const TagSetPage = () => {
   }
 
   const tags = tagsFor(slug, YEAR);
-  const copyAll = () => copyText(tags.join(", "), "Tags copied");
+  const copyAll = () => copyText(tags.join(", "), t("tools.tagsCopied"));
   const others = moreTagSets(slug, 24);
 
   return (
@@ -131,11 +135,11 @@ const TagSetPage = () => {
           <h1 className="policy-title ftg-h1">{page.h1}</h1>
           <p className="policy-muted ftg-lede">{page.lede}</p>
 
-          <section className="ftg-result" aria-label={`${page.name} type beat tags`}>
+          <section className="ftg-result" aria-label={t("tools.typeBeatTagsTitle", { name: page.name })}>
             <div className="ftg-result-head">
-              <h2 className="policy-title">Tags to copy</h2>
+              <h2 className="policy-title">{t("tools.tagsToCopy")}</h2>
               <span className="smb-mono smb-t3 text-xs">
-                {tags.length} tags, {youtubeTagChars(tags)} of 500 characters
+                {t("tools.tagsAndChars", { count: tags.length, chars: youtubeTagChars(tags), limit: 500 })}
               </span>
             </div>
             <ul className="ftg-tags">
@@ -145,10 +149,10 @@ const TagSetPage = () => {
             </ul>
             <div className="flex flex-wrap gap-3">
               <Button type="button" onClick={copyAll} className="smb-btn smb-btn--sec">
-                <Copy className="h-4 w-4" aria-hidden="true" /> Copy all tags
+                <Copy className="h-4 w-4" aria-hidden="true" /> {t("tools.copyAllTags")}
               </Button>
               <Link to={freeTagLink(page.query)} className="smb-btn smb-btn--pri">
-                <Sparkles className="h-4 w-4" aria-hidden="true" /> Generate fresh tags free
+                <Sparkles className="h-4 w-4" aria-hidden="true" /> {t("tools.generateFreshFree")}
               </Link>
             </div>
           </section>

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/api/auth';
 import { Aurora, Button, EdgeCard, Segmented, useUiStyles } from '@/components/ui';
 import { GradientSpan, Rise } from '@/components/ultra';
+import { useT } from '@/i18n';
 import { R, font, makeStyles, useColors } from '@/theme';
 
 type Mode = 'login' | 'register';
@@ -16,6 +17,7 @@ export default function AuthScreen() {
   const C = useColors();
   const s = useStyles();
   const ui = useUiStyles();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ mode?: string }>();
   const { signIn, signUp } = useAuth();
@@ -27,7 +29,7 @@ export default function AuthScreen() {
 
   const submit = async () => {
     if (!username.trim() || !password) {
-      setError('Enter your username and password.');
+      setError(t('auth.enterCredentials'));
       return;
     }
     setBusy(true);
@@ -35,7 +37,7 @@ export default function AuthScreen() {
     try {
       await (mode === 'login' ? signIn : signUp)(username.trim(), password);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not sign in.');
+      setError(e instanceof Error ? e.message : t('auth.signInError'));
     } finally {
       setBusy(false);
     }
@@ -49,8 +51,8 @@ export default function AuthScreen() {
         showsVerticalScrollIndicator={false}>
         <Aurora style={{ top: -30, right: -90 }} />
         <View style={s.topBar}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={s.close} accessibilityRole="button" accessibilityLabel="Close">
-            <Text style={s.closeText}>Cancel</Text>
+          <Pressable onPress={() => router.back()} hitSlop={10} style={s.close} accessibilityRole="button" accessibilityLabel={t('auth.close')}>
+            <Text style={s.closeText}>{t('auth.cancel')}</Text>
           </Pressable>
         </View>
 
@@ -58,16 +60,16 @@ export default function AuthScreen() {
           <Text style={ui.largeTitle} accessibilityRole="header">
             {mode === 'login' ? (
               <>
-                Welcome <GradientSpan>back</GradientSpan>
+                {t('auth.welcomeLead')} <GradientSpan>{t('auth.welcomeAccent')}</GradientSpan>
               </>
             ) : (
               <>
-                Create <GradientSpan>account</GradientSpan>
+                {t('auth.createLead')} <GradientSpan>{t('auth.createAccent')}</GradientSpan>
               </>
             )}
           </Text>
           <Text style={s.sub}>
-            {mode === 'login' ? 'Log in to your SendMyBeat account.' : 'Free to start. No card needed.'}
+            {mode === 'login' ? t('auth.loginSub') : t('auth.registerSub')}
           </Text>
         </Rise>
 
@@ -78,14 +80,14 @@ export default function AuthScreen() {
             setError(null);
           }}
           options={[
-            { value: 'login', label: 'Log in' },
-            { value: 'register', label: 'Sign up' },
+            { value: 'login', label: t('auth.logIn') },
+            { value: 'register', label: t('auth.signUp') },
           ]}
         />
 
         <Rise index={1}>
           <EdgeCard glow>
-            <Text style={ui.sectionLabel}>Username</Text>
+            <Text style={ui.sectionLabel}>{t('auth.username')}</Text>
             <TextInput
               value={username}
               onChangeText={setUsername}
@@ -94,11 +96,11 @@ export default function AuthScreen() {
               autoComplete="username"
               textContentType="username"
               style={s.input}
-              placeholder="producer name"
+              placeholder={t('auth.usernamePlaceholder')}
               placeholderTextColor={C.t3}
-              accessibilityLabel="Username"
+              accessibilityLabel={t('auth.username')}
             />
-            <Text style={ui.sectionLabel}>Password</Text>
+            <Text style={ui.sectionLabel}>{t('auth.password')}</Text>
             <TextInput
               value={password}
               onChangeText={setPassword}
@@ -110,17 +112,17 @@ export default function AuthScreen() {
               placeholderTextColor={C.t3}
               onSubmitEditing={submit}
               returnKeyType="go"
-              accessibilityLabel="Password"
+              accessibilityLabel={t('auth.password')}
             />
             {error ? <Text style={s.error}>{error}</Text> : null}
-            <Button title={busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'} onPress={busy ? undefined : submit} />
+            <Button title={busy ? t('auth.pleaseWait') : mode === 'login' ? t('auth.logIn') : t('auth.createAccount')} onPress={busy ? undefined : submit} />
           </EdgeCard>
         </Rise>
 
         <Pressable onPress={() => setMode(mode === 'login' ? 'register' : 'login')} style={s.switchBtn} accessibilityRole="button">
           <Text style={s.switch}>
-            {mode === 'login' ? 'New here? ' : 'Have an account? '}
-            <Text style={{ color: C.text, ...font('600') }}>{mode === 'login' ? 'Sign up free' : 'Log in'}</Text>
+            {mode === 'login' ? t('auth.newHere') : t('auth.haveAccount')}{' '}
+            <Text style={{ color: C.text, ...font('600') }}>{mode === 'login' ? t('auth.signUpFree') : t('auth.logIn')}</Text>
           </Text>
         </Pressable>
       </ScrollView>

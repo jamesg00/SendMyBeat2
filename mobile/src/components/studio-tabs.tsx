@@ -9,6 +9,7 @@ import type { TagRun, YouTubeUploadOptions } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
 import { DescriptionEditor, TagEditor } from '@/components/editors';
 import { usePlan } from '@/components/pros';
+import { useT } from '@/i18n';
 import { Button, ListGroup, ListRow, SectionLabel, Segmented, TopLight } from '@/components/ui';
 import { openPaywall, requirePro, useSubscription } from '@/state/billing';
 import { useDraft } from '@/state/draft';
@@ -32,13 +33,16 @@ export type Tab = 'details' | 'image' | 'video' | 'viz' | 'ai';
 type Aspect = YouTubeUploadOptions['aspectRatio'];
 type Privacy = YouTubeUploadOptions['privacy'];
 
+// label is a translation key; look it up with t() when drawing.
 export const TABS: { id: Tab; label: string }[] = [
-  { id: 'details', label: 'Details' },
-  { id: 'image', label: 'Image' },
-  { id: 'video', label: 'Video' },
-  { id: 'viz', label: 'Visualizer' },
-  { id: 'ai', label: 'AI checks' },
+  { id: 'details', label: 'studio.tabDetails' },
+  { id: 'image', label: 'studio.tabImage' },
+  { id: 'video', label: 'studio.tabVideo' },
+  { id: 'viz', label: 'studio.tabViz' },
+  { id: 'ai', label: 'studio.tabAi' },
 ];
+
+type TFn = ReturnType<typeof useT>;
 
 /** The symbol on each section button. */
 export function TabIcon({ tab, color, size = 22 }: { tab: Tab; color: string; size?: number }) {
@@ -76,10 +80,11 @@ export function TabIcon({ tab, color, size = 22 }: { tab: Tab; color: string; si
 
 // ---------------------------------------------------------------- Details
 
+// Labels and hints are translation keys.
 const PRIVACY: { value: Privacy; label: string; hint: string }[] = [
-  { value: 'public', label: 'Public', hint: 'Anyone can find and watch it.' },
-  { value: 'unlisted', label: 'Unlisted', hint: 'Only people with the link can watch it.' },
-  { value: 'private', label: 'Private', hint: 'Only you can watch it.' },
+  { value: 'public', label: 'studio.privacyPublic', hint: 'studio.privacyPublicHint' },
+  { value: 'unlisted', label: 'studio.privacyUnlisted', hint: 'studio.privacyUnlistedHint' },
+  { value: 'private', label: 'studio.privacyPrivate', hint: 'studio.privacyPrivateHint' },
 ];
 
 // "MOONWALK_142bpm.mp3" -> "MOONWALK": the beat's name for its title.
@@ -101,6 +106,7 @@ export function beatNameOf(fileName?: string) {
 export function DetailsTab() {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const studio = useStudio();
   const { run, setRun, description } = useDraft();
   const [open, setOpen] = useState<'desc' | 'tags' | null>(null);
@@ -121,19 +127,19 @@ export function DetailsTab() {
       <View style={s.panel}>
         <TopLight />
         {/* Short hints: longer lists were cut off next to the Choose button on phones. */}
-        <FileRow label="Beat" hint="mp3 · wav · flac" slot={studio.audio} onPick={studio.pickAudio} />
-        <FileRow label="Artwork" hint="jpg · png · gif" slot={studio.image} onPick={studio.pickImage} last />
+        <FileRow label={t('studio.beat')} hint="mp3 · wav · flac" slot={studio.audio} onPick={studio.pickAudio} />
+        <FileRow label={t('studio.artwork')} hint="jpg · png · gif" slot={studio.image} onPick={studio.pickImage} last />
       </View>
 
-      <Field label="Title" right={`${studio.title.length}/100`}>
+      <Field label={t('studio.title')} right={`${studio.title.length}/100`}>
         <TextInput
           value={studio.title}
-          onChangeText={(t) => studio.set({ title: t })}
+          onChangeText={(v) => studio.set({ title: v })}
           maxLength={100}
           style={s.input}
           placeholder="FREE Type Beat “Name”"
           placeholderTextColor={C.t3}
-          accessibilityLabel="Video title"
+          accessibilityLabel={t('studio.videoTitle')}
         />
       </Field>
 
@@ -143,10 +149,10 @@ export function DetailsTab() {
 
       <View style={s.panel}>
         <TopLight />
-        <PickRow label="Description" value={description.title} onPress={() => toggle('desc')} open={open === 'desc'} />
+        <PickRow label={t('studio.description')} value={description.title} onPress={() => toggle('desc')} open={open === 'desc'} />
         <PickRow
-          label="Tags"
-          value={run ? `${run.query} · ${run.tags.length}` : 'None'}
+          label={t('studio.tags')}
+          value={run ? `${run.query} · ${run.tags.length}` : t('studio.none')}
           onPress={() => toggle('tags')}
           open={open === 'tags'}
           last
@@ -173,22 +179,22 @@ export function DetailsTab() {
                   history.setData((cur) => (cur ?? []).map((x) => (x.id === r.id ? r : x)));
                 }}
               />
-              <Button title="Use a different tag set" variant="plain" size="sm" onPress={() => setPickRun(true)} />
+              <Button title={t('studio.useDifferentTags')} variant="plain" size="sm" onPress={() => setPickRun(true)} />
             </>
           ) : (
             <ListGroup>
               {history.loading ? (
-                <ListRow title="Loading your tag runs…" last />
+                <ListRow title={t('studio.loadingTagRuns')} last />
               ) : (history.data ?? []).length === 0 ? (
-                <ListRow title="No tag runs yet" subtitle="Generate tags in Workflow first" last />
+                <ListRow title={t('studio.noTagRuns')} subtitle={t('studio.generateTagsFirst')} last />
               ) : (
                 [
-                  <ListRow key="none" title="No tags" right={check(!run)} onPress={() => choose(null)} />,
+                  <ListRow key="none" title={t('studio.noTags')} right={check(!run)} onPress={() => choose(null)} />,
                   ...(history.data ?? []).slice(0, 10).map((r, i, arr) => (
                     <ListRow
                       key={r.id}
                       title={r.query}
-                      subtitle={`${r.tags.length} tags`}
+                      subtitle={r.tags.length === 1 ? t('studio.tagsOne') : t('studio.tagsOther', { count: r.tags.length })}
                       last={i === arr.length - 1}
                       right={check(r.id === run?.id)}
                       onPress={() => choose(r)}
@@ -202,17 +208,17 @@ export function DetailsTab() {
       )}
 
       <Field
-        label="This video’s description"
-        right={studio.descText !== null ? 'Edited' : undefined}
-        action={studio.descText !== null ? { label: 'Use template', onPress: () => studio.set({ descText: null }) } : undefined}>
+        label={t('studio.thisVideoDesc')}
+        right={studio.descText !== null ? t('studio.edited') : undefined}
+        action={studio.descText !== null ? { label: t('studio.useTemplate'), onPress: () => studio.set({ descText: null }) } : undefined}>
         <TextInput
           value={text}
-          onChangeText={(t) => studio.set({ descText: t })}
+          onChangeText={(v) => studio.set({ descText: v })}
           multiline
           style={[s.input, s.multiline]}
-          placeholder="Description"
+          placeholder={t('studio.description')}
           placeholderTextColor={C.t3}
-          accessibilityLabel="This video's description"
+          accessibilityLabel={t('studio.thisVideoDesc')}
         />
       </Field>
       {run ? <BuildDescription runId={run.id} beatName={beatNameOf(studio.audio?.name)} templateId={description.saved ? description.id : null} /> : null}
@@ -221,7 +227,7 @@ export function DetailsTab() {
         <Field label="BPM" style={{ flex: 1 }}>
           <TextInput
             value={studio.bpm}
-            onChangeText={(t) => studio.set({ bpm: t.replace(/[^0-9.]/g, '').slice(0, 6) })}
+            onChangeText={(v) => studio.set({ bpm: v.replace(/[^0-9.]/g, '').slice(0, 6) })}
             keyboardType="decimal-pad"
             style={s.input}
             placeholder="140"
@@ -229,27 +235,27 @@ export function DetailsTab() {
             accessibilityLabel="BPM"
           />
         </Field>
-        <Field label="Key" style={{ flex: 1.4 }}>
+        <Field label={t('studio.key')} style={{ flex: 1.4 }}>
           <TextInput
             value={studio.musicKey}
-            onChangeText={(t) => studio.set({ musicKey: t.slice(0, 24) })}
+            onChangeText={(v) => studio.set({ musicKey: v.slice(0, 24) })}
             style={s.input}
             placeholder="F minor"
             placeholderTextColor={C.t3}
-            accessibilityLabel="Key"
+            accessibilityLabel={t('studio.key')}
           />
         </Field>
       </View>
-      {studio.bpm || studio.musicKey ? <Text style={s.hint}>Added to the end of the description as “{[studio.bpm && `BPM: ${studio.bpm}`, studio.musicKey && `Key: ${studio.musicKey}`].filter(Boolean).join(' | ')}”.</Text> : null}
+      {studio.bpm || studio.musicKey ? <Text style={s.hint}>{t('studio.addedToDesc', { text: [studio.bpm && `BPM: ${studio.bpm}`, studio.musicKey && `Key: ${studio.musicKey}`].filter(Boolean).join(' | ') })}</Text> : null}
 
-      <Field label="Visibility">
-        <Segmented value={studio.privacy} onChange={(privacy) => studio.set({ privacy })} options={PRIVACY} />
+      <Field label={t('studio.visibility')}>
+        <Segmented value={studio.privacy} onChange={(privacy) => studio.set({ privacy })} options={PRIVACY.map((p) => ({ ...p, label: t(p.label) }))} />
       </Field>
-      <Text style={s.hint}>{privacy.hint}</Text>
+      <Text style={s.hint}>{t(privacy.hint)}</Text>
 
       <PublishOptions hasRun={!!run} />
 
-      {studio.active ? <Button title="Start over" variant="plain" size="sm" onPress={studio.reset} /> : null}
+      {studio.active ? <Button title={t('studio.startOver')} variant="plain" size="sm" onPress={studio.reset} /> : null}
     </>
   );
 }
@@ -258,6 +264,7 @@ export function DetailsTab() {
 // then the chosen template. It lands in the box above, where it can still be edited.
 function BuildDescription({ runId, beatName, templateId }: { runId: string; beatName: string; templateId: string | null }) {
   const s = useStyles();
+  const t = useT();
   const studio = useStudio();
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState<api.BuiltDescription | null>(null);
@@ -270,36 +277,38 @@ function BuildDescription({ runId, beatName, templateId }: { runId: string; beat
       studio.set({ descText: built.content });
       setNotes(built);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't build the description.");
+      setError(e instanceof Error ? e.message : t('studio.buildDescFailed'));
     } finally {
       setBusy(false);
     }
   };
   return (
     <View style={{ gap: 6 }}>
-      <Button title={busy ? 'Building…' : 'Build from your tag run'} variant="secondary" size="sm" onPress={busy ? undefined : build} />
+      <Button title={busy ? t('studio.building') : t('studio.buildFromRun')} variant="secondary" size="sm" onPress={busy ? undefined : build} />
       <Text style={s.hint}>
         {error ??
           (notes
-            ? [`${notes.hashtags.length} hashtags · ${notes.bytes}/5000 bytes`, ...notes.warnings].join('\n')
-            : 'Keywords, your buy link and hashtags on top, your template under it. No credits used.')}
+            ? [t('studio.hashtagsBytes', { count: notes.hashtags.length, bytes: notes.bytes }), ...notes.warnings].join('\n')
+            : t('studio.buildDescHint'))}
       </Text>
     </View>
   );
 }
 
+// The video's language on YouTube; labels are translation keys.
 const LANGUAGES = [
-  { value: '', label: 'Not set' },
-  { value: 'en', label: 'English' },
-  { value: 'es', label: 'Spanish' },
-  { value: 'pt', label: 'Portuguese' },
-  { value: 'fr', label: 'French' },
-  { value: 'de', label: 'German' },
-  { value: 'ja', label: 'Japanese' },
-  { value: 'ko', label: 'Korean' },
+  { value: '', label: 'studio.langNotSet' },
+  { value: 'en', label: 'studio.langEn' },
+  { value: 'es', label: 'studio.langEs' },
+  { value: 'pt', label: 'studio.langPt' },
+  { value: 'fr', label: 'studio.langFr' },
+  { value: 'de', label: 'studio.langDe' },
+  { value: 'ja', label: 'studio.langJa' },
+  { value: 'ko', label: 'studio.langKo' },
 ];
 const SCHEDULE_HOURS = [9, 12, 15, 17, 18, 20, 22];
-const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+// {h} is the 12-hour clock, {h24} the 24-hour one; each language picks the one it uses.
+const hourLabel = (t: TFn, h: number) => t(h < 12 ? 'studio.hourAm' : 'studio.hourPm', { h: h % 12 || 12, h24: h });
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 // Publishing extras: schedule, artist playlist, custom thumbnail and language. Times are this
@@ -307,6 +316,7 @@ const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 function PublishOptions({ hasRun }: { hasRun: boolean }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const studio = useStudio();
   const yt = useRequest(api.youtubeStatus);
   const playlistsAllowed = !!yt.data?.playlists_allowed;
@@ -339,19 +349,19 @@ function PublishOptions({ hasRun }: { hasRun: boolean }) {
 
   return (
     <View style={{ gap: 8 }}>
-      <SectionLabel>Publishing</SectionLabel>
+      <SectionLabel>{t('studio.publishing')}</SectionLabel>
       <View style={s.panel}>
         <TopLight />
         <View style={[s.optRow, s.divider]}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={s.optTitle}>Schedule it</Text>
+            <Text style={s.optTitle}>{t('studio.scheduleIt')}</Text>
             <Text style={s.hint}>
               {at
-                ? problem ?? `Goes public ${at.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}, ${hourLabel(at.getHours())}. Private until then.`
-                : 'Off: it goes out as soon as it’s uploaded.'}
+                ? problem ?? t('studio.goesPublic', { date: at.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }), time: hourLabel(t, at.getHours()) })
+                : t('studio.scheduleOff')}
             </Text>
           </View>
-          <Switch value={!!at} onValueChange={toggleSchedule} accessibilityLabel="Schedule it" />
+          <Switch value={!!at} onValueChange={toggleSchedule} accessibilityLabel={t('studio.scheduleIt')} />
         </View>
         {at ? (
           <View style={[s.optPick, s.divider]}>
@@ -362,7 +372,7 @@ function PublishOptions({ hasRun }: { hasRun: boolean }) {
                 return (
                   <OptChip
                     key={dayKey(d)}
-                    label={i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${d.getDate()}`}
+                    label={i === 0 ? t('studio.today') : i === 1 ? t('studio.tomorrow') : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${d.getDate()}`}
                     on={on}
                     disabled={open === undefined}
                     onPress={() => choose(d, SCHEDULE_HOURS.includes(at.getHours()) && new Date(d).setHours(at.getHours(), 0, 0, 0) > soonest ? at.getHours() : open!)}
@@ -374,7 +384,7 @@ function PublishOptions({ hasRun }: { hasRun: boolean }) {
               {SCHEDULE_HOURS.map((h) => (
                 <OptChip
                   key={h}
-                  label={hourLabel(h)}
+                  label={hourLabel(t, h)}
                   on={at.getHours() === h}
                   disabled={new Date(at).setHours(h, 0, 0, 0) <= soonest}
                   onPress={() => choose(at, h)}
@@ -386,50 +396,50 @@ function PublishOptions({ hasRun }: { hasRun: boolean }) {
 
         <View style={[s.optRow, s.divider]}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[s.optTitle, !playlistsAllowed && { color: C.t3 }]}>Add to the artist’s playlist</Text>
+            <Text style={[s.optTitle, !playlistsAllowed && { color: C.t3 }]}>{t('studio.addToPlaylist')}</Text>
             <Text style={s.hint}>
               {!playlistsAllowed
-                ? 'Allow playlists once on the website (Upload Studio › Details), then come back.'
+                ? t('studio.allowPlaylists')
                 : hasRun
-                  ? 'Files it under “Artist Type Beats”, making the playlist the first time.'
-                  : 'Pick a tag run so it knows which artist.'}
+                  ? t('studio.playlistHint')
+                  : t('studio.pickRunForArtist')}
             </Text>
           </View>
           <Switch
             value={playlistsAllowed && studio.playlist}
             onValueChange={(playlist) => studio.set({ playlist })}
             disabled={!playlistsAllowed}
-            accessibilityLabel="Add to the artist's playlist"
+            accessibilityLabel={t('studio.addToPlaylist')}
           />
         </View>
 
         {thumbsAllowed ? (
           <View style={[s.optRow, s.divider]}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={s.optTitle}>Custom thumbnail</Text>
+              <Text style={s.optTitle}>{t('studio.customThumb')}</Text>
               <Text style={[s.hint, studio.thumb?.status === 'error' && { color: C.danger }]} numberOfLines={2}>
                 {!studio.thumb
-                  ? 'Optional. Without one, YouTube picks a frame.'
+                  ? t('studio.customThumbHint')
                   : studio.thumb.status === 'uploading'
-                    ? 'Uploading…'
+                    ? t('studio.uploading')
                     : studio.thumb.status === 'error'
-                      ? (studio.thumb.error ?? 'Upload failed')
+                      ? (studio.thumb.error ?? t('studio.uploadFailed'))
                       : studio.thumb.name}
               </Text>
             </View>
             {studio.thumb ? (
-              <Button title="Remove" variant="plain" size="sm" onPress={() => studio.set({ thumb: null })} />
+              <Button title={t('studio.remove')} variant="plain" size="sm" onPress={() => studio.set({ thumb: null })} />
             ) : (
-              <Button title="Choose" variant="secondary" size="sm" onPress={studio.pickThumb} />
+              <Button title={t('studio.choose')} variant="secondary" size="sm" onPress={studio.pickThumb} />
             )}
           </View>
         ) : null}
 
         <View style={s.optPick}>
-          <Text style={s.optTitle}>Language</Text>
+          <Text style={s.optTitle}>{t('studio.language')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipScroll} contentContainerStyle={s.chipRow}>
             {LANGUAGES.map((l) => (
-              <OptChip key={l.value || 'none'} label={l.label} on={studio.language === l.value} onPress={() => studio.set({ language: l.value })} />
+              <OptChip key={l.value || 'none'} label={t(l.label)} on={studio.language === l.value} onPress={() => studio.set({ language: l.value })} />
             ))}
           </ScrollView>
         </View>
@@ -456,6 +466,7 @@ function OptChip({ label, on, disabled, onPress }: { label: string; on: boolean;
 // Title ideas from the chosen tag run's best keywords; tap one to use it.
 function TitleIdeas({ runId, beatName, onPick }: { runId: string; beatName: string; onPick: (title: string) => void }) {
   const s = useStyles();
+  const t = useT();
   const [ideas, setIdeas] = useState<api.TitleIdea[] | null>(null);
   const [error, setError] = useState(false);
   // A title step from your plan ("Lead 3 titles with ...") shows here, where titles are written.
@@ -480,10 +491,10 @@ function TitleIdeas({ runId, beatName, onPick }: { runId: string; beatName: stri
   if (error || !ideas?.length) return null;
   return (
     <View style={{ gap: 8 }}>
-      <SectionLabel>Title ideas · tap to use</SectionLabel>
+      <SectionLabel>{t('studio.titleIdeas')}</SectionLabel>
       {titleStep ? (
         <Text style={s.planHint}>
-          {plan!.pro_name}’s move: {titleStep.text} · {titleStep.count ?? 0}/{titleStep.target}
+          {t('studio.proMove', { name: plan!.pro_name, step: titleStep.text, count: titleStep.count ?? 0, target: titleStep.target })}
         </Text>
       ) : null}
       <View style={s.panel}>
@@ -494,11 +505,11 @@ function TitleIdeas({ runId, beatName, onPick }: { runId: string; beatName: stri
             onPress={() => onPick(idea.title)}
             style={({ pressed }) => [s.idea, i < ideas.length - 1 && s.divider, pressed && { opacity: 0.6 }]}
             accessibilityRole="button"
-            accessibilityHint="Uses this as the video title">
+            accessibilityHint={t('studio.useAsTitle')}>
             <Text style={s.ideaTitle}>{idea.title}</Text>
             <Text style={s.mono}>
-              {idea.score != null ? `Score ${idea.score} · ` : ''}
-              {idea.keywords.length} keyword{idea.keywords.length === 1 ? '' : 's'} · {idea.length}/100
+              {idea.score != null ? `${t('studio.ideaScore', { score: idea.score })} · ` : ''}
+              {idea.keywords.length === 1 ? t('studio.keywordsOne') : t('studio.keywordsOther', { count: idea.keywords.length })} · {idea.length}/100
             </Text>
           </Pressable>
         ))}
@@ -512,6 +523,7 @@ function TitleIdeas({ runId, beatName, onPick }: { runId: string; beatName: stri
 function TitleChecks({ title, runId }: { title: string; runId?: string }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   // Keep the last good result on screen while a new check is on its way, so it doesn't flicker.
   const [result, setResult] = useState<api.TitleScore | null>(null);
   const trimmed = title.trim();
@@ -534,11 +546,11 @@ function TitleChecks({ title, runId }: { title: string; runId?: string }) {
   if (!trimmed || !result?.checks) return null;
   const misses = result.checks.filter((c) => !c.ok);
   return (
-    <View style={[s.panel, s.checks]} accessibilityLabel={`Title score ${result.score}`}>
+    <View style={[s.panel, s.checks]} accessibilityLabel={t('studio.titleScoreA11y', { score: result.score })}>
       <TopLight />
       <Text style={s.checkScore}>
-        Title score <Text style={s.checkScoreNum}>{result.score}</Text>
-        {misses.length ? '' : ' · looks good'}
+        {t('studio.titleScore')} <Text style={s.checkScoreNum}>{result.score}</Text>
+        {misses.length ? '' : ` · ${t('studio.looksGood')}`}
       </Text>
       {result.checks.map((c) => (
         <View key={c.id} style={s.checkRow}>
@@ -561,10 +573,11 @@ type Undo = { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => 
 export function ImageTab({ undo, fill }: { undo: Undo; fill: number }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const studio = useStudio();
   const [locked, setLocked] = useState(() => Math.abs(studio.scaleX - studio.scaleY) < 0.001);
-  const t: Transform = { scaleX: studio.scaleX, scaleY: studio.scaleY, posX: studio.posX, posY: studio.posY, rotation: studio.rotation, flipH: studio.flipH, flipV: studio.flipV };
-  const apply = (patch: Partial<Transform>) => studio.set(clampTransform({ ...t, ...patch }));
+  const tf: Transform = { scaleX: studio.scaleX, scaleY: studio.scaleY, posX: studio.posX, posY: studio.posY, rotation: studio.rotation, flipH: studio.flipH, flipV: studio.flipV };
+  const apply = (patch: Partial<Transform>) => studio.set(clampTransform({ ...tf, ...patch }));
   const now = (patch: Partial<Transform>) => {
     undo.begin();
     apply(patch);
@@ -577,72 +590,74 @@ export function ImageTab({ undo, fill }: { undo: Undo; fill: number }) {
   return (
     <>
       <View style={s.headRow}>
-        <Text style={s.hint}>{studio.image ? 'Drag the art in the preview to move it. Pinch to size it, twist to rotate.' : 'Add artwork in Details first.'}</Text>
-        <IconButton label="Undo" disabled={!undo.canUndo} onPress={undo.undo} d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3" />
-        <IconButton label="Redo" disabled={!undo.canRedo} onPress={undo.redo} d="M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3" />
+        <Text style={s.hint}>{studio.image ? t('studio.imageHint') : t('studio.addArtworkFirstDetails')}</Text>
+        <IconButton label={t('studio.undo')} disabled={!undo.canUndo} onPress={undo.undo} d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3" />
+        <IconButton label={t('studio.redo')} disabled={!undo.canRedo} onPress={undo.redo} d="M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3" />
       </View>
       <View style={s.grid4}>
-        <Chip label="Fit" on={false} onPress={() => now(FIT)} />
-        <Chip label="Fill" on={false} onPress={() => now({ ...FIT, scaleX: fill, scaleY: fill })} />
-        <Chip label="Flip ↔" on={studio.flipH} onPress={() => now({ flipH: !studio.flipH })} />
-        <Chip label="Flip ↕" on={studio.flipV} onPress={() => now({ flipV: !studio.flipV })} />
+        <Chip label={t('studio.fit')} on={false} onPress={() => now(FIT)} />
+        <Chip label={t('studio.fill')} on={false} onPress={() => now({ ...FIT, scaleX: fill, scaleY: fill })} />
+        <Chip label={t('studio.flipH')} on={studio.flipH} onPress={() => now({ flipH: !studio.flipH })} />
+        <Chip label={t('studio.flipV')} on={studio.flipV} onPress={() => now({ flipV: !studio.flipV })} />
       </View>
       {locked ? (
-        <SliderField label="Size" value={studio.scaleX} display={`${studio.scaleX.toFixed(2)}×`} min={0.1} max={3} step={0.01} onStart={undo.begin} onChange={size} />
+        <SliderField label={t('studio.size')} value={studio.scaleX} display={`${studio.scaleX.toFixed(2)}×`} min={0.1} max={3} step={0.01} onStart={undo.begin} onChange={size} />
       ) : (
         <View style={s.two}>
-          <SliderField half label="Width" value={studio.scaleX} display={`${studio.scaleX.toFixed(2)}×`} min={0.1} max={3} step={0.01} onStart={undo.begin} onChange={(v) => apply({ scaleX: v })} />
-          <SliderField half label="Height" value={studio.scaleY} display={`${studio.scaleY.toFixed(2)}×`} min={0.1} max={3} step={0.01} onStart={undo.begin} onChange={(v) => apply({ scaleY: v })} />
+          <SliderField half label={t('studio.width')} value={studio.scaleX} display={`${studio.scaleX.toFixed(2)}×`} min={0.1} max={3} step={0.01} onStart={undo.begin} onChange={(v) => apply({ scaleX: v })} />
+          <SliderField half label={t('studio.height')} value={studio.scaleY} display={`${studio.scaleY.toFixed(2)}×`} min={0.1} max={3} step={0.01} onStart={undo.begin} onChange={(v) => apply({ scaleY: v })} />
         </View>
       )}
       <ToggleRow
-        label="Keep proportions"
+        label={t('studio.keepProportions')}
         value={locked}
         onChange={(v) => {
           setLocked(v);
           if (v && studio.scaleX !== studio.scaleY) now({ scaleY: studio.scaleX });
         }}
       />
-      <SliderField label="Rotation" value={studio.rotation} display={`${Math.round(studio.rotation)}°`} min={-180} max={180} step={1} onStart={undo.begin} onChange={(v) => apply({ rotation: v })} />
+      <SliderField label={t('studio.rotation')} value={studio.rotation} display={`${Math.round(studio.rotation)}°`} min={-180} max={180} step={1} onStart={undo.begin} onChange={(v) => apply({ rotation: v })} />
       <View style={s.two}>
-        <SliderField half label="Left / right" value={studio.posX} display={`${Math.round(studio.posX * 50)}%`} min={-1} max={1} step={0.01} onStart={undo.begin} onChange={(v) => apply({ posX: v })} />
-        <SliderField half label="Down / up" value={-studio.posY} display={`${Math.round(-studio.posY * 50)}%`} min={-1} max={1} step={0.01} onStart={undo.begin} onChange={(v) => apply({ posY: -v })} />
+        <SliderField half label={t('studio.leftRight')} value={studio.posX} display={`${Math.round(studio.posX * 50)}%`} min={-1} max={1} step={0.01} onStart={undo.begin} onChange={(v) => apply({ posX: v })} />
+        <SliderField half label={t('studio.downUp')} value={-studio.posY} display={`${Math.round(-studio.posY * 50)}%`} min={-1} max={1} step={0.01} onStart={undo.begin} onChange={(v) => apply({ posY: -v })} />
       </View>
-      {studio.posX || studio.posY ? <Button title="Center the art" variant="plain" size="sm" onPress={() => now({ posX: 0, posY: 0 })} /> : null}
-      {!studio.image ? null : <Text style={[s.hint, { color: C.t3 }]}>The video uses exactly this layout.</Text>}
+      {studio.posX || studio.posY ? <Button title={t('studio.centerArt')} variant="plain" size="sm" onPress={() => now({ posX: 0, posY: 0 })} /> : null}
+      {!studio.image ? null : <Text style={[s.hint, { color: C.t3 }]}>{t('studio.exactLayout')}</Text>}
     </>
   );
 }
 
 // ---------------------------------------------------------------- Video
 
+// sub is a translation key.
 const SHAPES: { value: Aspect; label: string; sub: string; w: number; h: number }[] = [
-  { value: '16:9', label: '16:9', sub: 'YouTube', w: 22, h: 12.4 },
-  { value: '9:16', label: '9:16', sub: 'Shorts', w: 9.6, h: 17 },
-  { value: '1:1', label: '1:1', sub: 'Square', w: 15, h: 15 },
-  { value: '4:5', label: '4:5', sub: 'Portrait', w: 13, h: 16.25 },
+  { value: '16:9', label: '16:9', sub: 'studio.shapeYoutube', w: 22, h: 12.4 },
+  { value: '9:16', label: '9:16', sub: 'studio.shapeShorts', w: 9.6, h: 17 },
+  { value: '1:1', label: '1:1', sub: 'studio.shapeSquare', w: 15, h: 15 },
+  { value: '4:5', label: '4:5', sub: 'studio.shapePortrait', w: 13, h: 16.25 },
 ];
 
 export function VideoTab() {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const studio = useStudio();
   const sub = useSubscription();
   const paid = !sub || sub.is_subscribed;
   const animated = /\.gif$/i.test(studio.image?.name ?? '');
   const fpsNote = studio.viz.enabled
-    ? 'The visualizer renders at 30 or 60 fps.'
+    ? t('studio.fpsViz')
     : animated && studio.fps === '2'
-      ? 'Animated artwork looks choppy at 2 fps. Use 30 or 60.'
+      ? t('studio.fpsChoppy')
       : !animated && studio.fps !== '2'
-        ? 'Still artwork looks the same at 2 fps and uploads much faster.'
+        ? t('studio.fpsStill')
         : studio.fps === '2'
-          ? 'Fastest. Best for still cover art.'
-          : 'Smooth motion for animated artwork.';
+          ? t('studio.fpsFastest')
+          : t('studio.fpsSmooth');
 
   return (
     <>
-      <SectionLabel>Shape</SectionLabel>
+      <SectionLabel>{t('studio.shape')}</SectionLabel>
       <View style={s.grid4}>
         {SHAPES.map((sh) => {
           const on = studio.format === sh.value;
@@ -653,18 +668,18 @@ export function VideoTab() {
               style={({ pressed }) => [s.tile, on && s.tileOn, pressed && { opacity: 0.7 }]}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={`${sh.label} ${sh.sub}`}>
+              accessibilityLabel={`${sh.label} ${t(sh.sub)}`}>
               <View style={{ height: 22, justifyContent: 'center' }}>
                 <View style={{ width: sh.w, height: sh.h, borderRadius: 2.5, borderWidth: 1.6, borderColor: on ? C.acc : C.t2 }} />
               </View>
               <Text style={[s.tileLabel, on && { color: C.text }]}>{sh.label}</Text>
-              <Text style={s.tileSub}>{sh.sub}</Text>
+              <Text style={s.tileSub}>{t(sh.sub)}</Text>
             </Pressable>
           );
         })}
       </View>
 
-      <SectionLabel>Background</SectionLabel>
+      <SectionLabel>{t('studio.background')}</SectionLabel>
       <View style={s.grid3}>
         {(['black', 'white', 'blurred'] as const).map((bg) => {
           const on = studio.bg === bg;
@@ -675,18 +690,18 @@ export function VideoTab() {
               style={({ pressed }) => [s.tile, s.bgTile, on && s.tileOn, pressed && { opacity: 0.7 }]}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={bg === 'blurred' ? 'Blurred art' : bg}>
+              accessibilityLabel={bg === 'blurred' ? t('studio.bgBlurred') : bg === 'white' ? t('studio.bgWhite') : t('studio.bgBlack')}>
               <View style={[s.swatch, { backgroundColor: bg === 'white' ? '#FFFFFF' : '#000000' }]}>
                 {bg === 'blurred' && studio.image ? <Image source={{ uri: studio.image.uri }} style={{ flex: 1 }} contentFit="cover" blurRadius={8} /> : null}
                 {bg === 'blurred' && !studio.image ? <View style={{ flex: 1, backgroundColor: '#3b2f6b' }} /> : null}
               </View>
-              <Text style={[s.tileLabel, on && { color: C.text }]}>{bg === 'blurred' ? 'Blurred art' : bg === 'white' ? 'White' : 'Black'}</Text>
+              <Text style={[s.tileLabel, on && { color: C.text }]}>{bg === 'blurred' ? t('studio.bgBlurred') : bg === 'white' ? t('studio.bgWhite') : t('studio.bgBlack')}</Text>
             </Pressable>
           );
         })}
       </View>
 
-      <Field label="Frame rate">
+      <Field label={t('studio.frameRate')}>
         <Segmented
           value={studio.viz.enabled && studio.fps === '2' ? '30' : studio.fps}
           onChange={(fps) => studio.set({ fps: studio.viz.enabled && fps === '2' ? '30' : fps })}
@@ -700,12 +715,12 @@ export function VideoTab() {
       <Text style={s.hint}>{fpsNote}</Text>
 
       <ToggleRow
-        label="Remove watermark"
-        sub={paid ? 'No “Upload your beats online” line on the video.' : 'Plus and Pro plans.'}
+        label={t('studio.removeWatermark')}
+        sub={paid ? t('studio.removeWatermarkHint') : t('studio.plusAndPro')}
         value={paid && studio.noWatermark}
         onChange={(v) => {
           if (v && !paid) {
-            openPaywall('needs_plan', 'Removing the watermark needs a Plus or Pro plan.');
+            openPaywall('needs_plan', t('studio.watermarkNeedsPlan'));
             return;
           }
           studio.set({ noWatermark: v });
@@ -720,6 +735,7 @@ export function VideoTab() {
 export function VizTab() {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const studio = useStudio();
   const sub = useSubscription();
   const { viz, setViz } = studio;
@@ -732,8 +748,8 @@ export function VizTab() {
   return (
     <>
       <ToggleRow
-        label="Visualizer"
-        sub={viz.enabled ? `${current.name}${current.pro ? ' · premium' : ''}` : 'Bars that move with your beat, rendered on your phone.'}
+        label={t('studio.tabViz')}
+        sub={viz.enabled ? (current.pro ? t('studio.styleNamePremium', { name: current.name }) : current.name) : t('studio.vizHint')}
         value={viz.enabled}
         onChange={(v) => setViz({ enabled: v })}
       />
@@ -741,7 +757,7 @@ export function VizTab() {
         <>
           {[false, true].map((pro) => (
             <View key={String(pro)} style={{ gap: 8 }}>
-              <Text style={s.label}>{pro ? (proAllowed ? 'Premium' : 'Premium · Plus and Pro') : 'Free'}</Text>
+              <Text style={s.label}>{pro ? (proAllowed ? t('studio.premium') : t('studio.premiumPlusPro')) : t('studio.freeStyles')}</Text>
               <View style={s.vizGrid}>
                 {VIZ_STYLES.filter((st) => st.pro === pro).map((st) => {
                   const active = st.mode === viz.mode;
@@ -752,7 +768,7 @@ export function VizTab() {
                       style={({ pressed }) => [s.vizTile, active && s.tileOn, pressed && { opacity: 0.7 }]}
                       accessibilityRole="radio"
                       accessibilityState={{ selected: active }}
-                      accessibilityLabel={`${st.name}${st.pro && !proAllowed ? ', premium style' : ''}`}>
+                      accessibilityLabel={st.pro && !proAllowed ? t('studio.premiumStyleA11y', { name: st.name }) : st.name}>
                       {st.icon ? <Image source={{ uri: iconUrl(st.mode) }} style={s.vizIcon} contentFit="contain" /> : <View style={s.vizIcon} />}
                       <Text style={[s.vizName, active && { color: C.text }]} numberOfLines={1}>
                         {st.name}
@@ -771,81 +787,81 @@ export function VizTab() {
             </View>
           ))}
           <Text style={s.hint}>
-            Picking a style resets it to its recommended look.
-            {current.pro && !proAllowed ? ' You can try premium styles here; uploading with one needs Plus or Pro.' : ''}
+            {t('studio.styleResets')}
+            {current.pro && !proAllowed ? ` ${t('studio.tryPremium')}` : ''}
           </Text>
 
-          <Group title="Look">
-            {legacy ? <ToggleRow label="Rainbow colours" sub="Colour follows loudness" value={look.rainbow} onChange={(rainbow) => setViz({ rainbow })} /> : null}
+          <Group title={t('studio.look')}>
+            {legacy ? <ToggleRow label={t('studio.rainbow')} sub={t('studio.rainbowHint')} value={look.rainbow} onChange={(rainbow) => setViz({ rainbow })} /> : null}
             {!(legacy && look.rainbow) ? (
               <>
-                <Text style={s.label}>{current.pro ? 'Main colour' : 'Colour'}</Text>
+                <Text style={s.label}>{current.pro ? t('studio.mainColour') : t('studio.colour')}</Text>
                 <ColourRow colours={COLOURS} value={viz.color} onChange={(color) => setViz({ color })} />
               </>
             ) : null}
             {current.pro || legacy ? (
               <>
-                <Text style={s.label}>{current.pro ? 'Second colour' : 'Glow colour'}</Text>
+                <Text style={s.label}>{current.pro ? t('studio.secondColour') : t('studio.glowColour')}</Text>
                 <ColourRow colours={COLOURS_2} value={viz.color2} onChange={(color2) => setViz({ color2 })} />
               </>
             ) : null}
-            <SliderField label="Reactivity" value={viz.intensity} display={`${viz.intensity.toFixed(2)}×`} min={0.5} max={2} step={0.05} onChange={(intensity) => setViz({ intensity })} />
+            <SliderField label={t('studio.reactivity')} value={viz.intensity} display={`${viz.intensity.toFixed(2)}×`} min={0.5} max={2} step={0.05} onChange={(intensity) => setViz({ intensity })} />
             {!legacy ? (
               <>
-                <SliderField label="Shadow behind it" value={look.shadow} display={look.shadow ? `${Math.round(look.shadow * 100)}%` : 'Off'} min={0} max={1} step={0.05} onChange={(shadow) => setViz({ shadow })} />
-                <Text style={s.hint}>A soft dark outline that keeps it readable on busy or bright artwork.</Text>
-                <SliderField label="Glow" value={look.glow} display={look.glow ? `${Math.round(look.glow * 100)}%` : 'Off'} min={0} max={1} step={0.05} onChange={(glow) => setViz({ glow })} />
-                <SliderField label="Opacity" value={look.opacity} display={`${Math.round(look.opacity * 100)}%`} min={0.2} max={1} step={0.05} onChange={(opacity) => setViz({ opacity })} />
-                <SliderField label="Line thickness" value={look.thickness} display={`${look.thickness.toFixed(1)}×`} min={0.5} max={3} step={0.1} onChange={(thickness) => setViz({ thickness })} />
-                <SliderField label="Size" value={look.size} display={`${Math.round(look.size * 100)}%`} min={0.5} max={1.5} step={0.05} onChange={(size) => setViz({ size })} />
+                <SliderField label={t('studio.shadow')} value={look.shadow} display={look.shadow ? `${Math.round(look.shadow * 100)}%` : t('studio.off')} min={0} max={1} step={0.05} onChange={(shadow) => setViz({ shadow })} />
+                <Text style={s.hint}>{t('studio.shadowHint')}</Text>
+                <SliderField label={t('studio.glow')} value={look.glow} display={look.glow ? `${Math.round(look.glow * 100)}%` : t('studio.off')} min={0} max={1} step={0.05} onChange={(glow) => setViz({ glow })} />
+                <SliderField label={t('studio.opacity')} value={look.opacity} display={`${Math.round(look.opacity * 100)}%`} min={0.2} max={1} step={0.05} onChange={(opacity) => setViz({ opacity })} />
+                <SliderField label={t('studio.thickness')} value={look.thickness} display={`${look.thickness.toFixed(1)}×`} min={0.5} max={3} step={0.1} onChange={(thickness) => setViz({ thickness })} />
+                <SliderField label={t('studio.size')} value={look.size} display={`${Math.round(look.size * 100)}%`} min={0.5} max={1.5} step={0.05} onChange={(size) => setViz({ size })} />
               </>
             ) : null}
           </Group>
 
           {center ? (
-            <Group title="Logo">
+            <Group title={t('studio.logo')}>
               <Segmented<CenterFill>
                 compact
                 value={look.center}
                 onChange={(c) => setViz({ center: c })}
                 options={[
-                  { value: 'image', label: 'Picture' },
-                  { value: 'color', label: 'Colour' },
-                  { value: 'transparent', label: 'See-through' },
+                  { value: 'image', label: t('studio.picture') },
+                  { value: 'color', label: t('studio.colour') },
+                  { value: 'transparent', label: t('studio.seeThrough') },
                 ]}
               />
               {look.center === 'image' ? (
                 <View style={s.headRow}>
                   <Text style={[s.body, { flex: 1 }]} numberOfLines={1}>
-                    {studio.logo ? studio.logo.name : 'Your artwork'}
+                    {studio.logo ? studio.logo.name : t('studio.yourArtwork')}
                   </Text>
-                  {studio.logo ? <Button title="Use artwork" variant="plain" size="sm" onPress={() => studio.set({ logo: null })} /> : null}
-                  <Button title={studio.logo ? 'Change' : 'Choose logo'} variant="secondary" size="sm" onPress={studio.pickLogo} />
+                  {studio.logo ? <Button title={t('studio.useArtwork')} variant="plain" size="sm" onPress={() => studio.set({ logo: null })} /> : null}
+                  <Button title={studio.logo ? t('studio.change') : t('studio.chooseLogo')} variant="secondary" size="sm" onPress={studio.pickLogo} />
                 </View>
               ) : null}
               {look.center === 'color' ? (
                 <>
-                  <Text style={s.label}>Fill colour</Text>
+                  <Text style={s.label}>{t('studio.fillColour')}</Text>
                   <ColourRow colours={COLOURS} value={look.centerColor} onChange={(centerColor) => setViz({ centerColor })} />
                 </>
               ) : null}
-              {look.center !== 'transparent' ? <ToggleRow label="Outline around the logo" value={look.outline} onChange={(outline) => setViz({ outline })} /> : null}
+              {look.center !== 'transparent' ? <ToggleRow label={t('studio.logoOutline')} value={look.outline} onChange={(outline) => setViz({ outline })} /> : null}
             </Group>
           ) : null}
 
-          <Group title="Effects">
+          <Group title={t('studio.effects')}>
             {legacy ? (
               <>
-                <ToggleRow label="Stars" sub="Fly toward you, faster on bass" value={look.stars} onChange={(stars) => setViz({ stars })} />
-                <SliderField label="Shake" value={look.shake} display={look.shake ? `${look.shake.toFixed(2)}×` : 'Off'} min={0} max={2} step={0.05} onChange={(shake) => setViz({ shake })} />
-                <ToggleRow label="Flash on hard hits" value={look.flash} onChange={(flash) => setViz({ flash })} />
+                <ToggleRow label={t('studio.stars')} sub={t('studio.starsHint')} value={look.stars} onChange={(stars) => setViz({ stars })} />
+                <SliderField label={t('studio.shake')} value={look.shake} display={look.shake ? `${look.shake.toFixed(2)}×` : t('studio.off')} min={0} max={2} step={0.05} onChange={(shake) => setViz({ shake })} />
+                <ToggleRow label={t('studio.flash')} value={look.flash} onChange={(flash) => setViz({ flash })} />
               </>
             ) : null}
-            <SliderField label="Artwork zoom on the kick" value={look.zoom} display={look.zoom ? `${Math.round(look.zoom * 100)}%` : 'Off'} min={0} max={1} step={0.05} onChange={(zoom) => setViz({ zoom })} />
-            <ToggleRow label="Dark corners" value={look.vignette} onChange={(vignette) => setViz({ vignette })} />
-            <SliderField label="Artwork brightness" value={look.brightness} display={`${Math.round(look.brightness * 100)}%`} min={0.2} max={1} step={0.05} onChange={(brightness) => setViz({ brightness })} />
+            <SliderField label={t('studio.kickZoom')} value={look.zoom} display={look.zoom ? `${Math.round(look.zoom * 100)}%` : t('studio.off')} min={0} max={1} step={0.05} onChange={(zoom) => setViz({ zoom })} />
+            <ToggleRow label={t('studio.vignette')} value={look.vignette} onChange={(vignette) => setViz({ vignette })} />
+            <SliderField label={t('studio.brightness')} value={look.brightness} display={`${Math.round(look.brightness * 100)}%`} min={0.2} max={1} step={0.05} onChange={(brightness) => setViz({ brightness })} />
           </Group>
-          <Text style={s.hint}>The video renders on your phone before it uploads. Keep the app open; it takes about as long as the beat.</Text>
+          <Text style={s.hint}>{t('studio.rendersOnPhone')}</Text>
         </>
       )}
     </>
@@ -858,6 +874,7 @@ export type AiResults = { analysis: api.BeatAnalysis | null; thumb: api.Thumbnai
 
 export function AiTab({ results, setResults }: { results: AiResults; setResults: (r: AiResults) => void }) {
   const s = useStyles();
+  const t = useT();
   const studio = useStudio();
   const { run } = useDraft();
   const yt = useRequest(api.youtubeStatus);
@@ -867,8 +884,8 @@ export function AiTab({ results, setResults }: { results: AiResults; setResults:
   const tags = run?.tags ?? [];
   const description = studio.finalDescription.trim();
 
-  const analysisNeeds = !title ? 'Add a title first.' : !tags.length ? 'Pick a tag set in Details first.' : null;
-  const thumbNeeds = studio.image?.status !== 'ready' ? 'Add artwork first.' : !title ? 'Add a title first.' : !tags.length ? 'Pick a tag set in Details first.' : !description ? 'Add a description first.' : null;
+  const analysisNeeds = !title ? t('studio.needTitle') : !tags.length ? t('studio.needTags') : null;
+  const thumbNeeds = studio.image?.status !== 'ready' ? t('studio.needArtwork') : !title ? t('studio.needTitle') : !tags.length ? t('studio.needTags') : !description ? t('studio.needDescription') : null;
 
   const analyse = async () => {
     if (analysisNeeds || busy || !requirePro()) return;
@@ -878,7 +895,7 @@ export function AiTab({ results, setResults }: { results: AiResults; setResults:
       const analysis = await api.analyzeBeat({ title, tags, description, channel_name: yt.data?.name ?? '' });
       setResults({ ...results, analysis });
     } catch (e) {
-      setError({ which: 'analysis', message: e instanceof Error ? e.message : 'The check failed. Try again.' });
+      setError({ which: 'analysis', message: e instanceof Error ? e.message : t('studio.checkFailed') });
     } finally {
       setBusy(null);
     }
@@ -892,69 +909,69 @@ export function AiTab({ results, setResults }: { results: AiResults; setResults:
       const thumb = await api.checkThumbnail({ imageFileId: studio.image.fileId, title, tags, description });
       setResults({ ...results, thumb });
     } catch (e) {
-      setError({ which: 'thumb', message: e instanceof Error ? e.message : 'The check failed. Try again.' });
+      setError({ which: 'thumb', message: e instanceof Error ? e.message : t('studio.checkFailed') });
     } finally {
       setBusy(null);
     }
   };
 
   const a = results.analysis;
-  const t = results.thumb;
+  const th = results.thumb;
   return (
     <>
       <View style={s.panelPad}>
         <TopLight />
         <View style={s.headRow}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={s.cardTitle}>Title and tags</Text>
-            <Text style={s.hint}>Scores your packaging against your channel. Pro.</Text>
+            <Text style={s.cardTitle}>{t('studio.titleAndTags')}</Text>
+            <Text style={s.hint}>{t('studio.titleAndTagsHint')}</Text>
           </View>
           {a ? <Score value={a.overall_score} /> : null}
         </View>
         {a ? (
           <View style={{ gap: 10 }}>
-            {a.predicted_performance ? <Fact label="Likely" value={a.predicted_performance} /> : null}
+            {a.predicted_performance ? <Fact label={t('studio.likely')} value={a.predicted_performance} /> : null}
             {a.title_diagnosis ? <Text style={s.body}>{a.title_diagnosis}</Text> : null}
             {a.better_title_angles?.length ? (
               <View style={{ gap: 6 }}>
-                <Text style={s.label}>Better titles · tap to use</Text>
+                <Text style={s.label}>{t('studio.betterTitles')}</Text>
                 {a.better_title_angles.slice(0, 4).map((angle) => (
-                  <Pressable key={angle} onPress={() => studio.set({ title: angle.slice(0, 100) })} style={({ pressed }) => [s.suggestion, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityHint="Uses this as the video title">
+                  <Pressable key={angle} onPress={() => studio.set({ title: angle.slice(0, 100) })} style={({ pressed }) => [s.suggestion, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityHint={t('studio.useAsTitle')}>
                     <Text style={s.body}>{angle}</Text>
                   </Pressable>
                 ))}
               </View>
             ) : null}
             <Bullets items={a.suggestions} />
-            {a.tag_strategy ? <Fact label="Tags" value={a.tag_strategy} /> : null}
+            {a.tag_strategy ? <Fact label={t('studio.tags')} value={a.tag_strategy} /> : null}
           </View>
         ) : null}
         {error?.which === 'analysis' ? <Text style={s.error}>{error.message}</Text> : null}
         {analysisNeeds ? <Text style={s.hint}>{analysisNeeds}</Text> : null}
-        <Button title={busy === 'analysis' ? 'Checking…' : a ? 'Check again' : 'Check title and tags'} variant="secondary" size="md" onPress={analysisNeeds || busy ? undefined : analyse} />
+        <Button title={busy === 'analysis' ? t('studio.checking') : a ? t('studio.checkAgain') : t('studio.checkTitleTags')} variant="secondary" size="md" onPress={analysisNeeds || busy ? undefined : analyse} />
       </View>
 
       <View style={s.panelPad}>
         <TopLight />
         <View style={s.headRow}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={s.cardTitle}>Thumbnail</Text>
-            <Text style={s.hint}>How your artwork works as a thumbnail for this title.</Text>
+            <Text style={s.cardTitle}>{t('studio.thumbnail')}</Text>
+            <Text style={s.hint}>{t('studio.thumbnailHint')}</Text>
           </View>
-          {t ? <Score value={t.score} /> : null}
+          {th ? <Score value={th.score} /> : null}
         </View>
-        {t ? (
+        {th ? (
           <View style={{ gap: 10 }}>
-            {t.verdict ? <Text style={s.body}>{t.verdict}</Text> : null}
-            {t.ctr_risk ? <Fact label="Click risk" value={t.ctr_risk} /> : null}
-            <Bullets items={t.issues} />
-            <Bullets items={t.suggestions} />
-            {t.text_overlay_suggestion ? <Fact label="Text on it" value={t.text_overlay_suggestion} /> : null}
+            {th.verdict ? <Text style={s.body}>{th.verdict}</Text> : null}
+            {th.ctr_risk ? <Fact label={t('studio.clickRisk')} value={th.ctr_risk} /> : null}
+            <Bullets items={th.issues} />
+            <Bullets items={th.suggestions} />
+            {th.text_overlay_suggestion ? <Fact label={t('studio.textOnIt')} value={th.text_overlay_suggestion} /> : null}
           </View>
         ) : null}
         {error?.which === 'thumb' ? <Text style={s.error}>{error.message}</Text> : null}
         {thumbNeeds ? <Text style={s.hint}>{thumbNeeds}</Text> : null}
-        <Button title={busy === 'thumb' ? 'Checking…' : t ? 'Check again' : 'Check thumbnail'} variant="secondary" size="md" onPress={thumbNeeds || busy ? undefined : checkThumb} />
+        <Button title={busy === 'thumb' ? t('studio.checking') : th ? t('studio.checkAgain') : t('studio.checkThumb')} variant="secondary" size="md" onPress={thumbNeeds || busy ? undefined : checkThumb} />
       </View>
       {busy ? <ActivityIndicator style={{ alignSelf: 'center' }} /> : null}
     </>
@@ -1002,12 +1019,13 @@ function Bullets({ items }: { items?: string[] }) {
 function FileRow({ label, hint, slot, onPick, last }: { label: string; hint: string; slot: FileSlot | null; onPick: () => void; last?: boolean }) {
   const C = useColors();
   const s = useStyles();
-  const value = !slot ? hint : slot.status === 'uploading' ? 'Uploading…' : slot.status === 'error' ? (slot.error ?? 'Upload failed') : slot.name;
+  const t = useT();
+  const value = !slot ? hint : slot.status === 'uploading' ? t('studio.uploading') : slot.status === 'error' ? (slot.error ?? t('studio.uploadFailed')) : slot.name;
   return (
     <Pressable
       onPress={onPick}
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${slot ? value : 'choose a file'}`}
+      accessibilityLabel={`${label}: ${slot ? value : t('studio.chooseFile')}`}
       style={({ pressed }) => [s.row, last && { borderBottomWidth: 0 }, pressed && { backgroundColor: C.card2 }]}>
       <Text style={s.rowLabel}>{label}</Text>
       <Text style={[s.rowMono, !slot && { color: C.t3 }, slot?.status === 'error' && { color: C.danger }]} numberOfLines={1}>
@@ -1016,9 +1034,9 @@ function FileRow({ label, hint, slot, onPick, last }: { label: string; hint: str
       {slot?.status === 'uploading' ? (
         <ActivityIndicator color={C.t2} size="small" />
       ) : slot?.status === 'ready' ? (
-        <View style={s.dot} accessibilityLabel="Uploaded" />
+        <View style={s.dot} accessibilityLabel={t('studio.uploaded')} />
       ) : (
-        <Text style={s.choose}>{slot ? 'Retry' : 'Choose'}</Text>
+        <Text style={s.choose}>{slot ? t('studio.retry') : t('studio.choose')}</Text>
       )}
     </Pressable>
   );
@@ -1110,6 +1128,7 @@ export function ToggleRow({ label, sub, value, onChange }: { label: string; sub?
 
 function ColourRow({ colours, value, onChange }: { colours: string[]; value: string; onChange: (c: string) => void }) {
   const C = useColors();
+  const t = useT();
   return (
     <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
       {colours.map((c) => {
@@ -1121,7 +1140,7 @@ function ColourRow({ colours, value, onChange }: { colours: string[]; value: str
             hitSlop={4}
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={`Colour ${c}`}
+            accessibilityLabel={t('studio.colourA11y', { colour: c })}
             style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: on ? 2.5 : 1, borderColor: on ? C.text : C.line }}
           />
         );

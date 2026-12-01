@@ -8,6 +8,7 @@ import { Aurora, EdgeCard, useUiStyles } from '@/components/ui';
 import { APP_ICONS, DEFAULT_ICON_PREVIEW, iconInfo, type AppIconId } from '@/data/app-icons';
 import { eventIconFor, upcomingEvents } from '@/data/icon-calendar';
 import { canChangeIcon, iconFor, setHolidayIcons, setIconChoice, useIconPrefs } from '@/state/app-icon';
+import { useT } from '@/i18n';
 import { openPaywall, useSubscription } from '@/state/billing';
 import { F, font, makeStyles, R, useColors } from '@/theme';
 
@@ -18,9 +19,12 @@ export default function AppIconScreen() {
   const s = useStyles();
   const ui = useUiStyles();
   const C = useColors();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const sub = useSubscription();
   const prefs = useIconPrefs();
+  // Icon names are translated by id; the English name in the data is the fallback.
+  const nameOf = (id: AppIconId | null) => (id ? t(`appSettings.icon${id}`) : 'SendMyBeat');
   const paying = !!sub?.is_subscribed;
 
   const today = eventIconFor();
@@ -41,44 +45,44 @@ export default function AppIconScreen() {
       <Aurora style={{ top: 10, right: -90 }} />
       <View style={s.topBar}>
         <Pressable onPress={() => router.back()} hitSlop={10} style={s.done} accessibilityRole="button">
-          <Text style={s.doneText}>Done</Text>
+          <Text style={s.doneText}>{t('appSettings.done')}</Text>
         </Pressable>
       </View>
 
       <View style={{ gap: 6 }}>
         <Text style={ui.largeTitle} accessibilityRole="header">
-          App icon
+          {t('appSettings.appIcon')}
         </Text>
-        <Text style={s.sub}>
-          {paying
-            ? 'Pick the icon on your home screen. Holiday icons switch on their own when it’s time.'
-            : 'Holiday icons switch on their own when it’s time. With a plan, you can pick any of these whenever you like.'}
-        </Text>
+        <Text style={s.sub}>{paying ? t('appSettings.appIconSubPaying') : t('appSettings.appIconSubFree')}</Text>
       </View>
 
       <EdgeCard glow style={s.card}>
         <View style={s.nowRow}>
           <Image source={iconInfo(showing)?.preview ?? DEFAULT_ICON_PREVIEW} style={s.nowIcon} accessibilityIgnoresInvertColors />
           <View style={{ flex: 1, gap: 3 }}>
-            <Text style={s.nowTitle}>{today && showing === today ? `${iconInfo(today)?.name} icon today` : `${iconInfo(showing)?.name ?? 'SendMyBeat'} icon`}</Text>
+            <Text style={s.nowTitle}>
+              {today && showing === today ? t('appSettings.iconToday', { name: nameOf(today) }) : t('appSettings.iconCurrent', { name: nameOf(showing) })}
+            </Text>
             <Text style={s.hint} numberOfLines={2}>
-              {next.length ? `Coming up: ${next.map((e) => `${iconInfo(e.icon)?.name} ${fmt(e.start)}`).join(', ')}` : 'No holiday icons coming up.'}
+              {next.length
+                ? t('appSettings.comingUp', { list: next.map((e) => t('appSettings.iconOnDate', { name: nameOf(e.icon), date: fmt(e.start) })).join(', ') })
+                : t('appSettings.noHolidayIcons')}
             </Text>
           </View>
         </View>
         {paying ? (
           <View style={[s.nowRow, s.divider]}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={s.optTitle}>Holiday icons</Text>
-              <Text style={s.hint}>Switch to the holiday icon on its days, then back to yours.</Text>
+              <Text style={s.optTitle}>{t('appSettings.holidayIcons')}</Text>
+              <Text style={s.hint}>{t('appSettings.holidayIconsHint')}</Text>
             </View>
-            <Switch value={prefs.holidays} onValueChange={setHolidayIcons} accessibilityLabel="Holiday icons" />
+            <Switch value={prefs.holidays} onValueChange={setHolidayIcons} accessibilityLabel={t('appSettings.holidayIcons')} />
           </View>
         ) : null}
         {!canChangeIcon ? (
-          <Text style={[s.hint, s.divider, { paddingTop: 12 }]}>This version of the app can’t change its icon yet. Update the app to use these.</Text>
+          <Text style={[s.hint, s.divider, { paddingTop: 12 }]}>{t('appSettings.iconUnsupported')}</Text>
         ) : Platform.OS === 'android' ? (
-          <Text style={[s.hint, s.divider, { paddingTop: 12 }]}>A new icon shows on your home screen after you leave the app.</Text>
+          <Text style={[s.hint, s.divider, { paddingTop: 12 }]}>{t('appSettings.iconAndroidHint')}</Text>
         ) : null}
       </EdgeCard>
 
@@ -87,7 +91,7 @@ export default function AppIconScreen() {
         {APP_ICONS.map((icon) => (
           <IconCell
             key={icon.id}
-            name={icon.name}
+            name={nameOf(icon.id)}
             preview={icon.preview}
             selected={paying && prefs.choice === icon.id}
             locked={!paying}
@@ -97,7 +101,7 @@ export default function AppIconScreen() {
       </View>
       {!paying ? (
         <Pressable onPress={() => openPaywall('needs_plan')} style={({ pressed }) => [s.upgrade, pressed && { opacity: 0.8 }]} accessibilityRole="button">
-          <Text style={[s.upgradeText, { color: C.acc }]}>Choose a plan to pick your icon</Text>
+          <Text style={[s.upgradeText, { color: C.acc }]}>{t('appSettings.iconUpgrade')}</Text>
         </Pressable>
       ) : null}
     </ScrollView>
@@ -107,13 +111,14 @@ export default function AppIconScreen() {
 function IconCell({ name, preview, selected, locked, onPress }: { name: string; preview: number; selected: boolean; locked: boolean; onPress: () => void }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [s.cell, pressed && { transform: [{ scale: 0.95 }] }]}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={`${name} icon${locked ? ', needs a plan' : ''}`}>
+      accessibilityLabel={t(locked ? 'appSettings.iconLockedA11y' : 'appSettings.iconA11y', { name })}>
       <View style={[s.iconWrap, selected && { borderColor: C.acc }]}>
         <Image source={preview} style={[s.icon, locked && { opacity: 0.55 }]} accessibilityIgnoresInvertColors />
         {locked ? (

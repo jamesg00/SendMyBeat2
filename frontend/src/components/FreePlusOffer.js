@@ -6,6 +6,7 @@ import { API } from "@/App";
 import { Button } from "@/components/ui/button";
 import { getAuthToken } from "@/lib/auth";
 import { track, trackOnce } from "@/lib/analytics";
+import { t as translateNow, useI18n } from "@/lib/i18n";
 
 // The free Plus offers, read from the public GET /api/promotions:
 //  - launch week: the first N new accounts get a free week of Plus at signup (nothing to claim).
@@ -42,13 +43,14 @@ const toStreak = (data) => {
   return { goal: Math.floor(Number(st.goal_days)) || 7, hours: Math.floor(Number(st.reward_hours)) || 24 };
 };
 
-const weekText = (days) => (days === 7 ? "a free week of Plus" : `${days} free days of Plus`);
-const claimLabel = (days) => (days === 7 ? "Get my free week" : "Get my free days");
+// `t` is the component's translator; without one, the active language right now is used.
+const weekText = (days, t = translateNow) => (days === 7 ? t("plans.offerFreeWeek") : t("plans.offerFreeDays", { days }));
+const claimLabel = (days, t = translateNow) => (days === 7 ? t("plans.offerClaimWeek") : t("plans.offerClaimDays"));
 
-export const rewardText = (hours) => {
-  if (hours === 24) return "a free day of Plus";
-  if (hours % 24 === 0) return `${hours / 24} free days of Plus`;
-  return `${hours} free hours of Plus`;
+export const rewardText = (hours, t = translateNow) => {
+  if (hours === 24) return t("plans.offerRewardDay");
+  if (hours % 24 === 0) return t("plans.offerRewardDays", { days: hours / 24 });
+  return t("plans.offerRewardHours", { hours });
 };
 
 const usePromotions = () => {
@@ -95,6 +97,7 @@ const StreakDots = ({ goal }) => (
 );
 
 const FreePlusOffer = ({ variant = "card", show = "both", placement, onSignup, signedIn }) => {
+  const { t } = useI18n();
   const data = usePromotions();
   const loggedIn = signedIn ?? Boolean(getAuthToken());
 
@@ -120,10 +123,11 @@ const FreePlusOffer = ({ variant = "card", show = "both", placement, onSignup, s
           <div className="smb-notice smb-fpo-strip smb-fpo-strip--launch">
             <Gift className="smb-ico smb-acc" aria-hidden="true" />
             <p className="smb-fpo-strip-text">
-              <b>Sign up now and get {weekText(launch.days)}.</b> {launch.left} of {launch.total} spots left. It starts automatically when you sign up.
+              <b>{t("plans.offerSignupGet", { reward: weekText(launch.days, t) })}</b>{" "}
+              {t("plans.offerSpotsLeftLine", { left: launch.left, total: launch.total })}
             </p>
             <SignupButton onSignup={onSignup} onClick={clicked} size="sm">
-              {claimLabel(launch.days)}
+              {claimLabel(launch.days, t)}
             </SignupButton>
           </div>
         ) : null}
@@ -131,7 +135,8 @@ const FreePlusOffer = ({ variant = "card", show = "both", placement, onSignup, s
           <div className="smb-notice smb-fpo-strip">
             <Flame className="smb-ico smb-acc" aria-hidden="true" />
             <p className="smb-fpo-strip-text">
-              <b>Use SendMyBeat {streak.goal} days in a row and get {rewardText(streak.hours)}.</b> Generating tags or uploading a video to YouTube counts.
+              <b>{t("plans.offerStreakGet", { goal: streak.goal, reward: rewardText(streak.hours, t) })}</b>{" "}
+              {t("plans.offerStreakCounts")}
             </p>
           </div>
         ) : null}
@@ -147,18 +152,18 @@ const FreePlusOffer = ({ variant = "card", show = "both", placement, onSignup, s
           <div className="smb-fpo-top">
             <Gift className="smb-ico smb-acc" aria-hidden="true" />
             <span className="smb-pill smb-pill--ok">
-              {launch.left} of {launch.total} spots left
+              {t("plans.offerSpotsLeft", { left: launch.left, total: launch.total })}
             </span>
           </div>
-          <h3 className="smb-fpo-title">Sign up now and get {weekText(launch.days)}</h3>
+          <h3 className="smb-fpo-title">{t("plans.offerSignupGetTitle", { reward: weekText(launch.days, t) })}</h3>
           <p className="smb-fpo-text">
-            The first {launch.total} new accounts get {launch.days} days of Plus for free. It starts automatically when you sign up, with no card and nothing to claim.
+            {t("plans.offerLaunchBody", { total: launch.total, days: launch.days })}
           </p>
           <span className="smb-fpo-spots" aria-hidden="true">
             <i style={{ width: `${Math.max(4, claimed)}%` }} />
           </span>
           <SignupButton onSignup={onSignup} onClick={clicked}>
-            {claimLabel(launch.days)}
+            {claimLabel(launch.days, t)}
           </SignupButton>
         </section>
       ) : null}
@@ -169,10 +174,10 @@ const FreePlusOffer = ({ variant = "card", show = "both", placement, onSignup, s
             <StreakDots goal={streak.goal} />
           </div>
           <h3 className="smb-fpo-title">
-            Use SendMyBeat {streak.goal} days in a row and get {rewardText(streak.hours)}
+            {t("plans.offerStreakGetTitle", { goal: streak.goal, reward: rewardText(streak.hours, t) })}
           </h3>
           <p className="smb-fpo-text">
-            Generating tags or uploading a video to YouTube counts for the day. Keep it going and it repeats every {streak.goal} days. For accounts on the Free plan.
+            {t("plans.offerStreakBody", { goal: streak.goal })}
           </p>
         </section>
       ) : null}

@@ -1443,3 +1443,36 @@ button.smb-toggle-on::after { display: none; }
   background: color-mix(in srgb, var(--c-danger) 22%, transparent) !important;
 }
 .smb-btn.smb-btn--danger:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ============================== language picker placement ============================== */
+/* Base look lives in App.css (.smb-lang-picker); these only fit it into the shell and footer. */
+
+.smb-side-lang { padding: 0 10px; margin-top: -6px; }
+.smb-side-lang .smb-lang-picker { width: 100%; color: var(--c-t2); }
+.smb-side-lang .smb-lang-picker select {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  height: 34px;
+  border-color: var(--c-line);
+  background: var(--c-card);
+}
+.smb-side-lang .smb-lang-picker:hover { color: var(--c-text); }
+
+/* The phone top bar only shows below the phone breakpoint, so this stays hidden on desktop. */
+.smb-topbar-lang { color: var(--c-t2); }
+.smb-topbar-lang select {
+  height: 30px;
+  max-width: 6.5rem;
+  border-color: var(--c-line);
+  background: var(--c-card);
+}
+@media (max-width: 380px) {
+  .smb-topbar-lang .smb-lang-icon { display: none; }
+  .smb-topbar-lang select { max-width: 5.25rem; padding-left: 0.55rem; padding-right: 0.55rem; }
+}
+
+.app-footer-lang { margin-left: auto; color: var(--c-t3); }
+.app-footer-lang select { border-color: var(--c-line); background: var(--c-bg); }
+.app-footer-lang:hover { color: var(--c-text); }
+.app-footer-lang + .app-footer-text { margin-left: 0; }

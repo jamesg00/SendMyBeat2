@@ -11,6 +11,7 @@ import { Avatar, isVerified, LikeButton, profileEditCount, rememberProducers, To
 import { PlanCard, ProsGallery, usePlan } from '@/components/pros';
 import { Button, Card, EdgeCard, Screen, SectionLabel, Segmented, TopLight } from '@/components/ui';
 import { AccentBar } from '@/components/ultra';
+import { useT } from '@/i18n';
 import { loadSocial, useSocial } from '@/state/social';
 import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
@@ -29,6 +30,7 @@ const loadSpotlight = async () => {
 type Request<T> = ReturnType<typeof useRequest<T>>;
 
 export default function SpotlightScreen() {
+  const t = useT();
   const [tab, setTab] = useState<Tab>('community');
   const list = useRequest(loadSpotlight);
   const me = useRequest(api.myProducer);
@@ -58,13 +60,13 @@ export default function SpotlightScreen() {
   );
 
   return (
-    <Screen title="Spotlight" refreshing={refreshing} onRefresh={() => void refresh()}>
+    <Screen title={t('spotlight.title')} refreshing={refreshing} onRefresh={() => void refresh()}>
       <Segmented
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'community', label: 'Community' },
-          { value: 'pros', label: 'Pros' },
+          { value: 'community', label: t('spotlight.community') },
+          { value: 'pros', label: t('spotlight.pros') },
         ]}
       />
       {tab === 'community' ? <Community list={list} me={me} /> : <Pros />}
@@ -75,6 +77,7 @@ export default function SpotlightScreen() {
 function Community({ list, me }: { list: Request<api.Spotlight>; me: Request<Producer> }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const { data, error, loading, reload } = list;
   const social = useSocial();
 
@@ -82,8 +85,8 @@ function Community({ list, me }: { list: Request<api.Spotlight>; me: Request<Pro
   if (error || !data) {
     return (
       <Card>
-        <Text style={s.error}>{error ?? 'Could not load Spotlight.'}</Text>
-        <Button title="Try again" variant="secondary" size="md" onPress={reload} />
+        <Text style={s.error}>{error ?? t('spotlight.loadFailed')}</Text>
+        <Button title={t('spotlight.tryAgain')} variant="secondary" size="md" onPress={reload} />
       </Card>
     );
   }
@@ -101,7 +104,7 @@ function Community({ list, me }: { list: Request<api.Spotlight>; me: Request<Pro
     return (
       <>
         <Underground producers={underground} />
-        {underground.length === 0 ? <Text style={s.muted}>No producers in Spotlight yet.</Text> : null}
+        {underground.length === 0 ? <Text style={s.muted}>{t('spotlight.empty')}</Text> : null}
       </>
     );
   }
@@ -110,11 +113,11 @@ function Community({ list, me }: { list: Request<api.Spotlight>; me: Request<Pro
     <>
       {notice}
       <Underground producers={underground} />
-      <Featured producer={star} label={data.featured_producers[0] ? 'Producer of the week' : 'Top producer'} />
+      <Featured producer={star} label={data.featured_producers[0] ? t('spotlight.producerOfWeek') : t('spotlight.topProducer')} />
 
       {trending.length > 0 ? (
         <View style={{ gap: 10 }}>
-          <SectionLabel right={<Text style={s.muted}>Swipe</Text>}>Trending</SectionLabel>
+          <SectionLabel right={<Text style={s.muted}>{t('spotlight.swipe')}</Text>}>{t('spotlight.trending')}</SectionLabel>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}>
             {trending.map((p, i) => (
               <Pressable
@@ -122,7 +125,7 @@ function Community({ list, me }: { list: Request<api.Spotlight>; me: Request<Pro
                 onPress={() => open(p)}
                 style={({ pressed }) => [s.trendCard, pressed && { opacity: 0.7 }]}
                 accessibilityRole="button"
-                accessibilityLabel={`${p.username}, trending number ${i + 1}`}>
+                accessibilityLabel={t('spotlight.trendingA11y', { name: p.username, n: i + 1 })}>
                 <TopLight />
                 <Avatar producer={p} size={40} />
                 <View style={s.nameRow}>
@@ -132,7 +135,7 @@ function Community({ list, me }: { list: Request<api.Spotlight>; me: Request<Pro
                   {isVerified(p) ? <VerifiedBadge size={12} /> : null}
                 </View>
                 <Text style={s.mono}>
-                  #{i + 1} · {points(p)} pts
+                  #{i + 1} · {t('spotlight.pts', { count: points(p) })}
                 </Text>
               </Pressable>
             ))}
@@ -142,7 +145,7 @@ function Community({ list, me }: { list: Request<api.Spotlight>; me: Request<Pro
 
       <View>
         <View style={{ paddingBottom: 8 }}>
-          <SectionLabel right={<Text style={s.muted}>{ranked.length} producers</Text>}>Leaderboard</SectionLabel>
+          <SectionLabel right={<Text style={s.muted}>{ranked.length === 1 ? t('spotlight.producersOne') : t('spotlight.producersOther', { count: ranked.length })}</Text>}>{t('spotlight.leaderboard')}</SectionLabel>
         </View>
         {top.map((p, i) => (
           <LeaderRow key={p.user_id} producer={p} rank={i + 1} you={p.user_id === me.data?.user_id} last={i === top.length - 1 && myRank < 10} />
@@ -152,8 +155,8 @@ function Community({ list, me }: { list: Request<api.Spotlight>; me: Request<Pro
           <View style={[s.leader, s.you, s.lastRow]}>
             <AccentBar inset={0} />
             <Text style={[s.rank, { color: C.text }]}>–</Text>
-            <Text style={[s.leaderName, { ...font('600') }]}>You</Text>
-            <Text style={s.muted}>Not ranked yet. Keep your streak going.</Text>
+            <Text style={[s.leaderName, { ...font('600') }]}>{t('spotlight.you')}</Text>
+            <Text style={s.muted}>{t('spotlight.notRanked')}</Text>
           </View>
         ) : null}
       </View>
@@ -165,13 +168,14 @@ function Community({ list, me }: { list: Request<api.Spotlight>; me: Request<Pro
 function Underground({ producers }: { producers: api.UndergroundCard[] }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const { user } = useAuth();
   // Visitors don't see an empty section; the admin does, with where to add producers.
   if (producers.length === 0 && !user?.is_admin) return null;
   return (
     <View>
       <View style={{ paddingBottom: 8 }}>
-        <SectionLabel right={<Text style={s.muted}>Picked by SendMyBeat</Text>}>Underground</SectionLabel>
+        <SectionLabel right={<Text style={s.muted}>{t('spotlight.pickedBy')}</Text>}>{t('spotlight.underground')}</SectionLabel>
       </View>
       {producers.length === 0 ? (
         <Text style={s.muted}>No Underground producers yet, so visitors don't see this. Add them on sendmybeat.com under Admin, Underground.</Text>
@@ -181,7 +185,7 @@ function Underground({ producers }: { producers: api.UndergroundCard[] }) {
           key={p.underground_id}
           onPress={() => openUnderground(p)}
           accessibilityRole="button"
-          accessibilityLabel={`${p.username}, underground producer`}
+          accessibilityLabel={t('spotlight.undergroundA11y', { name: p.username })}
           style={({ pressed }) => [s.under, i === producers.length - 1 && s.lastRow, pressed && { backgroundColor: C.card }]}>
           <Avatar producer={p} size={44} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -191,7 +195,7 @@ function Underground({ producers }: { producers: api.UndergroundCard[] }) {
               </Text>
               {isVerified(p) ? <VerifiedBadge size={12} /> : null}
             </View>
-            <Text style={s.mono}>{p.role_tag || 'Underground'}</Text>
+            <Text style={s.mono}>{p.role_tag || t('spotlight.underground')}</Text>
             {p.bio ? (
               <Text style={s.sub} numberOfLines={1}>
                 {p.bio}
@@ -208,9 +212,10 @@ function Underground({ producers }: { producers: api.UndergroundCard[] }) {
 // The featured producer is this screen's one card with the traveling gradient edge.
 function Featured({ producer: p, label }: { producer: Producer; label: string }) {
   const s = useStyles();
+  const t = useT();
   return (
     <EdgeCard glow style={s.featured}>
-      <Pressable onPress={() => open(p)} accessibilityRole="button" accessibilityLabel={`Open ${p.username}`}>
+      <Pressable onPress={() => open(p)} accessibilityRole="button" accessibilityLabel={t('spotlight.openA11y', { name: p.username })}>
         {p.banner_url ? (
           <Image source={{ uri: p.banner_url }} style={s.banner} contentFit="cover" accessibilityIgnoresInvertColors />
         ) : (
@@ -245,12 +250,12 @@ function Featured({ producer: p, label }: { producer: Producer; label: string })
         ) : null}
         {topBeatOf(p) ? <TopBeat beat={topBeatOf(p)!} /> : null}
         <View style={s.chips}>
-          {(p.tags ?? []).slice(0, 3).map((t) => (
-            <Text key={t} style={s.chip}>
-              {t}
+          {(p.tags ?? []).slice(0, 3).map((tag) => (
+            <Text key={tag} style={s.chip}>
+              {tag}
             </Text>
           ))}
-          {p.current_streak ? <Text style={s.chip}>{p.current_streak}d streak</Text> : null}
+          {p.current_streak ? <Text style={s.chip}>{t('spotlight.streak', { count: p.current_streak })}</Text> : null}
         </View>
       </View>
     </EdgeCard>
@@ -260,6 +265,7 @@ function Featured({ producer: p, label }: { producer: Producer; label: string })
 function LeaderRow({ producer: p, rank, you, last }: { producer: Producer; rank: number; you?: boolean; last?: boolean }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   return (
     <Pressable
       onPress={() => open(p)}
@@ -270,7 +276,7 @@ function LeaderRow({ producer: p, rank, you, last }: { producer: Producer; rank:
       <Avatar producer={p} size={28} />
       <View style={[s.nameRow, { flex: 1 }]}>
         <Text style={[s.leaderName, you && font('600')]} numberOfLines={1}>
-          {you ? 'You' : p.username}
+          {you ? t('spotlight.you') : p.username}
         </Text>
         {isVerified(p) ? <VerifiedBadge size={12} /> : null}
       </View>

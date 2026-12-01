@@ -1,6 +1,7 @@
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import FreeTagTool from "@/components/seo/FreeTagTool";
 import { FreeToolAd } from "@/components/AdBanner";
+import { useI18n } from "@/lib/i18n";
 import { BLOG, GUIDES, TAG_HUB_PATH, TOOL_PAGES, TRENDING_PAGE, UPLOAD_PITCH, relatedBlocks, withYear } from "@/lib/seoModel";
 import TitleTool from "@/pages/tools/TitleTool";
 import DescriptionTool from "@/pages/tools/DescriptionTool";
@@ -15,7 +16,8 @@ const YEAR = new Date().getFullYear();
 
 const TagsTool = () => {
   const [params] = useSearchParams();
-  return <FreeTagTool initialQuery={params.get("q") || ""} placeholder="e.g. travis scott type beat" />;
+  const { t } = useI18n();
+  return <FreeTagTool initialQuery={params.get("q") || ""} placeholder={t("tools.placeholderExample", { example: "travis scott type beat" })} />;
 };
 
 const TOOLS = {

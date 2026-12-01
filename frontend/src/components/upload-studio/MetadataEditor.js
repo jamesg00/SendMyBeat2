@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import StudioSection, { StudioSeg } from "@/components/upload-studio/StudioSection";
 import TitleHelper from "@/components/workflow/TitleHelper";
 import PublishOptions from "@/components/upload-studio/PublishOptions";
+import { useI18n } from "@/lib/i18n";
 
 // Details: what YouTube shows for the video. Title, description template, tags and privacy.
 
@@ -29,6 +30,7 @@ const MetadataEditor = ({
   onBuildDescription,
   publishOptions = null,
 }) => {
+  const { t } = useI18n();
   const [tagsPreviewOpen, setTagsPreviewOpen] = useState(false);
   const [showDescription, setShowDescription] = useState(false);
   const [building, setBuilding] = useState(false);
@@ -47,7 +49,7 @@ const MetadataEditor = ({
     }
   };
   const formatTagHistoryLabel = (query = "") => {
-    if (!query) return "Untitled";
+    if (!query) return t("studio.untitled");
     return query.replace(/\([^)]*\)/g, "").trim() || query;
   };
 
@@ -57,24 +59,24 @@ const MetadataEditor = ({
   const selectedDescription = descriptions.find((d) => d.id === selectedDescriptionId);
 
   return (
-    <StudioSection icon={Type} tone="blue" title="Details" summary="Title, description, tags and who can see it">
+    <StudioSection icon={Type} tone="blue" title={t("studio.details")} summary={t("studio.detailsSummary")}>
       <label className="us-field">
         <span className="us-label">
-          Title
+          {t("studio.title")}
           <span className={`us-count ${titleLength > TITLE_LIMIT ? "is-over" : ""}`}>
             {titleLength}/{TITLE_LIMIT}
           </span>
         </span>
-        <Input value={uploadTitle} onChange={(e) => setUploadTitle(e.target.value)} placeholder="e.g. FREE Future Type Beat 2026 – “Pluto”" className="us-input us-input--lg" />
+        <Input value={uploadTitle} onChange={(e) => setUploadTitle(e.target.value)} placeholder={t("studio.titlePlaceholder")} className="us-input us-input--lg" />
       </label>
       <TitleHelper tagRunId={selectedTagsId} beatName={beatName} title={uploadTitle} onPickTitle={setUploadTitle} />
 
       <div className="us-grid2">
         <div className="us-field">
-          <span className="us-label">Description</span>
+          <span className="us-label">{t("studio.description")}</span>
           <Select value={selectedDescriptionId} onValueChange={setSelectedDescriptionId}>
             <SelectTrigger className="us-input">
-              <SelectValue placeholder="Pick a template" />
+              <SelectValue placeholder={t("studio.pickTemplate")} />
             </SelectTrigger>
             <SelectContent>
               {descriptions.map((d) => (
@@ -86,15 +88,15 @@ const MetadataEditor = ({
           </Select>
         </div>
         <div className="us-field">
-          <span className="us-label">Tags</span>
+          <span className="us-label">{t("studio.tags")}</span>
           <Select value={selectedTagsId} onValueChange={setSelectedTagsId}>
             <SelectTrigger className="us-input">
-              <SelectValue placeholder="Pick a tag run" />
+              <SelectValue placeholder={t("studio.pickTagRun")} />
             </SelectTrigger>
             <SelectContent>
-              {tagHistory.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  {formatTagHistoryLabel(t.query)}
+              {tagHistory.map((entry) => (
+                <SelectItem key={entry.id} value={entry.id}>
+                  {formatTagHistoryLabel(entry.query)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -107,13 +109,13 @@ const MetadataEditor = ({
           {selectedDescription || uploadDescriptionText ? (
             <button type="button" className="us-pill-btn" onClick={() => setShowDescription((v) => !v)} aria-expanded={showDescription}>
               {showDescription ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              {showDescription ? "Hide description" : "Edit description"}
+              {showDescription ? t("studio.hideDescription") : t("studio.editDescription")}
             </button>
           ) : null}
           {selectedTagList.length ? (
             <button type="button" className="us-pill-btn" onClick={() => setTagsPreviewOpen(true)}>
               <Tags className="h-3.5 w-3.5" />
-              {selectedTagList.length} tags
+              {t("studio.tagCount", { count: selectedTagList.length })}
             </button>
           ) : null}
         </div>
@@ -123,14 +125,14 @@ const MetadataEditor = ({
         <div className="db-build">
           <button type="button" className="us-pill-btn" onClick={buildDescription} disabled={!selectedTagsId || building}>
             <Wand2 className="h-3.5 w-3.5" />
-            {building ? "Building…" : "Build description from tags"}
+            {building ? t("studio.building") : t("studio.buildFromTags")}
           </button>
           <span className="db-hint">
             {selectedTagsId
               ? selectedDescription
-                ? `Keywords, links and hashtags on top, then “${selectedDescription.title}”. No credits used.`
-                : "Keywords, links and hashtags from your tag run. No credits used."
-              : "Pick a tag run first."}
+                ? t("studio.buildHintWithTemplate", { template: selectedDescription.title })
+                : t("studio.buildHint")
+              : t("studio.pickTagRunFirst")}
           </span>
         </div>
       ) : null}
@@ -138,7 +140,7 @@ const MetadataEditor = ({
       {buildNotes ? (
         <div className="db-notes" role="status">
           <span>
-            {buildNotes.hashtags?.length || 0} hashtags · {buildNotes.bytes}/5000 bytes
+            {t("studio.buildNotes", { hashtags: buildNotes.hashtags?.length || 0, bytes: buildNotes.bytes })}
           </span>
           {(buildNotes.warnings || []).map((w) => (
             <span key={w} className="db-warn">{w}</span>
@@ -147,19 +149,19 @@ const MetadataEditor = ({
       ) : null}
 
       {(selectedDescriptionId || uploadDescriptionText) && showDescription ? (
-        <Textarea value={uploadDescriptionText} onChange={(e) => setUploadDescriptionText(e.target.value)} rows={8} className="us-input us-textarea" aria-label="Description" />
+        <Textarea value={uploadDescriptionText} onChange={(e) => setUploadDescriptionText(e.target.value)} rows={8} className="us-input us-textarea" aria-label={t("studio.description")} />
       ) : null}
 
       <div className="us-field">
-        <span className="us-label">Visibility</span>
+        <span className="us-label">{t("studio.visibility")}</span>
         <StudioSeg
-          label="Visibility"
+          label={t("studio.visibility")}
           value={privacyStatus}
           onChange={setPrivacyStatus}
           options={[
-            { value: "public", label: "Public", icon: Globe, hint: "Anyone can find and watch it" },
-            { value: "unlisted", label: "Unlisted", icon: Link2, hint: "Only people with the link" },
-            { value: "private", label: "Private", icon: EyeOff, hint: "Only you" },
+            { value: "public", label: t("studio.privacyPublic"), icon: Globe, hint: t("studio.privacyPublicHint") },
+            { value: "unlisted", label: t("studio.privacyUnlisted"), icon: Link2, hint: t("studio.privacyUnlistedHint") },
+            { value: "private", label: t("studio.privacyPrivate"), icon: EyeOff, hint: t("studio.privacyPrivateHint") },
           ]}
         />
       </div>
@@ -170,7 +172,7 @@ const MetadataEditor = ({
         <DialogContent className="max-w-lg bg-[var(--card-bg)] border border-[var(--border-color)]">
           <DialogHeader>
             <DialogTitle>{formatTagHistoryLabel(selectedTagEntry?.query)}</DialogTitle>
-            <DialogDescription>{selectedTagList.length} tags go on this upload</DialogDescription>
+            <DialogDescription>{t("studio.tagsGoOnUpload", { count: selectedTagList.length })}</DialogDescription>
           </DialogHeader>
           <div className="us-tag-list">
             {selectedTagList.map((tag) => (

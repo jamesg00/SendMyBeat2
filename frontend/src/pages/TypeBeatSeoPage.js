@@ -24,6 +24,7 @@ import {
   withYear,
   youtubeTagChars,
 } from "@/lib/seoModel";
+import { t as tNow, useI18n } from "@/lib/i18n";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
 
@@ -42,14 +43,15 @@ const DEFAULT_CTA = {
 const copyTags = async (tags) => {
   try {
     await navigator.clipboard.writeText(tags.join(", "));
-    toast.success("Tags copied");
+    toast.success(tNow("tools.tagsCopied"));
   } catch {
-    toast.error("Couldn't copy. Select the tags and copy them yourself.");
+    toast.error(tNow("tools.copyFailedTags"));
   }
 };
 
 // A post's ready-made tag set ("tagSet" in seoModel.js), the same one its tag page shows.
 const TagSetBlock = ({ slug }) => {
+  const { t } = useI18n();
   const set = TAG_SETS[slug];
   const tags = tagsFor(slug, YEAR);
   const query = `${set.name.toLowerCase()} type beat`;
@@ -58,7 +60,7 @@ const TagSetBlock = ({ slug }) => {
       <div className="ftg-result-head">
         <h2 className="policy-title">{set.name} type beat tags to copy</h2>
         <span className="smb-mono smb-t3 text-xs">
-          {tags.length} tags, {youtubeTagChars(tags)} of 500 characters
+          {t("tools.tagsAndChars", { count: tags.length, chars: youtubeTagChars(tags), limit: 500 })}
         </span>
       </div>
       <ul className="ftg-tags">
@@ -68,13 +70,13 @@ const TagSetBlock = ({ slug }) => {
       </ul>
       <div className="flex flex-wrap gap-3">
         <Button type="button" onClick={() => copyTags(tags)} className="smb-btn smb-btn--sec">
-          <Copy className="h-4 w-4" aria-hidden="true" /> Copy all tags
+          <Copy className="h-4 w-4" aria-hidden="true" /> {t("tools.copyAllTags")}
         </Button>
         <Link to={freeTagLink(query)} className="smb-btn smb-btn--pri">
-          <Sparkles className="h-4 w-4" aria-hidden="true" /> Generate fresh tags free
+          <Sparkles className="h-4 w-4" aria-hidden="true" /> {t("tools.generateFreshFree")}
         </Link>
         <Link to={tagSetLink(slug)} className="smb-btn smb-btn--sec">
-          {set.name} tag page
+          {t("tools.tagPageLink", { name: set.name })}
         </Link>
       </div>
     </section>
