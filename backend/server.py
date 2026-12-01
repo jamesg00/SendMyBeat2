@@ -57,6 +57,7 @@ try:
     from backend.services import youtube_quota as youtube_quota_service  # noqa: F401
     from backend.services import free_uploader as free_uploader_service  # noqa: F401
     from backend.services import free_tag_runs as free_tag_runs_service  # noqa: F401
+    from backend.services import rewards as rewards_service  # noqa: F401
     from backend.services import seo_trending as seo_trending_service  # noqa: F401
     from backend.services import description_builder as description_builder_service  # noqa: F401
     from backend.services import publish_extras as publish_extras_service  # noqa: F401
@@ -81,6 +82,7 @@ except ImportError:
     from services import youtube_quota as youtube_quota_service
     from services import free_uploader as free_uploader_service
     from services import free_tag_runs as free_tag_runs_service
+    from services import rewards as rewards_service
     from services import seo_trending as seo_trending_service
     from services import description_builder as description_builder_service
     from services import publish_extras as publish_extras_service
@@ -1808,6 +1810,8 @@ class TagGenerationResponse(BaseModel):
     feedback_summary: Dict[str, int] = Field(default_factory=dict)
     debug: Optional[Dict[str, Any]] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    # Set when this generation completed a 7-day streak and earned a free Plus day.
+    reward: Optional[Dict[str, Any]] = None
 
 
 class TagDebugResponse(BaseModel):
@@ -1941,6 +1945,14 @@ class SubscriptionStatus(BaseModel):
     plan_version: int = 1
     # "starter" = a free account (daily generations, one-time uploads), "daily" = the trial, "monthly" = a paid plan.
     counter: Optional[str] = None
+    # A gifted plan (launch week, streak reward, beat battle prize): no Stripe subscription behind it.
+    comp_plan: Optional[str] = None
+    comp_until: Optional[str] = None
+    comp_source: Optional[str] = None
+    # True only when they pay through Stripe, so the app shows billing management.
+    has_billing: bool = False
+    # Days in a row they generated tags or uploaded, and the free Plus day every 7 (services/rewards.py).
+    streak: Optional[Dict[str, Any]] = None
 
 class CheckoutSessionRequest(BaseModel):
     success_url: str = Field(max_length=2000)
@@ -2217,6 +2229,14 @@ def _subscription_user_fields(subscription: dict) -> dict:
 
 
 def _resolve_subscription_plan(user_doc: dict) -> str:
+    """The plan the account gets: its Stripe plan or a gifted plan (services/rewards.py), whichever is higher."""
+    paid = _resolve_paid_plan(user_doc)
+    comp = rewards_service.active_comp_plan(user_doc)
+    return rewards_service.better_plan(paid, comp) if comp else paid
+
+
+def _resolve_paid_plan(user_doc: dict) -> str:
+    """The plan their Stripe subscription gives them ("free" without one)."""
     if not user_doc:
         return "free"
     plan = (user_doc.get("subscription_plan") or "").strip().lower()
@@ -2377,6 +2397,72 @@ async def _daily_usage(user_id: str, user_doc: dict) -> tuple[int, int, str]:
     return credits_used, uploads_used, resets_at
 
 
+# ============ Free plan time: launch week, streak reward, gifts (services/rewards.py) ============
+async def _launch_week_spots_left() -> int:
+    if not rewards_service.LAUNCH_WEEK_ENABLED or rewards_service.LAUNCH_WEEK_SLOTS <= 0:
+        return 0
+    doc = await db.promo_counters.find_one({"_id": rewards_service.LAUNCH_WEEK_COUNTER_ID}, {"granted": 1})
+    return max(0, rewards_service.LAUNCH_WEEK_SLOTS - int((doc or {}).get("granted") or 0))
+
+
+async def _maybe_grant_launch_week(user_id: str) -> dict:
+    """Give a brand-new account the launch week of Plus while spots are left. Returns the fields set."""
+    if not rewards_service.LAUNCH_WEEK_ENABLED or rewards_service.LAUNCH_WEEK_SLOTS <= 0:
+        return {}
+    try:
+        counter_id = rewards_service.LAUNCH_WEEK_COUNTER_ID
+        await db.promo_counters.update_one({"_id": counter_id}, {"$setOnInsert": {"granted": 0}}, upsert=True)
+        # One conditional update, so two signups at once can't both take the last spot.
+        claimed = await db.promo_counters.find_one_and_update(
+            {"_id": counter_id, "granted": {"$lt": rewards_service.LAUNCH_WEEK_SLOTS}},
+            {"$inc": {"granted": 1}},
+        )
+        if not claimed:
+            return {}
+        fields = rewards_service.grant_fields(None, "plus", rewards_service.LAUNCH_WEEK_DAYS, "launch_week")
+        fields["launch_week_member"] = True
+        await db.users.update_one({"id": user_id}, {"$set": fields})
+        return fields
+    except Exception as exc:  # never fail a signup over the promo
+        logging.warning(f"Launch week grant failed for {user_id}: {exc}")
+        return {}
+
+
+async def _record_daily_use(user_id: str) -> Optional[dict]:
+    """Count today toward their streak. Every 7th day in a row adds a free Plus day for people who
+    don't pay. Returns the reward when one was just earned, else None. Never raises."""
+    try:
+        user_doc = await db.users.find_one({"id": user_id}, {"_id": 0})
+        if not user_doc:
+            return None
+        today = datetime.now(timezone.utc).date()
+        nxt = rewards_service.next_streak(user_doc, today)
+        if nxt is None:
+            return None
+        # Conditional on the day it last counted, so two jobs finishing at once count today once.
+        result = await db.users.update_one(
+            {"id": user_id, "use_streak_last_day": user_doc.get("use_streak_last_day")},
+            {"$set": {"use_streak_days": nxt["days"], "use_streak_last_day": nxt["last_day"]}},
+        )
+        if not int(getattr(result, "modified_count", 0) or 0):
+            return None
+        if not (nxt["reward_due"] and rewards_service.STREAK_REWARD_ENABLED):
+            return None
+        if _resolve_paid_plan(user_doc) in {"plus", "max"}:
+            return None
+        fields = rewards_service.grant_fields(user_doc, "plus", rewards_service.STREAK_REWARD_DAYS, "streak")
+        await db.users.update_one({"id": user_id}, {"$set": fields, "$inc": {"streak_rewards_earned": 1}})
+        return {
+            "type": "streak",
+            "days_granted": rewards_service.STREAK_REWARD_DAYS,
+            "comp_until": fields["comp_until"],
+            "streak_days": nxt["days"],
+        }
+    except Exception as exc:
+        logging.warning(f"Streak update failed for {user_id}: {exc}")
+        return None
+
+
 async def get_user_subscription_status(user_id: str) -> dict:
     """The user's plan and credits. `counter` says which usage fields their credits come from:
     "monthly" for paid plans, "daily" for the free trial, "starter" for free accounts (daily
@@ -2399,9 +2485,13 @@ async def get_user_subscription_status(user_id: str) -> dict:
             "cost_guardrail_hit": False,
         }
 
-    plan = _resolve_subscription_plan(user_doc)
+    paid_plan = _resolve_paid_plan(user_doc)
+    comp_plan = rewards_service.active_comp_plan(user_doc)
+    plan = rewards_service.better_plan(paid_plan, comp_plan) if comp_plan else paid_plan
     version = int(user_doc.get("plan_version") or 1)
-    trialing = plan in {"plus", "max"} and str(user_doc.get("subscription_status") or "").lower() == "trialing"
+    # A gift above their Stripe plan isn't a trial, even if the Stripe plan is trialing.
+    trialing = plan == paid_plan and plan in {"plus", "max"} and str(user_doc.get("subscription_status") or "").lower() == "trialing"
+    has_billing = paid_plan in {"plus", "max"}
     common = {
         "plan_version": version,
         "founding_member": bool(user_doc.get("founding_member")),
@@ -2410,6 +2500,11 @@ async def get_user_subscription_status(user_id: str) -> dict:
         # the $10 plan, and admins (by user id) so they can test them. Credits still follow the plan.
         "pro_access": plan == "max" or _is_admin_user(user_doc),
         "trial_available": TRIAL_ENABLED and plan == "free" and not user_doc.get("trial_used"),
+        "comp_plan": comp_plan,
+        "comp_until": user_doc.get("comp_until") if comp_plan else None,
+        "comp_source": user_doc.get("comp_source") if comp_plan else None,
+        "has_billing": has_billing,
+        "streak": rewards_service.streak_summary(user_doc, datetime.now(timezone.utc).date(), eligible=not has_billing),
     }
 
     if trialing:
@@ -4815,6 +4910,10 @@ async def _process_youtube_upload_job(job: dict) -> None:
     job_id = job["id"]
     try:
         result = await _execute_youtube_upload_job(job)
+        if job.get("user_id") and isinstance(result, dict):
+            reward = await _record_daily_use(str(job["user_id"]))
+            if reward:
+                result["reward"] = reward
         await _update_upload_job(
             job_id,
             status="succeeded",
@@ -5921,6 +6020,7 @@ async def register(user_data: UserRegister, request: Request):
     if user is None:
         raise HTTPException(status_code=409, detail="Couldn't create your account. Try again.")
     await _ensure_producer_profile(user.id, user.username)
+    await _maybe_grant_launch_week(user.id)
     
     # Generate token
     access_token = create_access_token(user.id, user.username)
@@ -6485,9 +6585,10 @@ async def _find_or_create_google_user(user_info: dict) -> dict:
         user_doc.update({"auth_provider": "google", "google_sub": google_sub, "google_email": email or None})
         try:
             await db.users.insert_one(user_doc)
-            return user_doc
         except DuplicateKeyError:
             continue
+        granted = await _maybe_grant_launch_week(user_doc["id"])
+        return {**user_doc, **granted}
     raise HTTPException(status_code=409, detail="Couldn't create your account. Try again.")
 
 
@@ -6940,6 +7041,11 @@ async def _subscription_response(status: dict) -> SubscriptionStatus:
         founding_spots_left=await _founding_spots_left(),
         plan_version=int(status.get("plan_version") or 1),
         counter=status.get("counter"),
+        comp_plan=status.get("comp_plan"),
+        comp_until=status.get("comp_until"),
+        comp_source=status.get("comp_source"),
+        has_billing=bool(status.get("has_billing")),
+        streak=status.get("streak"),
     )
 
 
@@ -6948,6 +7054,18 @@ async def _subscription_response(status: dict) -> SubscriptionStatus:
 async def get_subscription_status(current_user: dict = Depends(get_current_user)):
     """Get user's subscription and credit status"""
     return await _subscription_response(await get_user_subscription_status(current_user['id']))
+
+
+@api_router.get("/promo/launch-week")
+async def get_launch_week_promo():
+    """Public: whether new accounts still get the free launch week of Plus, and how many spots are left."""
+    left = await _launch_week_spots_left()
+    return {
+        "active": rewards_service.LAUNCH_WEEK_ENABLED and left > 0,
+        "slots_total": rewards_service.LAUNCH_WEEK_SLOTS,
+        "slots_left": left,
+        "days": rewards_service.LAUNCH_WEEK_DAYS,
+    }
 
 
 _PRICE_SPECS = {
@@ -8743,7 +8861,8 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
                 logging.info(f"Auto check-in on tag generation for user {current_user['id']}")
         except Exception as e:
             logging.error(f"Auto checkin on tags failed: {str(e)}")
-        
+
+        tag_gen.reward = await _record_daily_use(current_user['id'])
         await consume_credit(current_user['id'])
         return tag_gen
         
@@ -11890,6 +12009,9 @@ def _serialize_admin_user(user_doc: dict, youtube_by_user: dict[str, dict]) -> d
         "deleted": deleted,
         "deleted_at": user_doc.get("deleted_at"),
         "deleted_by": user_doc.get("deleted_by"),
+        "comp_plan": rewards_service.active_comp_plan(user_doc),
+        "comp_until": user_doc.get("comp_until") if rewards_service.active_comp_plan(user_doc) else None,
+        "comp_source": user_doc.get("comp_source") if rewards_service.active_comp_plan(user_doc) else None,
     }
 
 
@@ -11938,6 +12060,9 @@ async def get_admin_users(
             "deleted": 1,
             "deleted_at": 1,
             "deleted_by": 1,
+            "comp_plan": 1,
+            "comp_until": 1,
+            "comp_source": 1,
         },
     ).sort("created_at", -1).skip((safe_page - 1) * safe_page_size).limit(safe_page_size).to_list(safe_page_size)
 
@@ -11947,10 +12072,23 @@ async def get_admin_users(
         {"_id": 0, "user_id": 1, "google_email": 1},
     ).to_list(len(user_ids) or 1)
     youtube_by_user = {row.get("user_id"): row for row in youtube_rows if row.get("user_id")}
+    profile_rows = await db.producer_profiles.find(
+        {"user_id": {"$in": user_ids}},
+        {"_id": 0, "user_id": 1, "featured": 1},
+    ).to_list(len(user_ids) or 1)
+    profiles_by_user = {row.get("user_id"): row for row in profile_rows if row.get("user_id")}
+
+    def serialize(user: dict) -> dict:
+        profile = profiles_by_user.get(user.get("id"))
+        return {
+            **_serialize_admin_user(user, youtube_by_user),
+            "has_profile": profile is not None,
+            "spotlight_featured": bool((profile or {}).get("featured")),
+        }
 
     return {
         "success": True,
-        "users": [_serialize_admin_user(user, youtube_by_user) for user in users],
+        "users": [serialize(user) for user in users],
         "pagination": {
             "page": safe_page,
             "page_size": safe_page_size,
@@ -12021,6 +12159,67 @@ async def delete_admin_user(user_id: str, current_user: dict = Depends(get_curre
         "deleted": bool(getattr(result, "deleted_count", 0)),
         "cleared": cleared,
     }
+
+
+class AdminGrantPlanRequest(BaseModel):
+    # "max" is the plan the app calls Pro. "none" ends a gift early.
+    plan: Literal["plus", "max", "none"]
+    days: int = Field(default=7, ge=0, le=365)
+    source: Literal["beat_battle", "admin"] = "admin"
+
+
+@api_router.post("/admin/users/{user_id}/grant-plan")
+async def admin_grant_plan(user_id: str, request: AdminGrantPlanRequest, current_user: dict = Depends(get_current_user)):
+    """Admin: gift Plus or Pro for some days (a beat battle prize), with no payment. Days stack on a running gift."""
+    if not _is_admin_user(current_user):
+        raise HTTPException(status_code=403, detail="Admin access only")
+    safe_user_id = str(user_id or "").strip()
+    user_doc = await db.users.find_one({"id": safe_user_id, "deleted": {"$ne": True}}, {"_id": 0})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if request.plan == "none":
+        fields = rewards_service.clear_fields()
+    else:
+        if request.days < 1:
+            raise HTTPException(status_code=400, detail="Give at least 1 day.")
+        fields = rewards_service.grant_fields(user_doc, request.plan, request.days, request.source)
+    await db.users.update_one({"id": safe_user_id}, {"$set": fields})
+    await db.plan_grants.insert_one({
+        "id": str(uuid.uuid4()),
+        "user_id": safe_user_id,
+        "username": user_doc.get("username"),
+        "plan": request.plan,
+        "days": request.days,
+        "source": request.source,
+        "comp_until": fields.get("comp_until"),
+        "granted_by": current_user.get("id"),
+        "created_at": _safe_iso_now(),
+    })
+    return {"success": True, "user_id": safe_user_id, "comp_plan": fields.get("comp_plan"), "comp_until": fields.get("comp_until")}
+
+
+class AdminSpotlightFeatureRequest(BaseModel):
+    featured: bool
+
+
+@api_router.post("/admin/users/{user_id}/spotlight-feature")
+async def admin_feature_on_spotlight(user_id: str, request: AdminSpotlightFeatureRequest, current_user: dict = Depends(get_current_user)):
+    """Admin: put a producer in Spotlight's Featured row (up to 3 show), or take them out."""
+    if not _is_admin_user(current_user):
+        raise HTTPException(status_code=403, detail="Admin access only")
+    safe_user_id = str(user_id or "").strip()
+    result = await db.producer_profiles.update_one(
+        {"user_id": safe_user_id},
+        {"$set": {"featured": bool(request.featured), "updated_at": datetime.now(timezone.utc)}},
+    )
+    if not int(getattr(result, "matched_count", 0) or 0):
+        raise HTTPException(status_code=404, detail="This account has no Spotlight profile yet.")
+    # Mark the cached list stale so the next Spotlight visit rebuilds it with the change.
+    await db.spotlight_cache.update_one(
+        {"key": "global"},
+        {"$set": {"payload_built_at": datetime(1970, 1, 1, tzinfo=timezone.utc)}},
+    )
+    return {"success": True, "user_id": safe_user_id, "featured": bool(request.featured)}
 
 
 @api_router.get("/admin/costs")

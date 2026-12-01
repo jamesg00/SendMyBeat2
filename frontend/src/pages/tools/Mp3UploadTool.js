@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { track, trackOnce } from "@/lib/analytics";
+import { showStreakReward } from "@/lib/compPlan";
 import { getAuthToken, setReturnTo, takeReturnTo } from "@/lib/auth";
 import { ARTISTS, FREE_TAG_PAGE, STYLES, TAG_HUB_PATH, TAG_SETS, tagSetLink, tagsFor } from "@/lib/seoModel";
 import { TAG_MAX_LENGTH, YOUTUBE_TAG_LIMIT, YOUTUBE_TITLE_LIMIT, charLength, parseTags, tagListChars } from "@/lib/seoTools";
@@ -407,6 +408,7 @@ const UploadForm = ({ status, refreshStatus }) => {
           toast.success("Your video is on YouTube");
           track("upload_completed", { source: "free_uploader" });
           trackOnce("smb_first_upload", "first_upload", { source: "free_uploader" });
+          showStreakReward(next?.result?.reward || next?.reward);
         }
         if (next.status === "failed" || next.status === "cancelled") refreshStatus();
       } catch (error) {

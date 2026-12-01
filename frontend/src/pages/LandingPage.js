@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { track } from "@/lib/analytics";
 import { setAuthToken, takeReturnTo } from "@/lib/auth";
+import { maybeShowLaunchWeekToast } from "@/lib/compPlan";
 import { HOME } from "@/lib/seoModel";
 import { resolvePalette, useTheme } from "@/lib/ThemeContext";
 import "@/pages/LandingPage.css";
@@ -528,6 +529,26 @@ const LandingPage = ({ setIsAuthenticated }) => {
   }, [theme]);
   const pageRef = useReveal();
 
+  // Launch week: the first 50 producers to sign up get a free week of Plus. Public, no auth.
+  const [launchWeek, setLaunchWeek] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    axios.get(`${API}/promo/launch-week`).then(
+      (r) => {
+        if (!cancelled) setLaunchWeek(r.data || null);
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const launchSlotsLeft = Number(launchWeek?.slots_left) || 0;
+  const launchLine =
+    launchWeek?.active && launchSlotsLeft > 0
+      ? `First ${launchWeek.slots_total || 50} producers get a free week of Plus. ${launchSlotsLeft} ${launchSlotsLeft === 1 ? "spot" : "spots"} left.`
+      : null;
+
   const openAuth = (mode) => {
     setAuthMode(mode);
     setResetSent("");
@@ -565,7 +586,13 @@ const LandingPage = ({ setIsAuthenticated }) => {
       if (returnTo) navigate(returnTo, { replace: true });
       setIsAuthenticated(true);
       setPassword("");
-      toast.success(`Welcome ${authMode === "login" ? "back" : ""}!`);
+      // A launch week gift gets its own welcome toast, shown once per account (here when the
+      // response names the account, otherwise when the dashboard loads the plan).
+      if (authMode === "register" && response.data?.launch_week?.granted) {
+        if (response.data.user?.id) maybeShowLaunchWeekToast({ comp_source: "launch_week" }, response.data.user.id);
+      } else {
+        toast.success(authMode === "login" ? "Welcome back!" : "Welcome!");
+      }
     } catch (error) {
       const detail = error.response?.data?.detail;
       toast.error(typeof detail === "string" ? detail : "Authentication failed");
@@ -648,6 +675,7 @@ const LandingPage = ({ setIsAuthenticated }) => {
             </Button>
             <a href="#how" onClick={scrollTo("how")} className="smb-btn smb-btn--sec smb-btn--lg">See how it works</a>
           </div>
+          {launchLine ? <p className="smb-t2 lp-free-link" data-testid="launch-week-line">{launchLine}</p> : null}
           <ul className="lp-ticks">
             <li><Check aria-hidden="true" /> No card to start</li>
             <li><Check aria-hidden="true" /> Uploads to your own channel</li>
@@ -836,6 +864,9 @@ const LandingPage = ({ setIsAuthenticated }) => {
             <Button type="submit" className="smb-btn smb-btn--pri smb-btn--lg smb-btn--full" disabled={isLoading}>
               {isLoading ? "One moment..." : authMode === "login" ? "Log in" : "Create account"}
             </Button>
+            {authMode === "register" && launchLine ? (
+              <span className="lp-field-hint smb-t2" data-testid="launch-week-signup-line">{launchLine}</span>
+            ) : null}
           </form>
 
           <p className="lp-auth-switch">

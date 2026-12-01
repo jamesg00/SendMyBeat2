@@ -61,6 +61,7 @@ const UploadStudio = ({
   tagHistory,
   API,
   onUpgrade,
+  onUploadDone,
   onDisconnectYouTube,
   onConnectYouTube
 }) => {
@@ -1353,6 +1354,7 @@ const UploadStudio = ({
         toast.success("Video Uploaded Successfully! 🎉");
         track("upload_completed", { source: "upload_studio", visualizer: false });
         trackOnce("smb_first_upload", "first_upload", { source: "upload_studio", visualizer: false });
+        onUploadDone?.(response.data);
         window.open(response.data.video_url, '_blank');
       } else {
         toast.success(response.data.message || "Upload process started!");
@@ -1545,6 +1547,7 @@ const UploadStudio = ({
         toast.success("Video uploaded successfully!");
         track("upload_completed", { source: "upload_studio", visualizer: vizBaked });
         trackOnce("smb_first_upload", "first_upload", { source: "upload_studio", visualizer: vizBaked });
+        onUploadDone?.(response.data);
         window.open(response.data.video_url, "_blank");
         startFreshAfterUpload();
         return;
@@ -1600,6 +1603,8 @@ const UploadStudio = ({
           track("upload_completed", { source: "upload_studio", queued: true });
           trackOnce("smb_first_upload", "first_upload", { source: "upload_studio", queued: true });
           showUploadWarnings(nextJob?.result);
+          // The streak reward can sit on the job's result or on the job itself.
+          onUploadDone?.({ ...(nextJob?.result || {}), reward: nextJob?.result?.reward || nextJob?.reward });
           if (nextJob?.result?.video_url) {
             window.open(nextJob.result.video_url, "_blank");
           }

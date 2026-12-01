@@ -516,6 +516,40 @@ html:not(.dark) [role="tab"][data-state="active"] {
   font-size: 12.5px;
   color: var(--c-t3);
 }
+.smb-credits-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--c-acc);
+  cursor: pointer;
+}
+.smb-credits-link:hover { text-decoration: underline; }
+
+/* Daily streak chip, under the credit meters. */
+.smb-streak {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  min-width: 0;
+}
+.smb-streak-ico {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  color: var(--c-warn);
+}
+.smb-streak-text { display: grid; gap: 2px; min-width: 0; }
+.smb-streak-text b { font-weight: 600; color: var(--c-text); }
+.smb-streak-text span { color: var(--c-t2); }
 
 /* ============================== app shell ============================== */
 

@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Sparkles, Settings } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
+import StreakChip from "@/components/StreakChip";
+import { compLabel } from "@/lib/compPlan";
 
 // Credit meters. In the signed-in shell this sits at the bottom of the sidebar on
 // desktop and at the top of the page on phones.
@@ -33,6 +35,10 @@ const SubscriptionBanner = ({
   onUpgrade,
   API,
   showManageButton = true,
+  compPlan = null,
+  compUntil = null,
+  hasBilling,
+  streak = null,
 }) => {
   const [loadingPortal, setLoadingPortal] = useState(false);
   const [nowMs, setNowMs] = useState(Date.now());
@@ -68,9 +74,32 @@ const SubscriptionBanner = ({
     }
   };
 
+  // A gifted plan with nothing billed: no portal to manage, so offer the plans instead.
+  const compOnly = Boolean(compPlan) && !hasBilling;
+
   if (isSubscribed) {
     const isPro = plan === "max" || plan === "pro";
     const title = isPro ? "SendMyBeat Pro" : "SendMyBeat Plus";
+
+    if (compOnly) {
+      return (
+        <div className="smb-credits" data-testid="subscription-banner">
+          <div className="smb-credits-head">
+            <span className="smb-credits-title">{title}</span>
+            <span className="smb-pill smb-pill--ok">Free</span>
+          </div>
+          <Meter label="AI" remaining={creditsRemaining} total={creditsTotal} />
+          <Meter label="Uploads" remaining={uploadCreditsRemaining} total={uploadsTotal} />
+          <p className="smb-credits-meta" data-testid="comp-plan-line">{compLabel(compPlan, compUntil)}</p>
+          {onUpgrade ? (
+            <button type="button" className="smb-credits-link" onClick={onUpgrade} data-testid="comp-upgrade-link">
+              Upgrade to keep it
+            </button>
+          ) : null}
+          <StreakChip streak={streak} />
+        </div>
+      );
+    }
 
     return (
       <div className="smb-credits" data-testid="subscription-banner">
@@ -81,6 +110,7 @@ const SubscriptionBanner = ({
         <Meter label="AI" remaining={creditsRemaining} total={creditsTotal} />
         <Meter label="Uploads" remaining={uploadCreditsRemaining} total={uploadsTotal} />
         <p className="smb-credits-meta">{`${creditsTotal} AI generations + ${uploadsTotal} uploads per month`}</p>
+        <StreakChip streak={streak} />
         {showManageButton ? (
           <Button
             onClick={handleManageSubscription}
@@ -109,6 +139,7 @@ const SubscriptionBanner = ({
       <Meter label={isStarter ? "Studio uploads" : "Uploads"} remaining={uploadCreditsRemaining} total={uploadsTotal} />
       <p className="smb-credits-meta">{getResetMessage()}</p>
       {isStarter ? <p className="smb-credits-meta">Upload Studio videos are one-time</p> : null}
+      <StreakChip streak={streak} />
       <Button
         onClick={onUpgrade}
         className="smb-btn smb-btn--pri smb-btn--sm smb-btn--full"

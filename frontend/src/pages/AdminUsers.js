@@ -5,10 +5,12 @@ import { API } from "@/App";
 import AppShell from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertTriangle, Copy, RefreshCw, Search, ShieldOff, Trash2 } from "lucide-react";
+import { AlertTriangle, Copy, Gift, RefreshCw, Search, ShieldOff, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { compLabel, planName, shortDate } from "@/lib/compPlan";
 
-// Admin: find accounts, then disable (soft delete) or hard delete them.
+// Admin: find accounts, gift a free plan (beat battle prizes and the like), feature a producer
+// on Spotlight, or disable (soft delete) or hard delete accounts.
 
 const PAGE_SIZE = 25;
 
@@ -18,6 +20,8 @@ const errorText = (err, fallback) => {
   if (detail?.message) return detail.message;
   return fallback;
 };
+
+const GIFT_DEFAULTS = { plan: "max", days: "7", source: "beat_battle" };
 
 const formatDate = (value) => {
   if (!value) return "–";
@@ -35,6 +39,11 @@ export default function AdminUsers() {
   const [acting, setActing] = useState(false);
   const [error, setError] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
+  const [giftUser, setGiftUser] = useState(null);
+  const [giftForm, setGiftForm] = useState(GIFT_DEFAULTS);
+  const [gifting, setGifting] = useState(false);
+  const [giftError, setGiftError] = useState(null);
+  const [featuringId, setFeaturingId] = useState(null);
 
   const fetchUsers = async (nextPage = pagination.page) => {
     setLoading(true);
@@ -70,6 +79,75 @@ export default function AdminUsers() {
     }
   };
 
+  const openGift = (user) => {
+    setGiftUser(user);
+    setGiftForm(GIFT_DEFAULTS);
+    setGiftError(null);
+  };
+
+  const closeGift = () => {
+    if (gifting) return;
+    setGiftUser(null);
+    setGiftError(null);
+  };
+
+  const giftDays = Math.round(Number(giftForm.days));
+  const giftDaysValid = Number.isFinite(giftDays) && giftDays >= 1 && giftDays <= 365;
+
+  const submitGift = async (event) => {
+    event?.preventDefault?.();
+    if (!giftUser || !giftDaysValid) return;
+    setGifting(true);
+    setGiftError(null);
+    try {
+      const response = await axios.post(`${API}/admin/users/${giftUser.id}/grant-plan`, {
+        plan: giftForm.plan,
+        days: giftDays,
+        source: giftForm.source,
+      });
+      const plan = response.data?.comp_plan || giftForm.plan;
+      const until = shortDate(response.data?.comp_until);
+      toast.success(`Gave ${giftUser.username || "them"} ${planName(plan)}${until ? ` until ${until}` : ""}`);
+      setGiftUser(null);
+      await fetchUsers(pagination.page);
+    } catch (err) {
+      setGiftError(errorText(err, "Couldn't give that plan."));
+    } finally {
+      setGifting(false);
+    }
+  };
+
+  const removeGift = async () => {
+    if (!giftUser) return;
+    setGifting(true);
+    setGiftError(null);
+    try {
+      await axios.post(`${API}/admin/users/${giftUser.id}/grant-plan`, { plan: "none", days: 0, source: "admin" });
+      toast.success(`Removed the free plan from ${giftUser.username || "that account"}`);
+      setGiftUser(null);
+      await fetchUsers(pagination.page);
+    } catch (err) {
+      setGiftError(errorText(err, "Couldn't remove the free plan."));
+    } finally {
+      setGifting(false);
+    }
+  };
+
+  const toggleSpotlight = async (user) => {
+    if (!user?.has_profile || featuringId) return;
+    const featured = !user.spotlight_featured;
+    setFeaturingId(user.id);
+    try {
+      await axios.post(`${API}/admin/users/${user.id}/spotlight-feature`, { featured });
+      toast.success(featured ? `${user.username || "Producer"} is featured on Spotlight` : `${user.username || "Producer"} is no longer featured`);
+      await fetchUsers(pagination.page);
+    } catch (err) {
+      setError(errorText(err, "Couldn't change the Spotlight feature."));
+    } finally {
+      setFeaturingId(null);
+    }
+  };
+
   const copyId = (id) => {
     navigator.clipboard?.writeText(id).then(() => toast.success("User id copied"), () => {});
   };
@@ -87,7 +165,7 @@ export default function AdminUsers() {
         active="admin-users"
         onSelect={handleShellSelect}
         title="Users"
-        crumb="Admin · Find, disable or delete accounts"
+        crumb="Admin · Find, gift, feature, disable or delete accounts"
         isAdmin
         onAdmin={(path) => navigate(path)}
         actions={
@@ -116,7 +194,7 @@ export default function AdminUsers() {
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Username, email or user id" aria-label="Search users" />
               <button type="submit" className="smb-btn smb-btn--pri smb-btn--sm">Search</button>
             </form>
-            <p className="smb-t3 text-xs">Disabled accounts can't sign in and are hidden from Spotlight. Deleting removes the account and its Spotlight records for good.</p>
+            <p className="smb-t3 text-xs">Gift gives an account free Plus or Pro for a number of days, with nothing billed (use it for beat battle winners). The star features a producer on Spotlight. Disabled accounts can't sign in and are hidden from Spotlight. Deleting removes the account and its Spotlight records for good.</p>
 
             <div className="adm-table-wrap">
               <table className="adm-table adm-users">
@@ -149,10 +227,34 @@ export default function AdminUsers() {
                       <td className="smb-mono smb-t2">{formatDate(user.created_at)}</td>
                       <td className="smb-t2 capitalize">{user.auth_provider || "unknown"}</td>
                       <td>
-                        <span className={`smb-pill ${user.deleted ? "smb-pill--bad" : "smb-pill--ok"}`}>{user.status || (user.deleted ? "disabled" : "active")}</span>
+                        <div className="adm-status">
+                          <span className={`smb-pill ${user.deleted ? "smb-pill--bad" : "smb-pill--ok"}`}>{user.status || (user.deleted ? "disabled" : "active")}</span>
+                          {user.comp_plan ? <span className="smb-pill smb-pill--warn">{compLabel(user.comp_plan, user.comp_until)}</span> : null}
+                          {user.spotlight_featured ? <span className="smb-pill smb-pill--ok">Featured</span> : null}
+                        </div>
                       </td>
                       <td>
                         <div className="adm-actions">
+                          <button
+                            type="button"
+                            className="smb-btn smb-btn--sec smb-btn--sm adm-icon-btn"
+                            onClick={() => openGift(user)}
+                            aria-label={`Gift a plan to ${user.username || user.id}`}
+                            title="Gift plan"
+                          >
+                            <Gift className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            className={`smb-btn smb-btn--sec smb-btn--sm adm-icon-btn ${user.spotlight_featured ? "is-on" : ""}`}
+                            onClick={() => toggleSpotlight(user)}
+                            disabled={!user.has_profile || featuringId === user.id}
+                            aria-pressed={Boolean(user.spotlight_featured)}
+                            aria-label={user.spotlight_featured ? `Stop featuring ${user.username || user.id} on Spotlight` : `Feature ${user.username || user.id} on Spotlight`}
+                            title={!user.has_profile ? "No Spotlight profile yet" : user.spotlight_featured ? "Featured on Spotlight (click to stop)" : "Feature on Spotlight"}
+                          >
+                            <Star className="h-4 w-4" fill={user.spotlight_featured ? "currentColor" : "none"} />
+                          </button>
                           {!user.deleted ? (
                             <button type="button" className="smb-btn smb-btn--sec smb-btn--sm adm-icon-btn" onClick={() => setConfirmAction({ type: "disable", user })} aria-label={`Disable ${user.username || user.id}`} title="Disable">
                               <ShieldOff className="h-4 w-4" />
@@ -183,6 +285,67 @@ export default function AdminUsers() {
           </section>
         </div>
       </AppShell>
+
+      <Dialog open={Boolean(giftUser)} onOpenChange={(open) => !open && closeGift()}>
+        <DialogContent className="bg-[var(--card-bg)] border border-[var(--border-color)]">
+          <DialogHeader>
+            <DialogTitle>Gift a free plan</DialogTitle>
+            <DialogDescription>
+              They get the plan for the days you pick, with nothing billed. It ends by itself.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="adm-confirm-who">
+            <b>{giftUser?.username || "Unknown user"}</b>
+            <span className="smb-mono smb-t3 text-xs">{giftUser?.id}</span>
+            {giftUser?.comp_plan ? <span className="smb-t2 text-xs">Now: {compLabel(giftUser.comp_plan, giftUser.comp_until)}</span> : null}
+          </div>
+          <form className="adm-grant" onSubmit={submitGift}>
+            <label className="adm-field">
+              <span className="smb-t2 text-sm">Plan</span>
+              <select className="adm-select" value={giftForm.plan} onChange={(e) => setGiftForm((f) => ({ ...f, plan: e.target.value }))} disabled={gifting}>
+                <option value="plus">Plus</option>
+                <option value="max">Pro</option>
+              </select>
+            </label>
+            <label className="adm-field">
+              <span className="smb-t2 text-sm">Days</span>
+              <input
+                className="adm-select"
+                type="number"
+                min={1}
+                max={365}
+                step={1}
+                value={giftForm.days}
+                onChange={(e) => setGiftForm((f) => ({ ...f, days: e.target.value }))}
+                disabled={gifting}
+              />
+            </label>
+            <label className="adm-field">
+              <span className="smb-t2 text-sm">Reason</span>
+              <select className="adm-select" value={giftForm.source} onChange={(e) => setGiftForm((f) => ({ ...f, source: e.target.value }))} disabled={gifting}>
+                <option value="beat_battle">Beat battle winner</option>
+                <option value="admin">Other</option>
+              </select>
+            </label>
+            {!giftDaysValid ? <p className="smb-t3 text-xs">Pick between 1 and 365 days.</p> : null}
+            {giftError ? (
+              <p className="adm-error-inline" role="alert">
+                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                {giftError}
+              </p>
+            ) : null}
+          </form>
+          <DialogFooter className="adm-grant-foot">
+            {giftUser?.comp_plan ? (
+              <Button className="smb-btn adm-btn-danger" onClick={removeGift} disabled={gifting}>Remove gift</Button>
+            ) : null}
+            <Button className="smb-btn smb-btn--sec" onClick={closeGift} disabled={gifting}>Cancel</Button>
+            <Button className="smb-btn smb-btn--pri" onClick={submitGift} disabled={gifting || !giftDaysValid}>
+              {gifting ? "Working…" : `Give ${planName(giftForm.plan)}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={Boolean(confirmAction)} onOpenChange={(open) => !open && setConfirmAction(null)}>
         <DialogContent className="bg-[var(--card-bg)] border border-[var(--border-color)]">

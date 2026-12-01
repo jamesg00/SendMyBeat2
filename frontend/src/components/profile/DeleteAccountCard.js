@@ -6,6 +6,7 @@ import { track } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { isCompOnly } from "@/lib/compPlan";
 
 // Settings card: delete your own account. Asks for your password (if the account has one)
 // and for DELETE typed out, then logs you out.
@@ -16,7 +17,8 @@ const DeleteAccountCard = ({ user, subscription, onDeleted }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const needsPassword = user?.has_password !== false;
-  const paid = Boolean(subscription?.is_subscribed);
+  // A gifted plan has no Stripe subscription to cancel.
+  const paid = Boolean(subscription?.is_subscribed) && !isCompOnly(subscription);
 
   const close = () => {
     if (busy) return;

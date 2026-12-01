@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import StylePlanCard from "@/components/pros/StylePlanCard";
 import { apiError, useStylePlan } from "@/components/pros/prosData";
+import { compLabel, isCompOnly } from "@/lib/compPlan";
 
 // The rest of the app's Profile tab: your credits, style plan, verification, bug reports and
 // ideas, supporting SendMyBeat, and the account links.
@@ -31,6 +32,7 @@ const Usage = ({ label, left, total }) => (
 export const CreditsCard = ({ subscription, onPlans }) => {
   if (!subscription) return null;
   const s = subscription;
+  const compOnly = isCompOnly(s);
   return (
     <section className="smb-card usx-credits">
       <div className="smb-card-head">
@@ -43,6 +45,9 @@ export const CreditsCard = ({ subscription, onPlans }) => {
         <>
           <Usage label={s.trial ? "AI generations today" : "AI generations this month"} left={s.daily_credits_remaining} total={s.daily_credits_total} />
           <Usage label={s.trial ? "Uploads today" : "Uploads this month"} left={s.upload_credits_remaining} total={s.upload_credits_total} />
+          {compOnly ? (
+            <p className="smb-t2 text-sm">{compLabel(s.comp_plan, s.comp_until)}. Nothing is billed, so pick a plan if you want to keep it after that.</p>
+          ) : null}
           {s.trial && s.trial_ends_at ? (
             <p className="smb-t2 text-sm">Your free trial ends {new Date(s.trial_ends_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}, then Plus at $5/month.</p>
           ) : null}
@@ -66,7 +71,11 @@ export const CreditsCard = ({ subscription, onPlans }) => {
           </p>
         </>
       )}
-      {!s.pro_access ? (
+      {compOnly ? (
+        <Button onClick={onPlans} className="smb-btn smb-btn--pri smb-btn--full">
+          Upgrade to keep it
+        </Button>
+      ) : !s.pro_access ? (
         <Button onClick={onPlans} className="smb-btn smb-btn--pri smb-btn--full">
           {!s.is_subscribed ? (s.trial_available ? "Start your 3-day free trial" : "Choose a plan") : "Upgrade to Pro: 100 of each, $10/mo"}
         </Button>

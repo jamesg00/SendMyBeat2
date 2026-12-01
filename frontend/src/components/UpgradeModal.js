@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
+import { isCompOnly, planName, shortDate } from "@/lib/compPlan";
 
 // The plans, matching the app's paywall and backend/server.py (TRIAL_DAILY_*, PLUS_V2_* and PRO_V2_*).
 // Plus is "plus" and Pro is "max" to the server.
@@ -33,8 +34,13 @@ const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription, initial
   const trialAvailable = Boolean(subscription?.trial_available);
   const onTrial = Boolean(subscription?.trial);
   const plan = subscription?.plan;
-  const currentPlan = onTrial ? null : plan === "max" || plan === "pro" ? "max" : plan === "plus" ? "plus" : null;
-  const subscribed = Boolean(subscription?.is_subscribed);
+  // A gifted plan (comp_plan with no Stripe billing) isn't something they pay for yet, so every
+  // plan stays buyable and the gifted one reads "Keep" instead of "Your plan".
+  const compOnly = isCompOnly(subscription);
+  const compPlanId = compOnly ? (subscription.comp_plan === "max" || subscription.comp_plan === "pro" ? "max" : "plus") : null;
+  const compUntil = compOnly ? shortDate(subscription.comp_until) : "";
+  const currentPlan = onTrial || compOnly ? null : plan === "max" || plan === "pro" ? "max" : plan === "plus" ? "plus" : null;
+  const subscribed = Boolean(subscription?.is_subscribed) && !compOnly;
 
   const [selected, setSelected] = useState("plus");
 
@@ -42,14 +48,16 @@ const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription, initial
     if (!open) return;
     // Preselect the plan the page asked for, or else the plan the user doesn't have yet.
     if (initialPlan && initialPlan !== currentPlan) setSelected(initialPlan);
+    else if (compPlanId) setSelected(compPlanId);
     else setSelected(currentPlan === "plus" ? "max" : "plus");
-  }, [open, currentPlan, initialPlan]);
+  }, [open, currentPlan, initialPlan, compPlanId]);
 
   const choice = PLANS.find((p) => p.id === selected) || PLANS[0];
   const isCurrent = currentPlan === choice.id;
   const startsTrial = trialAvailable && choice.id === "plus";
 
   let cta = `${subscribed ? "Switch to" : "Get"} ${choice.name}`;
+  if (compPlanId === choice.id) cta = `Keep ${choice.name}`;
   if (startsTrial) cta = "Start 3-day free trial";
   else if (onTrial && choice.id === "max") cta = "Switch to Pro (billed today)";
   if (isCurrent) cta = "Your plan";
@@ -63,9 +71,11 @@ const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription, initial
         <DialogHeader className="text-left">
           <DialogTitle className="smb-sheet-title">Choose a plan</DialogTitle>
           <DialogDescription className="smb-t2">
-            {trialAvailable
-              ? "Try Plus free for 3 days: 3 generations and 3 uploads a day, then $5/month."
-              : "Plus covers producers uploading every week. Pro doubles that and adds the pro tools."}
+            {compOnly
+              ? `You have ${planName(compPlanId)} free${compUntil ? ` until ${compUntil}` : " for now"}. Pick a plan to keep it after that.`
+              : trialAvailable
+                ? "Try Plus free for 3 days: 3 generations and 3 uploads a day, then $5/month."
+                : "Plus covers producers uploading every week. Pro doubles that and adds the pro tools."}
           </DialogDescription>
         </DialogHeader>
 
@@ -87,7 +97,8 @@ const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription, initial
                   <b>
                     SendMyBeat {p.name}
                     {currentPlan === p.id ? <span className="smb-badge smb-badge--sm">Current</span> : null}
-                    {p.id === "max" && currentPlan !== p.id ? <span className="smb-badge smb-badge--sm usx-badge-acc">Most popular</span> : null}
+                    {compPlanId === p.id ? <span className="smb-badge smb-badge--sm">{compUntil ? `Free until ${compUntil}` : "Free now"}</span> : null}
+                    {p.id === "max" && currentPlan !== p.id && compPlanId !== p.id ? <span className="smb-badge smb-badge--sm usx-badge-acc">Most popular</span> : null}
                   </b>
                   <span>{p.blurb}</span>
                 </span>

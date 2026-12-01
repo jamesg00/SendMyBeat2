@@ -5,6 +5,7 @@ import { API } from '@/App';
 import { toast } from 'sonner';
 import { setAuthToken, takeReturnTo } from '@/lib/auth';
 import { identify, track } from '@/lib/analytics';
+import { maybeShowLaunchWeekToast } from '@/lib/compPlan';
 
 // The sign-in response has no "new account" flag, so an account made in the last few minutes
 // counts as a sign-up.
@@ -43,7 +44,12 @@ const YouTubeCallback = ({ isAuthenticated, setIsAuthenticated }) => {
         track(isNewAccount(response.data.user) ? 'signed_up' : 'logged_in', { method: 'google' });
         identify(response.data.user);
         setIsAuthenticated?.(true);
-        toast.success(`Welcome, ${response.data.user?.username || 'producer'}!`);
+        // Launch week gift: show its welcome once (the dashboard remembers it per account).
+        if (response.data?.launch_week?.granted && response.data.user?.id) {
+          maybeShowLaunchWeekToast({ comp_source: 'launch_week' }, response.data.user.id);
+        } else {
+          toast.success(`Welcome, ${response.data.user?.username || 'producer'}!`);
+        }
         // Back to the page they signed in from (e.g. the free uploader), else the dashboard.
         navigate(takeReturnTo() || '/dashboard', { replace: true });
       } catch (err) {

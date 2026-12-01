@@ -25,6 +25,7 @@ import DeleteAccountCard from "@/components/profile/DeleteAccountCard";
 import { clearAuthToken } from "@/lib/auth";
 import { identify, reset as resetAnalytics, track, trackOnce } from "@/lib/analytics";
 import { FREE_GENERATIONS_USED, paywallMessage } from "@/lib/utils";
+import { COMP_SOURCE_NOTE, compLabel, isCompOnly, maybeShowLaunchWeekToast, showStreakReward } from "@/lib/compPlan";
 import ProductTour from "@/components/tour/ProductTour";
 import ProducerNameStep from "@/components/onboarding/ProducerNameStep";
 import { markTourSeen, shouldAutoStartTour } from "@/components/tour/tourStorage";
@@ -337,6 +338,11 @@ const Dashboard = ({ setIsAuthenticated }) => {
     checkYouTubeConnection();
     fetchSubscriptionStatus();
   }, []);
+
+  // Launch week gift: a one-time welcome toast per account, whether they signed up by email or Google.
+  useEffect(() => {
+    if (user?.id && subscriptionStatus) maybeShowLaunchWeekToast(subscriptionStatus, user.id);
+  }, [user?.id, subscriptionStatus]);
 
   // Tell analytics who this is (id, username and plan only).
   useEffect(() => {
@@ -685,6 +691,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
         ?? resultPayload?.debug?.tag_metrics?.effective_min_score
         ?? 58;
       toast.success(`Generated ${resultPayload.tags.length} high-intent tags (score ≥ ${minScore})`);
+      // A 7-day streak may have just paid out a free Plus day.
+      showStreakReward(resultPayload?.reward || response?.data?.reward);
       track("tag_run_completed", { tag_count: resultPayload.tags.length });
       trackOnce("smb_first_tag_run", "first_tag_run", { tag_count: resultPayload.tags.length });
 
@@ -1137,6 +1145,14 @@ const Dashboard = ({ setIsAuthenticated }) => {
     }
   };
 
+  // Upload Studio finished an upload: show a streak reward if one came with it, then refresh credits.
+  const handleUploadDone = (result) => {
+    showStreakReward(result?.reward);
+    setTimeout(() => {
+      fetchSubscriptionStatus();
+    }, 500);
+  };
+
   const handleManageSubscriptionPortal = async () => {
     try {
       const response = await axios.post(`${API}/subscription/portal`);
@@ -1188,6 +1204,10 @@ const Dashboard = ({ setIsAuthenticated }) => {
       counter={subscriptionStatus.counter}
       resetsAt={subscriptionStatus.resets_at}
       isSubscribed={subscriptionStatus.is_subscribed}
+      compPlan={subscriptionStatus.comp_plan}
+      compUntil={subscriptionStatus.comp_until}
+      hasBilling={subscriptionStatus.has_billing}
+      streak={subscriptionStatus.streak}
       onUpgrade={() => setShowUpgradeModal(true)}
       API={API}
       showManageButton={false}
@@ -1325,6 +1345,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
                 tagHistory,
                 API,
                 onUpgrade: () => setShowUpgradeModal(true),
+                onUploadDone: handleUploadDone,
                 onDisconnectYouTube: disconnectYouTube,
                 onConnectYouTube: connectYouTube,
               }}
@@ -1343,13 +1364,24 @@ const Dashboard = ({ setIsAuthenticated }) => {
                   <span className="smb-badge">{planLabelFor(subscriptionStatus) || "Free"}</span>
                 </div>
                 <p className="smb-t2">
-                  {subscriptionStatus?.is_subscribed
-                    ? subscriptionStatus?.trial
-                      ? "Your free trial is on. You can manage or cancel it in billing."
-                      : "Your paid plan is active."
-                    : "You're on the free plan."}
+                  {isCompOnly(subscriptionStatus)
+                    ? `${compLabel(subscriptionStatus.comp_plan, subscriptionStatus.comp_until)}. Nothing is billed. ${COMP_SOURCE_NOTE[subscriptionStatus.comp_source] || ""}`.trim()
+                    : subscriptionStatus?.is_subscribed
+                      ? subscriptionStatus?.trial
+                        ? "Your free trial is on. You can manage or cancel it in billing."
+                        : "Your paid plan is active."
+                      : "You're on the free plan."}
                 </p>
-                {subscriptionStatus?.is_subscribed ? (
+                {isCompOnly(subscriptionStatus) ? (
+                  <div className="smb-row-2">
+                    <Button onClick={() => setShowUpgradeModal(true)} className="smb-btn smb-btn--pri">
+                      Upgrade to keep it
+                    </Button>
+                    <Button onClick={() => syncSubscriptionStatus()} className="smb-btn smb-btn--sec" disabled={syncingSubscription}>
+                      {syncingSubscription ? "Refreshing..." : "Refresh billing"}
+                    </Button>
+                  </div>
+                ) : subscriptionStatus?.is_subscribed ? (
                   <Button onClick={handleManageSubscriptionPortal} className="smb-btn smb-btn--sec smb-btn--full">
                     Manage billing
                   </Button>
