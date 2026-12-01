@@ -109,12 +109,13 @@ async def test_inbox_summary_is_admin_only_and_counts_waiting_items():
     db = MagicMock()
     db.feedback.count_documents = AsyncMock(side_effect=[2, 3, 1, 4])
     db.producer_profiles.count_documents = AsyncMock(return_value=5)
+    db.__getitem__.return_value.count_documents = AsyncMock(return_value=2)
     with patch.object(server, 'ADMIN_USER_IDS', {'admin'}), patch.object(server, 'db', db):
         with pytest.raises(HTTPException) as err:
             await server.admin_inbox_summary(current_user={'id': 'someone'})
         assert err.value.status_code == 403
         res = await server.admin_inbox_summary(current_user={'id': 'admin'})
-    assert res == {'bugs': {'new': 2, 'open': 3}, 'ideas': {'new': 1, 'open': 4}, 'verification': {'pending': 5}}
+    assert res == {'bugs': {'new': 2, 'open': 3}, 'ideas': {'new': 1, 'open': 4}, 'verification': {'pending': 5}, 'underground': {'pending': 2}}
 
 
 @pytest.mark.asyncio

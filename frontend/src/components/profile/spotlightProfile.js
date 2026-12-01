@@ -192,6 +192,7 @@ export function spotlightPlacement(data, userId) {
   if (!data || !userId) return { listed: false, sections: [], networkRank: null };
   const has = (list) => (list || []).some((p) => p?.user_id === userId);
   const sections = [];
+  if (has(data.underground_producers)) sections.push("Underground");
   if (has(data.featured_producers)) sections.push("Featured");
   if (has(data.trending_producers)) sections.push("Trending");
   if (has(data.new_producers)) sections.push("New");

@@ -40,6 +40,13 @@ class ProducerProfile(BaseModel):
     current_streak: int = 0
     longest_streak: int = 0
     total_days_completed: int = 0
+    # Underground profiles: producers the admin added, shown at the top of Spotlight.
+    underground: bool = False
+    underground_id: Optional[str] = None
+    underground_slug: Optional[str] = None
+    claimed: Optional[bool] = None
+    samples: List[dict] = Field(default_factory=list)
+    share_path: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -147,3 +154,95 @@ class SpotlightResponse(BaseModel):
     trending_producers: List[ProducerProfile]
     new_producers: List[ProducerProfile]
     all_producers: List[ProducerProfile] = []
+    underground_producers: List[ProducerProfile] = []
+
+
+UNDERGROUND_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+UNDERGROUND_MAX_SAMPLES = 6
+
+
+def underground_slugify(value: str) -> str:
+    """Lowercase letters, digits and single dashes, at most 40 characters."""
+    slug = re.sub(r"[^a-z0-9]+", "-", (value or "").lower()).strip("-")
+    return slug[:40].strip("-")
+
+
+class UndergroundSample(BaseModel):
+    title: str = Field(default="", max_length=80)
+    url: str
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v):
+        return (v or "").strip()
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v):
+        cleaned = clean_public_link(v, field="Sample beat")
+        if not cleaned:
+            raise ValueError("Sample beat needs a link.")
+        return cleaned
+
+
+class UndergroundProfileUpdate(ProducerProfileUpdate):
+    """What the admin can set on an Underground profile. Every field is optional (for PATCH)."""
+    username: Optional[str] = None
+    slug: Optional[str] = None
+    samples: Optional[List[UndergroundSample]] = None
+    hidden: Optional[bool] = None
+    position: Optional[int] = Field(default=None, ge=-1000, le=1000)
+
+    @field_validator("username")
+    @classmethod
+    def _username(cls, v):
+        if v is None:
+            return v
+        v = " ".join(v.split())
+        if not v or len(v) > 60:
+            raise ValueError("Name must be 1 to 60 characters.")
+        return v
+
+    @field_validator("slug")
+    @classmethod
+    def _slug(cls, v):
+        if v is None:
+            return v
+        v = v.strip().lower()
+        if v and (len(v) > 40 or not UNDERGROUND_SLUG_RE.match(v)):
+            raise ValueError("Link name can use letters, numbers and dashes (up to 40).")
+        return v
+
+    @field_validator("samples")
+    @classmethod
+    def _samples(cls, v):
+        if v is not None and len(v) > UNDERGROUND_MAX_SAMPLES:
+            raise ValueError(f"Add at most {UNDERGROUND_MAX_SAMPLES} sample beats.")
+        return v
+
+
+class UndergroundProfileCreate(UndergroundProfileUpdate):
+    username: str
+
+
+class UndergroundClaimRequest(BaseModel):
+    message: str = Field(max_length=1000)
+    proof_url: Optional[str] = None
+
+    @field_validator("message")
+    @classmethod
+    def _message(cls, v):
+        v = (v or "").strip()
+        if len(v) < 10:
+            raise ValueError("Tell us a bit more (at least 10 characters).")
+        return v
+
+    @field_validator("proof_url")
+    @classmethod
+    def _proof(cls, v):
+        return clean_public_link(v or "", field="Proof") or None
+
+
+class UndergroundClaimReview(BaseModel):
+    action: str  # approve | reject
+    note: Optional[str] = Field(default=None, max_length=500)

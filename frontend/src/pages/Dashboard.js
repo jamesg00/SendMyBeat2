@@ -12,6 +12,7 @@ import RewardPlusNotice, { formatRewardEnd } from "@/components/RewardPlusNotice
 import AppShell, { planLabelFor } from "@/components/AppShell";
 import ThemePicker from "@/components/ThemePicker";
 import { useNavigate } from "react-router-dom";
+import { takeClaimSlug } from "@/lib/underground";
 import UpgradeModal from "@/components/UpgradeModal";
 import AdBanner from "@/components/AdBanner";
 import ProgressBar from "@/components/ProgressBar";
@@ -391,6 +392,14 @@ const Dashboard = ({ setIsAuthenticated }) => {
   }, [userLoaded, user, subscriptionStatus, showUpgradeModal]);
 
   useEffect(() => () => window.clearTimeout(tourTimerRef.current), []);
+
+  // Signed up from an Underground profile's "claim it" button: go back there once, after a new
+  // account has picked its producer name.
+  useEffect(() => {
+    if (!userLoaded || !user || user.needs_producer_name) return;
+    const claimSlug = takeClaimSlug();
+    if (claimSlug) navigate(`/underground/${claimSlug}`);
+  }, [userLoaded, user, navigate]);
 
   const startTour = () => {
     setActiveTab("workflow");

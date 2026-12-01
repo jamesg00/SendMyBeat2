@@ -8,12 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import { Trophy, Star, TrendingUp, User, Globe, Youtube, Crown, BadgeCheck, Shield, Flame, Eye, BarChart3 } from "lucide-react";
+import { Trophy, Star, TrendingUp, User, Globe, Youtube, Crown, BadgeCheck, Shield, Flame, Eye, BarChart3, Gem } from "lucide-react";
 import { getAuthToken } from "@/lib/auth";
 import AppShell from "@/components/AppShell";
 import SpotlightParticles from "@/components/SpotlightParticles";
 import ProsGallery from "@/components/pros/ProsGallery";
 import { toast } from "sonner";
+import { undergroundPath } from "@/lib/underground";
 import SpotlightCard, { playableBeatUrl, spotlightRoleLabel } from "@/components/profile/SpotlightCard";
 import SpotlightProfileEditor from "@/components/profile/SpotlightProfileEditor";
 import { DEFAULT_AVATAR_URL } from "@/components/profile/avatarChoices";
@@ -105,7 +106,8 @@ export default function ProducerSpotlight() {
   const isAuthenticated = Boolean(getAuthToken());
   const [spotlightData, setSpotlightData] = useState(null);
   const [myProfile, setMyProfile] = useState(null);
-  const [isEditing, setIsEditing] = useState(false);
+  // /spotlight?edit=1 (from a claimed Underground page) opens your profile editor.
+  const [isEditing, setIsEditing] = useState(() => isAuthenticated && new URLSearchParams(window.location.search).get("edit") === "1");
   const [allQuery, setAllQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -392,6 +394,11 @@ export default function ProducerSpotlight() {
   const getTierClass = (tier) => TIER_CLASS_MAP[tier] || TIER_CLASS_MAP.Bronze;
 
   const openProducerStats = async (producer) => {
+    // Underground producers may have no account yet: open their public page instead of stats.
+    if (producer?.underground) {
+      navigate(undergroundPath(producer));
+      return;
+    }
     if (!producer?.user_id) return;
     setSelectedProducer(producer);
     setProducerStatsOpen(true);
@@ -422,12 +429,13 @@ export default function ProducerSpotlight() {
     [allProducers]
   );
   const visibleNetwork = useMemo(() => allProducers.slice(0, 16), [allProducers]);
+  const undergroundProducers = useMemo(() => spotlightData?.underground_producers || [], [spotlightData]);
   // Where you show up right now, and your own card with its live numbers for the editor's preview.
   const myPlacement = useMemo(() => spotlightPlacement(spotlightData, myProfile?.user_id), [spotlightData, myProfile?.user_id]);
   const myListing = useMemo(() => {
     const id = myProfile?.user_id;
     if (!id || !spotlightData) return null;
-    for (const key of ["all_producers", "trending_producers", "new_producers", "featured_producers"]) {
+    for (const key of ["underground_producers", "all_producers", "trending_producers", "new_producers", "featured_producers"]) {
       const hit = (spotlightData[key] || []).find((p) => p?.user_id === id);
       if (hit) return hit;
     }
@@ -622,6 +630,22 @@ export default function ProducerSpotlight() {
           </div>
         )}
       </div>
+
+      {/* Underground: producers we found and verified, always first whatever the tab */}
+      {undergroundProducers.length > 0 && (
+        <section aria-labelledby="sp-underground-title">
+          <div className="usx-sec-head flex items-center gap-2 mb-2">
+            <Gem className="h-5 w-5" aria-hidden="true" />
+            <h2 id="sp-underground-title" className="text-2xl font-bold">Underground</h2>
+          </div>
+          <p className="smb-t2 mb-6">Producers we found and verified. Is one of them you? Claim it.</p>
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+            {undergroundProducers.map((p) => (
+              <ProducerCard key={p.underground_id || p.user_id} producer={p} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="space-y-4">
         <div className="pro-seg" role="tablist" aria-label="Spotlight views">

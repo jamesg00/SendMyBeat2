@@ -64,10 +64,16 @@ try:
     from backend.services import pros as pros_service  # noqa: F401
     from backend.services import watchdog as watchdog_service  # noqa: F401
     from backend.services import rewards as rewards_service  # noqa: F401
+    from backend.services import underground as underground_service  # noqa: F401
     from backend.models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
         SpotlightResponse,
+        UndergroundClaimRequest,
+        UndergroundClaimReview,
+        UndergroundProfileCreate,
+        UndergroundProfileUpdate,
+        underground_slugify,
         VerificationApplicationRequest,
         VerificationReviewRequest,
     )
@@ -89,10 +95,16 @@ except ImportError:
     from services import pros as pros_service
     from services import watchdog as watchdog_service
     from services import rewards as rewards_service
+    from services import underground as underground_service  # noqa: F401
     from models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
         SpotlightResponse,
+        UndergroundClaimRequest,
+        UndergroundClaimReview,
+        UndergroundProfileCreate,
+        UndergroundProfileUpdate,
+        underground_slugify,
         VerificationApplicationRequest,
         VerificationReviewRequest,
     )
@@ -10219,6 +10231,16 @@ async def get_producer_spotlight(response: Response):
     """Get featured, trending, and new producers for the spotlight page."""
     # Profile edits patch the cache right away; don't let phones or proxies hold an older copy.
     response.headers["Cache-Control"] = "no-store"
+    result = await _spotlight_response_without_underground()
+    # Underground profiles sit at the top. They're read separately so admin edits show right away.
+    try:
+        result.underground_producers = await _underground_cards()
+    except Exception as exc:
+        logging.warning(f"Underground list failed: {exc}")
+    return result
+
+
+async def _spotlight_response_without_underground() -> SpotlightResponse:
     cached = await _fresh_spotlight_payload()
     if cached is not None:
         return SpotlightResponse(**cached)
@@ -11033,6 +11055,378 @@ async def admin_list_verification(status: str = "pending", current_user: dict = 
         raise HTTPException(status_code=403, detail="Only admins can review verification applications.")
     return {"applications": await _verification_applications(status)}
 
+# ============ Underground producers ============
+# Profiles the admin makes for producers he found. They show at the top of Spotlight with a
+# verified check; the real producer claims theirs and the admin approves the claim.
+
+UNDERGROUND_CACHE_SECONDS = 30
+_underground_cards_cache: dict[str, Any] = {"at": 0.0, "cards": None}
+
+
+def _invalidate_underground_cache() -> None:
+    _underground_cards_cache["cards"] = None
+
+
+def _require_admin(current_user: dict) -> None:
+    if not _is_admin_user(current_user):
+        raise HTTPException(status_code=403, detail="Admin access required.")
+
+
+async def _underground_owner_profiles(docs: list[dict]) -> dict[str, dict]:
+    """Claimed owners' own Spotlight profiles, for owners whose accounts still exist."""
+    owner_ids = [d["claimed_by"] for d in docs if d.get("claimed_by")]
+    if not owner_ids:
+        return {}
+    users = await db.users.find(
+        {"id": {"$in": owner_ids}, "deleted": {"$ne": True}}, {"_id": 0, "id": 1, "username": 1}
+    ).to_list(len(owner_ids))
+    live = {u["id"]: u for u in users}
+    profiles = await db.producer_profiles.find(
+        {"user_id": {"$in": list(live)}}, {"_id": 0, **{k: 1 for k in SPOTLIGHT_PROFILE_PROJECTION if k != "_id"}}
+    ).to_list(len(live) or 1)
+    out = {}
+    for profile in profiles:
+        user = live.get(profile.get("user_id")) or {}
+        profile["username"] = profile.get("username") or user.get("username")
+        out[profile["user_id"]] = profile
+    for user_id, user in live.items():
+        out.setdefault(user_id, {"user_id": user_id, "username": user.get("username")})
+    return out
+
+
+async def _underground_card_models(docs: list[dict]) -> list[ProducerProfile]:
+    owners = await _underground_owner_profiles(docs)
+    cards = []
+    for doc in sorted(docs, key=underground_service.sort_key):
+        owner = owners.get(doc.get("claimed_by")) if doc.get("claimed_by") else None
+        payload = underground_service.card(doc, owner)
+        payload["avatar_url"] = _normalize_spotlight_avatar_url(payload.get("avatar_url"))
+        payload = {k: v for k, v in payload.items() if v is not None}
+        cards.append(ProducerProfile(**payload))
+    return cards
+
+
+async def _underground_cards() -> list[ProducerProfile]:
+    """Visible Underground profiles in the admin's order, cached briefly (Spotlight loads them on every visit)."""
+    now = time.monotonic()
+    cached = _underground_cards_cache.get("cards")
+    if cached is not None and now - _underground_cards_cache["at"] < UNDERGROUND_CACHE_SECONDS:
+        return cached
+    docs = await db[underground_service.PROFILES].find({"hidden": {"$ne": True}}, {"_id": 0}).to_list(100)
+    cards = await _underground_card_models(docs)
+    _underground_cards_cache.update({"at": now, "cards": cards})
+    return cards
+
+
+async def _underground_by_slug(slug: str) -> dict:
+    doc = await db[underground_service.PROFILES].find_one(
+        {"slug": (slug or "").strip().lower(), "hidden": {"$ne": True}}, {"_id": 0}
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="That producer page doesn't exist.")
+    return doc
+
+
+@api_router.get("/underground")
+async def list_underground_producers():
+    return {"producers": [card.model_dump(mode="json") for card in await _underground_cards()]}
+
+
+@api_router.get("/underground/{slug}")
+async def get_underground_producer(slug: str):
+    doc = await _underground_by_slug(slug)
+    cards = await _underground_card_models([doc])
+    return {"profile": cards[0].model_dump(mode="json")}
+
+
+@api_router.get("/underground/{slug}/claim")
+async def get_my_underground_claim(slug: str, current_user: dict = Depends(get_current_user)):
+    doc = await _underground_by_slug(slug)
+    claim = await db[underground_service.CLAIMS].find_one(
+        {"profile_id": doc["id"], "user_id": current_user["id"]}, {"_id": 0}, sort=[("created_at", -1)]
+    )
+    return {
+        "claim": underground_service.public_claim(claim),
+        "owns": doc.get("claimed_by") == current_user["id"],
+    }
+
+
+@api_router.post("/underground/{slug}/claim")
+async def claim_underground_producer(
+    slug: str, request: UndergroundClaimRequest, current_user: dict = Depends(get_current_user)
+):
+    """A producer asks to own the Underground profile made for them. The admin reviews every claim."""
+    _enforce_action_rate_limit(
+        f"underground_claim:{current_user['id']}", limit=5, window_seconds=3600,
+        detail_message="Too many claim requests. Please try again later.",
+    )
+    doc = await _underground_by_slug(slug)
+    if doc.get("claimed_by") == current_user["id"]:
+        raise HTTPException(status_code=409, detail="This profile is already yours.")
+    if doc.get("claimed_by"):
+        raise HTTPException(status_code=409, detail="This profile has already been claimed.")
+    owns_other = await db[underground_service.PROFILES].find_one({"claimed_by": current_user["id"]}, {"_id": 0, "id": 1})
+    if owns_other:
+        raise HTTPException(status_code=409, detail="Your account already owns an Underground profile.")
+    pending = await db[underground_service.CLAIMS].find_one(
+        {"profile_id": doc["id"], "user_id": current_user["id"], "status": "pending"}, {"_id": 0}
+    )
+    if pending:
+        return {"claim": underground_service.public_claim(pending)}
+    claim = {
+        "id": uuid.uuid4().hex,
+        "profile_id": doc["id"],
+        "slug": doc.get("slug"),
+        "user_id": current_user["id"],
+        "username": current_user.get("username"),
+        "message": request.message,
+        "proof_url": request.proof_url,
+        "status": "pending",
+        "note": None,
+        "created_at": datetime.now(timezone.utc),
+    }
+    await db[underground_service.CLAIMS].insert_one(dict(claim))
+    return {"claim": underground_service.public_claim(claim)}
+
+
+async def _admin_underground_view(doc: dict) -> dict:
+    owner_name = None
+    if doc.get("claimed_by"):
+        owner = await db.users.find_one({"id": doc["claimed_by"]}, {"_id": 0, "username": 1})
+        owner_name = (owner or {}).get("username")
+    pending = await db[underground_service.CLAIMS].count_documents({"profile_id": doc["id"], "status": "pending"})
+    return underground_service.admin_view(doc, claimed_by_username=owner_name, pending_claims=pending)
+
+
+async def _unique_underground_slug(wanted: str, *, exclude_id: Optional[str] = None) -> str:
+    base = underground_slugify(wanted) or "producer"
+    for n in range(0, 50):
+        candidate = base if n == 0 else f"{base[:36]}-{n + 1}"
+        query: dict[str, Any] = {"slug": candidate}
+        if exclude_id:
+            query["id"] = {"$ne": exclude_id}
+        if not await db[underground_service.PROFILES].find_one(query, {"_id": 0, "id": 1}):
+            return candidate
+    return f"{base[:30]}-{uuid.uuid4().hex[:6]}"
+
+
+def _underground_fields(request: UndergroundProfileUpdate) -> dict:
+    fields = request.model_dump(exclude_unset=True, exclude={"slug"})
+    if "samples" in fields and fields["samples"] is not None:
+        fields["samples"] = [{"title": s["title"] or "Beat", "url": s["url"]} for s in fields["samples"]]
+    return {k: v for k, v in fields.items() if v is not None}
+
+
+@api_router.get("/admin/underground")
+async def admin_list_underground(current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    docs = await db[underground_service.PROFILES].find({}, {"_id": 0}).to_list(500)
+    docs.sort(key=underground_service.sort_key)
+    owner_ids = [d["claimed_by"] for d in docs if d.get("claimed_by")]
+    owners = {
+        u["id"]: u.get("username")
+        for u in await db.users.find({"id": {"$in": owner_ids}}, {"_id": 0, "id": 1, "username": 1}).to_list(len(owner_ids) or 1)
+    } if owner_ids else {}
+    pending_rows = await db[underground_service.CLAIMS].find({"status": "pending"}, {"_id": 0, "profile_id": 1}).to_list(1000)
+    pending_by_profile: dict[str, int] = {}
+    for row in pending_rows:
+        pending_by_profile[row.get("profile_id")] = pending_by_profile.get(row.get("profile_id"), 0) + 1
+    return {
+        "profiles": [
+            underground_service.admin_view(
+                d, claimed_by_username=owners.get(d.get("claimed_by")), pending_claims=pending_by_profile.get(d["id"], 0)
+            )
+            for d in docs
+        ],
+        "claims_pending": len(pending_rows),
+    }
+
+
+@api_router.post("/admin/underground")
+async def admin_create_underground(request: UndergroundProfileCreate, current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    now = datetime.now(timezone.utc)
+    doc = {
+        "id": uuid.uuid4().hex,
+        "slug": await _unique_underground_slug(request.slug or request.username),
+        "avatar_url": "", "banner_url": "", "bio": "", "social_links": {}, "tags": [],
+        "top_beat_url": "", "samples": [], "hidden": False, "position": 0,
+        **_underground_fields(request),
+        "claimed_by": None,
+        "created_by": current_user["id"],
+        "created_at": now,
+        "updated_at": now,
+    }
+    await db[underground_service.PROFILES].insert_one(dict(doc))
+    _invalidate_underground_cache()
+    return await _admin_underground_view(doc)
+
+
+@api_router.patch("/admin/underground/{profile_id}")
+async def admin_update_underground(
+    profile_id: str, request: UndergroundProfileUpdate, current_user: dict = Depends(get_current_user)
+):
+    _require_admin(current_user)
+    doc = await db[underground_service.PROFILES].find_one({"id": profile_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Profile not found.")
+    fields = _underground_fields(request)
+    if doc.get("claimed_by"):
+        blocked = set(fields) - underground_service.CLAIMED_ADMIN_FIELDS
+        if blocked or request.slug is not None:
+            raise HTTPException(status_code=409, detail="This producer claimed their profile, so they edit it now. You can still hide it or move it.")
+    if request.slug is not None and request.slug != doc.get("slug"):
+        fields["slug"] = await _unique_underground_slug(request.slug or fields.get("username") or doc.get("username"), exclude_id=profile_id)
+    fields["updated_at"] = datetime.now(timezone.utc)
+    await db[underground_service.PROFILES].update_one({"id": profile_id}, {"$set": fields})
+    doc.update(fields)
+    _invalidate_underground_cache()
+    return await _admin_underground_view(doc)
+
+
+@api_router.delete("/admin/underground/{profile_id}")
+async def admin_delete_underground(profile_id: str, current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    result = await db[underground_service.PROFILES].delete_one({"id": profile_id})
+    if not getattr(result, "deleted_count", 0):
+        raise HTTPException(status_code=404, detail="Profile not found.")
+    await db[underground_service.CLAIMS].delete_many({"profile_id": profile_id, "status": "pending"})
+    _invalidate_underground_cache()
+    return {"ok": True}
+
+
+@api_router.post("/admin/underground/image")
+async def admin_underground_image(
+    file: UploadFile = File(...),
+    kind: str = Form("avatar"),
+    current_user: dict = Depends(get_current_user),
+):
+    """Shrink a picture for an Underground profile and return it as a data URL (saved with the profile)."""
+    _require_admin(current_user)
+    if kind not in {"avatar", "banner"}:
+        raise HTTPException(status_code=400, detail="kind must be avatar or banner.")
+    if file.content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(status_code=400, detail="Invalid image type. Use JPG, PNG, or WEBP.")
+    max_size = 4 * 1024 * 1024
+    image_bytes = await file.read(max_size + 1)
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Empty image file.")
+    if len(image_bytes) > max_size:
+        raise HTTPException(status_code=400, detail="Image too large. Max size is 4MB.")
+    if kind == "avatar":
+        url = _image_data_url_from_bytes(image_bytes, max_dimensions=(256, 256), fit="cover", quality=80)
+    else:
+        url = _image_data_url_from_bytes(image_bytes, max_dimensions=(1440, 360), fit="contain", quality=78)
+    return {"url": url}
+
+
+@api_router.get("/admin/underground/claims")
+async def admin_list_underground_claims(status: str = "pending", current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    if status == "all":
+        query: dict[str, Any] = {}
+    elif status in underground_service.CLAIM_STATUSES:
+        query = {"status": status}
+    else:
+        raise HTTPException(status_code=400, detail="Status must be pending, approved, rejected or all.")
+    direction = 1 if status == "pending" else -1
+    claims = await db[underground_service.CLAIMS].find(query, {"_id": 0}).sort("created_at", direction).to_list(200)
+    profile_ids = list({c.get("profile_id") for c in claims})
+    user_ids = list({c.get("user_id") for c in claims})
+    profiles = {
+        p["id"]: p for p in await db[underground_service.PROFILES].find(
+            {"id": {"$in": profile_ids}}, {"_id": 0, "id": 1, "slug": 1, "username": 1, "avatar_url": 1}
+        ).to_list(len(profile_ids) or 1)
+    } if profile_ids else {}
+    users = {
+        u["id"]: u for u in await db.users.find(
+            {"id": {"$in": user_ids}}, {"_id": 0, "id": 1, "username": 1, "email": 1}
+        ).to_list(len(user_ids) or 1)
+    } if user_ids else {}
+    return {
+        "claims": [
+            underground_service.admin_claim(c, profile=profiles.get(c.get("profile_id")), user=users.get(c.get("user_id")))
+            for c in claims
+        ]
+    }
+
+
+@api_router.post("/admin/underground/claims/{claim_id}/review")
+async def admin_review_underground_claim(
+    claim_id: str, request: UndergroundClaimReview, current_user: dict = Depends(get_current_user)
+):
+    """Approve or reject a claim. Approving links the profile to the producer's account."""
+    _require_admin(current_user)
+    action = (request.action or "").strip().lower()
+    if action not in {"approve", "reject"}:
+        raise HTTPException(status_code=400, detail="Action must be 'approve' or 'reject'.")
+    claim = await db[underground_service.CLAIMS].find_one({"id": claim_id}, {"_id": 0})
+    if not claim:
+        raise HTTPException(status_code=404, detail="Claim not found.")
+    if claim.get("status") != "pending":
+        raise HTTPException(status_code=409, detail="This claim was already reviewed.")
+    now = datetime.now(timezone.utc)
+    note = (request.note or "").strip() or None
+    user_id = claim.get("user_id")
+
+    if action == "approve":
+        doc = await db[underground_service.PROFILES].find_one({"id": claim.get("profile_id")}, {"_id": 0})
+        if not doc:
+            raise HTTPException(status_code=404, detail="That profile was deleted.")
+        if doc.get("claimed_by") and doc["claimed_by"] != user_id:
+            raise HTTPException(status_code=409, detail="This profile was already claimed by someone else.")
+        user_doc = await db.users.find_one({"id": user_id, "deleted": {"$ne": True}}, {"_id": 0, "id": 1, "username": 1})
+        if not user_doc:
+            raise HTTPException(status_code=409, detail="That account no longer exists.")
+        owns_other = await db[underground_service.PROFILES].find_one(
+            {"claimed_by": user_id, "id": {"$ne": doc["id"]}}, {"_id": 0, "id": 1}
+        )
+        if owns_other:
+            raise HTTPException(status_code=409, detail="That account already owns another Underground profile.")
+        # Only link it if nobody else got there first.
+        linked = await db[underground_service.PROFILES].update_one(
+            {"id": doc["id"], "$or": [{"claimed_by": None}, {"claimed_by": {"$exists": False}}, {"claimed_by": user_id}]},
+            {"$set": {"claimed_by": user_id, "claimed_at": now, "updated_at": now}},
+        )
+        if not getattr(linked, "matched_count", 0):
+            raise HTTPException(status_code=409, detail="This profile was already claimed by someone else.")
+        own = await db.producer_profiles.find_one({"user_id": user_id}, {"_id": 0}) or {}
+        updates = underground_service.claim_profile_updates(doc, own)
+        updates.update({
+            "verification_status": "approved",
+            "verification_note": "Claimed their Underground profile.",
+            "verified_at": now,
+            "underground_slug": doc.get("slug"),
+            "updated_at": now,
+        })
+        await db.producer_profiles.update_one(
+            {"user_id": user_id},
+            {"$set": updates, "$setOnInsert": {"user_id": user_id, "username": user_doc.get("username"), "created_at": now}},
+            upsert=True,
+        )
+        top_beat_url = underground_service.needs_top_beat(doc, own)
+        if top_beat_url:
+            try:
+                await _apply_top_beat_url_from_profile_form(user_id, top_beat_url)
+            except Exception as exc:
+                logging.warning(f"Underground claim top beat copy failed for {user_id}: {exc}")
+        await db[underground_service.CLAIMS].update_many(
+            {"profile_id": doc["id"], "status": "pending", "id": {"$ne": claim_id}},
+            {"$set": {"status": "rejected", "note": "Another claim for this profile was approved.", "reviewed_at": now}},
+        )
+        await db.producer_stats_cache.delete_many({"user_id": user_id})
+        await _patch_spotlight_cache_profile(user_id)
+
+    await db[underground_service.CLAIMS].update_one(
+        {"id": claim_id},
+        {"$set": {"status": "approved" if action == "approve" else "rejected", "note": note,
+                  "reviewed_at": now, "reviewed_by": current_user["id"]}},
+    )
+    _invalidate_underground_cache()
+    claim.update({"status": "approved" if action == "approve" else "rejected", "note": note, "reviewed_at": now})
+    return {"claim": underground_service.public_claim(claim)}
+
+
 # ============ Feedback: bug reports and feature ideas ============
 
 class FeedbackRequest(BaseModel):
@@ -11112,10 +11506,12 @@ async def admin_inbox_summary(current_user: dict = Depends(get_current_user)):
         db.feedback.count_documents({"kind": "idea", "status": open_statuses}),
         db.producer_profiles.count_documents({"verification_status": "pending"}),
     )
+    underground_pending = await db[underground_service.CLAIMS].count_documents({"status": "pending"})
     return {
         "bugs": {"new": bugs_new, "open": bugs_open},
         "ideas": {"new": ideas_new, "open": ideas_open},
         "verification": {"pending": verification_pending},
+        "underground": {"pending": underground_pending},
     }
 
 
@@ -11938,6 +12334,15 @@ async def _clear_user_spotlight_records(user_id: str) -> dict[str, int]:
     profile_result = await db.producer_profiles.delete_many({"user_id": user_id})
     stats_result = await db.producer_stats_cache.delete_many({"user_id": user_id})
     cache_result = await db.spotlight_cache.delete_many({})
+    # A deleted account no longer owns its Underground profile; it goes back to what the admin entered.
+    try:
+        await db[underground_service.CLAIMS].delete_many({"user_id": user_id, "status": "pending"})
+        await db[underground_service.PROFILES].update_many(
+            {"claimed_by": user_id}, {"$set": {"claimed_by": None, "claimed_at": None}}
+        )
+        _invalidate_underground_cache()
+    except Exception as exc:
+        logging.warning(f"Underground release failed for {user_id}: {exc}")
     return {
         "producer_profiles": int(getattr(profile_result, "deleted_count", 0) or 0),
         "producer_stats_cache": int(getattr(stats_result, "deleted_count", 0) or 0),

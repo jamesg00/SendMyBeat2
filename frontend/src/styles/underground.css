@@ -1,0 +1,37 @@
+/* Underground producers: the public profile page and the admin list. Built on the smb-* cards. */
+.ug-page { display: grid; gap: 18px; max-width: 880px; margin: 0 auto; color: var(--c-text); }
+.ug-profile { padding: 0 !important; overflow: hidden; gap: 0 !important; }
+.ug-banner { height: clamp(110px, 22vw, 200px); background: linear-gradient(135deg, var(--c-accsoft), var(--c-card2) 60%); }
+.ug-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ug-body { display: grid; gap: 14px; padding: 0 20px 20px; min-width: 0; }
+.ug-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-top: -44px; }
+.ug-avatar { width: 96px; height: 96px; flex: none; border-radius: 50%; object-fit: cover; border: 4px solid var(--c-card); background: var(--c-card2); }
+.ug-titles { flex: 1 1 220px; display: grid; gap: 4px; min-width: 0; padding-top: 48px; }
+.ug-titles .smb-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
+.ug-name { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: clamp(26px, 4vw, 34px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; overflow-wrap: anywhere; }
+.ug-name svg { flex: none; color: var(--c-acc); }
+.ug-bio { margin: 0; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--c-t2); }
+.ug-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.ug-row a.smb-btn { text-decoration: none; }
+.ug-beats { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ug-beat { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--c-line); background: var(--c-card2); color: var(--c-text); text-decoration: none; min-width: 0; }
+.ug-beat:hover { border-color: var(--c-accline); }
+.ug-beat span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ug-beat small { color: var(--c-t3); font: 11px var(--font-mono); }
+.ug-claim-form { display: grid; gap: 10px; }
+.ug-claim-form label { font-size: 13.5px; font-weight: 600; }
+.ug-count { justify-self: end; font: 11px var(--font-mono); color: var(--c-t3); }
+
+/* Admin */
+.ug-adm-avatar { width: 36px; height: 36px; flex: none; border-radius: 50%; object-fit: cover; background: var(--c-card2); border: 1px solid var(--c-line-soft); }
+.ug-adm-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.ug-samples { display: grid; gap: 8px; }
+.ug-sample { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 8px; align-items: center; }
+.ug-adm-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+@media (max-width: 600px) {
+  .ug-sample { grid-template-columns: 1fr auto; }
+  .ug-sample > :nth-child(2) { grid-column: 1 / 2; }
+  .ug-head { margin-top: -36px; }
+  .ug-avatar { width: 76px; height: 76px; }
+  .ug-titles { padding-top: 0; flex-basis: 100%; }
+}

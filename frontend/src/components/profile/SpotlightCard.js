@@ -22,6 +22,9 @@ export default function SpotlightCard({ producer, badge, preview = false, onOpen
   const hasBeat = Boolean(producer.top_beat_url || producer.top_beat?.url);
   const playable = Boolean(playableBeatUrl(producer));
   const interactive = !preview && Boolean(onOpen);
+  // An Underground producer (found and verified by us, maybe not on SendMyBeat yet).
+  const underground = Boolean(producer.underground);
+  const sampleCount = (producer.samples || []).length;
 
   return (
     <article
@@ -60,11 +63,15 @@ export default function SpotlightCard({ producer, badge, preview = false, onOpen
             ))}
           </div>
           <p className="sp-card-meta">
-            {badge === "featured" ? "Featured · " : badge === "trending" ? "Trending · " : badge === "new" ? "New · " : ""}
-            {producer.spotlight_tier || "Bronze"} tier · {spotlightRoleLabel(producer.role_tag)}
+            {underground ? "Underground · Verified" : (
+              <>
+                {badge === "featured" ? "Featured · " : badge === "trending" ? "Trending · " : badge === "new" ? "New · " : ""}
+                {producer.spotlight_tier || "Bronze"} tier · {spotlightRoleLabel(producer.role_tag)}
+              </>
+            )}
           </p>
         </div>
-        <span className="sp-card-score" title="Spotlight score">{producer.spotlight_score || 0}</span>
+        {underground ? null : <span className="sp-card-score" title="Spotlight score">{producer.spotlight_score || 0}</span>}
       </div>
 
       <p className="sp-card-bio">{producer.bio || "No bio yet."}</p>
@@ -78,9 +85,16 @@ export default function SpotlightCard({ producer, badge, preview = false, onOpen
       ) : null}
 
       <div className="sp-card-foot">
-        <span><b>{producer.current_streak || 0}</b> day streak</span>
-        <span><b>{producer.total_days_completed || 0}</b> days</span>
-        <span><b>{producer.likes || 0}</b> likes</span>
+        {underground ? (
+          // Found producers have no streak or likes here yet: show what we have of their beats.
+          <span><b>{sampleCount}</b> {sampleCount === 1 ? "beat" : "beats"}</span>
+        ) : (
+          <>
+            <span><b>{producer.current_streak || 0}</b> day streak</span>
+            <span><b>{producer.total_days_completed || 0}</b> days</span>
+            <span><b>{producer.likes || 0}</b> likes</span>
+          </>
+        )}
         {hasBeat ? (preview ? (
           <span className="sp-card-beat">
             <Music className="h-3.5 w-3.5" />

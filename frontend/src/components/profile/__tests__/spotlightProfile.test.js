@@ -115,4 +115,9 @@ describe("checklist and placement", () => {
     expect(spotlightPlacement(data, "b")).toEqual({ listed: true, sections: ["New", "Network"], networkRank: 2 });
     expect(spotlightPlacement(data, "z").listed).toBe(false);
   });
+
+  it("names the Underground section for a claimed producer", () => {
+    const data = { underground_producers: [{ user_id: "u", underground: true }], all_producers: [{ user_id: "u" }] };
+    expect(spotlightPlacement(data, "u").sections).toEqual(["Underground", "Network"]);
+  });
 });

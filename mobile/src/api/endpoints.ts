@@ -145,7 +145,21 @@ export type Spotlight = {
   trending_producers: Producer[];
   new_producers: Producer[];
   all_producers?: Producer[];
+  /** Admin-made profiles for underground producers, shown first in Spotlight. */
+  underground_producers?: UndergroundCard[];
 };
+/** A producer profile the admin made before the producer had an account. The real producer can claim it. */
+export type UndergroundCard = Producer & {
+  underground: true;
+  underground_id: string;
+  underground_slug: string;
+  /** True once the real producer's claim was approved. */
+  claimed: boolean;
+  samples?: { title: string; url: string }[];
+  /** "/underground/<slug>"; the full link is https://sendmybeat.com + share_path. */
+  share_path: string;
+};
+export type UndergroundClaim = { id: string; status: 'pending' | 'approved' | 'rejected'; note: string | null; created_at: string };
 
 export const login = (username: string, password: string) =>
   api<TokenResponse>('/auth/login', { body: { username, password } });
@@ -188,6 +202,13 @@ export const youtubeStatus = () => api<YouTubeStatus>('/youtube/status');
 export const analyzeChannel = (onProgress?: JobProgress) => runJob<ChannelAnalytics>('/youtube/analytics', {}, 3000, onProgress);
 export const spotlight = () => api<Spotlight>('/producers/spotlight');
 export const producerStats = (userId: string) => api<ProducerStats>(`/producers/${userId}/stats`);
+export const underground = () => api<{ producers: UndergroundCard[] }>('/underground');
+export const undergroundProfile = (slug: string) => api<{ profile: UndergroundCard }>(`/underground/${encodeURIComponent(slug)}`);
+/** Your claim on an Underground profile (signed in), and whether you already own it. */
+export const myUndergroundClaim = (slug: string) =>
+  api<{ claim: UndergroundClaim | null; owns: boolean }>(`/underground/${encodeURIComponent(slug)}/claim`);
+export const claimUnderground = (slug: string, body: { message: string; proof_url?: string }) =>
+  api<{ claim: UndergroundClaim }>(`/underground/${encodeURIComponent(slug)}/claim`, { body });
 export const myProducer = () => api<Producer>('/producers/me');
 export type VerificationRequest = { stage_name?: string; main_platform_url?: string; notable_work?: string; reason: string; pro_id?: string };
 export const applyForVerification = (body: VerificationRequest) => api<Producer>('/producers/verification/apply', { body });
