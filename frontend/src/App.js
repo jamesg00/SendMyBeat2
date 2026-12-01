@@ -13,6 +13,8 @@ import AdminCosts from "@/pages/AdminCosts";
 import AdminUsers from "@/pages/AdminUsers";
 import AdminInbox from "@/pages/AdminInbox";
 import AdminSecurity from "@/pages/AdminSecurity";
+import AdminUnderground from "@/pages/AdminUnderground";
+import UndergroundProfile from "@/pages/UndergroundProfile";
 import ProducerSpotlight from "@/pages/ProducerSpotlight";
 import ProPage from "@/pages/ProPage";
 import ProPlanPage from "@/pages/ProPlanPage";
@@ -191,6 +193,7 @@ function MainApp() {
               path="/spotlight"
               element={<ProducerSpotlight />}
             />
+            <Route path="/underground/:slug" element={<UndergroundProfile />} />
             <Route
               path="/admin/costs"
               element={adminRoute(<AdminCosts />)}
@@ -206,6 +209,10 @@ function MainApp() {
             <Route
               path="/admin/security"
               element={adminRoute(<AdminSecurity />)}
+            />
+            <Route
+              path="/admin/underground"
+              element={adminRoute(<AdminUnderground />)}
             />
             <Route
               path="/dashboard"

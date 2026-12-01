@@ -17,6 +17,7 @@ type Tab = 'community' | 'pros';
 
 const points = (p: Producer) => p.spotlight_score ?? p.likes ?? 0;
 const open = (p: Producer) => router.push({ pathname: '/producer/[id]', params: { id: p.user_id } });
+const openUnderground = (p: api.UndergroundCard) => router.push({ pathname: '/underground/[slug]', params: { slug: p.underground_slug } });
 
 const loadSpotlight = async () => {
   const res = await api.spotlight();
@@ -93,12 +94,21 @@ function Community({ list, me }: { list: Request<api.Spotlight>; me: Request<Pro
   const top = ranked.slice(0, 10);
   const myRank = me.data ? ranked.findIndex((p) => p.user_id === me.data!.user_id) : -1;
 
-  if (!star) return <Text style={s.muted}>No producers in Spotlight yet.</Text>;
+  const underground = (data.underground_producers ?? []).filter((p) => p.underground_slug);
   const notice = social.error ? <Text style={s.error}>{social.error}</Text> : null;
+  if (!star) {
+    return (
+      <>
+        <Underground producers={underground} />
+        {underground.length === 0 ? <Text style={s.muted}>No producers in Spotlight yet.</Text> : null}
+      </>
+    );
+  }
 
   return (
     <>
       {notice}
+      <Underground producers={underground} />
       <Featured producer={star} label={data.featured_producers[0] ? 'Producer of the week' : 'Top producer'} />
 
       {trending.length > 0 ? (
@@ -147,6 +157,45 @@ function Community({ list, me }: { list: Request<api.Spotlight>; me: Request<Pro
         ) : null}
       </View>
     </>
+  );
+}
+
+// Producers James found and added by hand, before they had an account. Always first.
+function Underground({ producers }: { producers: api.UndergroundCard[] }) {
+  const C = useColors();
+  const s = useStyles();
+  if (producers.length === 0) return null;
+  return (
+    <View>
+      <View style={{ paddingBottom: 8 }}>
+        <SectionLabel right={<Text style={s.muted}>Picked by SendMyBeat</Text>}>Underground</SectionLabel>
+      </View>
+      {producers.map((p, i) => (
+        <Pressable
+          key={p.underground_id}
+          onPress={() => openUnderground(p)}
+          accessibilityRole="button"
+          accessibilityLabel={`${p.username}, underground producer`}
+          style={({ pressed }) => [s.under, i === producers.length - 1 && s.lastRow, pressed && { backgroundColor: C.card }]}>
+          <Avatar producer={p} size={44} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <View style={s.nameRow}>
+              <Text style={s.leaderName} numberOfLines={1}>
+                {p.username}
+              </Text>
+              {isVerified(p) ? <VerifiedBadge size={12} /> : null}
+            </View>
+            <Text style={s.mono}>{p.role_tag || 'Underground'}</Text>
+            {p.bio ? (
+              <Text style={s.sub} numberOfLines={1}>
+                {p.bio}
+              </Text>
+            ) : null}
+          </View>
+          <Text style={s.muted}>›</Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -266,6 +315,7 @@ const useStyles = makeStyles((C) => ({
   trendName: { color: C.text, fontSize: 14, flexShrink: 1, ...font('600') },
   leader: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 52, borderTopWidth: 1, borderTopColor: C.lineSoft },
   you: { backgroundColor: C.card, marginHorizontal: -20, paddingHorizontal: 20 },
+  under: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.lineSoft },
   lastRow: { borderBottomWidth: 1, borderBottomColor: C.lineSoft },
   rank: { width: 22, color: C.t2, fontSize: 13, fontFamily: F.monoMedium },
   leaderName: { color: C.text, fontSize: 15, flexShrink: 1, ...font() },

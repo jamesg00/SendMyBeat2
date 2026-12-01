@@ -117,6 +117,8 @@ function RootStack() {
           <Stack.Screen name="admin-feedback" options={{ presentation: 'modal' }} />
           <Stack.Screen name="billing" options={{ presentation: 'transparentModal', animation: 'fade' }} />
         </Stack.Protected>
+        {/* Open signed in or out, so a shared Underground link works before you have an account. */}
+        <Stack.Screen name="underground/[slug]" options={{ presentation: 'modal' }} />
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" />
           <Stack.Screen name="auth" options={{ presentation: 'modal' }} />

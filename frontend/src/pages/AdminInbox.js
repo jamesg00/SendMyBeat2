@@ -410,6 +410,14 @@ export default function AdminInbox() {
             })}
           </div>
 
+          {summary?.underground?.pending > 0 ? (
+            <div className="smb-notice">
+              <AlertTriangle className="smb-ico" aria-hidden="true" />
+              <p>{summary.underground.pending} Underground {summary.underground.pending === 1 ? "claim is" : "claims are"} waiting for review.</p>
+              <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={() => navigate("/admin/underground")}>Review claims</button>
+            </div>
+          ) : null}
+
           {tab === "bugs" ? <FeedbackList key="bug" kind="bug" onChanged={loadSummary} /> : null}
           {tab === "ideas" ? <FeedbackList key="idea" kind="idea" onChanged={loadSummary} /> : null}
           {tab === "verification" ? <VerificationList onChanged={loadSummary} /> : null}
