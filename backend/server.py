@@ -11,7 +11,7 @@ import logging
 import asyncio
 import random
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 from typing import Annotated, List, Optional, Dict, Any, Literal
 import uuid
 from datetime import datetime, timezone, timedelta
@@ -1589,6 +1589,8 @@ class User(BaseModel):
     reminder_time: str = "12:00"
     reminder_tz: str = "America/Los_Angeles"
     reminder_last_sent: Optional[str] = None
+    # New accounts get a placeholder username and pick their producer name on their first visit.
+    needs_producer_name: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 def _normalize_email(value: Optional[str]) -> Optional[str]:
@@ -1605,6 +1607,14 @@ def _normalize_email(value: Optional[str]) -> Optional[str]:
         raise ValueError("Enter a valid email address.")
 
 
+def _normalize_username(value: Optional[str]) -> str:
+    """The username format: lowercase a-z, 0-9, _ . - with no spaces, 3 to 32 characters."""
+    normalized = re.sub(r"\s+", "", (value or "").strip().lower())
+    if not re.fullmatch(r"[a-z0-9_.-]{3,32}", normalized):
+        raise ValueError("Username must be 3-32 chars and use only letters, numbers, ., _, or -.")
+    return normalized
+
+
 def _validate_new_password(value: str) -> str:
     raw = value or ""
     if len(raw) < 8 or len(raw) > 128:
@@ -1615,9 +1625,10 @@ def _validate_new_password(value: str) -> str:
 
 
 class UserRegister(BaseModel):
-    username: str
+    # The website signs up with email and password only; the producer name is picked in the app.
+    # Older mobile builds still send a username, and for them the email stays optional.
+    username: Optional[str] = None
     password: str
-    # Optional: only used to reset a forgotten password.
     email: Optional[str] = None
 
     @field_validator("email")
@@ -1627,11 +1638,16 @@ class UserRegister(BaseModel):
 
     @field_validator("username")
     @classmethod
-    def validate_username(cls, value: str) -> str:
-        normalized = re.sub(r"\s+", "", (value or "").strip().lower())
-        if not re.fullmatch(r"[a-z0-9_.-]{3,32}", normalized):
-            raise ValueError("Username must be 3-32 chars and use only letters, numbers, ., _, or -.")
-        return normalized
+    def validate_username(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or not value.strip():
+            return None
+        return _normalize_username(value)
+
+    @model_validator(mode="after")
+    def require_email_or_username(self):
+        if not self.username and not self.email:
+            raise ValueError("Enter your email address.")
+        return self
 
     @field_validator("password")
     @classmethod
@@ -1649,6 +1665,18 @@ class UserLogin(BaseModel):
         if not normalized:
             raise ValueError("Username is required.")
         return normalized
+
+class ProducerNameRequest(BaseModel):
+    name: str = Field(..., max_length=64)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        normalized = re.sub(r"\s+", "", (value or "").strip().lower())
+        if not re.fullmatch(r"[a-z0-9_.-]{3,32}", normalized):
+            raise ValueError("Use 3 to 32 letters, numbers, dots, dashes or underscores.")
+        return normalized
+
 
 class ForgotPasswordRequest(BaseModel):
     # A username or the email on the account.
@@ -5855,26 +5883,35 @@ def _send_verification_application_email(
 @api_router.post("/auth/register", response_model=TokenResponse)
 async def register(user_data: UserRegister, request: Request):
     await _check_rate_limit_persistent(f"auth:register:{_client_ip(request)}", AUTH_RATE_LIMIT_ATTEMPTS, AUTH_RATE_LIMIT_WINDOW_SECONDS)
-    # Check if user exists
-    existing_user = await db.users.find_one({"username": user_data.username})
-    if existing_user:
+    if user_data.email and await _email_in_use(user_data.email):
+        raise HTTPException(status_code=400, detail="An account with that email already exists. Log in, or reset your password.")
+    if user_data.username and await db.users.find_one({"username": user_data.username}, {"_id": 0, "id": 1}):
         raise HTTPException(status_code=400, detail="Username already exists")
-    
-    # Hash password
+
     # bcrypt is deliberately slow; run it off the event loop so other requests keep moving.
     hashed_password = await asyncio.to_thread(bcrypt.hash, user_data.password)
-    
-    # Create user
-    user = User(username=user_data.username, is_admin=False, email=user_data.email)
-    user_doc = user.model_dump()
-    user_doc['password_hash'] = hashed_password
-    user_doc['created_at'] = user_doc['created_at'].isoformat()
-    
-    try:
-        await db.users.insert_one(user_doc)
-    except DuplicateKeyError:
-        # Another signup for this username won the race; the unique index stopped this one.
-        raise HTTPException(status_code=400, detail="Username already exists")
+
+    # Signing up with just an email: a placeholder username until they pick a producer name. Not made
+    # from the email, since usernames show on public Spotlight profiles.
+    picks_name_later = not user_data.username
+    base = user_data.username or f"producer{secrets.randbelow(900000) + 100000}"
+    user = None
+    for _ in range(3):
+        username = await _unique_username(base) if picks_name_later else base
+        candidate = User(username=username, is_admin=False, email=user_data.email, needs_producer_name=picks_name_later)
+        user_doc = candidate.model_dump()
+        user_doc['password_hash'] = hashed_password
+        user_doc['created_at'] = user_doc['created_at'].isoformat()
+        try:
+            await db.users.insert_one(user_doc)
+            user = candidate
+            break
+        except DuplicateKeyError:
+            # Another signup took this username first; the unique index stopped this one.
+            if not picks_name_later:
+                raise HTTPException(status_code=400, detail="Username already exists")
+    if user is None:
+        raise HTTPException(status_code=409, detail="Couldn't create your account. Try again.")
     await _ensure_producer_profile(user.id, user.username)
     
     # Generate token
@@ -5886,8 +5923,16 @@ async def register(user_data: UserRegister, request: Request):
 async def login(user_data: UserLogin, request: Request):
     await _check_rate_limit_persistent(f"auth:login:{_client_ip(request)}", AUTH_RATE_LIMIT_ATTEMPTS, AUTH_RATE_LIMIT_WINDOW_SECONDS)
     await _check_rate_limit_persistent(f"auth:login-user:{user_data.username}", AUTH_USER_RATE_LIMIT_ATTEMPTS, AUTH_USER_RATE_LIMIT_WINDOW_SECONDS)
-    # Find user
-    user_doc = await db.users.find_one({"username": user_data.username, "deleted": {"$ne": True}})
+    # "username" is a username or, for accounts made with an email, the email address.
+    if "@" in user_data.username:
+        matches = await db.users.find(
+            {"email": user_data.username, "deleted": {"$ne": True}}, {"_id": 0, "id": 1}
+        ).to_list(2)
+        user_doc = None
+        if len(matches) == 1:
+            user_doc = await db.users.find_one({"id": matches[0]["id"]})
+    else:
+        user_doc = await db.users.find_one({"username": user_data.username, "deleted": {"$ne": True}})
     if not user_doc:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
@@ -5904,10 +5949,58 @@ async def login(user_data: UserLogin, request: Request):
         id=user_doc['id'],
         username=user_doc['username'],
         is_admin=_is_admin_user(user_doc),
+        email=user_doc.get('email'),
+        needs_producer_name=bool(user_doc.get('needs_producer_name')),
         created_at=datetime.fromisoformat(user_doc['created_at']) if isinstance(user_doc['created_at'], str) else user_doc['created_at']
     )
     
     return TokenResponse(access_token=access_token, user=user)
+
+
+async def _email_in_use(email: str) -> bool:
+    """Whether a live account already has this email, as its sign-up email or its Google email."""
+    pattern = {"$regex": f"^{re.escape(email)}$", "$options": "i"}
+    return bool(await db.users.find_one(
+        {"$or": [{"email": pattern}, {"google_email": pattern}], "deleted": {"$ne": True}},
+        {"_id": 0, "id": 1},
+    ))
+
+
+@api_router.post("/auth/producer-name", response_model=TokenResponse)
+async def set_producer_name(body: ProducerNameRequest, current_user: dict = Depends(get_current_user)):
+    """A new account's first step: swap the placeholder username for the producer name they pick."""
+    await _check_rate_limit_persistent(f"auth:producer-name:{current_user['id']}", 20, 600)
+    user_doc = await db.users.find_one({"id": current_user["id"], "deleted": {"$ne": True}}, {"_id": 0, "password_hash": 0})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="User not found")
+    if not user_doc.get("needs_producer_name"):
+        raise HTTPException(status_code=409, detail="Your producer name is already set.")
+    name = body.name
+    if name != user_doc.get("username"):
+        if await db.users.find_one({"username": name}, {"_id": 0, "id": 1}):
+            raise HTTPException(status_code=400, detail="That name is taken. Try another.")
+        try:
+            result = await db.users.update_one(
+                {"id": user_doc["id"], "needs_producer_name": True},
+                {"$set": {"username": name, "needs_producer_name": False}},
+            )
+        except DuplicateKeyError:
+            raise HTTPException(status_code=400, detail="That name is taken. Try another.")
+        if result.modified_count == 0:
+            raise HTTPException(status_code=409, detail="Your producer name is already set.")
+        await db.producer_profiles.update_one(
+            {"user_id": user_doc["id"]},
+            {"$set": {"username": name, "updated_at": datetime.now(timezone.utc)}},
+        )
+    else:
+        await db.users.update_one({"id": user_doc["id"]}, {"$set": {"needs_producer_name": False}})
+    await _ensure_producer_profile(user_doc["id"], name)
+
+    created_at = user_doc.get("created_at")
+    user_doc.update({"username": name, "needs_producer_name": False, "is_admin": _is_admin_user(user_doc)})
+    user_doc["created_at"] = datetime.fromisoformat(created_at) if isinstance(created_at, str) else (created_at or datetime.now(timezone.utc))
+    user = User(**user_doc)
+    return TokenResponse(access_token=create_access_token(user.id, user.username), user=user)
 
 @api_router.get("/auth/me", response_model=User)
 async def get_me(current_user: dict = Depends(get_current_user)):
@@ -6019,6 +6112,7 @@ async def reset_password(body: ResetPasswordRequest, request: Request):
         username=user_doc["username"],
         is_admin=_is_admin_user(user_doc),
         email=user_doc.get("email"),
+        needs_producer_name=bool(user_doc.get("needs_producer_name")),
         created_at=datetime.fromisoformat(created_at) if isinstance(created_at, str) else (created_at or datetime.now(timezone.utc)),
     )
     return TokenResponse(access_token=create_access_token(user_doc["id"], user_doc["username"]), user=user)
@@ -6331,7 +6425,7 @@ async def _find_or_create_google_user(user_info: dict) -> dict:
     # A new account.
     base = _username_base_from_google(user_info)
     for _ in range(3):
-        user = User(username=await _unique_username(base), is_admin=False, email=email or None)
+        user = User(username=await _unique_username(base), is_admin=False, email=email or None, needs_producer_name=True)
         user_doc = user.model_dump()
         user_doc["created_at"] = user_doc["created_at"].isoformat()
         user_doc.update({"auth_provider": "google", "google_sub": google_sub, "google_email": email or None})
@@ -6424,6 +6518,7 @@ async def google_signin(body: GoogleSignInRequest, request: Request):
         username=user_doc["username"],
         is_admin=_is_admin_user(user_doc),
         email=user_doc.get("email"),
+        needs_producer_name=bool(user_doc.get("needs_producer_name")),
         created_at=datetime.fromisoformat(created_at) if isinstance(created_at, str) else (created_at or datetime.now(timezone.utc)),
     )
     return TokenResponse(access_token=create_access_token(user_doc["id"], user_doc["username"]), user=user)
@@ -12298,6 +12393,7 @@ async def _ensure_indexes() -> None:
         # an index that can't be built because of old duplicate rows would just be skipped.
         (db.users, [("id", 1)], {}),  # every signed-in request (get_current_user)
         (db.users, [("stripe_customer_id", 1)], {"sparse": True}),  # Stripe webhooks
+        (db.users, [("email", 1)], {"sparse": True}),  # log in with email
         (db.upload_jobs, [("id", 1)], {}),  # job status polling every few seconds
         (db.upload_jobs, [("status", 1), ("priority", 1), ("created_at", 1)], {}),  # worker claim, every 2s per lane
         (db.upload_jobs, [("user_id", 1), ("status", 1), ("type", 1), ("created_at", -1)], {}),  # active-job checks
