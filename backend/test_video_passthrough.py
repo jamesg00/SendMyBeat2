@@ -110,8 +110,8 @@ class TestRealVideoRender(unittest.IsolatedAsyncioTestCase):
         settings = payload(remove_watermark=False)
         output, command = await self.render(settings)
         self.assertEqual(command[command.index("-c:v") + 1], "libx264")
-        self.assertEqual(command[command.index("-crf") + 1], "18")
-        self.assertEqual(command[command.index("-preset") + 1], "fast")
+        self.assertEqual(command[command.index("-crf") + 1], "20")
+        self.assertEqual(command[command.index("-preset") + 1], "veryfast")
         graph = command[command.index("-filter_complex") + 1]
         self.assertIn("drawtext", graph)
         self.assertNotIn("[art]", graph)
@@ -119,7 +119,37 @@ class TestRealVideoRender(unittest.IsolatedAsyncioTestCase):
         self.assertNotEqual(self.frame_hashes(self.video), self.frame_hashes(output))
         self.assertEqual(len(self.frame_hashes(output)), 120)
         self.assertFalse(settings["_media_debug"]["video_stream_copied"])
-        self.assertEqual(settings["_media_debug"]["crf"], "18")
+        self.assertEqual(settings["_media_debug"]["crf"], "20")
+        self.assertFalse(settings["_media_debug"]["watermark_baked"])
+
+    @unittest.skipUnless(Path(server.watermark_service.WATERMARK_FONT_FILE).exists(), "DejaVu Sans Bold required")
+    async def test_watermark_drawn_by_browser_is_copied(self):
+        font = server.watermark_service.WATERMARK_FONT_FILE
+        geometry = server.watermark_service.watermark_geometry(320, 180, font_file=font)
+        box = geometry["box"]
+        strip = self.root / "strip.png"
+        from PIL import Image
+        alpha = server.watermark_service.strip_alpha(geometry, font_file=font)
+        rgba = Image.new("RGBA", alpha.size, (255, 255, 255, 0))
+        rgba.putalpha(alpha)
+        rgba.save(strip)
+        # The browser's drawing, frame by frame: box, then the line twice, scrolled by frame number.
+        x = f"{geometry['text_x'] - box['x']}-mod(floor(n*{geometry['speed']}/60)\\,{geometry['period']})"
+        graph = (f"color=c=black@0.6:s={box['w']}x{box['h']}:r=60,format=rgba[box];[1:v]format=rgba,split[s1][s2];"
+                 f"[box][s1]overlay=x='{x}':y=0:eval=frame[b1];[b1][s2]overlay=x='{x}+{geometry['period']}':y=0:eval=frame[wm];"
+                 f"[0:v][wm]overlay=x={box['x']}:y={box['y']}:shortest=1,format=yuv420p[v]")
+        self.run_ffmpeg(["-f", "lavfi", "-i", "testsrc2=size=320x180:rate=60", "-loop", "1", "-i", str(strip),
+                         "-filter_complex", graph, "-map", "[v]", "-t", "2", "-c:v", "libx264", "-preset", "ultrafast",
+                         "-pix_fmt", "yuv420p", str(self.video)])
+        settings = payload(remove_watermark=False)
+        with patch.object(server, "YOUTUBE_WATERMARK_FONT_FILE", font):
+            output, command = await self.render(settings)
+        self.assertEqual(command[command.index("-c:v") + 1], "copy")
+        self.assertNotIn("-filter_complex", command)
+        self.assertNotIn("-shortest", command)
+        self.assertEqual(self.frame_hashes(self.video), self.frame_hashes(output))
+        self.assertTrue(settings["_media_debug"]["watermark_baked"])
+        self.assertTrue(settings["_media_debug"]["video_stream_copied"])
 
     async def test_transform_keeps_existing_layout_encode(self):
         output, command = await self.render(payload(image_scale_x=0.5))

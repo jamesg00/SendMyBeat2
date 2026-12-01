@@ -29,6 +29,7 @@ const UploadDashboard = ({
   uploadJobProgress,
   uploadJobElapsed,
   uploadJobStage,
+  locked = false,
 }) => {
   const { t } = useI18n();
   const running = currentUploadJob && ["queued", "processing"].includes(currentUploadJob.status);
@@ -58,6 +59,7 @@ const UploadDashboard = ({
               onFile={handleAudioUpload}
               status={uploadingAudio ? t("studio.uploadingPercent", { percent: uploadProgress }) : null}
               chosen={audioFile?.name}
+              locked={locked}
             />
             <Picker
               id="image-input"
@@ -71,6 +73,7 @@ const UploadDashboard = ({
               onFile={handleImageUpload}
               status={uploadingImage ? t("studio.uploading") : null}
               chosen={imageName}
+              locked={locked}
             />
             <div className={`up-step up-step--go ${ready ? "is-done" : ""}`}>
               <span className="up-step-num">3</span>
@@ -83,7 +86,7 @@ const UploadDashboard = ({
               </Button>
             </div>
           </div>
-          <p className="smb-t3 text-xs">{t("studio.dropFilesHint")}</p>
+          <p className="smb-t3 text-xs">{locked ? t("studio.filesLockedHint") : t("studio.dropFilesHint")}</p>
         </>
       ) : (
         <div className="up-connect">
@@ -117,15 +120,19 @@ const UploadDashboard = ({
   );
 };
 
-const Picker = ({ id, step, title, formats, accept, Icon, active, setActive, onFile, status, chosen }) => {
+// While a video is rendering (`locked`) the beat and artwork can't change; a drop is still caught
+// so the browser doesn't open the file, and the studio's handler says why nothing happened.
+const Picker = ({ id, step, title, formats, accept, Icon, active, setActive, onFile, status, chosen, locked = false }) => {
   const { t } = useI18n();
   return (
   <label
     htmlFor={id}
-    className={`up-step ${active ? "is-active" : ""} ${chosen ? "is-done" : ""}`}
+    className={`up-step ${active ? "is-active" : ""} ${chosen ? "is-done" : ""} ${locked ? "is-locked" : ""}`}
+    aria-disabled={locked || undefined}
+    style={locked ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
     onDragOver={(e) => {
       e.preventDefault();
-      setActive(true);
+      if (!locked) setActive(true);
     }}
     onDragLeave={() => setActive(false)}
     onDrop={(e) => {
@@ -134,7 +141,7 @@ const Picker = ({ id, step, title, formats, accept, Icon, active, setActive, onF
       onFile(e.dataTransfer.files[0]);
     }}
   >
-    <input type="file" id={id} accept={accept} className="hidden" onChange={(e) => onFile(e.target.files[0])} />
+    <input type="file" id={id} accept={accept} className="hidden" disabled={locked} onChange={(e) => onFile(e.target.files[0])} />
     <span className="up-step-num">{chosen ? <Check className="h-3.5 w-3.5" /> : step}</span>
     <span className="up-step-body">
       <b>

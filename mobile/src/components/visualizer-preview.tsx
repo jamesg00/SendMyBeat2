@@ -138,7 +138,7 @@ export function VisualizerPreview({ audio, image, format, bg, layout, viz, logo 
   useEffect(() => {
     if (!ready) return;
     setBaker(
-      (fps, onProgress) =>
+      (fps, onProgress, watermark) =>
         new Promise((resolve, reject) => {
           const token = currentToken();
           if (!token) {
@@ -146,7 +146,7 @@ export function VisualizerPreview({ audio, image, format, bg, layout, viz, logo 
             return;
           }
           bakeRef.current = { resolve, reject, onProgress };
-          post({ type: 'bake', fps, token });
+          post({ type: 'bake', fps, token, watermark: watermark === true });
         }),
     );
     return () => {

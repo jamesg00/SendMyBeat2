@@ -26,6 +26,7 @@ from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
 import json
 from fractions import Fraction
+from functools import lru_cache
 import base64
 import shutil
 import stripe
@@ -54,6 +55,7 @@ try:
     from backend.services import tag_autocomplete as tag_autocomplete_service  # noqa: F401
     from backend.services import tag_outcomes as tag_outcomes_service  # noqa: F401
     from backend.services import tag_titles as tag_titles_service  # noqa: F401
+    from backend.services import watermark as watermark_service
     from backend.services import youtube_quota as youtube_quota_service  # noqa: F401
     from backend.services import free_uploader as free_uploader_service  # noqa: F401
     from backend.services import free_tag_runs as free_tag_runs_service  # noqa: F401
@@ -85,6 +87,7 @@ except ImportError:
     from services import tag_autocomplete as tag_autocomplete_service
     from services import tag_outcomes as tag_outcomes_service
     from services import tag_titles as tag_titles_service
+    from services import watermark as watermark_service
     from services import youtube_quota as youtube_quota_service
     from services import free_uploader as free_uploader_service
     from services import free_tag_runs as free_tag_runs_service
@@ -551,9 +554,11 @@ YOUTUBE_RENDER_TIMEOUT_MAX_SECONDS = int(os.environ.get("YOUTUBE_RENDER_TIMEOUT_
 STATIC_STILL_ENCODE_FPS = 2
 YOUTUBE_RENDER_PRESET = str(os.environ.get("YOUTUBE_RENDER_PRESET", "veryfast")).strip() or "veryfast"
 YOUTUBE_RENDER_CRF = str(os.environ.get("YOUTUBE_RENDER_CRF", "26")).strip() or "26"
-# Sharper settings when re-encoding an already-finished browser visualizer (watermark-only path).
-YOUTUBE_RENDER_VIDEO_PRESET = str(os.environ.get("YOUTUBE_RENDER_VIDEO_PRESET", "fast")).strip() or "fast"
-YOUTUBE_RENDER_VIDEO_CRF = str(os.environ.get("YOUTUBE_RENDER_VIDEO_CRF", "18")).strip() or "18"
+# Settings when re-encoding an already-finished browser visualizer just to add the watermark
+# (only when the browser couldn't draw it in itself). veryfast is ~1.7x quicker than fast on the
+# 2 vCPU server; CRF 20 keeps it sharp because YouTube re-encodes it anyway.
+YOUTUBE_RENDER_VIDEO_PRESET = str(os.environ.get("YOUTUBE_RENDER_VIDEO_PRESET", "veryfast")).strip() or "veryfast"
+YOUTUBE_RENDER_VIDEO_CRF = str(os.environ.get("YOUTUBE_RENDER_VIDEO_CRF", "20")).strip() or "20"
 YOUTUBE_RENDER_MAX_HEIGHT = int(os.environ.get("YOUTUBE_RENDER_MAX_HEIGHT", "1080") or "1080")
 YOUTUBE_RENDER_FPS_ALLOWED = frozenset({2, 30, 60})
 # Legacy env/docs used 24 or 15; map to nearest allowed preset.
@@ -3788,24 +3793,17 @@ def _escape_ffmpeg_text(value: str) -> str:
     return text
 
 
-YOUTUBE_WATERMARK_TEXT = "Upload your beats online: https://sendmybeat.com"
-YOUTUBE_WATERMARK_FONT_FILE = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+YOUTUBE_WATERMARK_TEXT = watermark_service.WATERMARK_TEXT
+YOUTUBE_WATERMARK_FONT_FILE = watermark_service.WATERMARK_FONT_FILE
 # The watermark line scrolls inside its box, so watermarked still covers encode at least
 # this many fps (instead of 2) to keep the scroll smooth.
 YOUTUBE_WATERMARK_SCROLL_FPS = max(2, min(60, int(os.environ.get("YOUTUBE_WATERMARK_SCROLL_FPS", "15") or "15")))
 
 
-def _measure_watermark_text(text: str, font_size: int) -> tuple[int, int]:
-    """Width and line height of the watermark text in pixels, in the font FFmpeg draws it with."""
-    try:
-        from PIL import ImageFont
-
-        font = ImageFont.truetype(YOUTUBE_WATERMARK_FONT_FILE, font_size)
-        left, _top, right, _bottom = font.getbbox(text)
-        ascent, descent = font.getmetrics()
-        return int(right - left), int(ascent + descent)
-    except Exception:
-        return int(len(text) * font_size * 0.66), int(font_size * 1.2)
+def _youtube_watermark_geometry(target_w: int, target_h: int) -> dict[str, Any]:
+    return watermark_service.watermark_geometry(
+        target_w, target_h, font_file=YOUTUBE_WATERMARK_FONT_FILE, text=YOUTUBE_WATERMARK_TEXT,
+    )
 
 
 def _build_youtube_watermark_graph(
@@ -3818,31 +3816,22 @@ def _build_youtube_watermark_graph(
 ) -> str:
     """The watermark from the first Upload Studio: bold white "Upload your beats online:
     https://sendmybeat.com" in a dark box at the top left. The box stays put and the line
-    scrolls on a loop inside it (clipped to the box)."""
-    # The original was drawn at 20px on a 1280x720 frame; keep the same proportions.
-    scale = max(1.0, target_w / 1280.0)
-    font_size = int(round(20 * scale))
-    pad = int(round(8 * scale))
-    margin = int(round(20 * scale))
-    gap = int(round(60 * scale))
-    speed = int(round(70 * scale))  # pixels per second
-
-    text_w, line_h = _measure_watermark_text(YOUTUBE_WATERMARK_TEXT, font_size)
-    box_x = max(0, margin - pad)
-    box_y = max(0, margin - pad)
-    box_w = min(text_w + 2 * pad, max(2, target_w - 2 * box_x))
-    box_w += box_w % 2
-    box_h = line_h + 2 * pad
-    box_h += box_h % 2
-
+    scrolls on a loop inside it (clipped to the box). Same geometry and scroll as the copy the
+    browser draws into visualizer videos (services/watermark.py)."""
+    geometry = _youtube_watermark_geometry(target_w, target_h)
+    box = geometry["box"]
+    pad = int(geometry["pad"])
     text = _escape_ffmpeg_text(YOUTUBE_WATERMARK_TEXT)
     font = f"fontfile={YOUTUBE_WATERMARK_FONT_FILE}:" if Path(YOUTUBE_WATERMARK_FONT_FILE).exists() else ""
-    scroll_x = f"{pad}-mod(t*{speed},tw+{gap})"
+    font_size = int(geometry["font_size"])
+    speed = int(geometry["speed"])
+    period = int(geometry["period"])
+    scroll_x = f"{pad}-mod(t*{speed},{period})"
     copy_a = f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x='{scroll_x}':y={pad}"
-    copy_b = f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x='{scroll_x}+tw+{gap}':y={pad}"
+    copy_b = f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x='{scroll_x}+{period}':y={pad}"
     return (
-        f"color=c=black@0.6:s={box_w}x{box_h}:r={fps},format=rgba,{copy_a},{copy_b}[wmbox];"
-        f"[{input_label}][wmbox]overlay=x={box_x}:y={box_y}:shortest=1[{output_label}]"
+        f"color=c=black@{watermark_service.WATERMARK_BOX_OPACITY}:s={box['w']}x{box['h']}:r={fps},format=rgba,{copy_a},{copy_b}[wmbox];"
+        f"[{input_label}][wmbox]overlay=x={box['x']}:y={box['y']}:shortest=1[{output_label}]"
     )
 
 
@@ -4029,6 +4018,10 @@ def _stream_has_rotation(stream: dict[str, Any]) -> bool:
     return False
 
 
+VIDEO_PASSTHROUGH_FPS_TOLERANCE = 0.002
+VIDEO_PASSTHROUGH_DURATION_SLACK_SECONDS = 0.5
+
+
 def _video_matches_output(video_path: Path, payload: dict[str, Any], duration: float) -> bool:
     """Conservatively verify a finished video, rather than trusting a browser flag or filename."""
     neutral = {"image_scale_x": 1, "image_scale_y": 1, "image_pos_x": 0,
@@ -4050,16 +4043,19 @@ def _video_matches_output(video_path: Path, payload: dict[str, Any], duration: f
         fps = _resolve_ffmpeg_mux_fps(payload)
         # Browser encoders often omit field_order or report "unknown"; only reject interlaced.
         field_order = stream.get("field_order")
+        # Browser muxers store frame times in their own timescale, so the frame rate can read as
+        # 59.99 or 60.01, and a beat's probed length includes encoder padding the browser's
+        # decoded length leaves out (an MP3 reads ~0.03 s longer). Allow for both.
         return (
             stream.get("codec_name") == "h264"
             and stream.get("pix_fmt") == "yuv420p"
             and (stream.get("width"), stream.get("height")) == (width, height)
             and stream.get("sample_aspect_ratio") in (None, "N/A", "1:1")
             and field_order in (None, "progressive", "unknown")
-            and Fraction(stream["avg_frame_rate"]) == fps
-            and Fraction(stream["r_frame_rate"]) == fps
-            and abs(float(stream["start_time"])) < 0.001
-            and float(stream["duration"]) >= duration - 1 / fps
+            and abs(float(Fraction(stream["avg_frame_rate"])) - fps) <= fps * VIDEO_PASSTHROUGH_FPS_TOLERANCE
+            and abs(float(Fraction(stream["r_frame_rate"])) - fps) <= fps * VIDEO_PASSTHROUGH_FPS_TOLERANCE
+            and abs(float(stream["start_time"])) < 0.05
+            and float(stream["duration"]) >= duration - VIDEO_PASSTHROUGH_DURATION_SLACK_SECONDS
             and not _stream_has_rotation(stream)
         )
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError, TypeError, ZeroDivisionError):
@@ -4203,7 +4199,22 @@ async def _render_youtube_video(
                     video_matches_output = await asyncio.to_thread(
                         _video_matches_output, visual_source_path, render_payload, audio_duration_seconds,
                     )
-                copy_video = video_matches_output and bool(render_payload.get("remove_watermark"))
+                watermark_baked = False
+                watermark_check: dict[str, Any] | None = None
+                if video_matches_output and not render_payload.get("remove_watermark"):
+                    # The browser draws the watermark into visualizer videos. When it's there,
+                    # copy the video instead of re-encoding every frame just to draw it again.
+                    watermark_baked, watermark_check = await asyncio.to_thread(
+                        watermark_service.verify_baked_watermark,
+                        visual_source_path,
+                        _youtube_watermark_geometry(target_w, target_h),
+                        fps=mux_fps,
+                        duration_seconds=audio_duration_seconds,
+                        ffmpeg_bin=ffmpeg_bin,
+                        font_file=YOUTUBE_WATERMARK_FONT_FILE,
+                    )
+                    logging.info("Baked watermark check job=%s ok=%s detail=%s", job_id, watermark_baked, watermark_check)
+                copy_video = video_matches_output and (bool(render_payload.get("remove_watermark")) or watermark_baked)
                 render_payload["_video_matches_output"] = video_matches_output
                 if video_matches_output:
                     loop_video = False
@@ -4265,7 +4276,9 @@ async def _render_youtube_video(
                         "+faststart",
                         "-t",
                         f"{audio_duration_seconds:.3f}",
-                        "-shortest",
+                        # A copied video can end a few frames before the beat's padded length;
+                        # keep every bit of audio rather than cutting it to the video.
+                        *([] if copy_video else ["-shortest"]),
                     ]
                 )
                 if visual_kind != "video":
@@ -4401,6 +4414,8 @@ async def _render_youtube_video(
                     "video_codec": "copy" if copy_video else "libx264",
                     "video_stream_copied": copy_video,
                     "video_layout_skipped": video_matches_output,
+                    "watermark_baked": watermark_baked,
+                    **({"watermark_check": watermark_check} if watermark_check else {}),
                     "audio_codec": "aac",
                     "preset": None if copy_video else encode_preset,
                     "crf": None if copy_video else encode_crf,
@@ -4854,6 +4869,10 @@ async def _execute_youtube_upload_job(job: dict) -> dict:
             message="Uploading to YouTube...",
             extra_updates={"stage": "youtube_upload", "last_heartbeat_at": _safe_iso_now()},
         )
+        # The title, description and tags can be edited while the video renders. Read them again
+        # now: the edit route refuses once the stage is youtube_upload, so nothing lands after this.
+        payload = await _latest_upload_job_details(job_id, payload)
+        title = str(payload.get("title") or "").strip() or title
         logging.info("YouTube API upload started for job=%s title=%r", job_id, title)
         youtube = await asyncio.to_thread(build, "youtube", "v3", credentials=credentials)
         upload_body = publish_extras_service.build_upload_body({**payload, "title": title})
@@ -4945,6 +4964,32 @@ async def _execute_youtube_upload_job(job: dict) -> dict:
             rendered_video_path.unlink(missing_ok=True)
         except Exception:
             pass
+
+
+# What can still change on an upload job while it renders, and the stages where it no longer can.
+UPLOAD_JOB_EDITABLE_FIELDS = ("title", "description", "tags_id", "tags")
+UPLOAD_JOB_DETAILS_LOCKED_STAGES = ("youtube_upload", "cleanup")
+UPLOAD_JOB_TITLE_LIMIT = 100  # YouTube's title limit, same as Upload Studio's
+UPLOAD_JOB_DETAILS_SENT_MESSAGE = "The video is already going to YouTube, so the details can't change now."
+
+
+async def _latest_upload_job_details(job_id: str, payload: dict) -> dict:
+    """The payload with the newest title, description and tags saved on the job. Nothing else changes."""
+    try:
+        fresh = await db.upload_jobs.find_one({"id": job_id}, {"_id": 0, "payload": 1})
+    except (AttributeError, TypeError):
+        fresh = None
+    except Exception as exc:  # the upload goes on with the details it started with
+        logging.warning("Could not re-read the details of upload job %s: %s", job_id, exc)
+        fresh = None
+    fresh_payload = fresh.get("payload") if isinstance(fresh, dict) else None
+    if not isinstance(fresh_payload, dict):
+        return payload
+    merged = dict(payload)
+    for key in UPLOAD_JOB_EDITABLE_FIELDS:
+        if key in fresh_payload:
+            merged[key] = fresh_payload[key]
+    return merged
 
 
 async def _run_publish_extras(youtube, *, job_id: str, user_id: str, video_id: str, payload: dict) -> dict:
@@ -11809,6 +11854,26 @@ async def check_thumbnail(
         raise HTTPException(status_code=500, detail="Failed to queue thumbnail check. Please try again.")
 
 
+@lru_cache(maxsize=16)
+def _youtube_watermark_spec_cached(width: int, height: int) -> dict[str, Any]:
+    return watermark_service.watermark_spec(
+        width, height, font_file=YOUTUBE_WATERMARK_FONT_FILE, text=YOUTUBE_WATERMARK_TEXT,
+    )
+
+
+@api_router.get("/youtube/watermark-spec")
+async def youtube_watermark_spec(width: int, height: int):
+    """Watermark geometry and text picture for one output size, for the browser to draw into
+    visualizer videos (then the server can copy the video instead of re-encoding it)."""
+    if not (16 <= width <= 4096 and 16 <= height <= 4096):
+        raise HTTPException(status_code=400, detail="width and height must be between 16 and 4096.")
+    # Geometry for the size the server will actually output. When the server scales the video
+    # (YOUTUBE_RENDER_MAX_HEIGHT), the sizes differ and the browser leaves the watermark to it.
+    out_w, out_h = _resolve_youtube_render_dimensions({"target_w": int(width), "target_h": int(height)})
+    spec = await asyncio.to_thread(_youtube_watermark_spec_cached, out_w, out_h)
+    return {"spec": spec}
+
+
 # ============ YouTube Upload Routes ============
 @api_router.post("/youtube/upload")
 async def upload_to_youtube(
@@ -11918,6 +11983,104 @@ async def get_youtube_upload_job(job_id: str, current_user: dict = Depends(get_c
     if not job:
         raise HTTPException(status_code=404, detail="Upload job not found")
     return {"success": True, "job": _sanitize_upload_job_doc(job)}
+
+
+class UploadJobDetailsUpdate(BaseModel):
+    """Title, description and tags of an upload job that hasn't reached YouTube. A field left out is kept."""
+    title: Optional[str] = Field(default=None, max_length=1000)
+    # The full description text, same as the upload route's description_override.
+    description: Optional[str] = Field(default=None, max_length=20000)
+    # A tag run id; an empty string clears the tags.
+    tags_id: Optional[str] = Field(default=None, max_length=200)
+
+
+def _upload_job_details(payload: dict) -> dict:
+    return {
+        "title": payload.get("title") or "",
+        "description": payload.get("description") or "",
+        "tags_id": payload.get("tags_id") or "",
+        "tags": [tag for tag in (payload.get("tags") or []) if isinstance(tag, str)],
+    }
+
+
+def _upload_job_details_editable(job: dict) -> bool:
+    return (
+        job.get("status") in {"queued", "processing"}
+        and job.get("stage") not in UPLOAD_JOB_DETAILS_LOCKED_STAGES
+        and not job.get("cancel_requested")
+    )
+
+
+@api_router.patch("/youtube/upload-jobs/{job_id}/details")
+async def update_youtube_upload_job_details(
+    job_id: str,
+    request: UploadJobDetailsUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    """Change the title, description or tags while the video renders, until it starts going to YouTube."""
+    owner_query = {"id": job_id, "user_id": current_user["id"], "type": "youtube_upload"}
+    job = await db.upload_jobs.find_one(owner_query, {"_id": 0})
+    if not job:
+        raise HTTPException(status_code=404, detail="Upload job not found")
+    if not _upload_job_details_editable(job):
+        raise HTTPException(status_code=409, detail=UPLOAD_JOB_DETAILS_SENT_MESSAGE)
+
+    payload = job.get("payload") or {}
+    sent = request.model_fields_set
+    updates: dict[str, Any] = {}
+    if "title" in sent and request.title is not None:
+        safe_title = request.title.strip()
+        if not safe_title:
+            raise HTTPException(status_code=400, detail="Title is required.")
+        if len(safe_title) > UPLOAD_JOB_TITLE_LIMIT:
+            raise HTTPException(status_code=400, detail=f"Title can be at most {UPLOAD_JOB_TITLE_LIMIT} characters.")
+        updates["payload.title"] = safe_title
+    if "description" in sent and request.description is not None:
+        safe_description = request.description.strip()
+        if not safe_description and not payload.get("free_uploader"):
+            raise HTTPException(status_code=400, detail="Description content cannot be empty.")
+        updates["payload.description"] = safe_description
+    if "tags_id" in sent and request.tags_id is not None:
+        safe_tags_id = request.tags_id.strip()
+        clean_tags: list[str] = []
+        if safe_tags_id:
+            tags_doc = await db.tag_generations.find_one(
+                {"id": safe_tags_id, "user_id": current_user["id"]},
+                {"_id": 0},
+            )
+            if not tags_doc:
+                raise HTTPException(status_code=404, detail="Referenced tag generation not found.")
+            clean_tags = _clean_youtube_tags(tags_doc.get("tags"))
+        updates["payload.tags_id"] = safe_tags_id
+        updates["payload.tags"] = clean_tags
+
+    if not updates:
+        return {"success": True, "job": _sanitize_upload_job_doc(job), "details": _upload_job_details(payload)}
+
+    now = _safe_iso_now()
+    updates["details_updated_at"] = now
+    updates["updated_at"] = now
+    # One write, and only while the job still hasn't started going to YouTube. The worker flips the
+    # stage to youtube_upload before it reads the details, so an edit either lands before that read
+    # or is refused here.
+    result = await db.upload_jobs.update_one(
+        {
+            **owner_query,
+            "status": {"$in": ["queued", "processing"]},
+            "stage": {"$nin": list(UPLOAD_JOB_DETAILS_LOCKED_STAGES)},
+            "cancel_requested": {"$ne": True},
+        },
+        {"$set": updates},
+    )
+    if not int(getattr(result, "matched_count", 0) or 0):
+        raise HTTPException(status_code=409, detail=UPLOAD_JOB_DETAILS_SENT_MESSAGE)
+
+    updated = await db.upload_jobs.find_one(owner_query, {"_id": 0}) or job
+    return {
+        "success": True,
+        "job": _sanitize_upload_job_doc(updated),
+        "details": _upload_job_details(updated.get("payload") or {}),
+    }
 
 
 @api_router.get("/youtube/upload-jobs")

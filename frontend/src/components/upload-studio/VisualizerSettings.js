@@ -148,6 +148,7 @@ const VisualizerSettings = ({
   centerVisualizerImageName,
   centerVisualizerImageInputRef,
   subscriptionStatus,
+  locked = false,
 }) => {
   const { t, lang } = useI18n();
   const s = visualizerSettings;
@@ -174,6 +175,7 @@ const VisualizerSettings = ({
     <StudioSection
       icon={Music}
       tone="purple"
+      locked={locked}
       title={t("studio.visualizer")}
       summary={visualizerEnabled ? `${style.name} · ${summaryBlurb}` : t("studio.visualizerOffSummary")}
       action={<StudioSwitch checked={visualizerEnabled} onChange={setVisualizerEnabled} label={t("studio.visualizer")} />}

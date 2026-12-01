@@ -121,15 +121,19 @@ export function DetailsTab() {
   };
   const text = studio.descText ?? description.content;
   const privacy = PRIVACY.find((p) => p.value === studio.privacy) ?? PRIVACY[0];
+  const { locked } = studio;
 
   return (
     <>
-      <View style={s.panel}>
-        <TopLight />
-        {/* Short hints: longer lists were cut off next to the Choose button on phones. */}
-        <FileRow label={t('studio.beat')} hint="mp3 · wav · flac" slot={studio.audio} onPick={studio.pickAudio} />
-        <FileRow label={t('studio.artwork')} hint="jpg · png · gif" slot={studio.image} onPick={studio.pickImage} last />
-      </View>
+      {locked ? <LockNote text={t('studio.lockedNote')} /> : null}
+      <Locked on={locked}>
+        <View style={s.panel}>
+          <TopLight />
+          {/* Short hints: longer lists were cut off next to the Choose button on phones. */}
+          <FileRow label={t('studio.beat')} hint="mp3 · wav · flac" slot={studio.audio} onPick={studio.pickAudio} />
+          <FileRow label={t('studio.artwork')} hint="jpg · png · gif" slot={studio.image} onPick={studio.pickImage} last />
+        </View>
+      </Locked>
 
       <Field label={t('studio.title')} right={`${studio.title.length}/100`}>
         <TextInput
@@ -248,15 +252,136 @@ export function DetailsTab() {
       </View>
       {studio.bpm || studio.musicKey ? <Text style={s.hint}>{t('studio.addedToDesc', { text: [studio.bpm && `BPM: ${studio.bpm}`, studio.musicKey && `Key: ${studio.musicKey}`].filter(Boolean).join(' | ') })}</Text> : null}
 
-      <Field label={t('studio.visibility')}>
-        <Segmented value={studio.privacy} onChange={(privacy) => studio.set({ privacy })} options={PRIVACY.map((p) => ({ ...p, label: t(p.label) }))} />
-      </Field>
-      <Text style={s.hint}>{t(privacy.hint)}</Text>
+      <Locked on={locked}>
+        <View style={{ gap: 12 }}>
+          <Field label={t('studio.visibility')}>
+            <Segmented value={studio.privacy} onChange={(privacy) => studio.set({ privacy })} options={PRIVACY.map((p) => ({ ...p, label: t(p.label) }))} />
+          </Field>
+          <Text style={s.hint}>{t(privacy.hint)}</Text>
 
-      <PublishOptions hasRun={!!run} />
+          <PublishOptions hasRun={!!run} />
+        </View>
+      </Locked>
 
-      {studio.active ? <Button title={t('studio.startOver')} variant="plain" size="sm" onPress={studio.reset} /> : null}
+      {studio.active && !locked ? <Button title={t('studio.startOver')} variant="plain" size="sm" onPress={studio.reset} /> : null}
     </>
+  );
+}
+
+/** Greys out and stops touches on settings that are locked while the video renders. */
+export function Locked({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <View pointerEvents={on ? 'none' : 'auto'} style={on ? { opacity: 0.45 } : undefined} accessibilityState={{ disabled: on }}>
+      {children}
+    </View>
+  );
+}
+
+/** Says what's locked while an upload is on its way, with how the last edit went. */
+export function LockNote({ text, status, error }: { text: string; status?: string | null; error?: boolean }) {
+  const C = useColors();
+  const s = useStyles();
+  return (
+    <View style={[s.panelPad, { gap: 4, borderColor: C.accLine, backgroundColor: C.accSoft }]} accessibilityLiveRegion="polite">
+      <Text style={s.body}>{text}</Text>
+      {status ? <Text style={[s.mono, error && { color: C.danger }]}>{status}</Text> : null}
+    </View>
+  );
+}
+
+/**
+ * The running upload's title, description and tags. They can change until the job starts
+ * sending the video to YouTube; each edit is sent to the job shortly after typing stops.
+ */
+export function JobDetailsCard() {
+  const C = useColors();
+  const s = useStyles();
+  const t = useT();
+  const studio = useStudio();
+  const history = useRequest(api.tagHistory);
+  const [pickRun, setPickRun] = useState(false);
+  const details = studio.jobDetails;
+  if (!details) return null;
+  const off = studio.detailsLocked;
+  const sync = studio.detailsSync;
+  const status = off
+    ? null
+    : sync === 'saving'
+      ? t('studio.detailsSaving')
+      : sync === 'saved'
+        ? t('studio.detailsSaved')
+        : sync === 'invalid'
+          ? t('studio.detailsNotSaved')
+          : sync === 'error'
+            ? t('studio.detailsSaveFailed')
+            : null;
+  const run = details.run;
+  const check = (on: boolean) => (on ? <Text style={{ color: C.text, fontSize: 15, fontFamily: F.mono }}>✓</Text> : <View />);
+  const choose = (r: TagRun | null) => {
+    studio.editJobDetails({ run: r });
+    setPickRun(false);
+  };
+
+  return (
+    <View style={{ gap: 12 }}>
+      <LockNote text={off ? t('studio.detailsSentNote') : t('studio.lockedNote')} status={status} error={sync === 'error' || sync === 'invalid'} />
+      <View style={[{ gap: 12 }, off && { opacity: 0.55 }]}>
+        <Field label={t('studio.title')} right={`${details.title.length}/100`}>
+          <TextInput
+            value={details.title}
+            onChangeText={(v) => studio.editJobDetails({ title: v })}
+            editable={!off}
+            maxLength={100}
+            style={s.input}
+            placeholderTextColor={C.t3}
+            accessibilityLabel={t('studio.videoTitle')}
+          />
+        </Field>
+        <Field label={t('studio.thisVideoDesc')}>
+          <TextInput
+            value={details.description}
+            onChangeText={(v) => studio.editJobDetails({ description: v })}
+            editable={!off}
+            multiline
+            style={[s.input, s.multiline]}
+            placeholder={t('studio.description')}
+            placeholderTextColor={C.t3}
+            accessibilityLabel={t('studio.thisVideoDesc')}
+          />
+        </Field>
+        <Field
+          label={t('studio.tags')}
+          action={!off && !pickRun ? { label: t('studio.changeTags'), onPress: () => setPickRun(true) } : undefined}>
+          {pickRun && !off ? (
+            <ListGroup>
+              {history.loading ? (
+                <ListRow title={t('studio.loadingTagRuns')} last />
+              ) : (history.data ?? []).length === 0 ? (
+                <ListRow title={t('studio.noTagRuns')} subtitle={t('studio.generateTagsFirst')} last />
+              ) : (
+                [
+                  <ListRow key="none" title={t('studio.noTags')} right={check(!run)} onPress={() => choose(null)} />,
+                  ...(history.data ?? []).slice(0, 10).map((r, i, arr) => (
+                    <ListRow
+                      key={r.id}
+                      title={r.query}
+                      subtitle={r.tags.length === 1 ? t('studio.tagsOne') : t('studio.tagsOther', { count: r.tags.length })}
+                      last={i === arr.length - 1}
+                      right={check(r.id === run?.id)}
+                      onPress={() => choose(r)}
+                    />
+                  )),
+                ]
+              )}
+            </ListGroup>
+          ) : (
+            <Text style={s.body} numberOfLines={2}>
+              {run ? `${run.query} · ${run.tags.length === 1 ? t('studio.tagsOne') : t('studio.tagsOther', { count: run.tags.length })}` : t('studio.noTags')}
+            </Text>
+          )}
+        </Field>
+      </View>
+    </View>
   );
 }
 

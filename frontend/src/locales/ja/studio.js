@@ -352,7 +352,16 @@ const studio = {
   fineTuning: "微調整",
   bassInMiddle: "低音を中央に",
   bassInMiddleHint: "オフ：低音は左側",
-  mirrorBars: "バーをミラー"
+  mirrorBars: "バーをミラー",
+  lockedNote: "動画のレンダリング中は、ほかの設定はすべてロックされます。タイトル、説明文、タグはYouTubeに送られるまで変更できます。",
+  detailsSentNote: "詳細をYouTubeに送信しました。タイトル、説明文、タグはもう変更できません。",
+  detailsSaving: "変更を保存しています…",
+  detailsSaved: "変更を保存しました。動画と一緒にYouTubeに送られます。",
+  detailsNotSaved: "まだ保存されていません：タイトルは1〜100文字にし、説明文は空にできません。",
+  detailsSaveFailed: "変更を保存できませんでした。もう一度編集すると再試行します。",
+  detailsAlreadySent: "動画はすでにYouTubeに送信中のため、タイトル、説明文、タグは変更できません。",
+  lockedToast: "動画のレンダリング中はロックされています。タイトル、説明文、タグは変更できます。",
+  filesLockedHint: "動画のレンダリング中は、ビートとアートワークはロックされています。"
 };
 
 export default studio;

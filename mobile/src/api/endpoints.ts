@@ -457,6 +457,16 @@ export function checkThumbnail(input: { imageFileId: string; title: string; tags
 }
 
 export const uploadJob = (id: string) => api<{ job?: UploadJob }>(`/youtube/upload-jobs/${id}`);
+
+/** What an upload job will send to YouTube. */
+export type UploadJobDetails = { title: string; description: string; tags_id: string; tags: string[] };
+/**
+ * Change the title, description (the full text YouTube shows) or tag run of an upload while it
+ * renders. Fields left out stay; an empty tags_id clears the tags. Answers 409 once the video has
+ * started going to YouTube.
+ */
+export const updateUploadJobDetails = (id: string, body: { title?: string; description?: string; tags_id?: string }) =>
+  api<{ success: boolean; job?: UploadJob; details?: UploadJobDetails }>(`/youtube/upload-jobs/${id}/details`, { method: 'PATCH', body });
 /** Stop one of your jobs: queued ones cancel at once, running ones at their next step. */
 export const cancelJob = (id: string) => api<{ cancelled: boolean; job?: UploadJob }>(`/jobs/${id}/cancel`, { method: 'POST' });
 
