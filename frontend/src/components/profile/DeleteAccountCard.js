@@ -16,7 +16,8 @@ const DeleteAccountCard = ({ user, subscription, onDeleted }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const needsPassword = user?.has_password !== false;
-  const paid = Boolean(subscription?.is_subscribed);
+  // Reward Plus is free (no Stripe subscription), so there is no plan to cancel.
+  const paid = Boolean(subscription?.is_subscribed) && !subscription?.reward_plus;
 
   const close = () => {
     if (busy) return;

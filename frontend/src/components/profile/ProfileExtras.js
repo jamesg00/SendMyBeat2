@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import StylePlanCard from "@/components/pros/StylePlanCard";
 import { apiError, useStylePlan } from "@/components/pros/prosData";
+import { formatRewardEnd } from "@/components/RewardPlusNotice";
 
 // The rest of the app's Profile tab: your credits, style plan, verification, bug reports and
 // ideas, supporting SendMyBeat, and the account links.
@@ -31,20 +32,25 @@ const Usage = ({ label, left, total }) => (
 export const CreditsCard = ({ subscription, onPlans }) => {
   if (!subscription) return null;
   const s = subscription;
+  // Reward Plus (free, no Stripe subscription) resets daily like the trial.
+  const daily = s.trial || s.reward_plus;
   return (
     <section className="smb-card usx-credits">
       <div className="smb-card-head">
         <h2 className="smb-card-title">Credits</h2>
         <span className="smb-mono smb-t3 text-xs">
-          {s.trial ? "resets every day" : s.is_subscribed ? "resets every month" : s.counter === "starter" ? "AI resets every day" : "free"}
+          {daily ? "resets every day" : s.is_subscribed ? "resets every month" : s.counter === "starter" ? "AI resets every day" : "free"}
         </span>
       </div>
       {s.is_subscribed ? (
         <>
-          <Usage label={s.trial ? "AI generations today" : "AI generations this month"} left={s.daily_credits_remaining} total={s.daily_credits_total} />
-          <Usage label={s.trial ? "Uploads today" : "Uploads this month"} left={s.upload_credits_remaining} total={s.upload_credits_total} />
+          <Usage label={daily ? "AI generations today" : "AI generations this month"} left={s.daily_credits_remaining} total={s.daily_credits_total} />
+          <Usage label={daily ? "Uploads today" : "Uploads this month"} left={s.upload_credits_remaining} total={s.upload_credits_total} />
           {s.trial && s.trial_ends_at ? (
             <p className="smb-t2 text-sm">Your free trial ends {new Date(s.trial_ends_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}, then Plus at $5/month.</p>
+          ) : null}
+          {s.reward_plus && s.reward_ends_at ? (
+            <p className="smb-t2 text-sm">Free Plus until {formatRewardEnd(s.reward_ends_at)}. Choose a plan to keep it after that.</p>
           ) : null}
         </>
       ) : (
@@ -68,7 +74,7 @@ export const CreditsCard = ({ subscription, onPlans }) => {
       )}
       {!s.pro_access ? (
         <Button onClick={onPlans} className="smb-btn smb-btn--pri smb-btn--full">
-          {!s.is_subscribed ? (s.trial_available ? "Start your 3-day free trial" : "Choose a plan") : "Upgrade to Pro: 100 of each, $10/mo"}
+          {!s.is_subscribed || s.reward_plus ? (s.trial_available ? "Start your 3-day free trial" : "Choose a plan") : "Upgrade to Pro: 100 of each, $10/mo"}
         </Button>
       ) : null}
     </section>

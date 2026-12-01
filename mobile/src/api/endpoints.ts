@@ -18,7 +18,7 @@ export type SubscriptionStatus = {
   /** In the free trial: credits are per day until trial_ends_at. */
   trial?: boolean;
   trial_available?: boolean;
-  /** "starter" = a free account (AI generations reset daily, Upload Studio videos are one-time), "daily" = the trial, "monthly" = a paid plan. */
+  /** "starter" = a free account (AI generations reset daily, Upload Studio videos are one-time), "daily" = the trial, "monthly" = a paid plan, "reward" = free reward Plus (daily). */
   counter?: string;
   trial_ends_at?: string | null;
   /** Copying a pro's style, pro breakdowns, channel analytics and the job queue. */
@@ -26,6 +26,16 @@ export type SubscriptionStatus = {
   founding_member?: boolean;
   founding_spots_left?: number | null;
   plan_version?: number;
+  /** Plus from a free reward, not Stripe: there's no billing to manage. Ends at reward_ends_at. */
+  reward_plus?: boolean;
+  reward_kind?: 'launch_week' | 'streak' | null;
+  reward_ends_at?: string | null;
+  /** Days in a row with a tag generation or an upload; streak_goal in a row earns a free Plus day. */
+  streak_days?: number;
+  streak_goal?: number;
+  streak_today?: boolean;
+  /** False for paying accounts: show no streak to them. */
+  streak_reward_available?: boolean;
 };
 export type CheckoutPlan = 'plus' | 'max' | 'founding';
 export type BillingConfig = {

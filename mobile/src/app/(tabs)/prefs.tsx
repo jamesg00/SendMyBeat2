@@ -11,7 +11,7 @@ import type { SubscriptionStatus } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
 import { Avatar } from '@/components/producer';
 import { PlanCard, usePlan } from '@/components/pros';
-import { manageBilling, openPaywall, planName, refreshSubscription, useSubscription } from '@/state/billing';
+import { manageBilling, monthDay, openPaywall, planName, refreshSubscription, useSubscription } from '@/state/billing';
 import { iconInfo } from '@/data/app-icons';
 import { iconFor, useIconPrefs } from '@/state/app-icon';
 import { openTour } from '@/state/tour';
@@ -55,7 +55,8 @@ export default function ProfileScreen() {
   const plan = planName(sub);
   const iconPrefs = useIconPrefs();
   const iconName = iconInfo(iconFor(!!sub?.is_subscribed, iconPrefs))?.name ?? 'SendMyBeat';
-  const openBilling = () => (sub?.is_subscribed ? void manageBilling() : openPaywall('needs_plan'));
+  // Reward Plus has no Stripe subscription, so there's no billing page: show the plans instead.
+  const openBilling = () => (sub?.is_subscribed && !sub.reward_plus ? void manageBilling() : openPaywall('needs_plan'));
   const openSpotlight = me.data ? () => router.push({ pathname: '/producer/[id]', params: { id: me.data!.user_id } }) : undefined;
 
   return (
@@ -87,18 +88,24 @@ export default function ProfileScreen() {
 
         {sub?.is_subscribed ? (
           <View style={s.meters}>
-            <Usage label={sub.trial ? 'AI today' : 'AI this month'} left={sub.daily_credits_remaining} total={sub.daily_credits_total} />
-            <Usage label={sub.trial ? 'Uploads today' : 'Uploads'} left={sub.upload_credits_remaining} total={sub.upload_credits_total} />
+            <Usage label={sub.trial || sub.reward_plus ? 'AI today' : 'AI this month'} left={sub.daily_credits_remaining} total={sub.daily_credits_total} />
+            <Usage label={sub.trial || sub.reward_plus ? 'Uploads today' : 'Uploads'} left={sub.upload_credits_remaining} total={sub.upload_credits_total} />
           </View>
         ) : null}
 
         {sub && !sub.pro_access ? (
           <Pressable
-            onPress={() => openPaywall(sub.is_subscribed ? 'needs_pro' : 'needs_plan')}
+            onPress={() => openPaywall(sub.is_subscribed && !sub.reward_plus ? 'needs_pro' : 'needs_plan')}
             style={({ pressed }) => [s.upgrade, pressed && { opacity: 0.8 }]}
             accessibilityRole="button">
             <Text style={s.upgradeText}>
-              {!sub.is_subscribed ? (sub.trial_available ? 'Start your 3-day free trial' : 'Choose a plan') : 'Upgrade to Pro: 100 of each, $10/mo'}
+              {sub.reward_plus
+                ? 'Choose a plan to keep Plus'
+                : !sub.is_subscribed
+                  ? sub.trial_available
+                    ? 'Start your 3-day free trial'
+                    : 'Choose a plan'
+                  : 'Upgrade to Pro: 100 of each, $10/mo'}
             </Text>
           </Pressable>
         ) : null}
@@ -188,11 +195,12 @@ export default function ProfileScreen() {
 }
 
 const planChip = (sub: SubscriptionStatus) =>
-  sub.trial ? 'TRIAL' : sub.plan === 'max' || sub.plan === 'pro' ? (sub.founding_member ? 'PRO · FOUNDING' : 'PRO') : sub.plan === 'plus' ? 'PLUS' : 'FREE';
+  sub.trial ? 'TRIAL' : sub.reward_plus ? 'PLUS · FREE' : sub.plan === 'max' || sub.plan === 'pro' ? (sub.founding_member ? 'PRO · FOUNDING' : 'PRO') : sub.plan === 'plus' ? 'PLUS' : 'FREE';
 
 function planLine(sub: SubscriptionStatus | null) {
   if (!sub) return '…';
-  if (sub.trial) return sub.trial_ends_at ? `Ends ${new Date(sub.trial_ends_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : '3 a day';
+  if (sub.trial) return sub.trial_ends_at ? `Ends ${monthDay(sub.trial_ends_at)}` : '3 a day';
+  if (sub.reward_plus) return `${sub.daily_credits_total} AI · ${sub.upload_credits_total} uploads a day, free${sub.reward_ends_at ? ` until ${monthDay(sub.reward_ends_at)}` : ''}`;
   if (sub.is_subscribed) return `${sub.daily_credits_total} AI · ${sub.upload_credits_total} uploads a month`;
   return 'Browse free. Pick a plan to create.';
 }
