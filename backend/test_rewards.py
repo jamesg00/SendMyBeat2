@@ -298,3 +298,101 @@ async def test_no_gift_for_someone_who_already_pays():
         with pytest.raises(server.HTTPException) as exc:
             await server.admin_gift_plan("u1", request, {"id": "admin"})
     assert exc.value.status_code == 409
+
+
+# The reward shows in Stripe as a trialing subscription with no card, which Stripe cancels at the end.
+
+class _StripeStub:
+    def __init__(self):
+        self.created, self.modified, self.cancelled = [], [], []
+        self.subs = {}
+
+    def customer_create(self, **kwargs):
+        return {"id": "cus_new"}
+
+    def sub_create(self, **kwargs):
+        sub = {"id": f"sub_r{len(self.created) + 1}", "status": "trialing",
+               "items": {"data": [{"id": "si_1", "price": {"id": kwargs["items"][0]["price"]}}]}, **kwargs}
+        self.created.append(kwargs)
+        self.subs[sub["id"]] = sub
+        return sub
+
+    def sub_retrieve(self, sub_id, **kwargs):
+        return self.subs[sub_id]
+
+    def sub_modify(self, sub_id, **kwargs):
+        self.modified.append((sub_id, kwargs))
+        return self.subs[sub_id]
+
+    def sub_cancel(self, sub_id, **kwargs):
+        self.cancelled.append(sub_id)
+        self.subs[sub_id]["status"] = "canceled"
+
+
+def _stripe_patches(stub):
+    return [
+        patch.object(server.stripe, "api_key", "sk_test_mock"),
+        patch.object(server.stripe.Customer, "create", side_effect=stub.customer_create),
+        patch.object(server.stripe.Subscription, "create", side_effect=stub.sub_create),
+        patch.object(server.stripe.Subscription, "retrieve", side_effect=stub.sub_retrieve),
+        patch.object(server.stripe.Subscription, "modify", side_effect=stub.sub_modify),
+        patch.object(server.stripe.Subscription, "cancel", side_effect=stub.sub_cancel),
+        patch.object(server, "_stripe_price_id", AsyncMock(side_effect=lambda plan: f"price_{plan}")),
+    ]
+
+
+async def _run_sync(db, stub, user_id="u1"):
+    patches = [patch.object(server, "db", db)] + _stripe_patches(stub)
+    for p in patches:
+        p.start()
+    try:
+        await server._sync_reward_to_stripe(user_id)
+    finally:
+        for p in reversed(patches):
+            p.stop()
+
+
+@pytest.mark.asyncio
+async def test_a_reward_shows_in_stripe_as_a_free_trial_that_cancels_itself():
+    until = datetime.now(timezone.utc) + timedelta(days=7)
+    db = _db_with({"id": "u1", "email": "a@x.com", "reward_plus_until": until.isoformat(), "reward_plus_kind": "launch_week"})
+    stub = _StripeStub()
+    await _run_sync(db, stub)
+    assert len(stub.created) == 1
+    created = stub.created[0]
+    assert created["customer"] == "cus_new" and created["items"] == [{"price": "price_plus"}]
+    assert created["trial_end"] == int(datetime.fromisoformat(until.isoformat()).timestamp())
+    assert created["trial_settings"] == {"end_behavior": {"missing_payment_method": "cancel"}}
+    assert created["metadata"]["free_reward"] == "1"
+    doc = await db.users.find_one({"id": "u1"})
+    assert doc["reward_stripe_subscription_id"] == "sub_r1" and doc["stripe_customer_id"] == "cus_new"
+    # More reward time moves the same trial's end instead of adding a second subscription.
+    await db.users.update_one({"id": "u1"}, {"$set": {"reward_plus_until": (until + timedelta(days=1)).isoformat()}})
+    await _run_sync(db, stub)
+    assert len(stub.created) == 1 and stub.modified[0][1]["proration_behavior"] == "none"
+
+
+@pytest.mark.asyncio
+async def test_a_paying_user_never_gets_a_reward_subscription():
+    until = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+    db = _db_with({"id": "u1", "reward_plus_until": until, "subscription_plan": "plus",
+                   "subscription_status": "active", "stripe_subscription_id": "sub_paid"})
+    stub = _StripeStub()
+    await _run_sync(db, stub)
+    assert stub.created == []
+
+
+@pytest.mark.asyncio
+async def test_an_ended_reward_cancels_its_stripe_subscription():
+    past = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    db = _db_with({"id": "u1", "reward_plus_until": past, "reward_stripe_subscription_id": "sub_r9"})
+    stub = _StripeStub()
+    stub.subs["sub_r9"] = {"id": "sub_r9", "status": "trialing"}
+    await _run_sync(db, stub)
+    assert stub.cancelled == ["sub_r9"]
+    assert "reward_stripe_subscription_id" not in await db.users.find_one({"id": "u1"})
+
+
+def test_reward_subscriptions_are_never_taken_as_the_paid_plan():
+    assert server._is_reward_subscription({"metadata": {"free_reward": "1"}})
+    assert not server._is_reward_subscription({"metadata": {}})

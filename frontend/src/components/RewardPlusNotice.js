@@ -89,20 +89,32 @@ const RewardPlusNotice = ({ status, onPlans }) => {
     );
   }
 
+  // Free plan only, and only while no reward runs (the banner above shows then).
   if (!status.streak_reward_available) return null;
-  const days = Number(status.streak_days) || 0;
-  const goal = Number(status.streak_goal) || 7;
-  let text;
-  if (days === 0) {
-    text = t("plans.streakStart", { goal });
-  } else {
-    text = t("plans.streakDay", { days, goal });
-    if (!status.streak_today) text += ` ${t("plans.streakKeep")}`;
-  }
+  const days = Math.max(0, Math.floor(Number(status.streak_days)) || 0);
+  const goal = Math.min(14, Math.max(1, Math.floor(Number(status.streak_goal)) || 7));
+  // The reward repeats every `goal` days in a row, so day 8 starts the next round at 1.
+  const round = days > 0 ? ((days - 1) % goal) + 1 : 0;
+  const today = Boolean(status.streak_today);
+  let todayText;
+  if (today) todayText = t("plans.streakTodayCounts");
+  else if (days === 0) todayText = t("plans.streakTodayStart");
+  else todayText = t("plans.streakTodayNotYet");
   return (
-    <div className="smb-notice" data-testid="streak-notice">
-      <Flame className="smb-ico" aria-hidden="true" />
-      <p className="text-sm">{text}</p>
+    <div className="smb-notice smb-streak" data-testid="streak-notice">
+      <Flame className={`smb-ico ${days > 0 ? "smb-acc" : ""}`} aria-hidden="true" />
+      <div className="smb-streak-body">
+        <div className="smb-streak-row">
+          <b className="smb-streak-count">{t("plans.streakRound", { round, goal })}</b>
+          <span className="smb-dots" role="img" aria-label={t("plans.streakRoundAria", { round, goal })}>
+            {Array.from({ length: goal }, (_, i) => (
+              <i key={i} className={i < round ? "is-on" : i === round && !today ? "is-next" : ""} />
+            ))}
+          </span>
+          {days > goal ? <span className="smb-mono smb-t3 text-xs">{t("plans.streakDaysInRow", { days })}</span> : null}
+        </div>
+        <p className="text-sm">{`${todayText} ${t("plans.streakReward", { goal })}`}</p>
+      </div>
     </div>
   );
 };

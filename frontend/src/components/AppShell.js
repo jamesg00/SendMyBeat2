@@ -238,6 +238,22 @@ const AppShell = ({
         </header>
 
         <main className="smb-main" id="main">
+          {admin && onAdminPage ? (
+            // Phones have no sidebar, so admin pages get their own row of links to each other.
+            <nav className="smb-ph-only smb-admin-strip" aria-label="Admin pages">
+              {ADMIN_LINKS.map(({ id, path, label, Icon }) => (
+                <a
+                  key={id}
+                  href={path}
+                  className={`smb-badge smb-admin-chip ${active === id ? "is-active" : ""}`}
+                  aria-current={active === id ? "page" : undefined}
+                  onClick={openAdmin(path)}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {label}
+                </a>
+              ))}
+            </nav>
+          ) : null}
           {title ? (
             <div className="smb-main-head">
               <div className="smb-main-titles">

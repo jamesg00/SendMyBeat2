@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { useAuth } from '@/api/auth';
 import * as api from '@/api/endpoints';
 import type { Producer } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
@@ -168,12 +169,17 @@ function Underground({ producers }: { producers: api.UndergroundCard[] }) {
   const C = useColors();
   const s = useStyles();
   const t = useT();
-  if (producers.length === 0) return null;
+  const { user } = useAuth();
+  // Visitors don't see an empty section; the admin does, with where to add producers.
+  if (producers.length === 0 && !user?.is_admin) return null;
   return (
     <View>
       <View style={{ paddingBottom: 8 }}>
         <SectionLabel right={<Text style={s.muted}>{t('spotlight.pickedBy')}</Text>}>{t('spotlight.underground')}</SectionLabel>
       </View>
+      {producers.length === 0 ? (
+        <Text style={s.muted}>No Underground producers yet, so visitors don't see this. Add them on sendmybeat.com under Admin, Underground.</Text>
+      ) : null}
       {producers.map((p, i) => (
         <Pressable
           key={p.underground_id}

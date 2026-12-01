@@ -113,6 +113,7 @@ export default function ProducerSpotlight() {
   const isAuthenticated = Boolean(getAuthToken());
   const [spotlightData, setSpotlightData] = useState(null);
   const [myProfile, setMyProfile] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   // /spotlight?edit=1 (from a claimed Underground page) opens your profile editor.
   const [isEditing, setIsEditing] = useState(() => isAuthenticated && new URLSearchParams(window.location.search).get("edit") === "1");
   const [allQuery, setAllQuery] = useState("");
@@ -146,6 +147,7 @@ export default function ProducerSpotlight() {
     if (isAuthenticated) {
       fetchMyProfile();
       checkYouTubeConnection();
+      axios.get(`${API}/auth/me`).then((me) => setIsAdmin(Boolean(me?.data?.is_admin))).catch(() => setIsAdmin(false));
     }
   }, [isAuthenticated]);
 
@@ -639,18 +641,33 @@ export default function ProducerSpotlight() {
       </div>
 
       {/* Underground: producers we found and verified, always first whatever the tab */}
-      {undergroundProducers.length > 0 && (
+      {/* Hidden from visitors until the admin adds someone; the admin always sees it, with an Add button. */}
+      {(undergroundProducers.length > 0 || isAdmin) && (
         <section aria-labelledby="sp-underground-title">
           <div className="usx-sec-head flex items-center gap-2 mb-2">
             <Gem className="h-5 w-5" aria-hidden="true" />
             <h2 id="sp-underground-title" className="text-2xl font-bold">{t("spotlight.underground")}</h2>
+            {isAdmin && (
+              <Button onClick={() => navigate("/admin/underground")} className="smb-btn smb-btn--sec smb-btn--sm ml-auto">
+                Add producer
+              </Button>
+            )}
           </div>
-          <p className="smb-t2 mb-6">{t("spotlight.undergroundLead")}</p>
-          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-            {undergroundProducers.map((p) => (
-              <ProducerCard key={p.underground_id || p.user_id} producer={p} />
-            ))}
-          </div>
+          {undergroundProducers.length > 0 ? (
+            <>
+              <p className="smb-t2 mb-6">{t("spotlight.undergroundLead")}</p>
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                {undergroundProducers.map((p) => (
+                  <ProducerCard key={p.underground_id || p.user_id} producer={p} />
+                ))}
+              </div>
+            </>
+          ) : (
+            // Admin only (visitors don't see an empty section), so this stays English.
+            <p className="smb-t2 mb-6">
+              No Underground producers yet, so visitors don't see this section. Add your first one and it shows here for everyone.
+            </p>
+          )}
         </section>
       )}
 

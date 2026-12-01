@@ -1,6 +1,8 @@
 import { Link, useSearchParams } from "react-router-dom";
 import FreeTagTool from "@/components/seo/FreeTagTool";
 import { FreeToolAd } from "@/components/AdBanner";
+import FreePlusOffer from "@/components/FreePlusOffer";
+import { getAuthToken } from "@/lib/auth";
 import { BLOG, FREE_TAG_PAGE, GUIDES, STYLES, TAG_HUB_PATH, TAG_SETS, TOOL_PAGES, TRENDING_PAGE, tagSetLink, withYear } from "@/lib/seoModel";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
@@ -20,6 +22,9 @@ const FreeTagGenerator = () => {
           <p className="policy-muted ftg-lede">{FREE_TAG_PAGE.lede}</p>
 
           <FreeTagTool initialQuery={params.get("q") || ""} />
+
+          {/* The free Plus offers, for visitors without an account. */}
+          {!getAuthToken() ? <FreePlusOffer variant="strip" placement="free_tag_generator" signedIn={false} /> : null}
 
           <FreeToolAd />
 

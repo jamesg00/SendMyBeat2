@@ -2335,7 +2335,9 @@ async def _sync_user_subscription_from_stripe(user_doc: dict) -> dict:
         seen_sub_ids.add(sub_id)
         deduped_subscriptions.append(subscription)
 
-    best_subscription = _pick_best_stripe_subscription(deduped_subscriptions)
+    best_subscription = _pick_best_stripe_subscription(
+        [s for s in deduped_subscriptions if not _is_reward_subscription(s)]
+    )
     updates: dict[str, Any] = {}
     if customer_id:
         updates["stripe_customer_id"] = customer_id
@@ -2433,8 +2435,140 @@ async def _record_reward_activity(user_id: str) -> None:
             db, user_id, kind=rewards_service.STREAK,
             duration=timedelta(hours=rewards_service.STREAK_REWARD_HOURS),
         )
+        _spawn_reward_stripe_sync(user_id)
     except Exception as exc:
         logging.error(f"Streak reward failed for user {user_id}: {exc}")
+
+
+# Free rewards (launch week, streak days, beat battle and admin gifts) also show in Stripe: each one
+# is a trialing subscription on the user's Stripe customer, ending when the reward ends. It has no
+# card, so Stripe cancels it at the end of the trial and nobody is ever charged. The app still
+# reads the reward from the user doc; these subscriptions are tagged free_reward=1 and are never
+# taken as the user's paid plan (webhooks and the Stripe sync skip them).
+REWARD_STRIPE_MIRROR = os.environ.get("REWARD_STRIPE_MIRROR", "true").strip().lower() in {"1", "true", "yes"}
+_REWARD_SUB_LIVE = {"trialing", "active", "past_due", "incomplete", "unpaid"}
+_reward_sync_tasks: set = set()
+
+
+def _is_reward_subscription(subscription: Optional[dict]) -> bool:
+    return str(((subscription or {}).get("metadata") or {}).get("free_reward") or "") == "1"
+
+
+async def _ensure_stripe_customer(user_doc: dict) -> Optional[str]:
+    customer_id = str(user_doc.get("stripe_customer_id") or "").strip()
+    if customer_id:
+        return customer_id
+    customer = await asyncio.to_thread(
+        stripe.Customer.create,
+        email=user_doc.get("email") or None,
+        name=user_doc.get("producer_name") or user_doc.get("username") or None,
+        metadata={"user_id": str(user_doc["id"])},
+        idempotency_key=f"reward-customer-{user_doc['id']}",
+    )
+    customer_id = str(customer["id"])
+    await db.users.update_one({"id": user_doc["id"]}, {"$set": {"stripe_customer_id": customer_id}})
+    return customer_id
+
+
+async def _cancel_reward_stripe_subscription(user_id: str) -> None:
+    """End the user's reward subscription in Stripe now (they started paying, took the reward
+    back, or deleted their account). Never raises."""
+    try:
+        user_doc = await db.users.find_one({"id": user_id}, {"_id": 0, "reward_stripe_subscription_id": 1})
+        sub_id = str((user_doc or {}).get("reward_stripe_subscription_id") or "").strip()
+        if not sub_id or not stripe.api_key:
+            return
+        try:
+            subscription = await asyncio.to_thread(stripe.Subscription.retrieve, sub_id)
+            if subscription.get("status") in _REWARD_SUB_LIVE:
+                await asyncio.to_thread(stripe.Subscription.cancel, sub_id)
+        except stripe.error.InvalidRequestError:
+            pass  # Already gone.
+        await db.users.update_one({"id": user_id}, {"$unset": {"reward_stripe_subscription_id": ""}})
+    except Exception as exc:
+        logging.error(f"Could not cancel reward subscription for user {user_id}: {exc}")
+
+
+async def _sync_reward_to_stripe(user_id: str) -> None:
+    """Make Stripe match the user's free reward: a trialing subscription to Plus (or Pro) that
+    ends when the reward ends, or none. Only for users on Free. Never raises."""
+    if not REWARD_STRIPE_MIRROR or not stripe.api_key:
+        return
+    try:
+        user_doc = await db.users.find_one({"id": user_id, "deleted": {"$ne": True}})
+        if not user_doc:
+            return
+        reward = rewards_service.active_reward(user_doc)
+        if not reward or _resolve_subscription_plan(user_doc) != "free":
+            await _cancel_reward_stripe_subscription(user_id)
+            return
+        ends_at = datetime.fromisoformat(reward["ends_at"])
+        if ends_at.tzinfo is None:
+            ends_at = ends_at.replace(tzinfo=timezone.utc)
+        trial_end = int(ends_at.timestamp())
+        if trial_end - int(datetime.now(timezone.utc).timestamp()) < 120:
+            return  # Ends in a moment anyway.
+        plan = reward["plan"]
+        price_id = await _stripe_price_id(plan)
+        metadata = {
+            "user_id": str(user_id), "free_reward": "1", "reward": str(reward["kind"]),
+            "plan": plan, "plan_version": str(PLAN_VERSION),
+        }
+        sub_id = str(user_doc.get("reward_stripe_subscription_id") or "").strip()
+        if sub_id:
+            try:
+                subscription = await asyncio.to_thread(stripe.Subscription.retrieve, sub_id)
+            except stripe.error.InvalidRequestError:
+                subscription = None
+            if subscription and subscription.get("status") == "trialing":
+                changes: dict[str, Any] = {"trial_end": trial_end, "metadata": metadata, "proration_behavior": "none"}
+                item = subscription["items"]["data"][0]
+                if str((item.get("price") or {}).get("id") or "") != price_id:
+                    changes["items"] = [{"id": item["id"], "price": price_id}]
+                await asyncio.to_thread(stripe.Subscription.modify, sub_id, **changes)
+                return
+        customer_id = await _ensure_stripe_customer(user_doc)
+        label = "Pro" if plan == "max" else "Plus"
+        subscription = await asyncio.to_thread(
+            stripe.Subscription.create,
+            customer=customer_id,
+            items=[{"price": price_id}],
+            trial_end=trial_end,
+            trial_settings={"end_behavior": {"missing_payment_method": "cancel"}},
+            metadata=metadata,
+            description=f"Free {label} reward ({str(reward['kind']).replace('_', ' ')}), no charge",
+            idempotency_key=f"reward-sub-{user_id}-{trial_end}",
+        )
+        await db.users.update_one({"id": user_id}, {"$set": {"reward_stripe_subscription_id": str(subscription["id"])}})
+    except Exception as exc:
+        logging.error(f"Could not show the reward in Stripe for user {user_id}: {exc}")
+
+
+def _spawn_reward_stripe_sync(user_id: str) -> None:
+    """Run _sync_reward_to_stripe in the background, so a signup or tag run doesn't wait on Stripe."""
+    if not REWARD_STRIPE_MIRROR:
+        return
+    task = asyncio.create_task(_sync_reward_to_stripe(user_id))
+    _reward_sync_tasks.add(task)
+    task.add_done_callback(_reward_sync_tasks.discard)
+
+
+async def _backfill_reward_stripe_subscriptions() -> None:
+    """At startup: rewards that are running but not in Stripe yet (granted before this existed,
+    or Stripe was down) get their Stripe subscription. Never raises."""
+    if not REWARD_STRIPE_MIRROR or not stripe.api_key:
+        return
+    try:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        cursor = db.users.find(
+            {"reward_plus_until": {"$gt": now_iso}, "reward_stripe_subscription_id": {"$exists": False},
+             "deleted": {"$ne": True}},
+            {"_id": 0, "id": 1},
+        ).limit(500)
+        async for doc in cursor:
+            await _sync_reward_to_stripe(doc["id"])
+    except Exception as exc:
+        logging.error(f"Reward Stripe backfill failed: {exc}")
 
 
 async def get_user_subscription_status(user_id: str) -> dict:
@@ -6010,7 +6144,8 @@ async def register(user_data: UserRegister, request: Request):
                 raise HTTPException(status_code=400, detail="Username already exists")
     if user is None:
         raise HTTPException(status_code=409, detail="Couldn't create your account. Try again.")
-    await rewards_service.maybe_grant_launch_week(db, user_doc)
+    if await rewards_service.maybe_grant_launch_week(db, user_doc):
+        _spawn_reward_stripe_sync(user_doc["id"])
     await _ensure_producer_profile(user.id, user.username)
     
     # Generate token
@@ -6140,6 +6275,7 @@ async def delete_my_account(body: DeleteAccountRequest, current_user: dict = Dep
         if not body.password or not await asyncio.to_thread(bcrypt.verify, body.password, password_hash):
             raise HTTPException(status_code=401, detail="That password isn't right.")
 
+    await _cancel_reward_stripe_subscription(user_id)
     # Stop billing before the account goes, so nobody pays for an account that no longer exists.
     subscription_id = str(user_doc.get("stripe_subscription_id") or "").strip()
     if subscription_id and stripe.api_key:
@@ -6578,7 +6714,8 @@ async def _find_or_create_google_user(user_info: dict) -> dict:
             await db.users.insert_one(user_doc)
         except DuplicateKeyError:
             continue
-        await rewards_service.maybe_grant_launch_week(db, user_doc)
+        if await rewards_service.maybe_grant_launch_week(db, user_doc):
+            _spawn_reward_stripe_sync(user_doc["id"])
         return user_doc
     raise HTTPException(status_code=409, detail="Couldn't create your account. Try again.")
 
@@ -7245,6 +7382,17 @@ async def stripe_webhook(request: Request):
             fields["pending_checkout_session_id"] = None
             await db.users.update_one({"id": user_id}, {"$set": fields})
             logging.info(f"Subscription activated for user {user_id}")
+            # They pay now, so their free reward subscription in Stripe isn't needed any more.
+            await _cancel_reward_stripe_subscription(user_id)
+
+    elif event['type'] in ('customer.subscription.updated', 'customer.subscription.deleted') and _is_reward_subscription(event['data']['object']):
+        # A free reward subscription: never the user's paid plan. When it ends, forget it.
+        subscription = event['data']['object']
+        if event['type'] == 'customer.subscription.deleted' or subscription.get('status') not in _REWARD_SUB_LIVE:
+            await db.users.update_one(
+                {"reward_stripe_subscription_id": subscription.get('id')},
+                {"$unset": {"reward_stripe_subscription_id": ""}},
+            )
 
     elif event['type'] == 'customer.subscription.updated':
         subscription = event['data']['object']
@@ -8903,6 +9051,29 @@ def _next_pacific_midnight_iso(now: Optional[datetime] = None) -> str:
     next_day = local.date() + timedelta(days=1)
     midnight = datetime(next_day.year, next_day.month, next_day.day, tzinfo=pacific)
     return midnight.astimezone(timezone.utc).isoformat()
+
+
+@api_router.get("/promotions")
+async def get_promotions():
+    """The free Plus offers, for the landing, pricing and dashboard pages. No sign-in needed."""
+    spots_left = 0
+    try:
+        spots_left = await rewards_service.launch_week_spots_left(db)
+    except Exception as exc:
+        logging.error(f"Launch week spots lookup failed: {exc}")
+    return {
+        "launch_week": {
+            "enabled": bool(rewards_service.LAUNCH_WEEK_ENABLED and rewards_service.LAUNCH_WEEK_SPOTS > 0),
+            "spots_total": rewards_service.LAUNCH_WEEK_SPOTS,
+            "spots_left": spots_left,
+            "days": rewards_service.LAUNCH_WEEK_DAYS,
+        },
+        "streak": {
+            "enabled": bool(rewards_service.STREAK_REWARD_ENABLED),
+            "goal_days": rewards_service.STREAK_GOAL_DAYS,
+            "reward_hours": rewards_service.STREAK_REWARD_HOURS,
+        },
+    }
 
 
 @api_router.get("/free-tags/status")
@@ -12568,6 +12739,7 @@ async def admin_gift_plan(user_id: str, request: AdminGiftPlanRequest, current_u
         raise HTTPException(status_code=404, detail="User not found.")
     if request.plan == "none":
         await rewards_service.end_reward(db, safe_user_id)
+        await _cancel_reward_stripe_subscription(safe_user_id)
         return {"success": True, "user_id": safe_user_id, "reward_plan": None, "reward_ends_at": None}
     if _resolve_subscription_plan(user_doc) != "free":
         raise HTTPException(status_code=409, detail="They already pay for a plan, and gifts only apply to free accounts.")
@@ -12576,6 +12748,7 @@ async def admin_gift_plan(user_id: str, request: AdminGiftPlanRequest, current_u
     until = await rewards_service.grant_plus(
         db, safe_user_id, kind=request.reason, duration=timedelta(days=request.days), plan=request.plan,
     )
+    await _sync_reward_to_stripe(safe_user_id)
     refreshed = await db.users.find_one({"id": safe_user_id}) or {}
     reward = rewards_service.active_reward(refreshed) or {}
     return {"success": True, "user_id": safe_user_id, "reward_plan": reward.get("plan") or request.plan, "reward_ends_at": until}
@@ -13102,6 +13275,9 @@ async def startup_background_tasks():
     if _trending_refresh_task is None:
         _trending_refresh_task = asyncio.create_task(seo_trending_service.refresh_loop(db))
         logger.info("Trending artists refresh loop started")
+    _reward_backfill = asyncio.create_task(_backfill_reward_stripe_subscriptions())
+    _reward_sync_tasks.add(_reward_backfill)
+    _reward_backfill.add_done_callback(_reward_sync_tasks.discard)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

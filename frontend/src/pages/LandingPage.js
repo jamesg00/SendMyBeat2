@@ -17,6 +17,7 @@ import { resolvePalette, useTheme } from "@/lib/ThemeContext";
 import "@/pages/LandingPage.css";
 import RenderPreview from "@/pages/landing/RenderPreview";
 import BrandLogo from "@/components/BrandLogo";
+import FreePlusOffer from "@/components/FreePlusOffer";
 
 // The page before signing in. It explains the app by letting you use small working copies of it:
 // a tag run you can start, the four steps you can click through, a style-match slider, a plan
@@ -688,6 +689,7 @@ const LandingPage = ({ setIsAuthenticated }) => {
             </Button>
             <a href="#how" onClick={scrollTo("how")} className="smb-btn smb-btn--sec smb-btn--lg">{t("landing.seeHow")}</a>
           </div>
+          <FreePlusOffer variant="strip" show="launch" placement="landing_hero" onSignup={start} signedIn={false} />
           <ul className="lp-ticks">
             <li><Check aria-hidden="true" /> {t("landing.tickNoCard")}</li>
             <li><Check aria-hidden="true" /> {t("landing.tickOwnChannel")}</li>
@@ -748,6 +750,7 @@ const LandingPage = ({ setIsAuthenticated }) => {
           <p className="smb-eyebrow">{t("landing.navPricing")}</p>
           <h2 className="lp-h2">{t("landing.pricingTitle")}</h2>
         </div>
+        <FreePlusOffer variant="card" placement="landing_pricing" onSignup={start} signedIn={false} />
         <Pricing onStart={start} />
       </section>
 
