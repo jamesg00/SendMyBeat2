@@ -37,6 +37,7 @@ import RouteMeta from "@/lib/RouteMeta";
 import { Toaster } from "@/components/ui/sonner";
 import PlansHost from "@/components/PlansHost";
 import { ThemeProvider } from "@/lib/ThemeContext";
+import { LanguageProvider } from "@/lib/i18n";
 import { clearAuthToken, getAuthToken } from "@/lib/auth";
 import { identify } from "@/lib/analytics";
 
@@ -171,6 +172,7 @@ function MainApp() {
   }
 
   return (
+    <LanguageProvider>
     <ThemeProvider>
       <div className="App flex flex-col min-h-screen">
         <Toaster position="top-right" richColors />
@@ -256,6 +258,7 @@ function MainApp() {
         </BrowserRouter>
       </div>
     </ThemeProvider>
+    </LanguageProvider>
   );
 }
 
