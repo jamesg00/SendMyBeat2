@@ -1,0 +1,108 @@
+import React from "react";
+import { BadgeCheck, Loader2, Music, Pause, Youtube } from "lucide-react";
+import { DEFAULT_AVATAR_URL } from "@/components/profile/avatarChoices";
+
+// A top beat that is an audio file (uploaded in the app, or a direct .mp3/.wav… link) plays
+// right on the page; YouTube and other pages still open in a new tab.
+const AUDIO_FILE_RE = /\.(mp3|m4a|wav|aac|ogg|flac)(\?|#|$)/i;
+export function playableBeatUrl(producer) {
+  const beat = producer?.top_beat;
+  const url = (beat?.url || producer?.top_beat_url || "").trim();
+  if (!url) return null;
+  if (beat?.kind === "audio" || /\/top-beat\/audio/.test(url) || AUDIO_FILE_RE.test(url)) return url;
+  return null;
+}
+
+export const spotlightRoleLabel = (roleTag) => (roleTag === "Verified" ? "Blue Magic" : roleTag || "Newbie");
+
+// One producer: who they are, what they make, and the numbers that rank them.
+// With `preview`, it's the same card drawn for the profile editor: nothing on it is clickable.
+export default function SpotlightCard({ producer, badge, preview = false, onOpen, beatActive = false, beatLoading = false, onBeat }) {
+  const open = () => onOpen?.(producer);
+  const hasBeat = Boolean(producer.top_beat_url || producer.top_beat?.url);
+  const playable = Boolean(playableBeatUrl(producer));
+  const interactive = !preview && Boolean(onOpen);
+
+  return (
+    <article
+      className={`sp-card ${producer.featured ? "sp-card--featured" : ""} ${preview ? "sp-card--preview" : ""}`}
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      onClick={interactive ? open : undefined}
+      onKeyDown={interactive ? (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          open();
+        }
+      } : undefined}
+    >
+      <div className="sp-card-top">
+        <img src={producer.avatar_url || DEFAULT_AVATAR_URL} alt="" className="sp-card-avatar" loading="lazy" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <h3 className="sp-card-name truncate">{producer.username}</h3>
+            {producer.verification_status === "approved" ? <BadgeCheck className="h-4 w-4 flex-shrink-0" aria-label="Verified" /> : null}
+            {producer.social_links?.youtube && (preview ? (
+              <span className="spotlight-yt-link inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full" aria-label="YouTube link">
+                <Youtube className="h-3.5 w-3.5" />
+              </span>
+            ) : (
+              <a
+                href={producer.social_links.youtube}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="spotlight-yt-link inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full"
+                aria-label={`${producer.username} on YouTube`}
+              >
+                <Youtube className="h-3.5 w-3.5" />
+              </a>
+            ))}
+          </div>
+          <p className="sp-card-meta">
+            {badge === "featured" ? "Featured · " : badge === "trending" ? "Trending · " : badge === "new" ? "New · " : ""}
+            {producer.spotlight_tier || "Bronze"} tier · {spotlightRoleLabel(producer.role_tag)}
+          </p>
+        </div>
+        <span className="sp-card-score" title="Spotlight score">{producer.spotlight_score || 0}</span>
+      </div>
+
+      <p className="sp-card-bio">{producer.bio || "No bio yet."}</p>
+
+      {producer.tags?.length ? (
+        <div className="flex flex-wrap gap-1.5">
+          {producer.tags.slice(0, 3).map((tag) => (
+            <span key={tag} className="smb-pill">{tag}</span>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="sp-card-foot">
+        <span><b>{producer.current_streak || 0}</b> day streak</span>
+        <span><b>{producer.total_days_completed || 0}</b> days</span>
+        <span><b>{producer.likes || 0}</b> likes</span>
+        {hasBeat ? (preview ? (
+          <span className="sp-card-beat">
+            <Music className="h-3.5 w-3.5" />
+            Top beat
+          </span>
+        ) : (
+          <button
+            type="button"
+            className={`sp-card-beat${beatActive ? " is-playing" : ""}`}
+            aria-pressed={playable ? beatActive : undefined}
+            aria-label={playable ? (beatActive ? "Pause top beat" : "Play top beat") : "Open top beat"}
+            onClick={(e) => {
+              e.stopPropagation();
+              onBeat?.(producer);
+            }}
+          >
+            {beatActive && beatLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              : beatActive ? <Pause className="h-3.5 w-3.5" /> : <Music className="h-3.5 w-3.5" />}
+            {beatActive ? (beatLoading ? "Loading…" : "Playing") : "Top beat"}
+          </button>
+        )) : null}
+      </div>
+    </article>
+  );
+}
