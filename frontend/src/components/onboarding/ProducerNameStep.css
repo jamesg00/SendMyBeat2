@@ -1,0 +1,328 @@
+/*
+ * First-run producer name step (components/onboarding). A full-screen "channel strip": the name
+ * lights up on a display and a level meter fills as they type. Built only from the palette
+ * tokens in styles/tokens.css, so it follows every theme, light and dark.
+ */
+
+.smb-pn {
+  position: fixed;
+  inset: 0;
+  z-index: 1300; /* above the guided tour (1200) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--font-sans);
+  animation: smb-pn-fade 0.4s var(--ease) both;
+}
+
+/* --------------------------- backdrop --------------------------- */
+
+.smb-pn-backdrop {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.smb-pn-glow {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(40% 35% at 50% 38%, var(--c-glow2), transparent 70%),
+    radial-gradient(55% 45% at 50% 30%, var(--c-glow1), transparent 75%);
+  animation: smb-pn-breathe 7s ease-in-out infinite alternate;
+}
+.smb-pn-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--c-line-soft) 1px, transparent 1px),
+    linear-gradient(90deg, var(--c-line-soft) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(60% 55% at 50% 40%, #000 20%, transparent 80%);
+  mask-image: radial-gradient(60% 55% at 50% 40%, #000 20%, transparent 80%);
+  opacity: 0.7;
+}
+
+/* ----------------------------- panel ----------------------------- */
+
+.smb-pn-panel {
+  position: relative;
+  width: min(520px, 100%);
+  margin: auto;
+  display: grid;
+  gap: 22px;
+  padding: 22px 24px 22px;
+  border: 1px solid var(--c-line);
+  border-radius: calc(var(--r-card) + 6px);
+  background: linear-gradient(180deg, var(--c-sheen), transparent 140px), var(--c-card);
+  box-shadow: var(--c-shadow), 0 40px 90px -40px rgba(0, 0, 0, 0.6);
+  animation: smb-pn-rise 0.6s var(--ease) 0.05s both;
+}
+
+.smb-pn-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed var(--c-line);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-t3);
+}
+.smb-pn-ch {
+  padding: 2px 7px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-chip);
+  color: var(--c-text);
+  background: var(--c-card2);
+}
+.smb-pn-label { flex: 1; }
+.smb-pn-lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: color var(--t-med) var(--ease);
+}
+.smb-pn-lamp i {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--c-line);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35);
+  transition: background-color var(--t-med) var(--ease), box-shadow var(--t-med) var(--ease);
+}
+.smb-pn-lamp.is-on { color: var(--c-acc); }
+.smb-pn-lamp.is-on i {
+  background: var(--c-acc);
+  box-shadow: 0 0 0 3px var(--c-accsoft), 0 0 12px var(--c-acc);
+  animation: smb-pn-blink 1.6s ease-in-out infinite;
+}
+
+.smb-pn-head { display: grid; gap: 8px; }
+.smb-pn-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 6vw, 34px);
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--c-text);
+}
+.smb-pn-sub {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--c-t2);
+}
+
+/* ---------------------------- display ---------------------------- */
+
+.smb-pn-display {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 22px 16px 24px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-card);
+  background:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--c-text) 3%, transparent) 0 1px, transparent 1px 3px),
+    color-mix(in srgb, var(--c-bg) 70%, var(--c-card2));
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.25);
+  text-align: center;
+}
+.smb-pn-display-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--c-t3);
+}
+.smb-pn-display-name {
+  max-width: 100%;
+  font-family: var(--font-brand);
+  font-size: clamp(20px, 6.2vw, 30px);
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--c-t3) 55%, transparent);
+  transition: color var(--t-med) var(--ease), text-shadow var(--t-med) var(--ease);
+}
+.smb-pn-display.has-name .smb-pn-display-name {
+  color: var(--c-acc);
+  text-shadow:
+    0 0 6px color-mix(in srgb, var(--c-acc) 55%, transparent),
+    0 0 22px color-mix(in srgb, var(--c-acc) 35%, transparent);
+  animation: smb-pn-ignite 0.5s var(--ease) both;
+}
+.smb-pn-display-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -40%;
+  height: 40%;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--c-text) 5%, transparent), transparent);
+  animation: smb-pn-scan 5s linear infinite;
+  pointer-events: none;
+}
+
+/* ----------------------------- form ----------------------------- */
+
+.smb-pn-form { display: grid; gap: 10px; }
+
+.smb-pn-input-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-t2);
+}
+
+.smb-pn-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 54px;
+  padding: 0 16px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-control);
+  background: var(--c-card2);
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.smb-pn-field:focus-within {
+  border-color: var(--c-accline);
+  box-shadow: 0 0 0 3px var(--c-accsoft);
+}
+.smb-pn-field.is-error,
+.smb-pn-field.is-error:focus-within {
+  border-color: var(--c-danger);
+  box-shadow: 0 0 0 3px var(--c-dangersoft);
+}
+.smb-pn-at {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  color: var(--c-t3);
+}
+.smb-pn-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font-family: var(--font-mono);
+  font-size: 18px; /* 16px+ so phones don't zoom in on focus */
+  letter-spacing: 0.01em;
+}
+.smb-pn-input::placeholder { color: var(--c-t3); opacity: 0.75; }
+.smb-pn-input:disabled { opacity: 0.6; }
+
+/* Level meter: one segment per character, 32 max. The first three mark the minimum. */
+.smb-pn-meter {
+  display: grid;
+  grid-template-columns: repeat(32, 1fr);
+  gap: 3px;
+  height: 8px;
+}
+.smb-pn-meter span {
+  border-radius: 2px;
+  background: var(--c-line-soft);
+  border: 1px solid var(--c-line);
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.smb-pn-meter span.is-min:not(.is-lit) { border-color: color-mix(in srgb, var(--c-t3) 60%, transparent); }
+.smb-pn-meter span.is-lit {
+  background: var(--c-acc);
+  border-color: transparent;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--c-acc) 45%, transparent);
+}
+.smb-pn-meter.is-low span.is-lit {
+  background: var(--c-warn);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--c-warn) 45%, transparent);
+}
+.smb-pn-meter.is-over span.is-lit {
+  background: var(--c-danger);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--c-danger) 45%, transparent);
+}
+
+.smb-pn-status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 20px;
+}
+.smb-pn-message {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--c-t2);
+}
+.smb-pn-message.is-error { color: var(--c-danger); }
+.smb-pn-message.is-ok { color: var(--c-t2); }
+.smb-pn-count {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--c-t3);
+}
+
+.smb-pn-submit { margin-top: 6px; }
+.smb-pn-submit:disabled { opacity: 0.5; }
+.smb-pn-spin { animation: smb-pn-spin 0.9s linear infinite; }
+
+.smb-pn-hint {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* ----------------------------- phones ----------------------------- */
+
+@media (max-width: 520px) {
+  .smb-pn { align-items: flex-start; }
+  .smb-pn-panel { gap: 18px; padding: 18px 16px; }
+  .smb-pn-meter { gap: 2px; height: 7px; }
+  .smb-pn-display { padding: 18px 12px 20px; }
+}
+
+/* --------------------------- animation --------------------------- */
+
+@keyframes smb-pn-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes smb-pn-rise {
+  from { opacity: 0; transform: translateY(16px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes smb-pn-breathe {
+  from { opacity: 0.75; transform: scale(1); }
+  to { opacity: 1; transform: scale(1.06); }
+}
+@keyframes smb-pn-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes smb-pn-ignite {
+  0% { opacity: 0.3; filter: blur(2px); }
+  40% { opacity: 1; }
+  55% { opacity: 0.7; }
+  100% { opacity: 1; filter: none; }
+}
+@keyframes smb-pn-scan { from { transform: translateY(0); } to { transform: translateY(350%); } }
+@keyframes smb-pn-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .smb-pn,
+  .smb-pn-panel,
+  .smb-pn-glow,
+  .smb-pn-lamp i,
+  .smb-pn-display-name,
+  .smb-pn-display.has-name .smb-pn-display-name,
+  .smb-pn-meter span,
+  .smb-pn-field { animation: none !important; transition: none !important; }
+  .smb-pn-display-scan { display: none; }
+  .smb-pn-spin { animation-duration: 2.4s; }
+}

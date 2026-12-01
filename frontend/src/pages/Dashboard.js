@@ -25,6 +25,7 @@ import { clearAuthToken } from "@/lib/auth";
 import { identify, reset as resetAnalytics, track, trackOnce } from "@/lib/analytics";
 import { FREE_GENERATIONS_USED, paywallMessage } from "@/lib/utils";
 import ProductTour from "@/components/tour/ProductTour";
+import ProducerNameStep from "@/components/onboarding/ProducerNameStep";
 import { markTourSeen, shouldAutoStartTour } from "@/components/tour/tourStorage";
 
 const TAG_LIMIT = 120;
@@ -368,7 +369,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
   }, []);
 
   useEffect(() => {
-    if (tourAutoChecked.current || !userLoaded || !user || !subscriptionStatus || showUpgradeModal) return undefined;
+    // A new account picks its producer name first; the tour waits until that is saved.
+    if (tourAutoChecked.current || !userLoaded || !user || user.needs_producer_name || !subscriptionStatus || showUpgradeModal) return undefined;
     tourAutoChecked.current = true;
     const params = new URLSearchParams(window.location.search);
     const asked = params.get("tour") === "1";
@@ -1474,6 +1476,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
           </TabsContent>
         </Tabs>
       </AppShell>
+
+      <ProducerNameStep open={Boolean(user?.needs_producer_name)} suggestedName={user?.username} onDone={(u) => setUser(u)} />
 
       <ProductTour open={tourOpen} onStep={handleTourStep} onClose={handleTourClose} />
 

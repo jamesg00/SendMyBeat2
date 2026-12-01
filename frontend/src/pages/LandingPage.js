@@ -552,12 +552,13 @@ const LandingPage = ({ setIsAuthenticated }) => {
     e.preventDefault();
     setIsLoading(true);
     try {
+      // Sign up takes an email and password; the producer name is picked inside the app afterwards.
+      // Log in takes the email or, for older accounts, the username.
       const endpoint = authMode === "login" ? "/auth/login" : "/auth/register";
-      const body = { username, password };
-      if (authMode === "register" && email.trim()) body.email = email.trim();
+      const body = authMode === "login" ? { username: username.trim(), password } : { email: email.trim(), password };
       const response = await axios.post(`${API}${endpoint}`, body);
       setAuthToken(response.data.access_token);
-      track(authMode === "login" ? "logged_in" : "signed_up", { method: "username" });
+      track(authMode === "login" ? "logged_in" : "signed_up", { method: "email" });
       // Started from another page (like the free uploader)? Go back there instead of the dashboard.
       const returnTo = takeReturnTo();
       if (returnTo) navigate(returnTo, { replace: true });
@@ -744,7 +745,7 @@ const LandingPage = ({ setIsAuthenticated }) => {
               {authMode === "login"
                 ? "Log in to manage your beat uploads and metadata."
                 : authMode === "forgot"
-                  ? "Enter your username or the email on your account, and we'll email you a reset link."
+                  ? "Enter the email on your account (or your username), and we'll email you a reset link."
                   : "Get 5 free tag generations every day and 3 free uploads. No card needed."}
             </DialogDescription>
           </DialogHeader>
@@ -756,12 +757,12 @@ const LandingPage = ({ setIsAuthenticated }) => {
               ) : (
                 <form onSubmit={handleForgot} className="lp-auth-form">
                   <div className="lp-field">
-                    <Label htmlFor="auth-reset-id">Username or email</Label>
+                    <Label htmlFor="auth-reset-id">Email or username</Label>
                     <Input
                       id="auth-reset-id"
                       value={resetIdentifier}
                       onChange={(e) => setResetIdentifier(e.target.value)}
-                      placeholder="ProducerName or you@email.com"
+                      placeholder="you@email.com"
                       autoComplete="username"
                       required
                     />
@@ -780,32 +781,25 @@ const LandingPage = ({ setIsAuthenticated }) => {
             </>
           ) : (
           <>
-          <Button type="button" onClick={continueWithGoogle} className="smb-btn smb-btn--sec smb-btn--lg smb-btn--full lp-google" disabled={googleLoading}>
+          <Button type="button" onClick={continueWithGoogle} className="smb-btn smb-btn--pri smb-btn--lg smb-btn--full lp-google" disabled={googleLoading}>
             <GoogleMark />
             {googleLoading ? "Opening Google..." : "Continue with Google"}
           </Button>
-          <p className="lp-auth-or smb-t2">Connects your YouTube channel and Spotlight profile in one step. Or use a username:</p>
+          <p className="lp-auth-or smb-t2">
+            {authMode === "login"
+              ? "Or log in with your email:"
+              : "The quickest way in, and it connects your YouTube channel too. Or sign up with your email:"}
+          </p>
 
           <form onSubmit={handleAuth} className="lp-auth-form">
-            <div className="lp-field">
-              <Label htmlFor="auth-username">Username</Label>
-              <Input id="auth-username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ProducerName" autoComplete="username" required />
-            </div>
-            <div className="lp-field">
-              <Label htmlFor="auth-password">Password</Label>
-              <Input
-                id="auth-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password"
-                autoComplete={authMode === "login" ? "current-password" : "new-password"}
-                required
-              />
-            </div>
-            {authMode === "register" && (
+            {authMode === "login" ? (
               <div className="lp-field">
-                <Label htmlFor="auth-email">Email <span className="lp-optional">(optional)</span></Label>
+                <Label htmlFor="auth-username">Email or username</Label>
+                <Input id="auth-username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="you@email.com" autoComplete="username" required />
+              </div>
+            ) : (
+              <div className="lp-field">
+                <Label htmlFor="auth-email">Email</Label>
                 <Input
                   id="auth-email"
                   type="email"
@@ -813,10 +807,26 @@ const LandingPage = ({ setIsAuthenticated }) => {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@email.com"
                   autoComplete="email"
+                  required
                 />
-                <span className="lp-field-hint smb-t2">Only used to reset your password if you forget it.</span>
               </div>
             )}
+            <div className="lp-field">
+              <Label htmlFor="auth-password">Password</Label>
+              <Input
+                id="auth-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={authMode === "login" ? "Password" : "At least 8 characters"}
+                autoComplete={authMode === "login" ? "current-password" : "new-password"}
+                minLength={authMode === "login" ? undefined : 8}
+                required
+              />
+              {authMode === "register" ? (
+                <span className="lp-field-hint smb-t2">You&apos;ll pick your producer name next.</span>
+              ) : null}
+            </div>
             {authMode === "login" && (
               <button type="button" className="lp-forgot" onClick={() => { setResetIdentifier(username); setResetSent(""); setAuthMode("forgot"); }}>
                 Forgot password?
