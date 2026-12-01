@@ -352,7 +352,16 @@ const studio = {
   fineTuning: "Fine tuning",
   bassInMiddle: "Bass in the middle",
   bassInMiddleHint: "Off: bass on the left",
-  mirrorBars: "Mirror the bars"
+  mirrorBars: "Mirror the bars",
+  lockedNote: "Everything else is locked while your video renders. You can still change the title, description and tags until it goes to YouTube.",
+  detailsSentNote: "Details sent to YouTube. The title, description and tags can't change now.",
+  detailsSaving: "Saving your changes…",
+  detailsSaved: "Changes saved. They'll go to YouTube with the video.",
+  detailsNotSaved: "Not saved yet: the title needs 1 to 100 characters and the description can't be empty.",
+  detailsSaveFailed: "Couldn't save your changes. Edit again to retry.",
+  detailsAlreadySent: "The video is already going to YouTube, so the title, description and tags can't change now.",
+  lockedToast: "That's locked while your video renders. You can still change the title, description and tags.",
+  filesLockedHint: "The beat and artwork are locked while your video renders."
 };
 
 export default studio;

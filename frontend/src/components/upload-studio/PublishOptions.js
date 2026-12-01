@@ -49,6 +49,7 @@ const PublishOptions = ({
   customThumbnailsAllowed = null,
   onAllowPlaylists,
   hasTagRun = false,
+  locked = false,
 }) => {
   const { t } = useI18n();
   const thumbInput = useRef(null);
@@ -57,7 +58,8 @@ const PublishOptions = ({
   const minValue = toLocalInput(new Date(Date.now() + 16 * 60 * 1000));
 
   return (
-    <div className="po" aria-label={t("studio.publishing")}>
+    // A fieldset, so `locked` (while the video renders) turns off every option at once.
+    <fieldset className="po us-lock" aria-label={t("studio.publishing")} disabled={locked}>
       <div className="po-row">
         <span className="po-icon" aria-hidden="true"><CalendarClock className="h-4 w-4" /></span>
         <div className="po-body">
@@ -158,7 +160,7 @@ const PublishOptions = ({
           </select>
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 };
 

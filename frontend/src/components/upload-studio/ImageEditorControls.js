@@ -92,6 +92,7 @@ const ImageEditorControls = ({
   setCenterLockEnabled,
   imageRatio,
   frameRatio,
+  locked = false,
 }) => {
   // `t` is the transform here, so the translator is `tr`.
   const { t: tr } = useI18n();
@@ -125,6 +126,7 @@ const ImageEditorControls = ({
       tone="pink"
       title={tr("studio.image")}
       className="ft-panel"
+      locked={locked}
       summary={imageSettingsOpen ? tr("studio.imageSummaryEditing") : `W ${pct(t.sx)}% · H ${pct(t.sy)}% · ${Math.round(t.rot)}°${t.flipH || t.flipV ? ` · ${tr("studio.flipped")}` : ""}`}
       action={
         imageSettingsOpen ? (
@@ -138,7 +140,7 @@ const ImageEditorControls = ({
         )
       }
     >
-      <Input ref={studioImageInputRef} type="file" accept={IMAGE_EXTENSIONS.join(",")} className="hidden" onChange={(e) => handleImageUpload(e.target.files?.[0])} />
+      <Input ref={studioImageInputRef} type="file" accept={IMAGE_EXTENSIONS.join(",")} className="hidden" disabled={locked} onChange={(e) => handleImageUpload(e.target.files?.[0])} />
 
       {!imageSettingsOpen ? (
         <div className="ft-summary">

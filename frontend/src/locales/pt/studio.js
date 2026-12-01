@@ -352,7 +352,16 @@ const studio = {
   fineTuning: "Ajuste fino",
   bassInMiddle: "Grave no meio",
   bassInMiddleHint: "Desligado: grave à esquerda",
-  mirrorBars: "Espelhar as barras"
+  mirrorBars: "Espelhar as barras",
+  lockedNote: "Todo o resto fica bloqueado enquanto seu vídeo renderiza. Você ainda pode mudar o título, a descrição e as tags até ele ir pro YouTube.",
+  detailsSentNote: "Detalhes enviados pro YouTube. O título, a descrição e as tags não podem mais mudar.",
+  detailsSaving: "Salvando suas mudanças…",
+  detailsSaved: "Mudanças salvas. Elas vão pro YouTube junto com o vídeo.",
+  detailsNotSaved: "Ainda não salvo: o título precisa ter de 1 a 100 caracteres e a descrição não pode ficar vazia.",
+  detailsSaveFailed: "Não deu pra salvar suas mudanças. Edita de novo pra tentar outra vez.",
+  detailsAlreadySent: "O vídeo já está indo pro YouTube, então o título, a descrição e as tags não podem mais mudar.",
+  lockedToast: "Isso fica bloqueado enquanto seu vídeo renderiza. Você ainda pode mudar o título, a descrição e as tags.",
+  filesLockedHint: "O beat e a capa ficam bloqueados enquanto seu vídeo renderiza."
 };
 
 export default studio;

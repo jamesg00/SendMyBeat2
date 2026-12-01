@@ -4854,6 +4854,10 @@ async def _execute_youtube_upload_job(job: dict) -> dict:
             message="Uploading to YouTube...",
             extra_updates={"stage": "youtube_upload", "last_heartbeat_at": _safe_iso_now()},
         )
+        # The title, description and tags can be edited while the video renders. Read them again
+        # now: the edit route refuses once the stage is youtube_upload, so nothing lands after this.
+        payload = await _latest_upload_job_details(job_id, payload)
+        title = str(payload.get("title") or "").strip() or title
         logging.info("YouTube API upload started for job=%s title=%r", job_id, title)
         youtube = await asyncio.to_thread(build, "youtube", "v3", credentials=credentials)
         upload_body = publish_extras_service.build_upload_body({**payload, "title": title})
@@ -4945,6 +4949,32 @@ async def _execute_youtube_upload_job(job: dict) -> dict:
             rendered_video_path.unlink(missing_ok=True)
         except Exception:
             pass
+
+
+# What can still change on an upload job while it renders, and the stages where it no longer can.
+UPLOAD_JOB_EDITABLE_FIELDS = ("title", "description", "tags_id", "tags")
+UPLOAD_JOB_DETAILS_LOCKED_STAGES = ("youtube_upload", "cleanup")
+UPLOAD_JOB_TITLE_LIMIT = 100  # YouTube's title limit, same as Upload Studio's
+UPLOAD_JOB_DETAILS_SENT_MESSAGE = "The video is already going to YouTube, so the details can't change now."
+
+
+async def _latest_upload_job_details(job_id: str, payload: dict) -> dict:
+    """The payload with the newest title, description and tags saved on the job. Nothing else changes."""
+    try:
+        fresh = await db.upload_jobs.find_one({"id": job_id}, {"_id": 0, "payload": 1})
+    except (AttributeError, TypeError):
+        fresh = None
+    except Exception as exc:  # the upload goes on with the details it started with
+        logging.warning("Could not re-read the details of upload job %s: %s", job_id, exc)
+        fresh = None
+    fresh_payload = fresh.get("payload") if isinstance(fresh, dict) else None
+    if not isinstance(fresh_payload, dict):
+        return payload
+    merged = dict(payload)
+    for key in UPLOAD_JOB_EDITABLE_FIELDS:
+        if key in fresh_payload:
+            merged[key] = fresh_payload[key]
+    return merged
 
 
 async def _run_publish_extras(youtube, *, job_id: str, user_id: str, video_id: str, payload: dict) -> dict:
@@ -11918,6 +11948,104 @@ async def get_youtube_upload_job(job_id: str, current_user: dict = Depends(get_c
     if not job:
         raise HTTPException(status_code=404, detail="Upload job not found")
     return {"success": True, "job": _sanitize_upload_job_doc(job)}
+
+
+class UploadJobDetailsUpdate(BaseModel):
+    """Title, description and tags of an upload job that hasn't reached YouTube. A field left out is kept."""
+    title: Optional[str] = Field(default=None, max_length=1000)
+    # The full description text, same as the upload route's description_override.
+    description: Optional[str] = Field(default=None, max_length=20000)
+    # A tag run id; an empty string clears the tags.
+    tags_id: Optional[str] = Field(default=None, max_length=200)
+
+
+def _upload_job_details(payload: dict) -> dict:
+    return {
+        "title": payload.get("title") or "",
+        "description": payload.get("description") or "",
+        "tags_id": payload.get("tags_id") or "",
+        "tags": [tag for tag in (payload.get("tags") or []) if isinstance(tag, str)],
+    }
+
+
+def _upload_job_details_editable(job: dict) -> bool:
+    return (
+        job.get("status") in {"queued", "processing"}
+        and job.get("stage") not in UPLOAD_JOB_DETAILS_LOCKED_STAGES
+        and not job.get("cancel_requested")
+    )
+
+
+@api_router.patch("/youtube/upload-jobs/{job_id}/details")
+async def update_youtube_upload_job_details(
+    job_id: str,
+    request: UploadJobDetailsUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    """Change the title, description or tags while the video renders, until it starts going to YouTube."""
+    owner_query = {"id": job_id, "user_id": current_user["id"], "type": "youtube_upload"}
+    job = await db.upload_jobs.find_one(owner_query, {"_id": 0})
+    if not job:
+        raise HTTPException(status_code=404, detail="Upload job not found")
+    if not _upload_job_details_editable(job):
+        raise HTTPException(status_code=409, detail=UPLOAD_JOB_DETAILS_SENT_MESSAGE)
+
+    payload = job.get("payload") or {}
+    sent = request.model_fields_set
+    updates: dict[str, Any] = {}
+    if "title" in sent and request.title is not None:
+        safe_title = request.title.strip()
+        if not safe_title:
+            raise HTTPException(status_code=400, detail="Title is required.")
+        if len(safe_title) > UPLOAD_JOB_TITLE_LIMIT:
+            raise HTTPException(status_code=400, detail=f"Title can be at most {UPLOAD_JOB_TITLE_LIMIT} characters.")
+        updates["payload.title"] = safe_title
+    if "description" in sent and request.description is not None:
+        safe_description = request.description.strip()
+        if not safe_description and not payload.get("free_uploader"):
+            raise HTTPException(status_code=400, detail="Description content cannot be empty.")
+        updates["payload.description"] = safe_description
+    if "tags_id" in sent and request.tags_id is not None:
+        safe_tags_id = request.tags_id.strip()
+        clean_tags: list[str] = []
+        if safe_tags_id:
+            tags_doc = await db.tag_generations.find_one(
+                {"id": safe_tags_id, "user_id": current_user["id"]},
+                {"_id": 0},
+            )
+            if not tags_doc:
+                raise HTTPException(status_code=404, detail="Referenced tag generation not found.")
+            clean_tags = _clean_youtube_tags(tags_doc.get("tags"))
+        updates["payload.tags_id"] = safe_tags_id
+        updates["payload.tags"] = clean_tags
+
+    if not updates:
+        return {"success": True, "job": _sanitize_upload_job_doc(job), "details": _upload_job_details(payload)}
+
+    now = _safe_iso_now()
+    updates["details_updated_at"] = now
+    updates["updated_at"] = now
+    # One write, and only while the job still hasn't started going to YouTube. The worker flips the
+    # stage to youtube_upload before it reads the details, so an edit either lands before that read
+    # or is refused here.
+    result = await db.upload_jobs.update_one(
+        {
+            **owner_query,
+            "status": {"$in": ["queued", "processing"]},
+            "stage": {"$nin": list(UPLOAD_JOB_DETAILS_LOCKED_STAGES)},
+            "cancel_requested": {"$ne": True},
+        },
+        {"$set": updates},
+    )
+    if not int(getattr(result, "matched_count", 0) or 0):
+        raise HTTPException(status_code=409, detail=UPLOAD_JOB_DETAILS_SENT_MESSAGE)
+
+    updated = await db.upload_jobs.find_one(owner_query, {"_id": 0}) or job
+    return {
+        "success": True,
+        "job": _sanitize_upload_job_doc(updated),
+        "details": _upload_job_details(updated.get("payload") or {}),
+    }
 
 
 @api_router.get("/youtube/upload-jobs")

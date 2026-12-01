@@ -352,7 +352,16 @@ const studio = {
   fineTuning: "Réglages fins",
   bassInMiddle: "Basses au centre",
   bassInMiddleHint: "Désactivé : basses à gauche",
-  mirrorBars: "Refléter les barres"
+  mirrorBars: "Refléter les barres",
+  lockedNote: "Tout le reste est verrouillé pendant le rendu de ta vidéo. Tu peux encore modifier le titre, la description et les tags jusqu'à l'envoi sur YouTube.",
+  detailsSentNote: "Détails envoyés sur YouTube. Le titre, la description et les tags ne peuvent plus changer.",
+  detailsSaving: "Enregistrement de tes modifications…",
+  detailsSaved: "Modifications enregistrées. Elles partiront sur YouTube avec la vidéo.",
+  detailsNotSaved: "Pas encore enregistré : le titre doit faire de 1 à 100 caractères et la description ne peut pas être vide.",
+  detailsSaveFailed: "Impossible d'enregistrer tes modifications. Modifie à nouveau pour réessayer.",
+  detailsAlreadySent: "La vidéo part déjà sur YouTube, donc le titre, la description et les tags ne peuvent plus changer.",
+  lockedToast: "C'est verrouillé pendant le rendu de ta vidéo. Tu peux encore modifier le titre, la description et les tags.",
+  filesLockedHint: "Le beat et la cover sont verrouillés pendant le rendu de ta vidéo."
 };
 
 export default studio;

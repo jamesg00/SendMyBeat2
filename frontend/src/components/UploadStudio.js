@@ -40,6 +40,33 @@ import {
 const SUPPORTED_IMAGE_EXTENSIONS = [...IMAGE_EXTENSIONS, ".gif"];
 const SUPPORTED_IMAGE_MIME_TYPES = [...IMAGE_MIME_TYPES, "image/gif"];
 
+// Once the job reaches these stages its title, description and tags are on their way to YouTube.
+const DETAILS_SENT_STAGES = ["youtube_upload", "cleanup"];
+const DETAILS_TITLE_LIMIT = 100; // YouTube's title limit
+const DETAILS_SAVE_DELAY_MS = 800;
+const DETAILS_SYNC_TEXT = {
+  saving: "studio.detailsSaving",
+  saved: "studio.detailsSaved",
+  invalid: "studio.detailsNotSaved",
+  error: "studio.detailsSaveFailed",
+};
+const detailsTitleOk = (title) => {
+  const safe = String(title || "").trim();
+  return Boolean(safe) && safe.length <= DETAILS_TITLE_LIMIT;
+};
+// The details the job is created with: what's typed now (the visualizer render can take minutes),
+// except a title or description that was emptied meanwhile, which falls back to the one at the press.
+const pickUploadDetails = (latest, pressed) => {
+  const descriptionOk = (d) => Boolean(d.description.trim() || d.descriptionId);
+  const description = descriptionOk(latest) ? latest : pressed;
+  return {
+    title: detailsTitleOk(latest.title) ? latest.title : pressed.title,
+    description: description.description,
+    descriptionId: description.descriptionId,
+    tagsId: latest.tagsId,
+  };
+};
+
 
 import UploadDashboard from "./upload-studio/UploadDashboard";
 import MetadataEditor from "./upload-studio/MetadataEditor";
@@ -170,6 +197,12 @@ const UploadStudio = ({
   const [currentUploadJob, setCurrentUploadJob] = useState(null);
   const [vizBakeStatus, setVizBakeStatus] = useState(null); // null | "rendering" | "recording" | "uploading"
   const [vizBakeProgress, setVizBakeProgress] = useState(0); // 0..1 within the current stage
+  // Live details while the video renders. syncedDetailsRef holds what the server's job has;
+  // edits made after that are sent to it (debounced) until the video starts going to YouTube.
+  const [detailsRejected, setDetailsRejected] = useState(false); // the server said they already went
+  const [detailsSync, setDetailsSync] = useState(null); // null | "saving" | "saved" | "invalid" | "error"
+  const syncedDetailsRef = useRef(null);
+  const detailsSeqRef = useRef(0);
   // The decoded beat, analysed for the visualizer (preview and export read the same numbers).
   const [beatSpectrum, setBeatSpectrum] = useState(null);
   // Beat-engine frames for the new styles, built once from the same decoded beat.
@@ -292,10 +325,119 @@ const UploadStudio = ({
     );
   };
 
+  // ---- Locked while a video renders ----
+  // From the press of Upload (the visualizer render here, sending the file, the server's job)
+  // everything that shapes the video is locked, so a change can't break the render. The title,
+  // description and tags stay editable until the job starts sending the video to YouTube.
+  const studioLocked = Boolean(uploadingToYouTube || activeUploadJob);
+  const detailsSent = Boolean(activeUploadJob) && (detailsRejected || DETAILS_SENT_STAGES.includes(uploadJobStageKey));
+  const detailsLocked = studioLocked && detailsSent;
+  const studioLockedRef = useRef(studioLocked);
+  studioLockedRef.current = studioLocked;
+  const detailsLockedRef = useRef(detailsLocked);
+  detailsLockedRef.current = detailsLocked;
+  // The newest details, read when the job is created and when an edit is sent.
+  const latestDetailsRef = useRef(null);
+  latestDetailsRef.current = {
+    title: uploadTitle,
+    description: buildUploadDescriptionWithMetadata(),
+    descriptionId: selectedDescriptionId || "",
+    tagsId: selectedTagsId || "",
+  };
+  const liveDescription = latestDetailsRef.current.description;
+  const liveJobId = activeUploadJob?.id || null;
+
+  const lockedToastAtRef = useRef(0);
+  const notifyLocked = () => {
+    const now = Date.now();
+    if (now - lockedToastAtRef.current < 3000) return;
+    lockedToastAtRef.current = now;
+    toast(t("studio.lockedToast"));
+  };
+  // Setters handed to the panels go through these, so nothing slips past a disabled control.
+  const whenUnlocked = (fn) => (...args) => {
+    if (studioLockedRef.current) {
+      notifyLocked();
+      return undefined;
+    }
+    return fn(...args);
+  };
+  const whenDetailsOpen = (fn) => (...args) => (detailsLockedRef.current ? undefined : fn(...args));
+
+  // Sends the title, description and tag changes the job doesn't have yet. Answers to older
+  // requests are ignored; a 409 means the video is already going to YouTube.
+  const sendDetailsEdit = async (jobId) => {
+    const latest = latestDetailsRef.current;
+    const synced = syncedDetailsRef.current || {};
+    const body = {};
+    const sent = {};
+    let invalid = false;
+    if (latest.title !== synced.title) {
+      if (detailsTitleOk(latest.title)) {
+        body.title = latest.title;
+        sent.title = latest.title;
+      } else invalid = true;
+    }
+    if (latest.description !== synced.description) {
+      if (latest.description.trim()) {
+        body.description = latest.description;
+        sent.description = latest.description;
+      } else invalid = true;
+    }
+    if (latest.tagsId !== synced.tagsId) {
+      body.tags_id = latest.tagsId;
+      sent.tagsId = latest.tagsId;
+    }
+    if (!Object.keys(body).length) {
+      setDetailsSync(invalid ? "invalid" : (current) => (current === "saving" ? current : current && "saved"));
+      return;
+    }
+    const seq = ++detailsSeqRef.current;
+    setDetailsSync("saving");
+    try {
+      await axios.patch(`${API}/youtube/upload-jobs/${jobId}/details`, body);
+      if (seq !== detailsSeqRef.current) return;
+      syncedDetailsRef.current = { ...(syncedDetailsRef.current || {}), ...sent };
+      setDetailsSync(invalid ? "invalid" : "saved");
+    } catch (error) {
+      if (seq !== detailsSeqRef.current) return;
+      if (error?.response?.status === 409) {
+        setDetailsRejected(true);
+        setDetailsSync(null);
+        toast(t("studio.detailsAlreadySent"));
+        return;
+      }
+      setDetailsSync("error");
+    }
+  };
+
+  // A new job (or none) starts with a clean save state; answers for the old job are dropped.
+  useEffect(() => {
+    detailsSeqRef.current += 1;
+    setDetailsRejected(false);
+    setDetailsSync(null);
+  }, [liveJobId]);
+
+  // Edits while the job renders are sent shortly after typing stops.
+  useEffect(() => {
+    if (!liveJobId || detailsSent) return undefined;
+    const timer = window.setTimeout(() => sendDetailsEdit(liveJobId), DETAILS_SAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+    // sendDetailsEdit reads the newest values from refs, so it isn't a dependency.
+  }, [liveJobId, detailsSent, uploadTitle, liveDescription, selectedTagsId]);
+
+  // Locking closes the image editor and drops any drag in progress.
+  useEffect(() => {
+    if (!studioLocked) return;
+    setImageSettingsOpen(false);
+    setDragState(null);
+    setPinchState(null);
+  }, [studioLocked]);
+
   // Builds a description from the chosen tag run (no credits), with the chosen template under it.
   // BPM and key are left to upsertBeatMetaInDescription, which adds them at upload.
   const buildDescriptionFromTags = async () => {
-    if (!selectedTagsId) return null;
+    if (!selectedTagsId || detailsLockedRef.current) return null;
     try {
       const response = await axios.post(`${API}/descriptions/generate`, {
         tag_id: selectedTagsId,
@@ -303,6 +445,7 @@ const UploadStudio = ({
         template_id: selectedDescriptionId || null,
         include_chapters: false,
       });
+      if (detailsLockedRef.current) return null; // the details went to YouTube while it was building
       setUploadDescriptionText(upsertBeatMetaInDescription(response.data.content || "", uploadBeatBpm, uploadBeatKey));
       return response.data;
     } catch (error) {
@@ -312,6 +455,10 @@ const UploadStudio = ({
   };
 
   const handleThumbnailPick = async (file) => {
+    if (studioLockedRef.current) {
+      notifyLocked();
+      return;
+    }
     if (!/^image\/(jpeg|png|webp)$/.test(file?.type || "")) {
       toast.error(t("studio.errThumbnailType"));
       return;
@@ -389,6 +536,7 @@ const UploadStudio = ({
   const transformHistoryRef = useRef({ past: [], future: [] });
   const [historySize, setHistorySize] = useState({ past: 0, future: 0 });
   const setImageTransform = (next) => {
+    if (studioLockedRef.current) return;
     const clampScale = (v) => Math.min(SCALE_MAX, Math.max(SCALE_MIN, Number(v) || 1));
     setImagePosX(centerLockEnabled ? 0 : next.posX);
     setImagePosY(centerLockEnabled ? 0 : next.posY);
@@ -399,12 +547,14 @@ const UploadStudio = ({
     setImageFlipV(Boolean(next.flipV));
   };
   const pushTransformHistory = () => {
+    if (studioLockedRef.current) return;
     const h = transformHistoryRef.current;
     h.past = [...h.past, { ...imageTransformRef.current }].slice(-60);
     h.future = [];
     setHistorySize({ past: h.past.length, future: 0 });
   };
   const undoTransform = () => {
+    if (studioLockedRef.current) return;
     const h = transformHistoryRef.current;
     if (!h.past.length) return;
     const prev = h.past[h.past.length - 1];
@@ -414,6 +564,7 @@ const UploadStudio = ({
     setImageTransform(prev);
   };
   const redoTransform = () => {
+    if (studioLockedRef.current) return;
     const h = transformHistoryRef.current;
     if (!h.future.length) return;
     const next = h.future[h.future.length - 1];
@@ -748,6 +899,10 @@ const UploadStudio = ({
 
   const handleAudioUpload = async (file) => {
     if (!file) return;
+    if (studioLockedRef.current) {
+      notifyLocked();
+      return;
+    }
     const safeName = String(file.name || "").toLowerCase();
     const safeMime = String(file.type || "").toLowerCase();
     const isKnownAudio =
@@ -789,6 +944,10 @@ const UploadStudio = ({
 
   const handleImageUpload = async (file) => {
     if (!file) return;
+    if (studioLockedRef.current) {
+      notifyLocked();
+      return;
+    }
     const safeFileName = String(file.name || "").toLowerCase();
     const safeMimeType = String(file.type || "").toLowerCase();
     const isSupportedImage =
@@ -863,7 +1022,7 @@ const UploadStudio = ({
   };
 
   const handleTouchStart = (e) => {
-    if (!imageSettingsOpen || centerLockEnabled) return;
+    if (!imageSettingsOpen || centerLockEnabled || studioLockedRef.current) return;
     if (e.touches.length === 2) {
       const dist = getDistance(e.touches[0], e.touches[1]);
       setPinchState({
@@ -877,7 +1036,7 @@ const UploadStudio = ({
   };
 
   const handleDragStart = (e) => {
-    if (!imageSettingsOpen || centerLockEnabled) return;
+    if (!imageSettingsOpen || centerLockEnabled || studioLockedRef.current) return;
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
 
@@ -894,6 +1053,7 @@ const UploadStudio = ({
   };
 
   const handleSpectrumImageUpload = (e) => {
+    if (studioLockedRef.current) return;
     const file = e.target.files?.[0];
     if (file) {
       setSpectrumRecordImageUrl(URL.createObjectURL(file));
@@ -902,6 +1062,7 @@ const UploadStudio = ({
   };
 
   const handleCenterVisualizerImageUpload = (e) => {
+    if (studioLockedRef.current) return;
     const file = e.target.files?.[0];
     if (!file) return;
     setCenterVisualizerImageUrl(URL.createObjectURL(file));
@@ -910,6 +1071,7 @@ const UploadStudio = ({
   };
 
   const applyVisualizerPreset = (preset) => {
+    if (studioLockedRef.current) return;
     const values = VISUALIZER_PRESETS[preset];
     if (!values) return;
     setVisualizerSettings((s) => ({
@@ -951,6 +1113,7 @@ const UploadStudio = ({
   // --- AI Tools Handlers ---
 
   const handleAnalyzeBeat = async () => {
+    if (studioLockedRef.current) return;
     if (!uploadTitle || !selectedTagsId) {
       toast.error(t("studio.errNeedTitleAndTags"));
       return;
@@ -998,6 +1161,7 @@ const UploadStudio = ({
   };
 
   const handleThumbnailCheck = async () => {
+    if (studioLockedRef.current) return;
     if (!imageFile && !imageFileId) {
       toast.error(t("studio.errUploadImageFirst"));
       return;
@@ -1451,6 +1615,8 @@ const UploadStudio = ({
       return;
     }
 
+    // The details as they are now; the ones typed during the render below replace them if valid.
+    const pressedDetails = latestDetailsRef.current;
     const controller = new AbortController();
     setUploadController(controller);
     setUploadingToYouTube(true);
@@ -1491,16 +1657,20 @@ const UploadStudio = ({
       }
     }
 
+    // Read through a ref: this closure still holds the values from when Upload was pressed, and
+    // the title, description and tags may have been edited during the render.
+    const details = pickUploadDetails(latestDetailsRef.current, pressedDetails);
+    syncedDetailsRef.current = details; // what the job will have; later edits are sent to it
     const formData = new FormData();
-    formData.append('title', uploadTitle);
-    formData.append('description_id', selectedDescriptionId);
-    formData.append('tags_id', selectedTagsId || '');
+    formData.append('title', details.title);
+    formData.append('description_id', details.descriptionId);
+    formData.append('tags_id', details.tagsId);
     formData.append('privacy_status', privacyStatus);
     appendPublishExtras(formData);
     formData.append('audio_file_id', audioFileId);
     formData.append('image_file_id', visualFileId);
     formData.append('remove_watermark', removeWatermark);
-    formData.append('description_override', buildUploadDescriptionWithMetadata());
+    formData.append('description_override', details.description);
     formData.append('aspect_ratio', videoAspectRatio);
     formData.append('render_fps', String(vizBaked ? vizFps : (videoRenderFps || DEFAULT_VIDEO_RENDER_FPS)));
     formData.append('background_color', backgroundColor);
@@ -1668,6 +1838,17 @@ const UploadStudio = ({
     ...(publishAt ? [{ label: t("studio.checkSchedule"), ok: !scheduleError(publishAt) }] : []),
     { label: t("studio.checkTags"), ok: Boolean(selectedTagsId), optional: true },
   ];
+  // Shown at the top of Details while the studio is locked.
+  const lockNotice = studioLocked ? (
+    <div className={`us-lock-note ${detailsLocked ? "is-sent" : ""}`} role="status" aria-live="polite">
+      <span>{detailsLocked ? t("studio.detailsSentNote") : t("studio.lockedNote")}</span>
+      {!detailsLocked && detailsSync ? (
+        <span className={`us-lock-status ${detailsSync === "invalid" || detailsSync === "error" ? "is-error" : ""}`}>
+          {t(DETAILS_SYNC_TEXT[detailsSync])}
+        </span>
+      ) : null}
+    </div>
+  ) : null;
   const controlsMarkup = (
     <div className="us-panel">
         {activeUploadJob && (
@@ -1739,43 +1920,47 @@ const UploadStudio = ({
         )}
 
         <MetadataEditor
+          locked={studioLocked}
+          detailsLocked={detailsLocked}
+          notice={lockNotice}
           uploadTitle={uploadTitle}
-          setUploadTitle={setUploadTitle}
+          setUploadTitle={whenDetailsOpen(setUploadTitle)}
           descriptions={descriptions}
           selectedDescriptionId={selectedDescriptionId}
-          setSelectedDescriptionId={setSelectedDescriptionId}
+          setSelectedDescriptionId={whenDetailsOpen(setSelectedDescriptionId)}
           tagHistory={tagHistory}
           selectedTagsId={selectedTagsId}
-          setSelectedTagsId={setSelectedTagsId}
+          setSelectedTagsId={whenDetailsOpen(setSelectedTagsId)}
           uploadDescriptionText={uploadDescriptionText}
-          setUploadDescriptionText={setUploadDescriptionText}
+          setUploadDescriptionText={whenDetailsOpen(setUploadDescriptionText)}
           privacyStatus={privacyStatus}
-          setPrivacyStatus={setPrivacyStatus}
+          setPrivacyStatus={whenUnlocked(setPrivacyStatus)}
           beatName={(audioFile?.name || "").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim()}
           onBuildDescription={buildDescriptionFromTags}
           publishOptions={{
             publishAt,
-            setPublishAt,
+            setPublishAt: whenUnlocked(setPublishAt),
             playlistMode,
-            setPlaylistMode,
+            setPlaylistMode: whenUnlocked(setPlaylistMode),
             defaultLanguage,
-            setDefaultLanguage,
+            setDefaultLanguage: whenUnlocked(setDefaultLanguage),
             thumbnailName,
             onPickThumbnail: handleThumbnailPick,
-            onClearThumbnail: () => {
+            onClearThumbnail: whenUnlocked(() => {
               setThumbnailFileId("");
               setThumbnailName("");
-            },
+            }),
             uploadingThumbnail,
             playlistsAllowed: Boolean(youtubeExtras.playlists_allowed),
             customThumbnailsAllowed: youtubeExtras.custom_thumbnails_allowed,
-            onAllowPlaylists: allowPlaylists,
+            onAllowPlaylists: whenUnlocked(allowPlaylists),
           }}
         />
 
         <ImageEditorControls
+          locked={studioLocked}
           imageSettingsOpen={imageSettingsOpen}
-          setImageSettingsOpen={setImageSettingsOpen}
+          setImageSettingsOpen={whenUnlocked(setImageSettingsOpen)}
           applyImageSettings={applyImageSettings}
           handleImageUpload={handleImageUpload}
           studioImageInputRef={studioImageInputRef}
@@ -1787,22 +1972,23 @@ const UploadStudio = ({
           canUndo={historySize.past > 0}
           canRedo={historySize.future > 0}
           lockImageScale={lockImageScale}
-          setLockImageScale={setLockImageScale}
+          setLockImageScale={whenUnlocked(setLockImageScale)}
           centerLockEnabled={centerLockEnabled}
-          setCenterLockEnabled={setCenterLockEnabled}
+          setCenterLockEnabled={whenUnlocked(setCenterLockEnabled)}
           imageRatio={imageMeta.ratio}
           frameRatio={previewDims.width / Math.max(1, previewDims.height)}
         />
 
         <LayoutSettings
+          locked={studioLocked}
           videoAspectRatio={videoAspectRatio}
-          setVideoAspectRatio={setVideoAspectRatio}
+          setVideoAspectRatio={whenUnlocked(setVideoAspectRatio)}
           videoRenderFps={videoRenderFps}
-          setVideoRenderFps={setVideoRenderFps}
+          setVideoRenderFps={whenUnlocked(setVideoRenderFps)}
           backgroundColor={backgroundColor}
-          setBackgroundColor={setBackgroundColor}
+          setBackgroundColor={whenUnlocked(setBackgroundColor)}
           removeWatermark={removeWatermark}
-          setRemoveWatermark={setRemoveWatermark}
+          setRemoveWatermark={whenUnlocked(setRemoveWatermark)}
           visualizerEnabled={visualizerEnabled}
           isAnimatedVisual={isAnimatedVisual}
           subscriptionStatus={subscriptionStatus}
@@ -1811,11 +1997,12 @@ const UploadStudio = ({
         />
 
         <VisualizerSettings
+          locked={studioLocked}
           subscriptionStatus={subscriptionStatus}
           visualizerEnabled={visualizerEnabled}
-          setVisualizerEnabled={setVisualizerEnabled}
+          setVisualizerEnabled={whenUnlocked(setVisualizerEnabled)}
           visualizerSettings={visualizerSettings}
-          setVisualizerSettings={setVisualizerSettings}
+          setVisualizerSettings={whenUnlocked(setVisualizerSettings)}
           applyVisualizerPreset={applyVisualizerPreset}
           handleCenterVisualizerImageUpload={handleCenterVisualizerImageUpload}
           centerVisualizerImageName={centerVisualizerImageName}
@@ -1823,6 +2010,7 @@ const UploadStudio = ({
         />
 
         <AIToolsPanel
+          locked={studioLocked}
           showTools={showTools}
           setShowTools={setShowTools}
           analyzingBeat={analyzingBeat}
@@ -1896,6 +2084,7 @@ const UploadStudio = ({
         uploadJobProgress={uploadJobProgress}
         uploadJobElapsed={uploadJobElapsed}
         uploadJobStage={uploadJobStage}
+        locked={studioLocked}
       />
     );
   }
@@ -2078,6 +2267,7 @@ const UploadStudio = ({
                     imageRatio={imageMeta.ratio}
                     value={imageTransform}
                     lockAspect={lockImageScale}
+                    locked={studioLocked}
                     onChange={setImageTransform}
                     onGestureStart={pushTransformHistory}
                     onUndo={undoTransform}
@@ -2159,7 +2349,7 @@ const UploadStudio = ({
              </div>
          )}
       </div>
-      <Dialog open={showBeatMetaDialog} onOpenChange={setShowBeatMetaDialog}>
+      <Dialog open={showBeatMetaDialog && !detailsLocked} onOpenChange={setShowBeatMetaDialog}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("studio.beatMetaTitle")}</DialogTitle>

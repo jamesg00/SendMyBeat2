@@ -628,6 +628,16 @@ button.adm-btn-danger.adm-btn-danger:hover { background: color-mix(in srgb, var(
 .us-chip--purple { color: #a98bff; background: color-mix(in srgb, #a98bff 12%, transparent); border-color: color-mix(in srgb, #a98bff 28%, transparent); }
 .us-chip--green { color: var(--c-acc); background: var(--c-accsoft); border-color: var(--c-accline); }
 .us-body { display: grid; gap: 14px; padding: 14px 14px 16px; border-top: 1px solid var(--c-line-soft); }
+/* Locking while a video renders: lockable parts are fieldsets, so one `disabled` turns off every
+   control inside. :where() keeps the reset weightless, so .us-body, .po and the rest keep their own
+   padding and borders. */
+:where(fieldset.us-lock) { margin: 0; padding: 0; border: 0; min-width: 0; }
+fieldset.us-lock:disabled { cursor: not-allowed; }
+fieldset.us-lock:disabled > * { opacity: 0.5; pointer-events: none; }
+.us-lock-note { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--c-accline); background: var(--c-accsoft); color: var(--c-text); font-size: 12.5px; line-height: 1.45; }
+.us-lock-note.is-sent { border-color: var(--c-line); background: var(--c-card2); }
+.us-lock-status { font: 500 11px var(--font-mono); color: var(--c-t3); }
+.us-lock-status.is-error { color: var(--c-danger); }
 
 .us-field { display: grid; gap: 6px; min-width: 0; }
 .us-label { display: flex; justify-content: space-between; align-items: baseline; font: 500 11px var(--font-mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--c-t3); }
