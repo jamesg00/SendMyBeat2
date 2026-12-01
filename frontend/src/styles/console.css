@@ -83,7 +83,11 @@ a { color: inherit; }
 /* The full logo (icon S + name as one mark). Dark file on dark palettes, light file on light ones. */
 .smb-brand { display: inline-flex; align-items: center; text-decoration: none; line-height: 0; flex-shrink: 0; }
 .smb-logo { display: inline-flex; align-items: center; }
-.smb-logo-img { display: block; height: 22px; width: auto; max-width: 100%; }
+/* The site-wide img rule in App.css forces height:auto and max-width:100% with !important,
+   which collapses the logo to 0 wide inside its shrink-to-fit header link. Size it with a
+   variable and override that rule here. */
+.smb-logo-img { display: block; }
+img.smb-logo-img { height: var(--smb-logo-h, 22px) !important; width: auto !important; max-width: none !important; aspect-ratio: 3376 / 323; }
 .smb-logo-img--light { display: none; }
 html:not(.dark) .smb-logo-img--dark { display: none; }
 html:not(.dark) .smb-logo-img--light { display: block; }
@@ -555,7 +559,7 @@ html:not(.dark) [role="tab"][data-state="active"] {
   backdrop-filter: blur(8px);
 }
 .smb-side-wordmark { padding: 4px 10px 6px; }
-.smb-side-wordmark .smb-logo-img { height: 18px; }
+.smb-side-wordmark { --smb-logo-h: 18px; }
 
 .smb-nav { display: grid; gap: 2px; }
 .smb-nav-heading {
@@ -1194,7 +1198,7 @@ html:not(.dark) [role="tab"][data-state="active"] {
     background: color-mix(in srgb, var(--c-bg) 86%, transparent);
     backdrop-filter: blur(12px);
   }
-  .smb-topbar .smb-logo-img { height: 18px; }
+  .smb-topbar .smb-brand { --smb-logo-h: 18px; }
   .smb-topbar-right { display: flex; align-items: center; gap: 10px; }
   .smb-main { padding: 18px 16px 120px; gap: 16px; }
   .smb-page-title { font-size: 26px; }
