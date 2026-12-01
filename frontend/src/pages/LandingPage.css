@@ -465,10 +465,10 @@
 @media (max-width: 420px) {
   .lp-nav { gap: 12px; padding: 0 16px; }
   .lp-nav-actions { gap: 10px; }
-  .lp-wordmark { font-size: 13px; }
+  .lp-wordmark .smb-logo-img { height: 15px; }
 }
 @media (max-width: 360px) {
-  .lp-wordmark { font-size: 0; gap: 0; }
+  .lp-wordmark .smb-logo-img { height: 13px; }
 }
 
 /* Visualizer picker under the render. */

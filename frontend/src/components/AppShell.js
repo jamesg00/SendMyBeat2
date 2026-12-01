@@ -3,6 +3,7 @@ import axios from "axios";
 import { BarChart3, Compass, DollarSign, Inbox, Layers, LogOut, Settings, Shield, ShieldAlert, Star, Users } from "lucide-react";
 import { API } from "@/App";
 import { getAuthToken } from "@/lib/auth";
+import BrandLogo from "@/components/BrandLogo";
 
 // Signed-in layout: a sidebar on desktop, a top bar plus a floating pill tab bar on phones.
 // `active` is one of "workflow" | "analytics" | "spotlight" | "settings".
@@ -129,9 +130,8 @@ const AppShell = ({
   return (
     <div className="smb-shell" data-testid="app-shell">
       <aside className="smb-side" aria-label="Main">
-        <a href="/dashboard" className="smb-wordmark smb-wordmark--icon smb-side-wordmark" onClick={select("workflow")}>
-          <img src="/icon-192.png" className="smb-wordmark-icon" alt="" aria-hidden="true" width="22" height="22" />
-          SENDMYBEAT
+        <a href="/dashboard" className="smb-brand smb-side-wordmark" aria-label="SendMyBeat dashboard" onClick={select("workflow")}>
+          <BrandLogo />
         </a>
 
         <nav className="smb-nav" data-tour="nav">
@@ -199,7 +199,7 @@ const AppShell = ({
 
       <div className="smb-main-wrap">
         <header className="smb-topbar">
-          <a href="/dashboard" className="smb-wordmark smb-wordmark--icon" onClick={select("workflow")}><img src="/icon-192.png" className="smb-wordmark-icon" alt="" aria-hidden="true" width="22" height="22" />SENDMYBEAT</a>
+          <a href="/dashboard" className="smb-brand" aria-label="SendMyBeat dashboard" onClick={select("workflow")}><BrandLogo /></a>
           <div className="smb-topbar-right">
             {admin ? (
               watchdogUnseen > 0 ? (

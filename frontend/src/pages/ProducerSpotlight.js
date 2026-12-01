@@ -1,6 +1,7 @@
 ﻿import React, { useState, useEffect, useMemo, useRef } from "react";
 import axios from "axios";
 import { API } from "@/App";
+import BrandLogo from "@/components/BrandLogo";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -902,7 +903,7 @@ export default function ProducerSpotlight() {
     <div className="min-h-screen dashboard-parallax-bg">
       <SpotlightParticles />
       <header className="spotlight-public-nav">
-        <a href="/" className="smb-wordmark smb-wordmark--icon"><img src="/icon-192.png" className="smb-wordmark-icon" alt="" aria-hidden="true" width="22" height="22" />SENDMYBEAT</a>
+        <a href="/" className="smb-brand" aria-label="SendMyBeat home"><BrandLogo /></a>
         <Button onClick={() => navigate("/")} className="smb-btn smb-btn--pri smb-btn--sm">
           Log in
         </Button>
