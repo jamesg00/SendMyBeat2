@@ -350,6 +350,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
     syncSubscriptionStatus({ silent: true })
       .then((data) => {
         if (data?.is_subscribed) {
+          track("upgraded", { plan: data.plan, trial: !!data.trial });
           toast.success(data.trial ? "Your free trial is on" : `Your ${data.plan === "max" ? "Pro" : "Plus"} plan is active`);
         } else {
           toast.error("Payment return detected, but billing has not synced yet. Try Refresh Billing Status.");
