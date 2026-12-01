@@ -1206,6 +1206,8 @@ html:not(.dark) [role="tab"][data-state="active"] {
   .smb-page-title { font-size: 26px; }
   .smb-main-actions { display: none; }
   .smb-ph-only { display: block; }
+  .smb-ph-only.smb-admin-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .smb-admin-strip > .smb-admin-chip { flex: none; white-space: nowrap; }
   .smb-ph-only .smb-credits {
     padding: 14px;
     border: 1px solid var(--c-line);
