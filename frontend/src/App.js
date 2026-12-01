@@ -17,6 +17,7 @@ import ProducerSpotlight from "@/pages/ProducerSpotlight";
 import ProPage from "@/pages/ProPage";
 import ProPlanPage from "@/pages/ProPlanPage";
 import YouTubeCallback from "@/pages/YouTubeCallback";
+import ResetPassword from "@/pages/ResetPassword";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import TermsAndConditions from "@/pages/TermsAndConditions";
 import About from "@/pages/About";
@@ -215,6 +216,7 @@ function MainApp() {
               path="/youtube-callback"
               element={<YouTubeCallback isAuthenticated={isAuthenticated} setIsAuthenticated={setIsAuthenticated} />}
             />
+            <Route path="/reset-password" element={<ResetPassword setIsAuthenticated={setIsAuthenticated} />} />
             <Route path="/pros/:id" element={isAuthenticated ? <ProPage /> : <Navigate to="/" replace />} />
             <Route path="/pros/:id/plan" element={isAuthenticated ? <ProPlanPage /> : <Navigate to="/" replace />} />
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />

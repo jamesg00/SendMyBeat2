@@ -59,14 +59,14 @@ class TestSubscriptionStatus:
             assert status['credits_remaining'] == server._get_paid_plan_limits('plus')['ai_credits']
             assert status['upload_credits_remaining'] == server._get_paid_plan_limits('plus')['upload_credits']
 
-    @patch('backend.server.FREE_STARTER_AI_CREDITS', 3)
+    @patch('backend.server.FREE_ACCOUNT_DAILY_AI_CREDITS', 5)
     @patch('backend.server.FREE_STARTER_UPLOAD_CREDITS', 3)
-    async def test_free_user_starter_credits_never_reset(self):
-        """Free accounts get a one-time starter allowance: no daily reset, no resets_at."""
+    async def test_free_user_generations_reset_daily_uploads_do_not(self):
+        """Free accounts get daily generations (reset on a new day); upload credits are one-time."""
         user_doc = {
             "id": "free_user",
-            "daily_usage_date": "2024-01-01",  # an old day: must not trigger a reset
-            "free_ai_used": 1,
+            "daily_usage_date": "2024-01-01",  # an old day: generations reset
+            "daily_usage_count": 5,
             "free_upload_used": 2,
         }
         with patch('backend.server.db') as mock_db, \
@@ -76,24 +76,24 @@ class TestSubscriptionStatus:
 
             status = await server.get_user_subscription_status("free_user")
 
-            mock_db.users.update_one.assert_not_called()
+            mock_db.users.update_one.assert_called_once()
             assert status['is_subscribed'] is False
             assert status['plan'] == 'free'
             assert status['counter'] == 'starter'
-            assert status['credits_remaining'] == 2
+            assert status['credits_remaining'] == 5
             assert status['upload_credits_remaining'] == 1
-            assert status['resets_at'] is None
-            assert server._usage_fields(status) == ('free_ai_used', 'free_upload_used')
+            assert status['resets_at'] is not None
+            assert server._usage_fields(status) == ('daily_usage_count', 'free_upload_used')
 
-    @patch('backend.server.FREE_STARTER_AI_CREDITS', 3)
+    @patch('backend.server.FREE_ACCOUNT_DAILY_AI_CREDITS', 5)
     @patch('backend.server.FREE_STARTER_UPLOAD_CREDITS', 3)
     async def test_free_user_exhausted_credits(self):
-        """Once the starter credits are used, nothing comes back the next day."""
+        """Today's generations used up: the paywall says more come tomorrow. Uploads don't come back."""
+        today = datetime.now(timezone.utc).date().isoformat()
         user_doc = {
             "id": "free_user",
-            "daily_usage_date": "2024-01-01",
-            "daily_usage_count": 0,
-            "free_ai_used": 3,
+            "daily_usage_date": today,
+            "daily_usage_count": 5,
             "free_upload_used": 5,
         }
         with patch('backend.server.db') as mock_db, \
@@ -108,4 +108,7 @@ class TestSubscriptionStatus:
             assert status['credits_remaining'] == 0
             assert status['upload_credits_remaining'] == 0
             detail = server._paywall_detail(status, 'generations')
-            assert detail['code'] == 'needs_plan' and 'used your free generations' in detail['message']
+            assert detail['code'] == 'needs_plan' and "today's 5 free credits" in detail['message']
+            assert detail['resets_at'] == status['resets_at']
+            upload_detail = server._paywall_detail(status, 'uploads')
+            assert 'used your free uploads' in upload_detail['message']

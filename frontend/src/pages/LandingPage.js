@@ -498,6 +498,9 @@ const LandingPage = ({ setIsAuthenticated }) => {
   const [authMode, setAuthMode] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("");
+  const [resetIdentifier, setResetIdentifier] = useState("");
+  const [resetSent, setResetSent] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const { theme } = useTheme();
   const navigate = useNavigate();
@@ -525,7 +528,23 @@ const LandingPage = ({ setIsAuthenticated }) => {
 
   const openAuth = (mode) => {
     setAuthMode(mode);
+    setResetSent("");
     setIsLoginOpen(true);
+  };
+
+  // "Forgot password": the server emails a reset link if the account has an email on file.
+  const handleForgot = async (e) => {
+    e.preventDefault();
+    setIsLoading(true);
+    try {
+      const response = await axios.post(`${API}/auth/forgot-password`, { identifier: resetIdentifier.trim() });
+      setResetSent(response.data?.message || "If that account has an email on file, a reset link is on its way.");
+    } catch (error) {
+      const detail = error.response?.data?.detail;
+      toast.error(typeof detail === "string" ? detail : "Couldn't send the reset link. Try again in a bit.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleAuth = async (e) => {
@@ -533,7 +552,9 @@ const LandingPage = ({ setIsAuthenticated }) => {
     setIsLoading(true);
     try {
       const endpoint = authMode === "login" ? "/auth/login" : "/auth/register";
-      const response = await axios.post(`${API}${endpoint}`, { username, password });
+      const body = { username, password };
+      if (authMode === "register" && email.trim()) body.email = email.trim();
+      const response = await axios.post(`${API}${endpoint}`, body);
       setAuthToken(response.data.access_token);
       // Started from another page (like the free uploader)? Go back there instead of the dashboard.
       const returnTo = takeReturnTo();
@@ -714,12 +735,49 @@ const LandingPage = ({ setIsAuthenticated }) => {
         <DialogContent className="lp-auth sm:max-w-md">
           <DialogHeader className="text-left">
             <span className="smb-wordmark lp-auth-mark">SENDMYBEAT</span>
-            <DialogTitle className="lp-auth-title">{authMode === "login" ? "Welcome back" : "Create your account"}</DialogTitle>
+            <DialogTitle className="lp-auth-title">
+              {authMode === "login" ? "Welcome back" : authMode === "forgot" ? "Reset your password" : "Create your account"}
+            </DialogTitle>
             <DialogDescription className="smb-t2">
-              {authMode === "login" ? "Log in to manage your beat uploads and metadata." : "Get 3 free generations and 3 free uploads. No card needed."}
+              {authMode === "login"
+                ? "Log in to manage your beat uploads and metadata."
+                : authMode === "forgot"
+                  ? "Enter your username or the email on your account, and we'll email you a reset link."
+                  : "Get 5 free tag generations every day and 3 free uploads. No card needed."}
             </DialogDescription>
           </DialogHeader>
 
+          {authMode === "forgot" ? (
+            <>
+              {resetSent ? (
+                <p className="lp-auth-note smb-t2" role="status">{resetSent}</p>
+              ) : (
+                <form onSubmit={handleForgot} className="lp-auth-form">
+                  <div className="lp-field">
+                    <Label htmlFor="auth-reset-id">Username or email</Label>
+                    <Input
+                      id="auth-reset-id"
+                      value={resetIdentifier}
+                      onChange={(e) => setResetIdentifier(e.target.value)}
+                      placeholder="ProducerName or you@email.com"
+                      autoComplete="username"
+                      required
+                    />
+                  </div>
+                  <Button type="submit" className="smb-btn smb-btn--pri smb-btn--lg smb-btn--full" disabled={isLoading}>
+                    {isLoading ? "One moment..." : "Email me a reset link"}
+                  </Button>
+                </form>
+              )}
+              <p className="lp-auth-note smb-t2">
+                Signed up with Google? Close this and use Continue with Google instead.
+              </p>
+              <p className="lp-auth-switch">
+                <button type="button" onClick={() => { setAuthMode("login"); setResetSent(""); }}>Back to log in</button>
+              </p>
+            </>
+          ) : (
+          <>
           <Button type="button" onClick={continueWithGoogle} className="smb-btn smb-btn--sec smb-btn--lg smb-btn--full lp-google" disabled={googleLoading}>
             <GoogleMark />
             {googleLoading ? "Opening Google..." : "Continue with Google"}
@@ -743,6 +801,25 @@ const LandingPage = ({ setIsAuthenticated }) => {
                 required
               />
             </div>
+            {authMode === "register" && (
+              <div className="lp-field">
+                <Label htmlFor="auth-email">Email <span className="lp-optional">(optional)</span></Label>
+                <Input
+                  id="auth-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@email.com"
+                  autoComplete="email"
+                />
+                <span className="lp-field-hint smb-t2">Only used to reset your password if you forget it.</span>
+              </div>
+            )}
+            {authMode === "login" && (
+              <button type="button" className="lp-forgot" onClick={() => { setResetIdentifier(username); setResetSent(""); setAuthMode("forgot"); }}>
+                Forgot password?
+              </button>
+            )}
             <Button type="submit" className="smb-btn smb-btn--pri smb-btn--lg smb-btn--full" disabled={isLoading}>
               {isLoading ? "One moment..." : authMode === "login" ? "Log in" : "Create account"}
             </Button>
@@ -759,6 +836,8 @@ const LandingPage = ({ setIsAuthenticated }) => {
               </>
             )}
           </p>
+          </>
+          )}
         </DialogContent>
       </Dialog>
     </div>

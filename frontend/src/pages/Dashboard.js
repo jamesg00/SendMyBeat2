@@ -20,6 +20,7 @@ import ChannelReport from "@/components/analytics/ChannelReport";
 import StylePlanCard from "@/components/pros/StylePlanCard";
 import { useStylePlan } from "@/components/pros/prosData";
 import { AccountLinksCard, CreditsCard, FeedbackCard, StylePlanSection, SupportCard, VerificationCard } from "@/components/profile/ProfileExtras";
+import AccountEmailCard from "@/components/profile/AccountEmailCard";
 import { clearAuthToken } from "@/lib/auth";
 import ProductTour from "@/components/tour/ProductTour";
 import { markTourSeen, shouldAutoStartTour } from "@/components/tour/tourStorage";
@@ -1370,6 +1371,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
                   </Button>
                 )}
               </section>
+
+              <AccountEmailCard user={user} onSaved={(email) => setUser((prev) => (prev ? { ...prev, email } : prev))} />
 
               <section className="smb-card smb-span-2" data-testid="tour-settings-card">
                 <div className="smb-card-head">
