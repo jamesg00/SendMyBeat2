@@ -80,9 +80,13 @@ a { color: inherit; }
   white-space: nowrap;
 }
 
-/* The app icon beside the wordmark, rounded like it is on a phone home screen. */
-.smb-wordmark--icon { display: inline-flex; align-items: center; gap: 9px; }
-.smb-wordmark-icon { width: 22px; height: 22px; border-radius: 22.5%; flex-shrink: 0; display: block; }
+/* The full logo (icon S + name as one mark). Dark file on dark palettes, light file on light ones. */
+.smb-brand { display: inline-flex; align-items: center; text-decoration: none; line-height: 0; flex-shrink: 0; }
+.smb-logo { display: inline-flex; align-items: center; }
+.smb-logo-img { display: block; height: 22px; width: auto; max-width: 100%; }
+.smb-logo-img--light { display: none; }
+html:not(.dark) .smb-logo-img--dark { display: none; }
+html:not(.dark) .smb-logo-img--light { display: block; }
 
 /* Tailwind/shadcn neutrals follow the palette */
 .text-muted-foreground { color: var(--c-t2) !important; }
@@ -550,7 +554,8 @@ html:not(.dark) [role="tab"][data-state="active"] {
   background: color-mix(in srgb, var(--c-bg) 88%, transparent);
   backdrop-filter: blur(8px);
 }
-.smb-side-wordmark { padding: 4px 10px 6px; font-size: 15px; }
+.smb-side-wordmark { padding: 4px 10px 6px; }
+.smb-side-wordmark .smb-logo-img { height: 18px; }
 
 .smb-nav { display: grid; gap: 2px; }
 .smb-nav-heading {
@@ -1189,7 +1194,7 @@ html:not(.dark) [role="tab"][data-state="active"] {
     background: color-mix(in srgb, var(--c-bg) 86%, transparent);
     backdrop-filter: blur(12px);
   }
-  .smb-topbar .smb-wordmark { font-size: 15px; }
+  .smb-topbar .smb-logo-img { height: 18px; }
   .smb-topbar-right { display: flex; align-items: center; gap: 10px; }
   .smb-main { padding: 18px 16px 120px; gap: 16px; }
   .smb-page-title { font-size: 26px; }

@@ -14,6 +14,7 @@ import { HOME } from "@/lib/seoModel";
 import { resolvePalette, useTheme } from "@/lib/ThemeContext";
 import "@/pages/LandingPage.css";
 import RenderPreview from "@/pages/landing/RenderPreview";
+import BrandLogo from "@/components/BrandLogo";
 
 // The page before signing in. It explains the app by letting you use small working copies of it:
 // a tag run you can start, the four steps you can click through, a style-match slider, a plan
@@ -616,7 +617,7 @@ const LandingPage = ({ setIsAuthenticated }) => {
     >
       <span className="lp-glow" aria-hidden="true" />
       <header className="lp-nav">
-        <a href="/" className="smb-wordmark smb-wordmark--icon lp-wordmark"><img src="/icon-192.png" className="smb-wordmark-icon" alt="" aria-hidden="true" width="22" height="22" />SENDMYBEAT</a>
+        <a href="/" className="smb-brand lp-wordmark" aria-label="SendMyBeat home"><BrandLogo /></a>
         <nav className="lp-links" aria-label="Sections">
           <a href="#how" onClick={scrollTo("how")}>How it works</a>
           <a href="#features" onClick={scrollTo("features")}>Features</a>
