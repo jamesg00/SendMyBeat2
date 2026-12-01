@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { API } from "@/App";
 import { track } from "@/lib/analytics";
 import UpgradeModal from "@/components/UpgradeModal";
+import { useI18n } from "@/lib/i18n";
 
 // Opens the plans on top of whatever page you're on, so closing them leaves you where you were.
 // Call openPlans("pro") from anywhere; the one PlansHost in App.js shows the dialog.
@@ -14,6 +15,7 @@ export const openPlans = (reason = "pro") => {
 };
 
 const PlansHost = () => {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("pro");
   const [status, setStatus] = useState(null);
@@ -43,14 +45,14 @@ const PlansHost = () => {
         trial,
       });
       if (response.data?.switched) {
-        toast.success(`You're on ${plan === "plus" ? "Plus" : "Pro"} now`);
+        toast.success(t("plans.switchedPlan", { plan: plan === "plus" ? "Plus" : "Pro" }));
         window.location.reload();
         return;
       }
       window.location.href = response.data.checkout_url;
     } catch (error) {
       const detail = error?.response?.data?.detail;
-      toast.error(typeof detail === "string" ? detail : detail?.message || "Failed to start checkout");
+      toast.error(typeof detail === "string" ? detail : detail?.message || t("plans.checkoutFailed"));
       setLoading(false);
     }
   };

@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 
 import * as api from '@/api/endpoints';
 import type { PickedFile, TagRun, UploadJob, YouTubeUploadOptions } from '@/api/endpoints';
+import { t, useLanguage } from '@/i18n';
 import { getSubscription, openPaywall, requireCredit } from '@/state/billing';
 import { VIZ_DEFAULTS, getBaker, isProStyle, pickStyle, type BakeProgress, type VizSettings } from '@/state/visualizer';
 import { useDraft, type DraftDescription } from '@/state/draft';
@@ -117,9 +118,9 @@ const DEFAULTS: StudioSettings = {
 export function scheduleProblem(iso: string | null, now = Date.now()) {
   if (!iso) return null;
   const at = new Date(iso).getTime();
-  if (Number.isNaN(at)) return 'Pick a date and time.';
-  if (at < now + 15 * 60 * 1000) return 'Schedule it at least 15 minutes from now.';
-  if (at > now + 180 * 24 * 3600 * 1000) return 'Schedule it within the next 180 days.';
+  if (Number.isNaN(at)) return t('studio.pickDateTime');
+  if (at < now + 15 * 60 * 1000) return t('studio.scheduleTooSoon');
+  if (at > now + 180 * 24 * 3600 * 1000) return t('studio.scheduleTooLate');
   return null;
 }
 
@@ -207,6 +208,8 @@ type Studio = StudioSettings & {
 const StudioContext = createContext<Studio | null>(null);
 
 export function StudioProvider({ children }: { children: ReactNode }) {
+  // Re-render on a language change so `missing` and other lines follow it.
+  useLanguage();
   const draft = useDraft();
   const [saved] = useState(loadSaved);
   const [settings, setSettings] = useState<StudioSettings>(() => ({ ...DEFAULTS, ...saved, viz: { ...VIZ_DEFAULTS, ...saved?.viz } }));
@@ -289,11 +292,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (job.status === 'succeeded') {
           finish({
             url: job.result?.video_url,
-            message: job.result?.message ?? 'Video uploaded to YouTube.',
+            message: job.result?.message ?? t('studio.videoUploaded'),
             warnings: job.result?.warnings?.length ? job.result.warnings : undefined,
           });
         } else if (job.status === 'failed' || job.status === 'cancelled') {
-          setPhase({ kind: 'error', message: job.status === 'cancelled' ? 'Upload cancelled.' : (job.error ?? 'YouTube upload failed.') });
+          setPhase({ kind: 'error', message: job.status === 'cancelled' ? t('studio.uploadCancelled') : (job.error ?? t('studio.youtubeUploadFailed')) });
         } else {
           setPhase((cur) => {
             const log = cur.kind === 'job' ? cur.log : [];
@@ -321,7 +324,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const { file_id } = await upload({ ...f, uri });
       setSlot({ name: f.name, uri, fileId: file_id, status: 'ready' });
     } catch (e) {
-      setSlot({ name: f.name, uri, status: 'error', error: e instanceof Error ? e.message : 'Upload failed' });
+      setSlot({ name: f.name, uri, status: 'error', error: e instanceof Error ? e.message : t('studio.uploadFailed') });
     }
   };
 
@@ -381,20 +384,20 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const { file_id } = await api.uploadImage({ uri: a.uri, name, mimeType, file: a.file });
       slot({ name, uri: a.uri, fileId: file_id, status: 'ready' });
     } catch (e) {
-      slot({ name, uri: a.uri, status: 'error', error: e instanceof Error ? e.message : 'Upload failed' });
+      slot({ name, uri: a.uri, status: 'error', error: e instanceof Error ? e.message : t('studio.uploadFailed') });
     }
   };
 
   const s = settings;
   const finalDescription = withBeatMeta(s.descText ?? draft.description.content, s.bpm, s.musicKey);
   const missing = !s.title.trim()
-    ? 'Add a video title'
+    ? t('studio.missingTitle')
     : audio?.status !== 'ready'
-      ? 'Add your beat'
+      ? t('studio.missingBeat')
       : image?.status !== 'ready'
-        ? 'Add artwork'
+        ? t('studio.addArtwork')
         : s.thumb?.status === 'uploading'
-          ? 'Wait for the thumbnail to upload'
+          ? t('studio.missingThumb')
           : scheduleProblem(s.publishAt);
 
   const publish = async () => {
@@ -404,7 +407,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (withViz && isProStyle(s.viz.mode)) {
       const sub = getSubscription();
       if (sub && !sub.is_subscribed) {
-        openPaywall('needs_plan', 'Premium visualizers need a Plus or Pro plan.');
+        openPaywall('needs_plan', t('studio.premiumVizNeedsPlan'));
         return;
       }
     }
@@ -414,7 +417,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (withViz) {
       const baker = getBaker();
       if (!baker) {
-        setPhase({ kind: 'error', message: 'Open the preview so the visualizer can render, then try again.' });
+        setPhase({ kind: 'error', message: t('studio.openPreviewToRender') });
         return;
       }
       setBake({ stage: 'rendering', value: 0 });
@@ -422,7 +425,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         baked = await baker(s.fps === '60' ? '60' : '30', setBake);
       } catch (e) {
         setBake(null);
-        setPhase({ kind: 'error', message: e instanceof Error ? e.message : "The visualizer video couldn't be made." });
+        setPhase({ kind: 'error', message: e instanceof Error ? e.message : t('studio.vizVideoFailed') });
         return;
       }
       setBake(null);
@@ -466,11 +469,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       });
       if (res.job?.id) {
         const now = Date.now();
-        setPhase({ kind: 'job', job: res.job, startedAt: now, log: [{ at: now, text: 'Sent beat and artwork to SendMyBeat' }] });
+        setPhase({ kind: 'job', job: res.job, startedAt: now, log: [{ at: now, text: t('studio.logSent') }] });
       }
-      else finish({ url: res.video_url, message: res.message ?? 'Upload started.' });
+      else finish({ url: res.video_url, message: res.message ?? t('studio.uploadStarted') });
     } catch (e) {
-      setPhase({ kind: 'error', message: e instanceof Error ? e.message : 'Upload failed.' });
+      setPhase({ kind: 'error', message: e instanceof Error ? e.message : t('studio.uploadFailedDot') });
     }
   };
 
@@ -485,9 +488,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     setCancelling(true);
     try {
       const res = await api.cancelJob(phase.job.id);
-      if (res.job?.status === 'cancelled') setPhase({ kind: 'error', message: 'Upload cancelled.' });
+      if (res.job?.status === 'cancelled') setPhase({ kind: 'error', message: t('studio.uploadCancelled') });
     } catch (e) {
-      setPhase((cur) => (cur.kind === 'job' ? { ...cur, log: [...cur.log, { at: Date.now(), text: e instanceof Error ? e.message : "Couldn't cancel" }] } : cur));
+      setPhase((cur) => (cur.kind === 'job' ? { ...cur, log: [...cur.log, { at: Date.now(), text: e instanceof Error ? e.message : t('studio.cancelFailed') }] } : cur));
     } finally {
       setCancelling(false);
     }

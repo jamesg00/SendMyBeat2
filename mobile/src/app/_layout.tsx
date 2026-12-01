@@ -106,6 +106,7 @@ function RootStack() {
           <Stack.Screen name="profile-edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="appearance" options={{ presentation: 'modal' }} />
           <Stack.Screen name="app-icon" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="language" options={{ presentation: 'modal' }} />
           <Stack.Screen name="pro/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="pro-plan/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="admin-pros" options={{ presentation: 'modal' }} />

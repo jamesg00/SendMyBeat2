@@ -25,7 +25,7 @@ const WEB_KEY = 'smb_lang';
 
 function deviceLanguage(): LanguageCode | null {
   try {
-    const nav = (globalThis as { navigator?: { languages?: string[]; language?: string } }).navigator;
+    const nav = (globalThis as { navigator?: { languages?: readonly string[]; language?: string } }).navigator;
     for (const tag of nav?.languages ?? (nav?.language ? [nav.language] : [])) {
       const hit = matchLanguage(tag);
       if (hit) return hit;

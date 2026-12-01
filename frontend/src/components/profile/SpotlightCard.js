@@ -1,6 +1,7 @@
 import React from "react";
 import { BadgeCheck, Loader2, Music, Pause, Youtube } from "lucide-react";
 import { DEFAULT_AVATAR_URL } from "@/components/profile/avatarChoices";
+import { useI18n } from "@/lib/i18n";
 
 // A top beat that is an audio file (uploaded in the app, or a direct .mp3/.wav… link) plays
 // right on the page; YouTube and other pages still open in a new tab.
@@ -18,6 +19,7 @@ export const spotlightRoleLabel = (roleTag) => (roleTag === "Verified" ? "Blue M
 // One producer: who they are, what they make, and the numbers that rank them.
 // With `preview`, it's the same card drawn for the profile editor: nothing on it is clickable.
 export default function SpotlightCard({ producer, badge, preview = false, onOpen, beatActive = false, beatLoading = false, onBeat }) {
+  const { t } = useI18n();
   const open = () => onOpen?.(producer);
   const hasBeat = Boolean(producer.top_beat_url || producer.top_beat?.url);
   const playable = Boolean(playableBeatUrl(producer));
@@ -44,9 +46,9 @@ export default function SpotlightCard({ producer, badge, preview = false, onOpen
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
             <h3 className="sp-card-name truncate">{producer.username}</h3>
-            {producer.verification_status === "approved" ? <BadgeCheck className="h-4 w-4 flex-shrink-0" aria-label="Verified" /> : null}
+            {producer.verification_status === "approved" ? <BadgeCheck className="h-4 w-4 flex-shrink-0" aria-label={t("spotlight.verified")} /> : null}
             {producer.social_links?.youtube && (preview ? (
-              <span className="spotlight-yt-link inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full" aria-label="YouTube link">
+              <span className="spotlight-yt-link inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full" aria-label={t("spotlight.youtubeLink")}>
                 <Youtube className="h-3.5 w-3.5" />
               </span>
             ) : (
@@ -56,25 +58,25 @@ export default function SpotlightCard({ producer, badge, preview = false, onOpen
                 rel="noreferrer"
                 onClick={(e) => e.stopPropagation()}
                 className="spotlight-yt-link inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full"
-                aria-label={`${producer.username} on YouTube`}
+                aria-label={t("spotlight.onYouTube", { name: producer.username })}
               >
                 <Youtube className="h-3.5 w-3.5" />
               </a>
             ))}
           </div>
           <p className="sp-card-meta">
-            {underground ? "Underground · Verified" : (
+            {underground ? t("spotlight.undergroundVerified") : (
               <>
-                {badge === "featured" ? "Featured · " : badge === "trending" ? "Trending · " : badge === "new" ? "New · " : ""}
-                {producer.spotlight_tier || "Bronze"} tier · {spotlightRoleLabel(producer.role_tag)}
+                {badge === "featured" ? `${t("spotlight.badgeFeatured")} · ` : badge === "trending" ? `${t("spotlight.badgeTrending")} · ` : badge === "new" ? `${t("spotlight.badgeNew")} · ` : ""}
+                {t("spotlight.tierLower", { tier: producer.spotlight_tier || "Bronze" })} · {spotlightRoleLabel(producer.role_tag)}
               </>
             )}
           </p>
         </div>
-        {underground ? null : <span className="sp-card-score" title="Spotlight score">{producer.spotlight_score || 0}</span>}
+        {underground ? null : <span className="sp-card-score" title={t("spotlight.spotlightScore")}>{producer.spotlight_score || 0}</span>}
       </div>
 
-      <p className="sp-card-bio">{producer.bio || "No bio yet."}</p>
+      <p className="sp-card-bio">{producer.bio || t("spotlight.noBio")}</p>
 
       {producer.tags?.length ? (
         <div className="flex flex-wrap gap-1.5">
@@ -87,25 +89,25 @@ export default function SpotlightCard({ producer, badge, preview = false, onOpen
       <div className="sp-card-foot">
         {underground ? (
           // Found producers have no streak or likes here yet: show what we have of their beats.
-          <span><b>{sampleCount}</b> {sampleCount === 1 ? "beat" : "beats"}</span>
+          <span><b>{sampleCount}</b> {sampleCount === 1 ? t("spotlight.beatOne") : t("spotlight.beatOther")}</span>
         ) : (
           <>
-            <span><b>{producer.current_streak || 0}</b> day streak</span>
-            <span><b>{producer.total_days_completed || 0}</b> days</span>
-            <span><b>{producer.likes || 0}</b> likes</span>
+            <span><b>{producer.current_streak || 0}</b> {t("spotlight.dayStreak")}</span>
+            <span><b>{producer.total_days_completed || 0}</b> {t("spotlight.days")}</span>
+            <span><b>{producer.likes || 0}</b> {t("spotlight.likes")}</span>
           </>
         )}
         {hasBeat ? (preview ? (
           <span className="sp-card-beat">
             <Music className="h-3.5 w-3.5" />
-            Top beat
+            {t("spotlight.topBeat")}
           </span>
         ) : (
           <button
             type="button"
             className={`sp-card-beat${beatActive ? " is-playing" : ""}`}
             aria-pressed={playable ? beatActive : undefined}
-            aria-label={playable ? (beatActive ? "Pause top beat" : "Play top beat") : "Open top beat"}
+            aria-label={playable ? (beatActive ? t("spotlight.pauseTopBeat") : t("spotlight.playTopBeat")) : t("spotlight.openTopBeat")}
             onClick={(e) => {
               e.stopPropagation();
               onBeat?.(producer);
@@ -113,7 +115,7 @@ export default function SpotlightCard({ producer, badge, preview = false, onOpen
           >
             {beatActive && beatLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
               : beatActive ? <Pause className="h-3.5 w-3.5" /> : <Music className="h-3.5 w-3.5" />}
-            {beatActive ? (beatLoading ? "Loading…" : "Playing") : "Top beat"}
+            {beatActive ? (beatLoading ? t("spotlight.loading") : t("spotlight.playing")) : t("spotlight.topBeat")}
           </button>
         )) : null}
       </div>

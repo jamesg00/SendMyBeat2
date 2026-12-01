@@ -9,6 +9,7 @@ import * as api from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
 import { AppIcon, Aurora, Button, EdgeCard } from '@/components/ui';
 import { GradPill, GradientSpan, UltraFill } from '@/components/ultra';
+import { useT } from '@/i18n';
 import { dollars, markPaywallOpen, startPlan, useSubscription, type PaywallReason } from '@/state/billing';
 import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
@@ -22,11 +23,12 @@ const FALLBACK = {
   trial: { days: 3, daily_generations: 3, daily_uploads: 3 },
 };
 
+// Translation keys, looked up at render.
 const HEADLINE: Record<PaywallReason, { title: string; sub: string }> = {
-  needs_plan: { title: 'Make every upload count', sub: 'Tags that rank, descriptions that sell, and uploads straight to YouTube.' },
-  needs_pro: { title: 'Unlock Pro', sub: 'Copy what works for the biggest producers, and see what’s working on your channel.' },
-  trial_limit: { title: 'That’s today’s trial', sub: 'Your credits come back tomorrow, or pick a plan to keep going now.' },
-  out_of_credits: { title: 'You’re out of credits', sub: 'Pro gives you twice the generations and uploads every month.' },
+  needs_plan: { title: 'plans.headPlanTitle', sub: 'plans.headPlanSub' },
+  needs_pro: { title: 'plans.headProTitle', sub: 'plans.headProSub' },
+  trial_limit: { title: 'plans.headTrialTitle', sub: 'plans.headTrialSub' },
+  out_of_credits: { title: 'plans.headCreditsTitle', sub: 'plans.headCreditsSub' },
 };
 
 type PlanId = 'plus' | 'max';
@@ -34,6 +36,7 @@ type PlanId = 'plus' | 'max';
 export default function PaywallScreen() {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const { reason = 'needs_plan', message } = useLocalSearchParams<{ reason?: PaywallReason; message?: string }>();
   const sub = useSubscription();
@@ -56,21 +59,22 @@ export default function PaywallScreen() {
   const current: PlanId | 'trial' | 'free' = sub?.trial || sub?.reward_plus ? 'trial' : sub?.plan === 'max' || sub?.plan === 'pro' ? 'max' : sub?.plan === 'plus' ? 'plus' : 'free';
   const canTrial = !!sub?.trial_available && pick === 'plus';
   const onPlan = !canTrial && current === pick;
-  const head =
+  const headKeys =
     reason === 'trial_limit' && sub?.reward_plus
-      ? { title: 'That’s today’s free Plus', sub: 'Your credits come back tomorrow, or pick a plan to keep going now.' }
+      ? { title: 'plans.headRewardTitle', sub: 'plans.headTrialSub' }
       : (HEADLINE[reason] ?? HEADLINE.needs_plan);
+  const head = { title: t(headKeys.title), sub: t(headKeys.sub) };
   const name = pick === 'max' ? 'Pro' : 'Plus';
   const price = pick === 'max' ? pro.price_cents : plus.price_cents;
 
   // What each plan gets, side by side. A number, or true / false for a check or a dash.
   const rows: { label: string; plus: string | boolean; pro: string | boolean }[] = [
-    { label: 'AI generations a month', plus: String(plus.generations), pro: String(pro.generations) },
-    { label: 'YouTube uploads a month', plus: String(plus.uploads), pro: String(pro.uploads) },
-    { label: 'Tags, descriptions, Upload Studio', plus: true, pro: true },
-    { label: 'Copy a pro’s style', plus: false, pro: true },
-    { label: 'Pro breakdowns and channel analytics', plus: false, pro: true },
-    { label: 'Several jobs at once', plus: false, pro: true },
+    { label: t('plans.rowGenerations'), plus: String(plus.generations), pro: String(pro.generations) },
+    { label: t('plans.rowUploads'), plus: String(plus.uploads), pro: String(pro.uploads) },
+    { label: t('plans.rowTools'), plus: true, pro: true },
+    { label: t('plans.rowCopyStyle'), plus: false, pro: true },
+    { label: t('plans.rowBreakdowns'), plus: false, pro: true },
+    { label: t('plans.rowJobs'), plus: false, pro: true },
   ];
 
   const go = async () => {
@@ -79,7 +83,7 @@ export default function PaywallScreen() {
     try {
       if (await startPlan(pick, { trial: canTrial })) setDone(pick);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Couldn’t open checkout. Try again.');
+      setError(e instanceof Error ? e.message : t('plans.checkoutError'));
     } finally {
       setBusy(false);
     }
@@ -93,15 +97,23 @@ export default function PaywallScreen() {
           <Check size={30} color={C.onGrad} />
         </Animated.View>
         <Animated.View entering={FadeInDown.delay(120)} style={{ alignItems: 'center', gap: 8, paddingHorizontal: 24 }}>
-          <Text style={s.doneTitle}>{sub?.trial ? 'Your free trial is on' : `You’re on ${done === 'max' ? 'Pro' : 'Plus'}`}</Text>
-          <Text style={[s.sub, { textAlign: 'center' }]}>Everything’s unlocked. Thanks for backing SendMyBeat.</Text>
+          <Text style={s.doneTitle}>{sub?.trial ? t('plans.trialOn') : t('plans.youreOn', { plan: done === 'max' ? 'Pro' : 'Plus' })}</Text>
+          <Text style={[s.sub, { textAlign: 'center' }]}>{t('plans.unlocked')}</Text>
         </Animated.View>
-        <Button title="Start creating" onPress={() => router.back()} style={{ alignSelf: 'stretch', marginHorizontal: 24, marginTop: 12 }} />
+        <Button title={t('plans.startCreating')} onPress={() => router.back()} style={{ alignSelf: 'stretch', marginHorizontal: 24, marginTop: 12 }} />
       </View>
     );
   }
 
-  const cta = busy ? 'Opening…' : canTrial ? 'Start free trial' : onPlan ? 'This is your plan' : current === 'free' ? `Continue with ${name}` : `Switch to ${name}`;
+  const cta = busy
+    ? t('plans.opening')
+    : canTrial
+      ? t('plans.startTrial')
+      : onPlan
+        ? t('plans.thisIsYourPlan')
+        : current === 'free'
+          ? t('plans.continueWith', { plan: name })
+          : t('plans.switchTo', { plan: name });
 
   return (
     <View style={s.root}>
@@ -109,7 +121,7 @@ export default function PaywallScreen() {
         <Aurora style={{ top: -40, right: -90 }} />
         <View style={s.topBar}>
           <AppIcon size={40} />
-          <Pressable onPress={() => router.back()} hitSlop={12} style={s.close} accessibilityRole="button" accessibilityLabel="Close">
+          <Pressable onPress={() => router.back()} hitSlop={12} style={s.close} accessibilityRole="button" accessibilityLabel={t('plans.close')}>
             <Svg width={12} height={12} viewBox="0 0 12 12">
               <Path d="M1 1l10 10M11 1L1 11" stroke={C.t2} strokeWidth={1.8} strokeLinecap="round" />
             </Svg>
@@ -121,7 +133,7 @@ export default function PaywallScreen() {
             <GradientSpan>{head.title}</GradientSpan>
           </Text>
           <Text style={s.sub}>
-            {message || (sub?.trial_available && reason === 'needs_plan' ? `Try everything free for ${trial.days} days. Cancel anytime in Profile.` : head.sub)}
+            {message || (sub?.trial_available && reason === 'needs_plan' ? t('plans.trialPitch', { days: trial.days }) : head.sub)}
           </Text>
         </View>
 
@@ -130,22 +142,22 @@ export default function PaywallScreen() {
             name="Plus"
             price={dollars(plus.price_cents)}
             selected={pick === 'plus'}
-            badge={current === 'plus' ? 'YOUR PLAN' : sub?.trial_available ? `${trial.days} DAYS FREE` : undefined}
+            badge={current === 'plus' ? t('plans.badgeYourPlan') : sub?.trial_available ? t('plans.badgeDaysFree', { days: trial.days }) : undefined}
             onPress={() => setPick('plus')}
           />
           <PlanCard
             name="Pro"
             price={dollars(pro.price_cents)}
             selected={pick === 'max'}
-            badge={current === 'max' ? 'YOUR PLAN' : 'MOST POPULAR'}
+            badge={current === 'max' ? t('plans.badgeYourPlan') : t('plans.badgePopular')}
             solid={current !== 'max'}
             onPress={() => setPick('max')}
           />
         </View>
 
-        <View accessible accessibilityLabel={rows.map((r) => `${r.label}: Plus ${say(r.plus)}, Pro ${say(r.pro)}`).join('. ')}>
+        <View accessible accessibilityLabel={rows.map((r) => `${r.label}: Plus ${say(t, r.plus)}, Pro ${say(t, r.pro)}`).join('. ')}>
           <View style={s.tableHead}>
-            <Text style={[s.th, { flex: 1, textAlign: 'left' }]}>WHAT YOU GET</Text>
+            <Text style={[s.th, { flex: 1, textAlign: 'left' }]}>{t('plans.whatYouGet')}</Text>
             <Text style={[s.th, pick === 'plus' && { color: C.acc }]}>PLUS</Text>
             <Text style={[s.th, pick === 'max' && { color: C.acc }]}>PRO</Text>
           </View>
@@ -160,7 +172,7 @@ export default function PaywallScreen() {
 
         {sub?.founding_spots_left ? (
           <Pressable onPress={() => router.push('/support')} accessibilityRole="link" style={s.founding}>
-            <Text style={s.foundingText}>Founding member: a year of Pro for $40 ›</Text>
+            <Text style={s.foundingText}>{t('plans.foundingLink', { price: '$40' })}</Text>
           </Pressable>
         ) : null}
       </ScrollView>
@@ -170,8 +182,8 @@ export default function PaywallScreen() {
         <Button title={cta} onPress={busy || onPlan ? undefined : () => void go()} variant={onPlan ? 'secondary' : 'primary'} />
         <Text style={s.fine}>
           {canTrial
-            ? `${trial.days} days free, then ${dollars(plus.price_cents)}/month. Cancel anytime.`
-            : `${dollars(price)}/month through Stripe. Cancel anytime in Profile.`}
+            ? t('plans.fineTrial', { days: trial.days, price: dollars(plus.price_cents) })
+            : t('plans.fineMonthly', { price: dollars(price) })}
         </Text>
       </View>
     </View>
@@ -186,7 +198,7 @@ function Check({ size, color }: { size: number; color: string }) {
   );
 }
 
-const say = (v: string | boolean) => (v === true ? 'included' : v === false ? 'not included' : v);
+const say = (t: ReturnType<typeof useT>, v: string | boolean) => (v === true ? t('plans.included') : v === false ? t('plans.notIncluded') : v);
 
 function Cell({ value }: { value: string | boolean }) {
   const s = useStyles();
@@ -214,13 +226,14 @@ function PlanCard({
   onPress: () => void;
 }) {
   const s = useStyles();
+  const t = useT();
   const body = (
     <>
       {badge ? solid ? <GradPill label={badge} style={s.solidBadge} /> : <Text style={s.badge}>{badge}</Text> : <View style={{ height: 19 }} />}
       <Text style={s.planName}>{name}</Text>
       <Text style={s.price}>
         {price}
-        <Text style={s.per}>/mo</Text>
+        <Text style={s.per}>{t('plans.perMonth')}</Text>
       </Text>
     </>
   );
@@ -231,7 +244,7 @@ function PlanCard({
       style={({ pressed }) => [{ flex: 1 }, pressed && { opacity: 0.85 }]}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={`${name}, ${price} a month${badge ? `, ${badge.toLowerCase()}` : ''}`}>
+      accessibilityLabel={`${t('plans.planA11y', { name, price })}${badge ? `, ${badge.toLowerCase()}` : ''}`}>
       {selected ? (
         <EdgeCard glow style={s.planInner}>
           {body}

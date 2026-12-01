@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Check, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { apiError, endStylePlan, tickPlanStep } from "@/components/pros/prosData";
+import { useI18n } from "@/lib/i18n";
 
 // Your style plan: a compact card (Workflow, Spotlight) or the full checklist (Profile).
 
@@ -33,9 +34,10 @@ const Ring = ({ value, label, size = 56 }) => {
   );
 };
 
-const stepMeta = (step) => (step.target ? `${step.count || 0}/${step.target} · from your uploads` : step.done ? "Done" : "Tick it when done");
+const stepMeta = (t, step) => (step.target ? t("spotlight.stepFromUploads", { count: step.count || 0, target: step.target }) : step.done ? t("spotlight.stepDone") : t("spotlight.stepTickWhenDone"));
 
 const StylePlanCard = ({ plan, onChange, full = false }) => {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(null);
 
   const tick = async (step) => {
@@ -44,20 +46,20 @@ const StylePlanCard = ({ plan, onChange, full = false }) => {
     try {
       onChange(await tickPlanStep(step.id, !step.done));
     } catch (error) {
-      toast.error(apiError(error, "Could not save that step"));
+      toast.error(apiError(error, t("spotlight.errSaveStep")));
     } finally {
       setBusy(null);
     }
   };
 
   const end = async () => {
-    if (!window.confirm(`End your ${plan.pro_name} plan? Your ticked steps are cleared.`)) return;
+    if (!window.confirm(t("spotlight.confirmEndPlan", { name: plan.pro_name }))) return;
     try {
       await endStylePlan();
       onChange(null);
-      toast.success("Plan ended");
+      toast.success(t("spotlight.planEnded"));
     } catch (error) {
-      toast.error(apiError(error, "Could not end the plan"));
+      toast.error(apiError(error, t("spotlight.errEndPlan")));
     }
   };
 
@@ -66,8 +68,8 @@ const StylePlanCard = ({ plan, onChange, full = false }) => {
       <Link to={`/pros/${plan.pro_id}`} className="pro-plan-head">
         <Ring value={plan.total ? plan.done / plan.total : 0} label={`${plan.done}/${plan.total}`} />
         <span className="min-w-0 flex-1">
-          <span className="smb-eyebrow smb-acc block">Your plan · {plan.pro_name}'s style</span>
-          <span className="pro-plan-next">{plan.next ? plan.next.text : "Every step done"}</span>
+          <span className="smb-eyebrow smb-acc block">{t("spotlight.yourPlanStyle", { name: plan.pro_name })}</span>
+          <span className="pro-plan-next">{plan.next ? plan.next.text : t("spotlight.everyStepDone")}</span>
         </span>
         <ChevronRight className="h-5 w-5 smb-t3" aria-hidden="true" />
       </Link>
@@ -90,7 +92,7 @@ const StylePlanCard = ({ plan, onChange, full = false }) => {
                   <span className="min-w-0">
                     <span className="block">{step.text}</span>
                     <span className="smb-mono smb-t3 text-xs">
-                      {step.move} · {busy === step.id ? "Saving…" : stepMeta(step)}
+                      {step.move} · {busy === step.id ? t("spotlight.savingEllipsis") : stepMeta(t, step)}
                     </span>
                   </span>
                 </button>
@@ -98,7 +100,7 @@ const StylePlanCard = ({ plan, onChange, full = false }) => {
             );
           })}
           <li>
-            <button type="button" className="pro-plan-end" onClick={end}>End this plan</button>
+            <button type="button" className="pro-plan-end" onClick={end}>{t("spotlight.endThisPlan")}</button>
           </li>
         </ul>
       ) : plan.next ? (
@@ -108,14 +110,14 @@ const StylePlanCard = ({ plan, onChange, full = false }) => {
               <span className="smb-bar-fill smb-bar-fill--acc" style={{ width: `${Math.min(100, ((plan.next.count || 0) / plan.next.target) * 100)}%` }} />
             </span>
             <p className="smb-t2 text-sm">
-              {plan.next.count || 0} of {plan.next.target} so far · ticks off from your uploads
+              {t("spotlight.soFar", { count: plan.next.count || 0, target: plan.next.target })}
             </p>
           </div>
         ) : (
-          <p className="smb-t2 text-sm">Tick this off in Profile when it's done.</p>
+          <p className="smb-t2 text-sm">{t("spotlight.tickInProfile")}</p>
         )
       ) : (
-        <p className="smb-t2 text-sm">Pick another producer in Spotlight → Pros to keep going.</p>
+        <p className="smb-t2 text-sm">{t("spotlight.pickAnotherProducer")}</p>
       )}
     </section>
   );

@@ -25,6 +25,7 @@ import {
   spotlightChecklist,
   topBeatStatus,
 } from "@/components/profile/spotlightProfile";
+import { useI18n } from "@/lib/i18n";
 import "@/components/profile/profileEditor.css";
 
 const InstagramGlyph = (props) => (
@@ -34,6 +35,30 @@ const InstagramGlyph = (props) => (
     <circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
   </svg>
 );
+
+// Text that comes from spotlightProfile / avatarChoices in English, translated here by id.
+const CHECK_TEXT = {
+  photo: ["spotlight.checkPhotoLabel", "spotlight.checkPhotoHint"],
+  bio: ["spotlight.checkBioLabel", "spotlight.checkBioHint"],
+  beat: ["spotlight.checkBeatLabel", "spotlight.checkBeatHint"],
+  tags: ["spotlight.checkTagsLabel", "spotlight.checkTagsHint"],
+  youtube: ["spotlight.checkYoutubeLabel", "spotlight.checkYoutubeHint"],
+};
+const SECTION_TEXT = {
+  Underground: "spotlight.sectionUnderground",
+  Featured: "spotlight.sectionFeatured",
+  Trending: "spotlight.sectionTrending",
+  New: "spotlight.sectionNew",
+  Network: "spotlight.sectionNetwork",
+};
+const AVATAR_TEXT = {
+  Blue: "spotlight.colorBlue",
+  Red: "spotlight.colorRed",
+  Green: "spotlight.colorGreen",
+  Orange: "spotlight.colorOrange",
+  Gold: "spotlight.colorGold",
+  Purple: "spotlight.colorPurple",
+};
 
 const PLATFORM_ICONS = { youtube: Youtube, instagram: InstagramGlyph, tiktok: Music, beatstars: Star, soundcloud: Cloud };
 
@@ -115,6 +140,8 @@ export default function SpotlightProfileEditor({
   verification,
   verificationStatus,
 }) {
+  const { t } = useI18n();
+  const textFor = (map, value) => (map[value] ? t(map[value]) : value);
   const avatarInput = useRef(null);
   const bannerInput = useRef(null);
   const beatInput = useRef(null);
@@ -143,7 +170,7 @@ export default function SpotlightProfileEditor({
     const beatUrl = ["empty", "invalid"].includes(beat.kind) ? "" : beat.url;
     return {
       ...(baseProducer || {}),
-      username: baseProducer?.username || "you",
+      username: baseProducer?.username || t("spotlight.previewYou"),
       avatar_url: form.avatar_url || DEFAULT_AVATAR_URL,
       bio: form.bio,
       tags: form.tags,
@@ -151,7 +178,7 @@ export default function SpotlightProfileEditor({
       top_beat_url: beatUrl,
       top_beat: beat.kind === "audio" ? topBeat : null,
     };
-  }, [baseProducer, form.avatar_url, form.bio, form.tags, links.youtube, beat.kind, beat.url, topBeat]);
+  }, [baseProducer, form.avatar_url, form.bio, form.tags, links.youtube, beat.kind, beat.url, topBeat, t]);
 
   const commitTags = (raw) => {
     const { tags, error } = addTags(form.tags, raw);
@@ -165,7 +192,7 @@ export default function SpotlightProfileEditor({
     SOCIAL_PLATFORMS.forEach((p) => {
       if (links[p.key]?.error) problems.push({ target: `pe-social-${p.key}`, message: `${p.label}: ${links[p.key].error}` });
     });
-    if (beat.kind === "invalid") problems.push({ target: "pe-beat", message: `Top beat: ${beat.error}` });
+    if (beat.kind === "invalid") problems.push({ target: "pe-beat", message: t("spotlight.topBeatProblem", { error: beat.error }) });
     if (problems.length) {
       toast.error(problems[0].message);
       jumpToField(problems[0].target);
@@ -174,16 +201,19 @@ export default function SpotlightProfileEditor({
     onSave();
   };
 
+  const placementSections = placement?.listed ? placement.sections.map((name) => textFor(SECTION_TEXT, name)).join(", ") : "";
   const placementText = placement?.listed
-    ? `You're showing in ${placement.sections.join(", ")}${placement.networkRank ? ` · #${placement.networkRank} in the network` : ""}.`
-    : "You're not on the list yet. It rebuilds about once a minute and shows the 12 newest producers plus the top 120 by score.";
+    ? placement.networkRank
+      ? t("spotlight.placementRanked", { sections: placementSections, rank: placement.networkRank })
+      : t("spotlight.placementListed", { sections: placementSections })
+    : t("spotlight.placementNotListed");
 
   return (
     <div className="pe-shell">
       <DialogHeader className="pe-head">
-        <DialogTitle>Your Spotlight profile</DialogTitle>
+        <DialogTitle>{t("spotlight.editorTitle")}</DialogTitle>
         <DialogDescription>
-          Every producer with a profile is listed in Spotlight, so nothing here is required. These are what make people open your card.
+          {t("spotlight.editorDesc")}
         </DialogDescription>
       </DialogHeader>
 
@@ -192,26 +222,26 @@ export default function SpotlightProfileEditor({
         <div className="pe-form">
           {!isAuthenticated && (
             <div className="pe-notice">
-              <p className="pe-notice-title">Sign in first</p>
-              <p>Public visitors can browse Producer Spotlight, but only signed-in users can create or edit a profile.</p>
-              <button type="button" className="smb-btn smb-btn--pri smb-btn--sm pe-btn" onClick={onSignIn}>Go to Sign In</button>
+              <p className="pe-notice-title">{t("spotlight.signInFirst")}</p>
+              <p>{t("spotlight.signInFirstDesc")}</p>
+              <button type="button" className="smb-btn smb-btn--pri smb-btn--sm pe-btn" onClick={onSignIn}>{t("spotlight.goToSignIn")}</button>
             </div>
           )}
           {isAuthenticated && !youtubeConnected && (
             <div className="pe-notice">
-              <p className="pe-notice-title">Connect Google / YouTube</p>
-              <p>Your profile can exist without Google, but connecting YouTube improves identity and stats coverage.</p>
+              <p className="pe-notice-title">{t("spotlight.connectGoogleYouTube")}</p>
+              <p>{t("spotlight.connectGoogleYouTubeDesc")}</p>
               <button type="button" className="smb-btn smb-btn--sec smb-btn--sm pe-btn" onClick={onConnectYouTube} disabled={connectingYouTube}>
-                {connectingYouTube ? "Connecting..." : "Connect Google Account"}
+                {connectingYouTube ? t("spotlight.connecting") : t("spotlight.connectGoogleAccount")}
               </button>
             </div>
           )}
 
-          <Section id="pe-sec-look" title="Photo and banner" hint="Uploads save as soon as they finish.">
+          <Section id="pe-sec-look" title={t("spotlight.photoAndBanner")} hint={t("spotlight.photoAndBannerHint")}>
             <div className="pe-field">
-              <span className="pe-label" id="pe-avatar-label">Profile photo</span>
+              <span className="pe-label" id="pe-avatar-label">{t("spotlight.profilePhoto")}</span>
               <div className={`pe-drop pe-drop--avatar${avatarOver ? " is-over" : ""}`} {...avatarDrop}>
-                <img src={form.avatar_url || DEFAULT_AVATAR_URL} alt="Your profile photo" className="pe-avatar-img" />
+                <img src={form.avatar_url || DEFAULT_AVATAR_URL} alt={t("spotlight.yourProfilePhoto")} className="pe-avatar-img" />
                 <div className="pe-drop-copy">
                   <button
                     id="pe-avatar-upload"
@@ -222,14 +252,14 @@ export default function SpotlightProfileEditor({
                     aria-describedby="pe-avatar-help"
                   >
                     {uploading.avatar ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="h-4 w-4" aria-hidden="true" />}
-                    {uploading.avatar ? "Uploading…" : isCustomPhoto(form.avatar_url) ? "Change photo" : "Upload photo"}
+                    {uploading.avatar ? t("spotlight.uploading") : isCustomPhoto(form.avatar_url) ? t("spotlight.changePhoto") : t("spotlight.uploadPhoto")}
                   </button>
-                  <p id="pe-avatar-help" className="pe-help">Drop an image here or choose one. JPG, PNG or WEBP, up to {formatBytes(AVATAR_MAX_BYTES)}.</p>
+                  <p id="pe-avatar-help" className="pe-help">{t("spotlight.avatarHelp", { size: formatBytes(AVATAR_MAX_BYTES) })}</p>
                 </div>
                 <HiddenFileInput inputRef={avatarInput} accept={IMAGE_TYPES.join(",")} onFile={onAvatarFile} />
               </div>
-              <div className="pe-swatches" role="radiogroup" aria-label="Or use a color avatar">
-                <span className="pe-help">Or a color:</span>
+              <div className="pe-swatches" role="radiogroup" aria-label={t("spotlight.orColorAvatar")}>
+                <span className="pe-help">{t("spotlight.orAColor")}</span>
                 {AVATAR_CHOICES.map((avatar) => {
                   const selected = form.avatar_url === avatar.url;
                   return (
@@ -238,8 +268,8 @@ export default function SpotlightProfileEditor({
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      aria-label={`${avatar.label} avatar`}
-                      title={avatar.label}
+                      aria-label={t("spotlight.colorAvatar", { color: textFor(AVATAR_TEXT, avatar.label) })}
+                      title={textFor(AVATAR_TEXT, avatar.label)}
                       className={`pe-swatch${selected ? " is-on" : ""}`}
                       onClick={() => set({ avatar_url: avatar.url })}
                     >
@@ -251,13 +281,13 @@ export default function SpotlightProfileEditor({
             </div>
 
             <div className="pe-field">
-              <span className="pe-label">Banner</span>
+              <span className="pe-label">{t("spotlight.banner")}</span>
               <div className={`pe-drop pe-drop--banner${bannerOver ? " is-over" : ""}`} {...bannerDrop}>
                 <div className="pe-banner-frame">
                   {form.banner_url ? (
-                    <img src={form.banner_url} alt="Your banner" className="pe-banner-img" />
+                    <img src={form.banner_url} alt={t("spotlight.yourBanner")} className="pe-banner-img" />
                   ) : (
-                    <span className="pe-banner-empty"><ImagePlus className="h-5 w-5" aria-hidden="true" />No banner yet</span>
+                    <span className="pe-banner-empty"><ImagePlus className="h-5 w-5" aria-hidden="true" />{t("spotlight.noBanner")}</span>
                   )}
                 </div>
                 <div className="pe-drop-row">
@@ -270,50 +300,50 @@ export default function SpotlightProfileEditor({
                     aria-describedby="pe-banner-help"
                   >
                     {uploading.banner ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="h-4 w-4" aria-hidden="true" />}
-                    {uploading.banner ? "Uploading…" : form.banner_url ? "Change banner" : "Upload banner"}
+                    {uploading.banner ? t("spotlight.uploading") : form.banner_url ? t("spotlight.changeBanner") : t("spotlight.uploadBanner")}
                   </button>
                   {form.banner_url ? (
                     <button type="button" className="smb-btn smb-btn--ghost smb-btn--sm pe-btn" onClick={() => set({ banner_url: "" })}>
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />Remove
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />{t("spotlight.remove")}
                     </button>
                   ) : null}
                 </div>
                 <p id="pe-banner-help" className="pe-help">
-                  Shows at the top of your profile in the SendMyBeat app. Wide images (about 4:1) work best. JPG, PNG or WEBP, up to {formatBytes(BANNER_MAX_BYTES)}.
+                  {t("spotlight.bannerHelp", { size: formatBytes(BANNER_MAX_BYTES) })}
                 </p>
                 <HiddenFileInput inputRef={bannerInput} accept={IMAGE_TYPES.join(",")} onFile={onBannerFile} />
               </div>
             </div>
           </Section>
 
-          <Section id="pe-sec-about" title="About you">
+          <Section id="pe-sec-about" title={t("spotlight.aboutYou")}>
             <div className="pe-field">
               <div className="pe-label-row">
-                <label className="pe-label" htmlFor="pe-bio">Bio</label>
+                <label className="pe-label" htmlFor="pe-bio">{t("spotlight.bio")}</label>
                 <span className="pe-count" aria-live="polite">{(form.bio || "").length}/{BIO_MAX}</span>
               </div>
               <Textarea
                 id="pe-bio"
                 rows={3}
                 maxLength={BIO_MAX}
-                placeholder="Dark trap and pluggnb. New beats every other day."
+                placeholder={t("spotlight.bioPlaceholder")}
                 value={form.bio}
                 onChange={(e) => set({ bio: e.target.value })}
                 aria-describedby="pe-bio-help"
               />
-              <p id="pe-bio-help" className="pe-help">The first two lines show on your card. Say what you make and how often.</p>
+              <p id="pe-bio-help" className="pe-help">{t("spotlight.bioHelp")}</p>
             </div>
 
             <div className="pe-field">
               <div className="pe-label-row">
-                <label className="pe-label" htmlFor="pe-tags">Tags</label>
+                <label className="pe-label" htmlFor="pe-tags">{t("spotlight.tags")}</label>
                 <span className="pe-count">{form.tags.length}/{TAG_MAX_COUNT}</span>
               </div>
               <div className="pe-tags" onClick={(e) => { if (e.target === e.currentTarget) tagInput.current?.focus(); }}>
                 {form.tags.map((tag) => (
                   <span key={tag} className="pe-chip">
                     {tag}
-                    <button type="button" className="pe-chip-x" aria-label={`Remove tag ${tag}`} onClick={() => set({ tags: removeTag(form.tags, tag) })}>
+                    <button type="button" className="pe-chip-x" aria-label={t("spotlight.removeTag", { tag })} onClick={() => set({ tags: removeTag(form.tags, tag) })}>
                       <X className="h-3 w-3" aria-hidden="true" />
                     </button>
                   </span>
@@ -323,7 +353,7 @@ export default function SpotlightProfileEditor({
                   id="pe-tags"
                   className="pe-tags-input"
                   value={tagDraft}
-                  placeholder={form.tags.length ? "Add another" : "Type a genre, press Enter"}
+                  placeholder={form.tags.length ? t("spotlight.addAnother") : t("spotlight.typeGenre")}
                   aria-describedby="pe-tags-help"
                   enterKeyHint="done"
                   autoComplete="off"
@@ -344,13 +374,13 @@ export default function SpotlightProfileEditor({
                 />
               </div>
               <p id="pe-tags-help" className={`pe-help${tagError ? " pe-help--bad" : ""}`} aria-live="polite">
-                {tagError || "Press Enter or a comma to add. Your first three show on your card."}
+                {tagError || t("spotlight.tagsHelp")}
               </p>
               {form.tags.length < TAG_MAX_COUNT ? (
-                <div className="pe-suggest" aria-label="Suggested tags">
-                  {SUGGESTED_TAGS.filter((t) => !hasTag(form.tags, t)).slice(0, 8).map((t) => (
-                    <button key={t} type="button" className="pe-suggest-chip" onClick={() => commitTags(t)} aria-label={`Add tag ${t}`}>
-                      <Plus className="h-3 w-3" aria-hidden="true" />{t}
+                <div className="pe-suggest" aria-label={t("spotlight.suggestedTags")}>
+                  {SUGGESTED_TAGS.filter((tag) => !hasTag(form.tags, tag)).slice(0, 8).map((tag) => (
+                    <button key={tag} type="button" className="pe-suggest-chip" onClick={() => commitTags(tag)} aria-label={t("spotlight.addTag", { tag })}>
+                      <Plus className="h-3 w-3" aria-hidden="true" />{tag}
                     </button>
                   ))}
                 </div>
@@ -358,32 +388,32 @@ export default function SpotlightProfileEditor({
             </div>
           </Section>
 
-          <Section id="pe-sec-beat" title="Top beat" hint="Adds a Top beat button to your card.">
-            <div className="pe-seg" role="group" aria-label="Top beat source">
+          <Section id="pe-sec-beat" title={t("spotlight.topBeat")} hint={t("spotlight.topBeatSectionHint")}>
+            <div className="pe-seg" role="group" aria-label={t("spotlight.topBeatSource")}>
               <button type="button" aria-pressed={beatMode === "link"} className={beatMode === "link" ? "is-on" : ""} onClick={() => setBeatMode("link")}>
-                <Link2 className="h-4 w-4" aria-hidden="true" />Paste a link
+                <Link2 className="h-4 w-4" aria-hidden="true" />{t("spotlight.pasteLink")}
               </button>
               <button type="button" aria-pressed={beatMode === "audio"} className={beatMode === "audio" ? "is-on" : ""} onClick={() => setBeatMode("audio")}>
-                <Upload className="h-4 w-4" aria-hidden="true" />Upload audio
+                <Upload className="h-4 w-4" aria-hidden="true" />{t("spotlight.uploadAudio")}
               </button>
             </div>
 
             {beatMode === "link" ? (
               <div className="pe-field">
-                <label className="pe-label" htmlFor="pe-beat">Beat link</label>
+                <label className="pe-label" htmlFor="pe-beat">{t("spotlight.beatLink")}</label>
                 <div className="pe-input-row">
                   <Input
                     id="pe-beat"
                     inputMode="url"
                     autoComplete="off"
-                    placeholder="youtube.com/watch?v=… or a BeatStars / SoundCloud link"
+                    placeholder={t("spotlight.beatLinkPlaceholder")}
                     value={beat.kind === "audio" ? "" : form.top_beat_url}
                     onChange={(e) => set({ top_beat_url: e.target.value })}
                     aria-invalid={beat.kind === "invalid" || undefined}
                     aria-describedby="pe-beat-help"
                   />
                   {form.top_beat_url && beat.kind !== "audio" ? (
-                    <button type="button" className="pe-icon-btn" aria-label="Clear beat link" onClick={() => set({ top_beat_url: "" })}>
+                    <button type="button" className="pe-icon-btn" aria-label={t("spotlight.clearBeatLink")} onClick={() => set({ top_beat_url: "" })}>
                       <X className="h-4 w-4" aria-hidden="true" />
                     </button>
                   ) : null}
@@ -392,33 +422,33 @@ export default function SpotlightProfileEditor({
                   {beat.kind === "youtube" ? (
                     <div className="pe-beat-found">
                       <img src={beat.thumbnail} alt="" className="pe-beat-thumb" loading="lazy" />
-                      <p className="pe-help pe-help--ok">YouTube video found. It opens from your card.</p>
+                      <p className="pe-help pe-help--ok">{t("spotlight.ytFound")}</p>
                     </div>
                   ) : beat.kind === "link" ? (
-                    <p className={`pe-help${beat.warning ? " pe-help--warn" : ""}`}>{beat.warning || "This page opens in a new tab from your card."}</p>
+                    <p className={`pe-help${beat.warning ? " pe-help--warn" : ""}`}>{beat.warning || t("spotlight.linkOpensNewTab")}</p>
                   ) : beat.kind === "audio-link" ? (
-                    <p className="pe-help pe-help--ok">Direct audio link. It plays right on your card.</p>
+                    <p className="pe-help pe-help--ok">{t("spotlight.directAudio")}</p>
                   ) : beat.kind === "invalid" ? (
                     <p className="pe-help pe-help--bad">{beat.error}</p>
                   ) : beat.kind === "audio" ? (
-                    <p className="pe-help">Your uploaded beat “{beat.title}” stays unless you paste a link here.</p>
+                    <p className="pe-help">{t("spotlight.uploadedBeatStays", { title: beat.title })}</p>
                   ) : (
-                    <p className="pe-help">A YouTube video works best. Saved when you press Save.</p>
+                    <p className="pe-help">{t("spotlight.ytWorksBest")}</p>
                   )}
                 </div>
               </div>
             ) : (
               <div className="pe-field">
-                <span className="pe-label">Audio file</span>
+                <span className="pe-label">{t("spotlight.audioFile")}</span>
                 <div className={`pe-drop pe-drop--beat${beatOver ? " is-over" : ""}`} {...beatDrop}>
                   {beat.kind === "audio" ? (
                     <div className="pe-beat-file">
                       <Music className="h-5 w-5" aria-hidden="true" />
                       <span className="pe-beat-title">{beat.title}</span>
-                      <span className="pe-help pe-help--ok">Plays right on your card</span>
+                      <span className="pe-help pe-help--ok">{t("spotlight.playsOnCard")}</span>
                     </div>
                   ) : topBeat?.kind === "audio" && !form.top_beat_url ? (
-                    <p className="pe-help pe-help--warn">Your uploaded beat will be removed when you press Save.</p>
+                    <p className="pe-help pe-help--warn">{t("spotlight.beatWillBeRemoved")}</p>
                   ) : null}
                   <div className="pe-drop-row">
                     <button
@@ -430,16 +460,16 @@ export default function SpotlightProfileEditor({
                       aria-describedby="pe-beat-audio-help"
                     >
                       {uploading.beat ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="h-4 w-4" aria-hidden="true" />}
-                      {uploading.beat ? "Uploading…" : beat.kind === "audio" ? "Replace file" : "Choose audio"}
+                      {uploading.beat ? t("spotlight.uploading") : beat.kind === "audio" ? t("spotlight.replaceFile") : t("spotlight.chooseAudio")}
                     </button>
                     {beat.kind === "audio" ? (
                       <button type="button" className="smb-btn smb-btn--ghost smb-btn--sm pe-btn" onClick={() => set({ top_beat_url: "" })}>
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />Remove
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />{t("spotlight.remove")}
                       </button>
                     ) : null}
                   </div>
                   <p id="pe-beat-audio-help" className="pe-help">
-                    Drop a file here or choose one. {TOP_BEAT_EXTENSIONS.map((x) => x.toUpperCase()).join(", ")}, up to {formatBytes(TOP_BEAT_MAX_BYTES)}. Uploads save right away.
+                    {t("spotlight.beatFileHelp", { formats: TOP_BEAT_EXTENSIONS.map((x) => x.toUpperCase()).join(", "), size: formatBytes(TOP_BEAT_MAX_BYTES) })}
                   </p>
                   <HiddenFileInput inputRef={beatInput} accept={TOP_BEAT_EXTENSIONS.map((x) => `.${x}`).join(",") + ",audio/*"} onFile={onBeatFile} />
                 </div>
@@ -449,8 +479,8 @@ export default function SpotlightProfileEditor({
 
           <Section
             id="pe-sec-links"
-            title="Links"
-            hint="Type a handle like @you or paste a link. YouTube shows on your card and counts toward Trending; the others show on your profile in the app."
+            title={t("spotlight.links")}
+            hint={t("spotlight.linksHint")}
           >
             <div className="pe-social">
               {SOCIAL_PLATFORMS.map((p) => {
@@ -462,7 +492,7 @@ export default function SpotlightProfileEditor({
                   : result.warning
                     ? { text: result.warning, tone: "warn" }
                     : result.fromHandle
-                      ? { text: `Saves as ${result.url}`, tone: "" }
+                      ? { text: t("spotlight.savesAs", { url: result.url }), tone: "" }
                       : null;
                 return (
                   <div key={p.key} className="pe-social-row">
@@ -494,27 +524,27 @@ export default function SpotlightProfileEditor({
           {verification ? (
             <details className="pe-details">
               <summary>
-                <span>Verification</span>
+                <span>{t("spotlight.verification")}</span>
                 <span className="pe-help">{verificationStatus}</span>
               </summary>
               <div className="pe-details-body">{verification}</div>
             </details>
           ) : null}
         </div>
-        <aside className="pe-aside" aria-label="Preview and checklist">
+        <aside className="pe-aside" aria-label={t("spotlight.previewAndChecklist")}>
           <div className="pe-aside-inner">
-            <p className="pe-kicker">Live preview</p>
-            <div className="pe-preview" role="group" aria-label="Your Spotlight card as it will look">
+            <p className="pe-kicker">{t("spotlight.livePreview")}</p>
+            <div className="pe-preview" role="group" aria-label={t("spotlight.cardAsItWillLook")}>
               <SpotlightCard producer={preview} preview />
             </div>
             {isAuthenticated ? <p className="pe-help pe-placement">{placementText}</p> : null}
 
             <div className="pe-check">
               <div className="pe-check-head">
-                <span className="pe-check-title">Make it stand out</span>
+                <span className="pe-check-title">{t("spotlight.makeItStandOut")}</span>
                 <span className="pe-check-count">{doneCount}/{checklist.length}</span>
               </div>
-              <div className="pe-meter" role="progressbar" aria-valuemin={0} aria-valuemax={checklist.length} aria-valuenow={doneCount} aria-label="Profile checklist">
+              <div className="pe-meter" role="progressbar" aria-valuemin={0} aria-valuemax={checklist.length} aria-valuenow={doneCount} aria-label={t("spotlight.profileChecklist")}>
                 <span style={{ width: `${(doneCount / checklist.length) * 100}%` }} />
               </div>
               <ul className="pe-check-list">
@@ -523,15 +553,15 @@ export default function SpotlightProfileEditor({
                     <button type="button" className={`pe-check-item${item.done ? " is-done" : ""}`} onClick={() => jumpToField(item.target)}>
                       {item.done ? <CheckCircle2 className="pe-check-ico" aria-hidden="true" /> : <Circle className="pe-check-ico" aria-hidden="true" />}
                       <span className="pe-check-text">
-                        <span className="pe-check-label">{item.label}<span className="sr-only">{item.done ? " (done)" : " (not yet)"}</span></span>
-                        {!item.done ? <span className="pe-check-hint">{item.hint}</span> : null}
+                        <span className="pe-check-label">{CHECK_TEXT[item.id] ? t(CHECK_TEXT[item.id][0]) : item.label}<span className="sr-only">{item.done ? ` ${t("spotlight.checkDone")}` : ` ${t("spotlight.checkNotYet")}`}</span></span>
+                        {!item.done ? <span className="pe-check-hint">{CHECK_TEXT[item.id] ? t(CHECK_TEXT[item.id][1]) : item.hint}</span> : null}
                       </span>
                     </button>
                   </li>
                 ))}
               </ul>
               <p className="pe-help">
-                Ranking comes from activity, not this form: your daily streak, YouTube views and likes, hearts and followers. Featured spots are hand-picked.
+                {t("spotlight.rankingNote")}
               </p>
             </div>
           </div>
@@ -540,15 +570,15 @@ export default function SpotlightProfileEditor({
 
       <div className="pe-foot">
         <p className="pe-foot-note" aria-live="polite">
-          {dirty ? "You have unsaved changes." : "Photo, banner and audio uploads save right away."}
+          {dirty ? t("spotlight.unsavedChanges") : t("spotlight.uploadsSaveRightAway")}
         </p>
         <div className="pe-foot-actions">
           <DialogClose asChild>
-            <button type="button" className="smb-btn smb-btn--sec pe-btn">Close</button>
+            <button type="button" className="smb-btn smb-btn--sec pe-btn">{t("spotlight.close")}</button>
           </DialogClose>
           <button type="button" className="smb-btn smb-btn--pri pe-btn" onClick={save} disabled={saving || !isAuthenticated}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-            {saving ? "Saving..." : "Save profile"}
+            {saving ? t("spotlight.saving") : t("spotlight.saveProfile")}
           </button>
         </div>
       </div>

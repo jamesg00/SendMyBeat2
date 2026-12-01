@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ChevronDown, ChevronUp, Copy, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DemandLegend, TagDetailDialog, TagLimitMeter, TagRanking, TagViewToggle } from "@/components/workflow/TagInsights";
+import { useI18n } from "@/lib/i18n";
 
 const TAG_SCORE_GREEN_MIN = 60;
 const TAG_SCORE_YELLOW_MIN = 45;
@@ -25,17 +26,21 @@ const getTagScoreBadgeStyle = (score) => {
   return { borderColor: "#ef4444", color: "#991b1b", background: "rgba(239, 68, 68, 0.12)" };
 };
 
-const buildTagScoreTooltip = (entry, fallbackTag) => {
+const buildTagScoreTooltip = (entry, fallbackTag, t) => {
   if (!entry) return fallbackTag;
   const parts = [entry.reason || fallbackTag];
   const breakdown = entry.breakdown || {};
   if (breakdown.demand != null || breakdown.competition != null) {
     parts.push(
-      `Demand: ${breakdown.demand ?? "—"} · Competition: ${breakdown.competition ?? "—"} · Relevance: ${breakdown.relevance ?? "—"}`
+      t("workflow.tooltipBreakdown", {
+        demand: breakdown.demand ?? "—",
+        competition: breakdown.competition ?? "—",
+        relevance: breakdown.relevance ?? "—",
+      })
     );
   }
   if (breakdown.monthly_search_proxy != null) {
-    parts.push(`YouTube median views (top 5): ${Number(breakdown.monthly_search_proxy).toLocaleString()}`);
+    parts.push(t("workflow.tooltipMedianViews", { views: Number(breakdown.monthly_search_proxy).toLocaleString() }));
   }
   return parts.filter(Boolean).join("\n");
 };
@@ -73,6 +78,7 @@ const TagsSection = ({
   minPublishScore = 58,
   tagSuggestions = null,
 }) => {
+  const { t } = useI18n();
   const [resultsCollapsed, setResultsCollapsed] = useState(mode === "results");
   const hasGeneratedTags = generatedTags.length > 0;
   // Tags as chips, or ranked best to worst; clicking a tag opens why it got its score.
@@ -89,13 +95,13 @@ const TagsSection = ({
   const copyOneTag = async (tag) => {
     try {
       await navigator.clipboard.writeText(tag);
-      toast.success("Tag copied");
+      toast.success(t("workflow.tagCopied"));
     } catch (error) {
-      toast.error("Could not copy the tag");
+      toast.error(t("workflow.tagCopyFailed"));
     }
   };
   const removeTagByName = async (tag) => {
-    const index = generatedTags.findIndex((t) => normalizeTagKey(t) === normalizeTagKey(tag));
+    const index = generatedTags.findIndex((item) => normalizeTagKey(item) === normalizeTagKey(tag));
     setTagDetail(null);
     if (index >= 0) await handleRemoveGeneratedTag(index);
   };
@@ -109,11 +115,11 @@ const TagsSection = ({
         <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-sm sm:text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-              Generated Tags {hasGeneratedTags ? `(${generatedTags.length})` : ""}
+              {hasGeneratedTags ? t("workflow.generatedTagsCount", { count: generatedTags.length }) : t("workflow.generatedTags")}
             </h3>
             {hasGeneratedTags ? (
               <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                High-intent tags only (YouTube search score ≥ {minPublishScore}). Green ≥ 60.
+                {t("workflow.highIntentOnly", { min: minPublishScore })}
               </p>
             ) : null}
           </div>
@@ -127,7 +133,7 @@ const TagsSection = ({
               aria-expanded={!resultsCollapsed}
             >
               {resultsCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-              {resultsCollapsed ? "Expand" : "Collapse"}
+              {resultsCollapsed ? t("workflow.expand") : t("workflow.collapse")}
             </Button>
             {hasGeneratedTags ? (
               <div className="flex flex-wrap gap-2 flex-1 xl:flex-none min-w-0">
@@ -141,7 +147,7 @@ const TagsSection = ({
                   data-testid="refine-tags-btn"
                 >
                   <Sparkles className="h-3 w-3 sm:h-4 sm:w-4" />
-                  Refine
+                  {t("workflow.refine")}
                 </Button>
                 <Button
                   type="button"
@@ -152,7 +158,7 @@ const TagsSection = ({
                   data-testid="copy-tags-btn"
                 >
                   <Copy className="h-3 w-3 sm:h-4 sm:w-4" />
-                  Copy All
+                  {t("workflow.copyAll")}
                 </Button>
               </div>
             ) : null}
@@ -186,7 +192,7 @@ const TagsSection = ({
                   key={index}
                   className="tag-item group relative"
                   data-testid={`tag-${index}`}
-                  title={buildTagScoreTooltip(scoreEntry, tag)}
+                  title={buildTagScoreTooltip(scoreEntry, tag, t)}
                   onClick={scoreEntry?.score ? () => setTagDetail({ entry: scoreEntry, rank: rankOf(tag) }) : undefined}
                   style={scoreEntry?.score ? { cursor: "pointer" } : undefined}
                 >
@@ -202,8 +208,8 @@ const TagsSection = ({
                       await handleRemoveGeneratedTag(index);
                     }}
                     className="ml-2 smb-danger opacity-0 group-hover:opacity-100 transition-opacity"
-                    title="Delete tag"
-                    aria-label="Delete tag"
+                    title={t("workflow.deleteTag")}
+                    aria-label={t("workflow.deleteTag")}
                   >
                     x
                   </button>
@@ -213,7 +219,7 @@ const TagsSection = ({
             </div>
           ) : (
             <div className="workflow-output-empty-state rounded-lg border border-dashed px-4 py-6 text-center text-sm" style={{ borderColor: "var(--border-color)", color: "var(--text-secondary)" }}>
-              Your high-intent tag set will appear here after generation. If nothing passes the score gate, try a broader artist query or add custom tags.
+              {t("workflow.tagsEmpty")}
             </div>
           )}
 
@@ -223,7 +229,7 @@ const TagsSection = ({
                 <div className="flex items-center justify-between">
                   <Label htmlFor="additional-tags" className="font-semibold text-sm sm:text-base">
                     <Plus className="inline h-3 w-3 sm:h-4 sm:w-4 mr-1" />
-                    Add More Tags
+                    {t("workflow.addMoreTags")}
                   </Label>
                   <span className="text-xs sm:text-sm" style={{ color: "var(--text-secondary)" }}>
                     {generatedTags.length}/{tagLimit}
@@ -231,7 +237,7 @@ const TagsSection = ({
                 </div>
                 <Textarea
                   id="additional-tags"
-                  placeholder="Add more tags (comma-separated)"
+                  placeholder={t("workflow.addMorePlaceholder")}
                   value={additionalTags}
                   onChange={(e) => setAdditionalTags(e.target.value)}
                   rows={2}
@@ -246,7 +252,7 @@ const TagsSection = ({
                   className="w-full gap-1 sm:gap-2 text-sm py-2.5"
                 >
                   <Plus className="h-3 w-3 sm:h-4 sm:w-4" />
-                  {generatedTags.length >= tagLimit ? `Limit Reached (${tagLimit})` : "Add Tags"}
+                  {generatedTags.length >= tagLimit ? t("workflow.limitReached", { limit: tagLimit }) : t("workflow.addTags")}
                 </Button>
               </div>
             </div>
@@ -321,29 +327,29 @@ const TagsSection = ({
         <div className="wf-head">
           <div className="flex items-center gap-2 min-w-0">
             <Sparkles className="h-5 w-5 flex-shrink-0" />
-            <CardTitle className="text-lg sm:text-xl">Generate YouTube Tags</CardTitle>
+            <CardTitle className="text-lg sm:text-xl">{t("workflow.generateTitle")}</CardTitle>
           </div>
-          <span className="smb-mono smb-t3 text-xs whitespace-nowrap">Up to 50 tags · 1 credit</span>
+          <span className="smb-mono smb-t3 text-xs whitespace-nowrap">{t("workflow.generateCost")}</span>
         </div>
       </CardHeader>
       <CardContent className="px-4 sm:px-6 pb-5">
         <form onSubmit={handleGenerateTags} className="space-y-5" data-testid="tag-generator-form">
           <div className="space-y-2">
-            <Label htmlFor="tag-query" className="smb-eyebrow">Search Query</Label>
+            <Label htmlFor="tag-query" className="smb-eyebrow">{t("workflow.searchQuery")}</Label>
             <div className="wf-search">
               <Input
                 id="tag-query"
-                placeholder="e.g., lil uzi, travis scott, dark trap beat"
+                placeholder={t("workflow.searchPlaceholder")}
                 value={tagQuery}
                 onChange={(e) => setTagQuery(e.target.value)}
                 data-testid="tag-query-input"
               />
               <Button type="submit" className="smb-btn smb-btn--pri" disabled={loadingTags} data-testid="generate-tags-btn">
                 <Sparkles className="h-4 w-4" />
-                {loadingTags ? "Generating…" : "Generate"}
+                {loadingTags ? t("workflow.generating") : t("workflow.generate")}
               </Button>
             </div>
-            <p className="smb-t3 text-xs">Tip: include the artist’s name to get “type beat” variations people search for.</p>
+            <p className="smb-t3 text-xs">{t("workflow.searchTip")}</p>
           </div>
 
           {tagSuggestions}
@@ -351,27 +357,27 @@ const TagsSection = ({
           <div className="space-y-2">
             <div className="wf-head">
               <p className="smb-eyebrow">
-                Recent Runs{tagHistory.length ? ` · ${tagHistory.length}` : ""}
+                {t("workflow.recentRuns")}{tagHistory.length ? ` · ${tagHistory.length}` : ""}
               </p>
               <div className="flex items-center gap-2">
                 {selectedTagHistoryIds.length > 0 && (
                   <Button type="button" variant="ghost" size="sm" onClick={handleClearTagSelection} className="text-xs h-8">
-                    Clear
+                    {t("workflow.clear")}
                   </Button>
                 )}
                 {selectedTagHistoryIds.length >= 2 || joiningTagsLoading ? (
                   <Button type="button" size="sm" onClick={handleJoinSelectedTagHistory} disabled={joiningTagsLoading} className="smb-btn smb-btn--sec smb-btn--sm">
-                    {joiningTagsLoading ? `Joining… ${joiningTagsProgress}%` : `Join ${selectedTagHistoryIds.length} with AI`}
+                    {joiningTagsLoading ? t("workflow.joining", { progress: joiningTagsProgress }) : t("workflow.joinWithAi", { count: selectedTagHistoryIds.length })}
                   </Button>
                 ) : tagHistory.length > 1 ? (
-                  <span className="smb-t3 text-xs">Pick two or more to join them</span>
+                  <span className="smb-t3 text-xs">{t("workflow.pickTwoToJoin")}</span>
                 ) : null}
               </div>
             </div>
-            {joiningTagsLoading && <p className="smb-t2 text-xs">Optimizing combined tags with AI…</p>}
+            {joiningTagsLoading && <p className="smb-t2 text-xs">{t("workflow.optimizingJoin")}</p>}
             {tagHistory.length > 0 ? (
               <>
-                <div className="wf-runs wf-runs--scroll" tabIndex={0} aria-label={`Recent runs, ${tagHistory.length}`}>
+                <div className="wf-runs wf-runs--scroll" tabIndex={0} aria-label={t("workflow.recentRunsAria", { count: tagHistory.length })}>
                   {visibleRuns.map((item) => {
                     const displayLabel = formatTagHistoryLabel(item.query);
                     const isSelected = selectedTagHistoryIds.includes(item.id);
@@ -393,14 +399,14 @@ const TagsSection = ({
                       >
                         <span className="wf-run-dot" aria-hidden="true" />
                         <span className="wf-run-name" title={displayLabel}>{displayLabel}</span>
-                        <span className="smb-mono smb-t3 text-xs whitespace-nowrap">{item.tags.length} tags</span>
-                        <span className="wf-run-status">{isActive ? "Current set" : isSelected ? "Queued to join" : "Reopen"}</span>
+                        <span className="smb-mono smb-t3 text-xs whitespace-nowrap">{t(item.tags.length === 1 ? "workflow.tagCountOne" : "workflow.tagCountOther", { count: item.tags.length })}</span>
+                        <span className="wf-run-status">{isActive ? t("workflow.currentSet") : isSelected ? t("workflow.queuedToJoin") : t("workflow.reopen")}</span>
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
                           className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity smb-danger hover:bg-[var(--c-dangersoft)] flex-shrink-0"
-                          aria-label={`Delete ${displayLabel}`}
+                          aria-label={t("workflow.deleteNamed", { name: displayLabel })}
                           onClick={async (e) => {
                             e.stopPropagation();
                             await handleDeleteTagHistoryItem(item.id);
@@ -414,7 +420,7 @@ const TagsSection = ({
                 </div>
               </>
             ) : (
-              <div className="wf-empty">Your tag runs show up here. Type an artist above to make the first one.</div>
+              <div className="wf-empty">{t("workflow.runsEmpty")}</div>
             )}
           </div>
 

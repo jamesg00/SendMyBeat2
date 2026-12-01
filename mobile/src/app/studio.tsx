@@ -32,6 +32,7 @@ import { AiTab, DetailsTab, ImageTab, TABS, TabIcon, VideoTab, VizTab, type AiRe
 import { Button, Meter, PlayPauseIcon, TopLight } from '@/components/ui';
 import { UltraFill, gradGlow } from '@/components/ultra';
 import { VisualizerPreview } from '@/components/visualizer-preview';
+import { useT } from '@/i18n';
 import { openPaywall, useSubscription } from '@/state/billing';
 import { useDraft } from '@/state/draft';
 import { clampTransform, useStudio, type Phase, type Transform } from '@/state/studio';
@@ -45,7 +46,8 @@ import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
 type Aspect = YouTubeUploadOptions['aspectRatio'];
 const ASPECT: Record<Aspect, number> = { '16:9': 16 / 9, '1:1': 1, '9:16': 9 / 16, '4:5': 4 / 5 };
-const SHAPE: Record<Aspect, string> = { '16:9': 'YouTube', '9:16': 'Shorts', '1:1': 'Square', '4:5': 'Portrait' };
+// Translation keys for each shape's name.
+const SHAPE: Record<Aspect, string> = { '16:9': 'studio.shapeYoutube', '9:16': 'studio.shapeShorts', '1:1': 'studio.shapeSquare', '4:5': 'studio.shapePortrait' };
 // icon 87: mint on black.
 const MINT = '#8BFFD0';
 const SHEET_OVERLAP = 20;
@@ -66,6 +68,7 @@ function useNow(ms = 500) {
 
 export default function StudioScreen() {
   const s = useStyles();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const studio = useStudio();
   const { phase } = studio;
@@ -86,10 +89,10 @@ export default function StudioScreen() {
     <View style={[s.root, s.padded, { paddingTop: insets.top + 4, paddingBottom: insets.bottom + 8 }]}>
       <StatusBar style="light" />
       <View style={s.topBar}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close Upload Studio" hitSlop={10}>
-          <Text style={s.topAction}>Close</Text>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('studio.closeStudio')} hitSlop={10}>
+          <Text style={s.topAction}>{t('studio.close')}</Text>
         </Pressable>
-        <Text style={s.topTitle}>Upload Studio</Text>
+        <Text style={s.topTitle}>{t('studio.uploadStudio')}</Text>
         <View style={{ width: 90 }} />
       </View>
       {working ? <RenderView phase={phase} title={studio.title} /> : <DoneView phase={phase as Extract<Phase, { kind: 'done' }>} />}
@@ -102,6 +105,7 @@ export default function StudioScreen() {
 function Editor() {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const studio = useStudio();
@@ -194,17 +198,17 @@ function Editor() {
         ) : (
           <>
             <View style={[s.floatTop, { top: insets.top + 6 }]}>
-              <Pressable onPress={() => router.back()} style={s.roundBtn} accessibilityRole="button" accessibilityLabel="Close Upload Studio" hitSlop={8}>
+              <Pressable onPress={() => router.back()} style={s.roundBtn} accessibilityRole="button" accessibilityLabel={t('studio.closeStudio')} hitSlop={8}>
                 <Svg width={14} height={14} viewBox="0 0 24 24">
                   <Path d="M6 6l12 12M18 6L6 18" stroke="#EDEDED" strokeWidth={2.2} strokeLinecap="round" />
                 </Svg>
               </Pressable>
               <View style={s.formatChip}>
                 <Text style={s.formatText}>
-                  {studio.format} {SHAPE[studio.format]} · {studio.viz.enabled ? (studio.fps === '60' ? '60' : '30') : studio.fps} fps
+                  {studio.format} {t(SHAPE[studio.format])} · {studio.viz.enabled ? (studio.fps === '60' ? '60' : '30') : studio.fps} fps
                 </Text>
               </View>
-              <View style={s.savedSlot}>{studio.active ? <Text style={s.savedText}>Saved</Text> : null}</View>
+              <View style={s.savedSlot}>{studio.active ? <Text style={s.savedText}>{t('studio.saved')}</Text> : null}</View>
             </View>
             {studio.audio ? (
               <View style={[s.pillWrap, { bottom: SHEET_OVERLAP + 10 }]}>
@@ -220,21 +224,21 @@ function Editor() {
           <TopLight />
           {!keyboard ? <View style={s.handle} /> : null}
           <View style={s.tabs} accessibilityRole="tablist">
-            {TABS.map((t) => {
-              const on = t.id === tab;
+            {TABS.map((tb) => {
+              const on = tb.id === tab;
               return (
                 <Pressable
-                  key={t.id}
-                  onPress={() => setTab(t.id)}
+                  key={tb.id}
+                  onPress={() => setTab(tb.id)}
                   style={({ pressed }) => [s.tab, pressed && { opacity: 0.7 }]}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: on }}
-                  accessibilityLabel={t.label}>
+                  accessibilityLabel={t(tb.label)}>
                   <View style={[s.tabChip, on && s.tabChipOn]}>
-                    <TabIcon tab={t.id} color={on ? C.acc : C.t2} />
+                    <TabIcon tab={tb.id} color={on ? C.acc : C.t2} />
                   </View>
                   <Text style={[s.tabLabel, on && { color: C.text, ...font('600') }]} numberOfLines={1}>
-                    {t.label}
+                    {t(tb.label)}
                   </Text>
                 </Pressable>
               );
@@ -262,6 +266,7 @@ function Editor() {
 
 // ---------------------------------------------------------------- Preview
 
+// Stays in English: it previews the line the server burns into the video.
 const WATERMARK_TEXT = 'Upload your beats online: https://sendmybeat.com';
 
 /**
@@ -317,6 +322,7 @@ function WatermarkBox({ width, height }: { width: number; height: number }) {
  */
 function Stage({ width, height, editing, onArt, begin }: { width: number; height: number; editing: boolean; onArt: (aspect: number) => void; begin: () => void }) {
   const s = useStyles();
+  const t = useT();
   const studio = useStudio();
   const sub = useSubscription();
   const [aspect, setAspect] = useState(1);
@@ -414,25 +420,25 @@ function Stage({ width, height, editing, onArt, begin }: { width: number; height
               transform: [{ rotate: `${studio.rotation}deg` }, { scaleX: studio.flipH ? -1 : 1 }, { scaleY: studio.flipV ? -1 : 1 }],
             }}
             contentFit="fill"
-            accessibilityLabel="Artwork preview"
+            accessibilityLabel={t('studio.artworkPreview')}
           />
         </>
       ) : (
-        <Pressable onPress={studio.pickImage} style={s.emptyArt} accessibilityRole="button" accessibilityLabel="Add artwork">
+        <Pressable onPress={studio.pickImage} style={s.emptyArt} accessibilityRole="button" accessibilityLabel={t('studio.addArtwork')}>
           <Svg width={26} height={26} viewBox="0 0 24 24">
             <Path d="M12 5v14M5 12h14" stroke="#A1A1A1" strokeWidth={1.8} strokeLinecap="round" />
           </Svg>
-          <Text style={s.emptyText}>Add artwork</Text>
+          <Text style={s.emptyText}>{t('studio.addArtwork')}</Text>
         </Pressable>
       )}
 
       {watermark && image ? <WatermarkBox width={width} height={height} /> : null}
 
-      {editing && image ? <View style={[StyleSheet.absoluteFill, s.editRing]} {...responder.panHandlers} accessibilityLabel="Drag to move the artwork, pinch to size it" /> : null}
+      {editing && image ? <View style={[StyleSheet.absoluteFill, s.editRing]} {...responder.panHandlers} accessibilityLabel={t('studio.dragArtwork')} /> : null}
 
       {premiumLocked ? (
-        <Pressable onPress={() => openPaywall('needs_plan', 'Premium visualizers need a Plus or Pro plan.')} style={s.premiumChip} accessibilityRole="button">
-          <Text style={s.premiumText}>Premium style · Upgrade to upload</Text>
+        <Pressable onPress={() => openPaywall('needs_plan', t('studio.premiumVizNeedsPlan'))} style={s.premiumChip} accessibilityRole="button">
+          <Text style={s.premiumText}>{t('studio.premiumUpgrade')}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -459,6 +465,7 @@ function startOf(touches: readonly NativeTouchEvent[], from: Transform) {
 
 function Scrubber({ player, status, light }: { player: AudioPlayer; status: AudioStatus; light?: boolean }) {
   const s = useStyles();
+  const t = useT();
   const [w, setW] = useState(0);
   const duration = status.duration || 0;
   const played = duration > 0 ? Math.min(1, status.currentTime / duration) : 0;
@@ -470,8 +477,8 @@ function Scrubber({ player, status, light }: { player: AudioPlayer; status: Audi
       hitSlop={{ top: 14, bottom: 14 }}
       style={s.scrub}
       accessibilityRole="adjustable"
-      accessibilityLabel="Preview position"
-      accessibilityValue={{ text: `${clock(status.currentTime)} of ${clock(duration)}` }}>
+      accessibilityLabel={t('studio.previewPosition')}
+      accessibilityValue={{ text: t('studio.timeOf', { current: clock(status.currentTime), total: clock(duration) }) }}>
       <View style={[s.scrubTrack, light && { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
         <View style={[s.scrubFill, { width: `${played * 100}%` }]} />
       </View>
@@ -483,9 +490,10 @@ function Scrubber({ player, status, light }: { player: AudioPlayer; status: Audi
 function PlayerPill({ player, status, toggle }: { player: AudioPlayer; status: AudioStatus; toggle: () => void }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   return (
     <View style={s.pill}>
-      <Pressable onPress={toggle} style={s.pillPlay} accessibilityRole="button" accessibilityLabel={status.playing ? 'Pause preview' : 'Play preview'}>
+      <Pressable onPress={toggle} style={s.pillPlay} accessibilityRole="button" accessibilityLabel={status.playing ? t('studio.pausePreview') : t('studio.playPreview')}>
         <UltraFill radius={18} sheen={false} />
         <PlayPauseIcon playing={status.playing} color={C.onGrad} />
       </Pressable>
@@ -502,27 +510,28 @@ function PlayerPill({ player, status, toggle }: { player: AudioPlayer; status: A
 // Sideways: only the video, with YouTube-style controls that fade after a few seconds. Tap to bring them back.
 function FullscreenControls({ player, status, toggle, hasAudio }: { player: AudioPlayer; status: AudioStatus; toggle: () => void; hasAudio: boolean }) {
   const s = useStyles();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const [shown, setShown] = useState(true);
   useEffect(() => {
     if (!shown || !status.playing) return;
-    const t = setTimeout(() => setShown(false), 3000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setShown(false), 3000);
+    return () => clearTimeout(timer);
   }, [shown, status.playing]);
 
-  if (!shown) return <Pressable style={StyleSheet.absoluteFill} onPress={() => setShown(true)} accessibilityRole="button" accessibilityLabel="Show controls" />;
+  if (!shown) return <Pressable style={StyleSheet.absoluteFill} onPress={() => setShown(true)} accessibilityRole="button" accessibilityLabel={t('studio.showControls')} />;
   const side = Math.max(insets.left, insets.right) + 20;
   return (
-    <Pressable style={[StyleSheet.absoluteFill, s.fsShade]} onPress={() => setShown(false)} accessibilityLabel="Hide controls">
+    <Pressable style={[StyleSheet.absoluteFill, s.fsShade]} onPress={() => setShown(false)} accessibilityLabel={t('studio.hideControls')}>
       <View style={[s.fsTop, { paddingTop: insets.top + 12, paddingHorizontal: side }]}>
-        <Text style={s.fsHint}>Turn your phone upright to edit</Text>
+        <Text style={s.fsHint}>{t('studio.turnUpright')}</Text>
       </View>
       {hasAudio ? (
-        <Pressable onPress={toggle} style={s.fsPlay} accessibilityRole="button" accessibilityLabel={status.playing ? 'Pause' : 'Play'}>
+        <Pressable onPress={toggle} style={s.fsPlay} accessibilityRole="button" accessibilityLabel={status.playing ? t('studio.pause') : t('studio.play')}>
           <PlayPauseIcon playing={status.playing} size={22} color="#FFFFFF" />
         </Pressable>
       ) : (
-        <Text style={s.fsHint}>Add your beat to play the preview</Text>
+        <Text style={s.fsHint}>{t('studio.addBeatToPlay')}</Text>
       )}
       {hasAudio ? (
         <View style={[s.fsBottom, { paddingBottom: insets.bottom + 14, paddingHorizontal: side }]}>
@@ -542,6 +551,7 @@ function FullscreenControls({ player, status, toggle, hasAudio }: { player: Audi
 function UploadBar({ goTo }: { goTo: (t: Tab) => void }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const studio = useStudio();
   const { run, description } = useDraft();
@@ -552,14 +562,14 @@ function UploadBar({ goTo }: { goTo: (t: Tab) => void }) {
   const notConnected = yt.data ? !yt.data.connected : false;
 
   const label = bake
-    ? `${bake.stage === 'rendering' ? 'Rendering visualizer' : 'Sending video'} ${Math.round(bake.value * 100)}%`
+    ? t(bake.stage === 'rendering' ? 'studio.renderingViz' : 'studio.sendingVideo', { pct: Math.round(bake.value * 100) })
     : missing
       ? missing
       : notConnected
-        ? 'Connect YouTube'
+        ? t('studio.connectYoutube')
         : phase.kind === 'error'
-          ? 'Try again'
-          : 'Upload to YouTube';
+          ? t('studio.tryAgain')
+          : t('studio.uploadToYoutube');
   const enabled = !bake && !missing;
   const onPress = () => {
     if (!enabled) {
@@ -577,13 +587,13 @@ function UploadBar({ goTo }: { goTo: (t: Tab) => void }) {
     <View style={[s.bar, { paddingBottom: insets.bottom + 10 }]}>
       {bake ? <Meter value={bake.value} height={3} gradient /> : null}
       {phase.kind === 'error' ? <Text style={s.barError}>{phase.message}</Text> : null}
-      {notConnected && !missing ? <Text style={s.barNote}>Connect your YouTube channel on sendmybeat.com, then come back to upload.</Text> : null}
-      {bake ? <Text style={s.barNote}>Keep the app open while the video renders.</Text> : null}
+      {notConnected && !missing ? <Text style={s.barNote}>{t('studio.connectChannelNote')}</Text> : null}
+      {bake ? <Text style={s.barNote}>{t('studio.keepOpenRender')}</Text> : null}
       <View style={s.barRow}>
         <View style={s.barCount}>
-          <Text style={s.barReady}>{ready} of 4 ready</Text>
+          <Text style={s.barReady}>{t('studio.readyCount', { ready, total: checks.length })}</Text>
           <Text style={s.barSub} numberOfLines={1}>
-            {run ? `${run.tags.length} tags` : 'Tags optional'}
+            {run ? (run.tags.length === 1 ? t('studio.tagsOne') : t('studio.tagsOther', { count: run.tags.length })) : t('studio.tagsOptional')}
           </Text>
         </View>
         <Pressable
@@ -609,7 +619,8 @@ function UploadBar({ goTo }: { goTo: (t: Tab) => void }) {
 // ---------------------------------------------------------------- After you upload
 
 // The job's stages, the same strip the website shows (Queued > Token refresh > Encode > Upload).
-const STAGES = ['Queued', 'Token refresh', 'Encode', 'Upload'] as const;
+// Translation keys, looked up at render.
+const STAGES = ['studio.stageQueued', 'studio.stageToken', 'studio.stageEncode', 'studio.stageUpload'] as const;
 function stageIndex(job?: api.UploadJob) {
   const st = job?.stage ?? '';
   if (st === 'youtube_upload' || st === 'cleanup') return 3;
@@ -624,6 +635,7 @@ function stageIndex(job?: api.UploadJob) {
 function RenderView({ phase, title }: { phase: Extract<Phase, { kind: 'sending' } | { kind: 'job' }>; title: string }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const studio = useStudio();
   const now = useNow();
   const job = phase.kind === 'job' ? phase : null;
@@ -642,18 +654,18 @@ function RenderView({ phase, title }: { phase: Extract<Phase, { kind: 'sending' 
       <View style={{ gap: 6, paddingTop: 8 }}>
         <View style={s.statusRow}>
           <View style={[s.statusDot, { backgroundColor: C.warn }]} />
-          <Text style={s.sub}>{stage === 3 ? 'Uploading to YouTube' : stage === 2 ? 'Encoding' : 'Getting ready'}</Text>
+          <Text style={s.sub}>{stage === 3 ? t('studio.uploadingToYoutube') : stage === 2 ? t('studio.encoding') : t('studio.gettingReady')}</Text>
           <Text style={s.monoSub}>· {clock(elapsed)}</Text>
         </View>
         <Text style={s.renderTitle} numberOfLines={2}>
-          {title || 'Untitled beat'}
+          {title || t('studio.untitledBeat')}
         </Text>
       </View>
 
       <View style={{ gap: 8 }}>
         <View style={s.timeRow}>
           <Text style={s.monoSub}>{Math.round(pct)}%</Text>
-          {stage === 2 && typeof encode === 'number' ? <Text style={s.monoSub}>Encode {Math.round(encode)}%</Text> : null}
+          {stage === 2 && typeof encode === 'number' ? <Text style={s.monoSub}>{t('studio.encodePct', { pct: Math.round(encode) })}</Text> : null}
         </View>
         <Meter value={pct / 100} height={4} gradient />
       </View>
@@ -662,7 +674,7 @@ function RenderView({ phase, title }: { phase: Extract<Phase, { kind: 'sending' 
         {STAGES.map((name, i) => (
           <View key={name} style={{ flex: 1, gap: 6 }}>
             <View style={{ height: 2, backgroundColor: i < stage ? C.acc : i === stage ? C.warn : C.line }} />
-            <Text style={[s.stageText, i === stage && { color: C.text, ...font('600') }, i > stage && { color: C.t3 }]}>{name}</Text>
+            <Text style={[s.stageText, i === stage && { color: C.text, ...font('600') }, i > stage && { color: C.t3 }]}>{t(name)}</Text>
           </View>
         ))}
       </View>
@@ -670,11 +682,11 @@ function RenderView({ phase, title }: { phase: Extract<Phase, { kind: 'sending' 
       <View style={s.logPanel}>
         <TopLight />
         <View style={s.logHead}>
-          <Text style={[s.sub, { color: C.text, ...font('500') }]}>Log</Text>
-          {job ? <Text style={s.monoSub}>job {job.job.id.slice(0, 6)}…</Text> : null}
+          <Text style={[s.sub, { color: C.text, ...font('500') }]}>{t('studio.log')}</Text>
+          {job ? <Text style={s.monoSub}>{t('studio.jobId', { id: job.job.id.slice(0, 6) })}</Text> : null}
         </View>
         <ScrollView contentContainerStyle={{ padding: 14, gap: 7 }}>
-          {log.length === 0 ? <Text style={s.logText}>Sending files…</Text> : null}
+          {log.length === 0 ? <Text style={s.logText}>{t('studio.sendingFiles')}</Text> : null}
           {log.map((l, i) => (
             <View key={`${l.at}-${i}`} style={{ flexDirection: 'row', gap: 10 }}>
               <Text style={s.logTime}>{new Date(l.at).toLocaleTimeString('en-GB')}</Text>
@@ -684,10 +696,10 @@ function RenderView({ phase, title }: { phase: Extract<Phase, { kind: 'sending' 
         </ScrollView>
       </View>
 
-      <Text style={s.sub}>Safe to close. The upload keeps running and shows on Workflow.</Text>
+      <Text style={s.sub}>{t('studio.safeToClose')}</Text>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        {job ? <Button title={stopping ? 'Cancelling…' : 'Cancel upload'} variant="secondary" onPress={stopping ? undefined : studio.cancel} style={{ flex: 1 }} /> : null}
-        <Button title="Close" variant="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
+        {job ? <Button title={stopping ? t('studio.cancelling') : t('studio.cancelUpload')} variant="secondary" onPress={stopping ? undefined : studio.cancel} style={{ flex: 1 }} /> : null}
+        <Button title={t('studio.close')} variant="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
       </View>
     </View>
   );
@@ -696,6 +708,7 @@ function RenderView({ phase, title }: { phase: Extract<Phase, { kind: 'sending' 
 function DoneView({ phase }: { phase: Extract<Phase, { kind: 'done' }> }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const studio = useStudio();
   const finish = () => {
     studio.reset();
@@ -705,9 +718,9 @@ function DoneView({ phase }: { phase: Extract<Phase, { kind: 'done' }> }) {
     <View style={{ flex: 1, gap: 18, paddingTop: 8 }}>
       <View style={s.statusRow}>
         <View style={[s.statusDot, { backgroundColor: C.acc }]} />
-        <Text style={s.sub}>{phase.scheduled ? 'Scheduled on YouTube' : 'Live on YouTube'}</Text>
+        <Text style={s.sub}>{phase.scheduled ? t('studio.scheduledOnYoutube') : t('studio.liveOnYoutube')}</Text>
       </View>
-      <Text style={s.renderTitle}>{phase.title || 'Your beat'}</Text>
+      <Text style={s.renderTitle}>{phase.title || t('studio.yourBeat')}</Text>
       <Text style={s.sub}>{phase.message}</Text>
       {phase.warnings?.map((w) => (
         <Text key={w} style={[s.sub, { color: C.text }]}>
@@ -715,8 +728,8 @@ function DoneView({ phase }: { phase: Extract<Phase, { kind: 'done' }> }) {
         </Text>
       ))}
       <View style={{ flex: 1 }} />
-      {phase.url ? <Button title="Open on YouTube" onPress={() => Linking.openURL(phase.url!)} /> : null}
-      <Button title="Done" variant="secondary" onPress={finish} />
+      {phase.url ? <Button title={t('studio.openOnYoutube')} onPress={() => Linking.openURL(phase.url!)} /> : null}
+      <Button title={t('studio.done')} variant="secondary" onPress={finish} />
     </View>
   );
 }

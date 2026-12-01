@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { API } from "@/App";
 import { getAuthToken } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 
 // Google AdSense display unit, shown only to people who don't pay. The AdSense script itself is
 // loaded once in public/index.html.
@@ -65,10 +66,11 @@ const AdUnit = ({ adSlot, format, style, label }) => {
   );
 };
 
-const AdBanner = ({ isSubscribed, adSlot = ADSENSE_SLOT, format = "auto", style = {}, label = "Advertisement" }) => {
+const AdBanner = ({ isSubscribed, adSlot = ADSENSE_SLOT, format = "auto", style = {}, label }) => {
+  const { t } = useI18n();
   if (isSubscribed || !adSlot || typeof window === "undefined") return null;
   if (window.location.pathname.startsWith("/viz-embed")) return null;
-  return <AdUnit adSlot={adSlot} format={format} style={style} label={label} />;
+  return <AdUnit adSlot={adSlot} format={format} style={style} label={label || t("plans.advertisement")} />;
 };
 
 export default AdBanner;

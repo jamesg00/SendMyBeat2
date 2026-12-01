@@ -4,15 +4,18 @@ import { BarChart3, Compass, DollarSign, Gem, Inbox, Layers, LogOut, Settings, S
 import { API } from "@/App";
 import { getAuthToken } from "@/lib/auth";
 import BrandLogo from "@/components/BrandLogo";
+import LanguagePicker from "@/components/LanguagePicker";
+import { t as tNow, useI18n } from "@/lib/i18n";
 
 // Signed-in layout: a sidebar on desktop, a top bar plus a floating pill tab bar on phones.
 // `active` is one of "workflow" | "analytics" | "spotlight" | "settings".
 
+// labelKey / shortKey are translation keys, looked up at render so a language change shows at once.
 export const NAV_ITEMS = [
-  { id: "workflow", label: "Drop", short: "Drop", Icon: Layers },
-  { id: "analytics", label: "Analytics", short: "Analytics", Icon: BarChart3 },
-  { id: "spotlight", label: "Spotlight", short: "Spotlight", Icon: Star },
-  { id: "settings", label: "Settings", short: "Profile", Icon: Settings },
+  { id: "workflow", labelKey: "shell.navDrop", shortKey: "shell.navDrop", Icon: Layers },
+  { id: "analytics", labelKey: "shell.navAnalytics", shortKey: "shell.navAnalytics", Icon: BarChart3 },
+  { id: "spotlight", labelKey: "shell.navSpotlight", shortKey: "shell.navSpotlight", Icon: Star },
+  { id: "settings", labelKey: "shell.navSettings", shortKey: "shell.tabProfile", Icon: Settings },
 ];
 
 const initials = (name = "") => {
@@ -60,9 +63,10 @@ const WATCHDOG_CHECK_MS = 60000;
 
 export const planLabelFor = (subscription) => {
   if (!subscription) return null;
-  if (subscription.trial) return "Trial";
+  // Called during render, so the plain t reads the language that's active now.
+  if (subscription.trial) return tNow("shell.planTrial");
   if (!subscription.is_subscribed) return "Free";
-  if (subscription.reward_plus) return subscription.reward_plan === "max" ? "Pro (free)" : "Plus (free)";
+  if (subscription.reward_plus) return tNow(subscription.reward_plan === "max" ? "shell.planProFree" : "shell.planPlusFree");
   return subscription.plan === "max" || subscription.plan === "pro" ? "Pro" : "Plus";
 };
 
@@ -82,6 +86,7 @@ const AppShell = ({
   onTour = null,
   children,
 }) => {
+  const { t } = useI18n();
   const [me, setMe] = useState(null);
   useEffect(() => {
     let alive = true;
@@ -131,13 +136,13 @@ const AppShell = ({
 
   return (
     <div className="smb-shell" data-testid="app-shell">
-      <aside className="smb-side" aria-label="Main">
-        <a href="/dashboard" className="smb-brand smb-side-wordmark" aria-label="SendMyBeat dashboard" onClick={select("workflow")}>
+      <aside className="smb-side" aria-label={t("shell.mainAria")}>
+        <a href="/dashboard" className="smb-brand smb-side-wordmark" aria-label={t("shell.dashboardAria")} onClick={select("workflow")}>
           <BrandLogo />
         </a>
 
         <nav className="smb-nav" data-tour="nav">
-          {NAV_ITEMS.map(({ id, label, Icon }) => (
+          {NAV_ITEMS.map(({ id, labelKey, Icon }) => (
             <a
               key={id}
               href={id === "spotlight" ? "/spotlight" : `/dashboard?tab=${id}`}
@@ -148,7 +153,7 @@ const AppShell = ({
               data-tour={`nav-${id}`}
             >
               <Icon className="smb-ico" aria-hidden="true" />
-              <span>{label}</span>
+              <span>{t(labelKey)}</span>
               {id === "analytics" && analyticsLocked ? <span className="smb-nav-tag">Pro</span> : null}
             </a>
           ))}
@@ -180,7 +185,7 @@ const AppShell = ({
         {onTour ? (
           <button type="button" className="smb-nav-link smb-tour-link" onClick={onTour} data-testid="take-tour-side">
             <Compass className="smb-ico" aria-hidden="true" />
-            <span>Take the tour</span>
+            <span>{t("shell.takeTour")}</span>
           </button>
         ) : null}
 
@@ -188,21 +193,25 @@ const AppShell = ({
 
         <div className="smb-me">
           <span className="smb-avatar" aria-hidden="true">{initials(name)}</span>
-          <span className="smb-me-name" title={name}>{name || "Producer"}</span>
+          <span className="smb-me-name" title={name}>{name || t("shell.producerFallback")}</span>
           {planLabel ? <span className="smb-badge">{planLabel}</span> : null}
+        </div>
+        <div className="smb-side-lang">
+          <LanguagePicker />
         </div>
         {onLogout ? (
           <button type="button" className="smb-nav-link smb-logout" onClick={onLogout} data-testid="logout-btn">
             <LogOut className="smb-ico" aria-hidden="true" />
-            <span>Log out</span>
+            <span>{t("shell.logOut")}</span>
           </button>
         ) : null}
       </aside>
 
       <div className="smb-main-wrap">
         <header className="smb-topbar">
-          <a href="/dashboard" className="smb-brand" aria-label="SendMyBeat dashboard" onClick={select("workflow")}><BrandLogo /></a>
+          <a href="/dashboard" className="smb-brand" aria-label={t("shell.dashboardAria")} onClick={select("workflow")}><BrandLogo /></a>
           <div className="smb-topbar-right">
+            <LanguagePicker variant="compact" className="smb-topbar-lang" />
             {admin ? (
               watchdogUnseen > 0 ? (
                 // Phones have no sidebar, so new watchdog flags show on the Admin chip and it opens the Watchdog page.
@@ -221,7 +230,7 @@ const AppShell = ({
               type="button"
               className="smb-avatar smb-avatar-btn"
               onClick={select("settings")}
-              aria-label="Open settings"
+              aria-label={t("shell.openSettings")}
             >
               {initials(name)}
             </button>
@@ -242,8 +251,8 @@ const AppShell = ({
         </main>
       </div>
 
-      <nav className="smb-tabbar" aria-label="Main" data-tour="tabbar">
-        {NAV_ITEMS.map(({ id, short, Icon }) => (
+      <nav className="smb-tabbar" aria-label={t("shell.mainAria")} data-tour="tabbar">
+        {NAV_ITEMS.map(({ id, shortKey, Icon }) => (
           <a
             key={id}
             href={id === "spotlight" ? "/spotlight" : `/dashboard?tab=${id}`}
@@ -253,7 +262,7 @@ const AppShell = ({
             data-tour={`tab-${id}`}
           >
             <Icon className="smb-ico" aria-hidden="true" />
-            <span>{short}</span>
+            <span>{t(shortKey)}</span>
           </a>
         ))}
       </nav>

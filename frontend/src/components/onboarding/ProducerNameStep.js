@@ -5,6 +5,7 @@ import { ArrowRight, Loader2 } from "lucide-react";
 import { API } from "@/App";
 import { setAuthToken } from "@/lib/auth";
 import { track } from "@/lib/analytics";
+import { useI18n } from "@/lib/i18n";
 import {
   PRODUCER_NAME_MAX,
   PRODUCER_NAME_MIN,
@@ -22,6 +23,7 @@ import "./ProducerNameStep.css";
 const METER_SEGMENTS = PRODUCER_NAME_MAX;
 
 const ProducerNameStep = ({ open, suggestedName, onDone }) => {
+  const { t } = useI18n();
   const [value, setValue] = useState("");
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -145,31 +147,31 @@ const ProducerNameStep = ({ open, suggestedName, onDone }) => {
       >
         <div className="smb-pn-strip" aria-hidden="true">
           <span className="smb-pn-ch">CH 01</span>
-          <span className="smb-pn-label">New artist</span>
+          <span className="smb-pn-label">{t("auth.pnNewArtist")}</span>
           <span className={`smb-pn-lamp ${check.ok ? "is-on" : ""}`}>
             <i />
-            {check.ok ? "Ready" : "Standby"}
+            {check.ok ? t("auth.pnReady") : t("auth.pnStandby")}
           </span>
         </div>
 
         <header className="smb-pn-head">
-          <h1 id={titleId} className="smb-pn-title">What do they call you?</h1>
+          <h1 id={titleId} className="smb-pn-title">{t("auth.pnTitle")}</h1>
           <p className="smb-pn-sub">
-            Pick your producer name. It&apos;s the name SendMyBeat shows for you.
+            {t("auth.pnSub")}
           </p>
         </header>
 
         {/* The display: the name in lights, exactly as it will be saved. */}
         <div className={`smb-pn-display ${name ? "has-name" : ""}`} aria-hidden="true">
-          <span className="smb-pn-display-kicker">Prod. by</span>
+          <span className="smb-pn-display-kicker">{t("auth.pnProdBy")}</span>
           <span className="smb-pn-display-name" key={name ? "on" : "off"}>
-            {name || "yourname"}
+            {name || t("auth.pnYourName")}
           </span>
           <span className="smb-pn-display-scan" />
         </div>
 
         <form className="smb-pn-form" onSubmit={handleSubmit} noValidate>
-          <label htmlFor={inputId} className="smb-pn-input-label">Producer name</label>
+          <label htmlFor={inputId} className="smb-pn-input-label">{t("auth.pnLabel")}</label>
           <div className={`smb-pn-field ${tone}`}>
             <span className="smb-pn-at" aria-hidden="true">@</span>
             <input
@@ -204,8 +206,8 @@ const ProducerNameStep = ({ open, suggestedName, onDone }) => {
             <p id={statusId} className={`smb-pn-message ${tone}`} aria-live="polite">
               {message
                 || (changed && name
-                  ? `Shows as “${name}”${dropped ? " (some characters aren't allowed)" : ""}.`
-                  : `${PRODUCER_NAME_MIN}–${PRODUCER_NAME_MAX} characters: letters, numbers, _ . -`)}
+                  ? t(dropped ? "auth.pnShowsAsDropped" : "auth.pnShowsAs", { name })
+                  : t("auth.pnRules", { min: PRODUCER_NAME_MIN, max: PRODUCER_NAME_MAX }))}
             </p>
             <span className="smb-pn-count" aria-hidden="true">
               {name.length}/{PRODUCER_NAME_MAX}
@@ -221,19 +223,18 @@ const ProducerNameStep = ({ open, suggestedName, onDone }) => {
             {saving ? (
               <>
                 <Loader2 className="h-4 w-4 smb-pn-spin" aria-hidden="true" />
-                Saving…
+                {t("auth.pnSaving")}
               </>
             ) : (
               <>
-                That&apos;s me
+                {t("auth.pnThatsMe")}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </>
             )}
           </button>
 
           <p id={hintId} className="smb-pn-hint smb-t2">
-            Spaces and capitals are dropped, so “Metro Boomin” becomes “metroboomin”. You can change
-            the rest of your profile any time in Settings.
+            {t("auth.pnHint")}
           </p>
         </form>
       </div>

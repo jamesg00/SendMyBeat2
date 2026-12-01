@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { BLOG, FREE_TAG_PAGE, TAG_HUB_PATH, TOOL_PAGES, TRENDING_PAGE, freeTagLink, tagSetLink, tagSetPath, trendingFallbackArtists, withYear } from "@/lib/seoModel";
 import { formatUpdated, trendingHeading, useTrending } from "@/components/seo/useTrending";
 import { changeLabel, changeTone } from "@/components/seo/TrendingArtistsBox";
+import { useI18n } from "@/lib/i18n";
+import { richText } from "@/pages/tools/toolKit";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
 import "@/components/seo/TrendingArtists.css";
@@ -23,12 +25,13 @@ const PopularLinks = () => (
 // from the 0-100 score, and the change vs last week once the server has one.
 const TrendingList = () => {
   const { status, data } = useTrending();
+  const { t } = useI18n();
 
   if (status === "loading") {
     return (
-      <section className="ftg-result trd" aria-busy="true" aria-label="Loading the trending list">
+      <section className="ftg-result trd" aria-busy="true" aria-label={t("tools.loadingAria")}>
         <div className="ftg-result-head">
-          <h2 className="policy-title">Loading this week's list</h2>
+          <h2 className="policy-title">{t("tools.loadingList")}</h2>
         </div>
         <ol className="trd-list" aria-hidden="true">
           {SKELETON_ROWS.map((w, i) => (
@@ -50,13 +53,12 @@ const TrendingList = () => {
     return (
       <section className="ftg-result trd trd--empty">
         <div className="ftg-result-head">
-          <h2 className="policy-title">{failed ? "The list didn't load" : "The first list is being built"}</h2>
+          <h2 className="policy-title">{failed ? t("tools.listFailed") : t("tools.listBuilding")}</h2>
         </div>
         <p className="policy-muted">
-          {failed
-            ? "We couldn't reach the trending list just now. Refresh in a minute, or "
-            : "We're reading this week's YouTube search suggestions now. Check back soon. Meanwhile, "}
-          browse the <Link to={TAG_HUB_PATH}>type beat tags for every artist</Link>.
+          {richText(t(failed ? "tools.listFailedBody" : "tools.listBuildingBody"), {
+            link: <Link to={TAG_HUB_PATH}>{t("tools.allArtistsLink")}</Link>,
+          })}
         </p>
         <PopularLinks />
       </section>
@@ -68,17 +70,17 @@ const TrendingList = () => {
   return (
     <section className="ftg-result trd" aria-label={trendingHeading(data.rankedBy)}>
       <div className="ftg-result-head">
-        <h2 className="policy-title">{rising ? "Rising this week" : "Most in-demand this week"}</h2>
+        <h2 className="policy-title">{rising ? t("tools.risingThisWeek") : t("tools.mostInDemand")}</h2>
         {updated ? (
           <span className="smb-mono smb-t3 text-xs">
-            Updated <time dateTime={data.updatedAt}>{updated}</time>
+            {richText(t("tools.updatedAt"), { time: <time dateTime={data.updatedAt}>{updated}</time> })}
           </span>
         ) : null}
       </div>
       <p className="trd-note">
         {rising
-          ? `Ranked by how much each artist's demand score rose against about ${data.windowDays} days ago.`
-          : "Ranked by demand score: how strongly YouTube suggests the artist's type beat search. Week-on-week changes show once there's a week of data."}
+          ? t("tools.risingNote", { days: data.windowDays })
+          : t("tools.demandNote")}
       </p>
       <ol className="trd-list">
         {data.artists.map((a, i) => {
@@ -90,19 +92,21 @@ const TrendingList = () => {
                 <div className="trd-line">
                   <Link to={tagSetLink(a.slug)} className="trd-name">{a.name}</Link>
                   <span className="trd-meta smb-mono">
-                    <span title="Demand score, 0 to 100. Not a search count.">{score}/100</span>
+                    <span title={t("tools.demandScoreTitle")}>{score}/100</span>
                     {a.change !== null ? (
                       <span className="trd-delta">
-                        <span className={`tab-change tab-change--${changeTone(a.change)}`}>{changeLabel(a.change)}</span> vs last week
+                        {richText(t("tools.vsLastWeek"), {
+                          change: <span className={`tab-change tab-change--${changeTone(a.change)}`}>{changeLabel(a.change)}</span>,
+                        })}
                       </span>
                     ) : null}
                   </span>
                 </div>
-                <span className="trd-bar" role="img" aria-label={`Demand score ${score} of 100`}>
+                <span className="trd-bar" role="img" aria-label={t("tools.demandScoreAria", { score })}>
                   <i style={{ width: `${Math.max(score, 2)}%` }} />
                 </span>
               </div>
-              <Link to={freeTagLink(a.query)} className="trd-gen" aria-label={`Generate tags for ${a.query}`}>Tags</Link>
+              <Link to={freeTagLink(a.query)} className="trd-gen" aria-label={t("tools.generateTagsFor", { query: a.query })}>{t("tools.tagsButton")}</Link>
             </li>
           );
         })}

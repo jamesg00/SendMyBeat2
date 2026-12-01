@@ -7,6 +7,7 @@ import * as api from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
 import { Button, EdgeCard, GradientFill, TopLight } from '@/components/ui';
 import { GradientSpan } from '@/components/ultra';
+import { useT } from '@/i18n';
 import { F, display, font, makeStyles, useColors } from '@/theme';
 
 // Copy their style: pick the moves that fit you and see your next 14 days; they become your plan
@@ -26,6 +27,7 @@ export default function CopyStyleScreen() {
   const { id, moves } = useLocalSearchParams<{ id: string; moves?: string }>();
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const pro = useRequest(() => api.pro(id));
   const [picked, setPicked] = useState<string[] | null>(null);
@@ -60,7 +62,7 @@ export default function CopyStyleScreen() {
       await api.createStylePlan(p.id, chosen);
       router.back();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not start the plan.');
+      setError(e instanceof Error ? e.message : t('pros.startFailed'));
     } finally {
       setBusy(false);
     }
@@ -70,18 +72,19 @@ export default function CopyStyleScreen() {
     <View style={s.root}>
       <View style={s.topBar}>
         <Pressable onPress={() => router.back()} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }} accessibilityRole="button">
-          <Text style={s.cancel}>Cancel</Text>
+          <Text style={s.cancel}>{t('pros.cancel')}</Text>
         </Pressable>
-        <Text style={s.topTitle}>Copy their style</Text>
+        <Text style={s.topTitle}>{t('pros.copyTheirStyle')}</Text>
         <View style={{ width: 52 }} />
       </View>
       <ScrollView contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 24 }]}>
         <View style={{ gap: 4 }}>
           <Text style={s.title}>
-            Your 14 days,{'\n'}
-            <GradientSpan>{`${p.name}’s way`}</GradientSpan>
+            {t('pros.your14Days')}
+            {'\n'}
+            <GradientSpan>{t('pros.nameWay', { name: p.name })}</GradientSpan>
           </Text>
-          <Text style={s.sub}>Pick the moves. We fill your calendar.</Text>
+          <Text style={s.sub}>{t('pros.pickMoves')}</Text>
         </View>
 
         <View style={s.chips} accessibilityRole="list">
@@ -103,12 +106,12 @@ export default function CopyStyleScreen() {
 
         <EdgeCard glow style={s.panel}>
           <View style={s.rowBetween}>
-            <Text style={s.label}>Your next 14 days</Text>
-            <Text style={s.mono}>{uploads ? `${uploads} uploads` : 'no upload target'}</Text>
+            <Text style={s.label}>{t('pros.next14Days')}</Text>
+            <Text style={s.mono}>{uploads ? (uploads === 1 ? t('pros.uploadsOne') : t('pros.uploadsOther', { count: uploads })) : t('pros.noTarget')}</Text>
           </View>
           <View style={s.week}>
-            {'MTWTFSS'.split('').map((d, i) => (
-              <Text key={i} style={[s.mono, { flex: 1, textAlign: 'center' }]}>
+            {t('pros.weekdayLetters').split(',').map((d, i) => (
+              <Text key={i} style={[s.mono, { flex: 1, textAlign: 'center' }]} numberOfLines={1}>
                 {d}
               </Text>
             ))}
@@ -124,7 +127,7 @@ export default function CopyStyleScreen() {
                   <View
                     key={d}
                     style={[s.day, !inRange && { opacity: 0.25 }, on && { backgroundColor: day < 7 ? C.gradB : C.accLine }]}
-                    accessibilityLabel={on ? `Upload on ${date.toDateString()}` : undefined}>
+                    accessibilityLabel={on ? t('pros.uploadOnA11y', { date: date.toLocaleDateString() }) : undefined}>
                     {on && day < 7 ? <GradientFill radius={8} /> : null}
                     <Text style={[s.dayNum, on && { color: day < 7 ? C.onGrad : C.text }]}>{on ? '↑' : date.getDate()}</Text>
                   </View>
@@ -137,20 +140,20 @@ export default function CopyStyleScreen() {
         {steps.length ? (
           <View style={s.first}>
             <TopLight />
-            <Text style={s.kicker}>YOUR PLAN · {steps.length} STEPS</Text>
+            <Text style={s.kicker}>{steps.length === 1 ? t('pros.planStepsOne') : t('pros.planStepsOther', { count: steps.length })}</Text>
             {steps.map((step, i) => (
               <Text key={step} style={s.step}>
                 {i + 1}. {step}
               </Text>
             ))}
-            <Text style={s.fine}>Upload steps tick themselves off from your SendMyBeat uploads.</Text>
+            <Text style={s.fine}>{t('pros.stepsTickNote')}</Text>
           </View>
         ) : (
-          <Text style={s.sub}>Pick at least one move.</Text>
+          <Text style={s.sub}>{t('pros.pickOne')}</Text>
         )}
 
         {error ? <Text style={{ color: C.danger, fontSize: 14, ...font() }}>{error}</Text> : null}
-        <Button title={busy ? 'Starting…' : 'Start my 14 days'} onPress={chosen.length ? () => void start() : undefined} />
+        <Button title={busy ? t('pros.starting') : t('pros.start14')} onPress={chosen.length ? () => void start() : undefined} />
       </ScrollView>
     </View>
   );

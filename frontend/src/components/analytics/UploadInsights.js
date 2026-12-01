@@ -1,13 +1,14 @@
 import React, { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
 
 // The upload-by-upload detail from the app's Analytics tab: views against your own average with a
 // chart you can scrub, which titles win and lose, and a review with a better title for each upload.
 
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const pct = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v))}%`;
-const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en", { month: "short", day: "numeric" }) : "");
+const day = (iso, lang = "en") => (iso ? new Date(iso).toLocaleDateString(lang, { month: "short", day: "numeric" }) : "");
 
 // 0, half and a rounded-up top value for the y axis.
 const niceMax = (v) => {
@@ -20,6 +21,7 @@ const niceMax = (v) => {
 // Views per upload with the average as a dashed line and below-average uploads in red.
 // Moving across it (or the arrow keys) picks the nearest upload.
 const ViewsChart = ({ uploads, avg, selected, onSelect }) => {
+  const { t, lang } = useI18n();
   const box = useRef(null);
   const w = 640;
   const h = 210;
@@ -46,11 +48,11 @@ const ViewsChart = ({ uploads, avg, selected, onSelect }) => {
       className="an-chart"
       role="slider"
       tabIndex={0}
-      aria-label="Views per upload"
+      aria-label={t("analytics.viewsPerUpload")}
       aria-valuemin={1}
       aria-valuemax={uploads.length}
       aria-valuenow={selected + 1}
-      aria-valuetext={`${compact.format(uploads[selected]?.views || 0)} views`}
+      aria-valuetext={t("analytics.viewsCount", { views: compact.format(uploads[selected]?.views || 0) })}
       onPointerMove={pick}
       onPointerDown={pick}
       onKeyDown={(e) => {
@@ -58,16 +60,16 @@ const ViewsChart = ({ uploads, avg, selected, onSelect }) => {
         if (e.key === "ArrowLeft") onSelect(Math.max(0, selected - 1));
       }}
     >
-      {[max, max / 2, 0].map((t) => (
-        <g key={t}>
-          <line x1={left} y1={y(t)} x2={w} y2={y(t)} stroke={t === 0 ? "var(--c-line)" : "var(--c-line-soft)"} />
-          <text x={left - 6} y={y(t) + 4} textAnchor="end" {...label}>{compact.format(t)}</text>
+      {[max, max / 2, 0].map((tick) => (
+        <g key={tick}>
+          <line x1={left} y1={y(tick)} x2={w} y2={y(tick)} stroke={tick === 0 ? "var(--c-line)" : "var(--c-line-soft)"} />
+          <text x={left - 6} y={y(tick) + 4} textAnchor="end" {...label}>{compact.format(tick)}</text>
         </g>
       ))}
       {avg > 0 ? (
         <>
           <line x1={left} y1={y(avg)} x2={right} y2={y(avg)} stroke="var(--c-t3)" strokeDasharray="4 4" />
-          <text x={right} y={y(avg) - 6} textAnchor="end" {...label} fill="var(--c-t2)">avg {compact.format(avg)}</text>
+          <text x={right} y={y(avg) - 6} textAnchor="end" {...label} fill="var(--c-t2)">{t("analytics.avgShort", { views: compact.format(avg) })}</text>
         </>
       ) : null}
       <line x1={x(selected)} y1={top} x2={x(selected)} y2={bottom} stroke="var(--c-line)" />
@@ -76,22 +78,23 @@ const ViewsChart = ({ uploads, avg, selected, onSelect }) => {
         const color = u.views >= avg ? "var(--c-text)" : "var(--c-danger)";
         return <circle key={i} cx={x(i)} cy={y(u.views)} r={i === selected ? 5.5 : 3.5} fill={i === selected ? "var(--c-bg)" : color} stroke={color} strokeWidth={i === selected ? 2.5 : 0} />;
       })}
-      <text x={left} y={h - 5} {...label}>{day(uploads[0]?.published_at)}</text>
-      <text x={right} y={h - 5} textAnchor="end" {...label}>{day(uploads[uploads.length - 1]?.published_at)}</text>
+      <text x={left} y={h - 5} {...label}>{day(uploads[0]?.published_at, lang)}</text>
+      <text x={right} y={h - 5} textAnchor="end" {...label}>{day(uploads[uploads.length - 1]?.published_at, lang)}</text>
     </svg>
   );
 };
 
 const UploadRow = ({ upload, avg, open, onToggle }) => {
+  const { t } = useI18n();
   const review = upload.review;
   const weak = review?.verdict ? /weak/i.test(review.verdict) : upload.views < avg;
   const diff = avg > 0 ? ((upload.views - avg) / avg) * 100 : 0;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(review.better_title);
-      toast.success("Title copied");
+      toast.success(t("analytics.titleCopied"));
     } catch (error) {
-      toast.error("Could not copy the title");
+      toast.error(t("analytics.titleCopyFailed"));
     }
   };
   return (
@@ -106,20 +109,20 @@ const UploadRow = ({ upload, avg, open, onToggle }) => {
       </button>
       {open ? (
         <div className="an-upload-body">
-          {review?.reason ? <p>{review.reason}</p> : <p className="smb-t3">No review for this upload.</p>}
+          {review?.reason ? <p>{review.reason}</p> : <p className="smb-t3">{t("analytics.noReview")}</p>}
           {review?.fix ? (
             <p>
-              <b style={{ color: "var(--c-text)" }}>Fix: </b>
+              <b style={{ color: "var(--c-text)" }}>{t("analytics.fixLabel")} </b>
               {review.fix}
             </p>
           ) : null}
           {review?.better_title ? (
             <div className="an-better">
               <span className="flex-1 min-w-0">
-                <span className="smb-eyebrow block">Better title</span>
+                <span className="smb-eyebrow block">{t("analytics.betterTitle")}</span>
                 <span className="smb-mono text-sm break-words" style={{ color: "var(--c-text)" }}>{review.better_title}</span>
               </span>
-              <Button type="button" onClick={copy} className="smb-btn smb-btn--sec smb-btn--sm">Copy</Button>
+              <Button type="button" onClick={copy} className="smb-btn smb-btn--sec smb-btn--sm">{t("analytics.copy")}</Button>
             </div>
           ) : null}
         </div>
@@ -129,6 +132,7 @@ const UploadRow = ({ upload, avg, open, onToggle }) => {
 };
 
 const UploadInsights = ({ data }) => {
+  const { t, lang } = useI18n();
   const [selected, setSelected] = useState(null);
   const [open, setOpen] = useState(null);
 
@@ -151,26 +155,26 @@ const UploadInsights = ({ data }) => {
     <div className="smb-grid2" data-testid="upload-insights">
       <section className="smb-card">
         <div className="smb-card-head">
-          <h3 className="smb-card-title">{sel === uploads.length - 1 ? "Latest upload" : `Upload ${uploads.length - sel} of ${uploads.length}`}</h3>
+          <h3 className="smb-card-title">{sel === uploads.length - 1 ? t("analytics.latestUpload") : t("analytics.uploadOf", { n: uploads.length - sel, total: uploads.length })}</h3>
           {trend !== null ? (
             <span className={`smb-pill ${trend >= 0 ? "smb-pill--ok" : "smb-pill--bad"}`}>
-              {trend >= 0 ? "↗" : "↘"} {pct(trend)} recent
+              {trend >= 0 ? "↗" : "↘"} {t("analytics.trendRecent", { pct: pct(trend) })}
             </span>
           ) : null}
         </div>
         <div>
           <div className="flex items-baseline gap-2">
             <span className="text-4xl font-bold">{compact.format(current.views)}</span>
-            <span className="smb-t2">views</span>
-            {avg > 0 ? <span className={`smb-mono ml-auto text-sm ${current.views >= avg ? "smb-acc" : "smb-danger"}`}>{pct(((current.views - avg) / avg) * 100)} vs your average</span> : null}
+            <span className="smb-t2">{t("analytics.views")}</span>
+            {avg > 0 ? <span className={`smb-mono ml-auto text-sm ${current.views >= avg ? "smb-acc" : "smb-danger"}`}>{t("analytics.vsAverage", { pct: pct(((current.views - avg) / avg) * 100) })}</span> : null}
           </div>
           <p className="smb-t2 text-sm mt-1">
             {current.title}
-            {current.published_at ? ` · ${day(current.published_at)}` : ""}
+            {current.published_at ? ` · ${day(current.published_at, lang)}` : ""}
           </p>
         </div>
         <ViewsChart uploads={uploads} avg={avg} selected={sel} onSelect={setSelected} />
-        <p className="smb-t3 text-xs">Move across the chart to see each upload. Red dots are below your average.</p>
+        <p className="smb-t3 text-xs">{t("analytics.chartHint")}</p>
 
         {patterns?.winning || patterns?.losing ? (
           <div>
@@ -178,7 +182,7 @@ const UploadInsights = ({ data }) => {
               <div className="an-pattern">
                 <i style={{ background: "var(--c-acc)" }} />
                 <span>
-                  <span className="smb-eyebrow block">Titles that win</span>
+                  <span className="smb-eyebrow block">{t("analytics.titlesWin")}</span>
                   <span className="text-sm">{patterns.winning}</span>
                 </span>
               </div>
@@ -187,7 +191,7 @@ const UploadInsights = ({ data }) => {
               <div className="an-pattern">
                 <i style={{ background: "var(--c-danger)" }} />
                 <span>
-                  <span className="smb-eyebrow block">Titles that lose</span>
+                  <span className="smb-eyebrow block">{t("analytics.titlesLose")}</span>
                   <span className="text-sm">{patterns.losing}</span>
                 </span>
               </div>
@@ -198,8 +202,8 @@ const UploadInsights = ({ data }) => {
 
       <section className="smb-card">
         <div className="smb-card-head">
-          <h3 className="smb-card-title">Latest {newestFirst.length} uploads</h3>
-          <span className="smb-mono smb-t3 text-xs">click one for its review</span>
+          <h3 className="smb-card-title">{t("analytics.latestUploads", { count: newestFirst.length })}</h3>
+          <span className="smb-mono smb-t3 text-xs">{t("analytics.clickForReview")}</span>
         </div>
         <div>
           {newestFirst.map((v) => (

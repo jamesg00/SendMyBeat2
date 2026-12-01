@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { TRENDING_PAGE, tagSetLink } from "@/lib/seoModel";
 import { trendingHeading, useTrending } from "@/components/seo/useTrending";
+import { useI18n } from "@/lib/i18n";
 import "@/components/seo/TrendingArtists.css";
 
 // "+4" / "-2" / "0" score points against last week. Only called when change isn't null.
@@ -16,6 +17,7 @@ export const changeTone = (change) => (Math.round(change) > 0 ? "up" : Math.roun
 // empty (the server hasn't built one yet) or when the request fails.
 const TrendingArtistsBox = ({ onPick, limit = 8, className = "" }) => {
   const { status, data } = useTrending();
+  const { t } = useI18n();
   if (status !== "ready") return null;
   const artists = data.artists.slice(0, limit);
   const rising = data.rankedBy === "change";
@@ -24,11 +26,11 @@ const TrendingArtistsBox = ({ onPick, limit = 8, className = "" }) => {
     <section className={`tab ${className}`.trim()} aria-label={trendingHeading(data.rankedBy)}>
       <div className="tab-head">
         <h2 className="tab-title">{trendingHeading(data.rankedBy)}</h2>
-        <Link to={TRENDING_PAGE.path} className="tab-all">See all</Link>
+        <Link to={TRENDING_PAGE.path} className="tab-all">{t("tools.seeAll")}</Link>
       </div>
       <p className="tab-sub">
-        {onPick ? "Tap one to search it. " : ""}
-        {rising ? "Biggest gains in YouTube search suggestions vs last week." : "Ranked by YouTube search suggestions this week."}
+        {onPick ? `${t("tools.tapToSearch")} ` : ""}
+        {rising ? t("tools.risingSub") : t("tools.demandSub")}
       </p>
       <ul className="tab-chips">
         {artists.map((a) => {
@@ -38,12 +40,12 @@ const TrendingArtistsBox = ({ onPick, limit = 8, className = "" }) => {
           return (
             <li key={a.slug}>
               {onPick ? (
-                <button type="button" className="tab-chip" onClick={() => onPick(a.query)} title={`Search "${a.query}"`}>
+                <button type="button" className="tab-chip" onClick={() => onPick(a.query)} title={t("tools.searchQuery", { query: a.query })}>
                   {a.name}
                   {change}
                 </button>
               ) : (
-                <Link to={tagSetLink(a.slug)} className="tab-chip" title={`${a.name} type beat tags`}>
+                <Link to={tagSetLink(a.slug)} className="tab-chip" title={t("tools.typeBeatTagsTitle", { name: a.name })}>
                   {a.name}
                   {change}
                 </Link>

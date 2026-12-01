@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 // The Upload Studio preview on the landing page: a 16:9 render with blurred artwork behind the
 // cover and a visualizer that moves with a made-up beat. Pick a style to see how it changes.
@@ -236,6 +237,7 @@ function draw(ctx, w, h, mode, t, img, state) {
 }
 
 export default function RenderPreview() {
+  const { t } = useI18n();
   const [mode, setMode] = useState("circle");
   const [playing, setPlaying] = useState(() => !reduced());
   const [pos, setPos] = useState(START);
@@ -313,11 +315,11 @@ export default function RenderPreview() {
     <div className="lp-prev lp-render">
       <div className="lp-video" ref={frameRef}>
         <img className="lp-video-bg" src={COVER} alt="" aria-hidden="true" />
-        <canvas ref={canvasRef} className="lp-video-canvas" role="img" aria-label={`Example render with the ${style.name} visualizer around the cover art`} />
-        <span className="lp-video-badge smb-mono">16:9 · 1080p · Blurred art</span>
+        <canvas ref={canvasRef} className="lp-video-canvas" role="img" aria-label={t("landing.renderAria", { style: style.name })} />
+        <span className="lp-video-badge smb-mono">{t("landing.renderBadge")}</span>
       </div>
 
-      <div className="lp-viz-pick" role="radiogroup" aria-label="Visualizer style">
+      <div className="lp-viz-pick" role="radiogroup" aria-label={t("landing.vizStyleAria")}>
         {RENDER_STYLES.map((s) => (
           <button key={s.mode} type="button" role="radio" aria-checked={mode === s.mode} className={`lp-viz ${mode === s.mode ? "is-active" : ""}`} onClick={() => setMode(s.mode)}>
             {GLYPHS[s.mode] ? (
@@ -334,10 +336,10 @@ export default function RenderPreview() {
           </button>
         ))}
       </div>
-      <p className="lp-viz-note">{RENDER_STYLES.length} of {STYLE_COUNT} visualizer styles. Each one moves with your beat.</p>
+      <p className="lp-viz-note">{t("landing.vizNote", { shown: RENDER_STYLES.length, total: STYLE_COUNT })}</p>
 
       <div className="lp-player">
-        <button type="button" className="lp-play" onClick={() => setPlaying((p) => !p)} aria-label={playing ? "Pause the preview" : "Play the preview"}>
+        <button type="button" className="lp-play" onClick={() => setPlaying((p) => !p)} aria-label={playing ? t("landing.pausePreview") : t("landing.playPreview")}>
           {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
         </button>
         <span className="smb-mono lp-time">{fmt(pos)}</span>
@@ -350,10 +352,10 @@ export default function RenderPreview() {
       </div>
 
       <div className="lp-prev-rows">
-        <div><span>Title</span><b>ken carson type beat – “vamp”</b></div>
-        <div><span>Tags</span><b>ken carson · 64 tags</b></div>
-        <div><span>Visualizer</span><b>{style.name}</b></div>
-        <div><span>Privacy</span><b>Public</b></div>
+        <div><span>{t("landing.rowTitle")}</span><b>ken carson type beat – “vamp”</b></div>
+        <div><span>{t("landing.rowTags")}</span><b>{t("landing.rowTagsValue", { artist: "ken carson", count: 64 })}</b></div>
+        <div><span>{t("landing.rowVisualizer")}</span><b>{style.name}</b></div>
+        <div><span>{t("landing.rowPrivacy")}</span><b>{t("landing.rowPublic")}</b></div>
       </div>
     </div>
   );

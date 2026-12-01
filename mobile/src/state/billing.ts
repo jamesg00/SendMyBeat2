@@ -6,6 +6,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { API_BASE } from '@/api/client';
 import * as api from '@/api/endpoints';
 import type { CheckoutPlan, SubscriptionStatus } from '@/api/endpoints';
+import { t } from '@/i18n';
 
 // Your plan, shared by every screen, and paying for it in the app: Stripe Checkout opens in an
 // in-app browser and comes back here through /billing/return, which redirects into the app.
@@ -49,11 +50,12 @@ export function resetSubscription() {
   promptedFree = false;
 }
 
+// Called while rendering, so `t` reads the language on screen.
 export const planName = (s: SubscriptionStatus | null) => {
   if (!s) return '…';
-  if (s.trial) return 'Free trial';
-  if (s.reward_plus) return 'Plus (free)';
-  if (s.plan === 'max' || s.plan === 'pro') return s.founding_member ? 'Pro · Founding' : 'Pro';
+  if (s.trial) return t('plans.nameTrial');
+  if (s.reward_plus) return t('plans.namePlusFree');
+  if (s.plan === 'max' || s.plan === 'pro') return s.founding_member ? t('plans.nameProFounding') : 'Pro';
   if (s.plan === 'plus') return 'Plus';
   return 'Free';
 };

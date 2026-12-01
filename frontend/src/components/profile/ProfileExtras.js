@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import StylePlanCard from "@/components/pros/StylePlanCard";
 import { apiError, useStylePlan } from "@/components/pros/prosData";
 import { formatRewardEnd } from "@/components/RewardPlusNotice";
+import { useI18n } from "@/lib/i18n";
 
 // The rest of the app's Profile tab: your credits, style plan, verification, bug reports and
 // ideas, supporting SendMyBeat, and the account links.
@@ -30,6 +31,7 @@ const Usage = ({ label, left, total }) => (
 );
 
 export const CreditsCard = ({ subscription, onPlans }) => {
+  const { t } = useI18n();
   if (!subscription) return null;
   const s = subscription;
   // Reward Plus (free, no Stripe subscription) resets daily like the trial.
@@ -37,68 +39,72 @@ export const CreditsCard = ({ subscription, onPlans }) => {
   return (
     <section className="smb-card usx-credits">
       <div className="smb-card-head">
-        <h2 className="smb-card-title">Credits</h2>
+        <h2 className="smb-card-title">{t("settings.credits")}</h2>
         <span className="smb-mono smb-t3 text-xs">
-          {daily ? "resets every day" : s.is_subscribed ? "resets every month" : s.counter === "starter" ? "AI resets every day" : "free"}
+          {daily ? t("settings.resetsDaily") : s.is_subscribed ? t("settings.resetsMonthly") : s.counter === "starter" ? t("settings.aiResetsDaily") : t("settings.freeLower")}
         </span>
       </div>
       {s.is_subscribed ? (
         <>
-          <Usage label={daily ? "AI generations today" : "AI generations this month"} left={s.daily_credits_remaining} total={s.daily_credits_total} />
-          <Usage label={daily ? "Uploads today" : "Uploads this month"} left={s.upload_credits_remaining} total={s.upload_credits_total} />
+          <Usage label={daily ? t("settings.aiToday") : t("settings.aiThisMonth")} left={s.daily_credits_remaining} total={s.daily_credits_total} />
+          <Usage label={daily ? t("settings.uploadsToday") : t("settings.uploadsThisMonth")} left={s.upload_credits_remaining} total={s.upload_credits_total} />
           {s.trial && s.trial_ends_at ? (
-            <p className="smb-t2 text-sm">Your free trial ends {new Date(s.trial_ends_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}, then Plus at $5/month.</p>
+            <p className="smb-t2 text-sm">{t("settings.trialEnds", { date: new Date(s.trial_ends_at).toLocaleDateString(undefined, { month: "short", day: "numeric" }) })}</p>
           ) : null}
           {s.reward_plus && s.reward_ends_at ? (
-            <p className="smb-t2 text-sm">Free {s.reward_plan === "max" ? "Pro" : "Plus"} until {formatRewardEnd(s.reward_ends_at)}. Choose a plan to keep it after that.</p>
+            <p className="smb-t2 text-sm">{t("settings.rewardUntil", { plan: s.reward_plan === "max" ? "Pro" : "Plus", date: formatRewardEnd(s.reward_ends_at) })}</p>
           ) : null}
         </>
       ) : (
         <>
           {s.counter === "starter" ? (
             <>
-              <Usage label="Free AI generations today" left={s.daily_credits_remaining} total={s.daily_credits_total} />
-              <Usage label="Free Upload Studio videos" left={s.upload_credits_remaining} total={s.upload_credits_total} />
+              <Usage label={t("settings.freeAiToday")} left={s.daily_credits_remaining} total={s.daily_credits_total} />
+              <Usage label={t("settings.freeUploadVideos")} left={s.upload_credits_remaining} total={s.upload_credits_total} />
             </>
           ) : null}
           <p className="smb-t2 text-sm">
             {s.trial_available
-              ? "Try everything free for 3 days: 3 generations and 3 uploads a day."
+              ? t("settings.trialPitch")
               : `${
                   s.counter === "starter"
-                    ? `Your ${s.daily_credits_total || 5} free AI generations come back every day at midnight UTC. The ${s.upload_credits_total || 3} Upload Studio videos are one-time. `
+                    ? `${t("settings.starterNote", { daily: s.daily_credits_total || 5, uploads: s.upload_credits_total || 3 })} `
                     : ""
-                }Plus is 50 generations and 50 uploads a month for $5. Pro is 100 of each for $10.`}
+                }${t("settings.plansNote")}`}
           </p>
         </>
       )}
       {!s.pro_access ? (
         <Button onClick={onPlans} className="smb-btn smb-btn--pri smb-btn--full">
-          {!s.is_subscribed || s.reward_plus ? (s.trial_available ? "Start your 3-day free trial" : "Choose a plan") : "Upgrade to Pro: 100 of each, $10/mo"}
+          {!s.is_subscribed || s.reward_plus ? (s.trial_available ? t("settings.startTrial") : t("settings.choosePlan")) : t("settings.upgradeToPro")}
         </Button>
       ) : null}
     </section>
   );
 };
 
+// [title, body] translation keys per verification status.
 const VERIFICATION = {
-  none: ["Not verified", "Verified producers get a check next to their name in Spotlight."],
-  pending: ["Under review", "We're checking your request. Your profile gets the check as soon as it's approved."],
-  approved: ["Verified", "Your Spotlight profile shows the check next to your name."],
-  rejected: ["Not approved", "Your last request wasn't approved. You can send a new one from your Spotlight profile."],
+  none: ["settings.verifyNoneTitle", "settings.verifyNoneBody"],
+  pending: ["settings.verifyPendingTitle", "settings.verifyPendingBody"],
+  approved: ["settings.verifyApprovedTitle", "settings.verifyApprovedBody"],
+  rejected: ["settings.verifyRejectedTitle", "settings.verifyRejectedBody"],
 };
 
 export const VerificationCard = ({ onOpenSpotlight }) => {
+  const { t } = useI18n();
   const [me, setMe] = useState(null);
   useEffect(() => {
     axios.get(`${API}/producers/me`).then((r) => setMe(r.data), () => setMe(null));
   }, []);
   const status = me?.verification_status || "none";
-  const [title, body] = VERIFICATION[status] || VERIFICATION.none;
+  const [titleKey, bodyKey] = VERIFICATION[status] || VERIFICATION.none;
+  const title = t(titleKey);
+  const body = t(bodyKey);
   return (
     <section className="smb-card">
       <div className="smb-card-head">
-        <h2 className="smb-card-title">Verification</h2>
+        <h2 className="smb-card-title">{t("settings.verification")}</h2>
         <span className={`smb-pill ${status === "approved" ? "smb-pill--ok" : status === "pending" ? "smb-pill--warn" : status === "rejected" ? "smb-pill--bad" : ""}`}>
           {status === "approved" ? <BadgeCheck className="h-3 w-3" /> : null}
           {title}
@@ -106,25 +112,37 @@ export const VerificationCard = ({ onOpenSpotlight }) => {
       </div>
       <p className="smb-t2 text-sm">
         {body}
-        {status === "rejected" && me?.verification_note ? ` Note: ${me.verification_note}` : ""}
+        {status === "rejected" && me?.verification_note ? ` ${t("settings.verifyNote", { note: me.verification_note })}` : ""}
       </p>
       {status === "none" || status === "rejected" ? (
         <Button onClick={onOpenSpotlight} className="smb-btn smb-btn--sec smb-btn--full">
-          Request it from your Spotlight profile
+          {t("settings.requestVerification")}
         </Button>
       ) : null}
     </section>
   );
 };
 
+// Screen names are sent to the server as written; SCREEN_LABEL holds their translation keys.
 const SCREENS = ["Drop", "Upload Studio", "Spotlight", "Analytics", "Pros", "Profile", "Plans", "Other"];
-const COPY = {
-  bug: { prompt: "What went wrong?", placeholder: "What did you click, what did you expect, and what happened instead?", thanks: "Thanks for the report. We'll look into it." },
-  idea: { prompt: "What would you like to see?", placeholder: "Describe the feature and how it would help your uploads.", thanks: "Thanks for the idea. We read every one." },
+const SCREEN_LABEL = {
+  Drop: "settings.screenDrop",
+  "Upload Studio": "settings.screenUploadStudio",
+  Spotlight: "settings.screenSpotlight",
+  Analytics: "settings.screenAnalytics",
+  Pros: "settings.screenPros",
+  Profile: "settings.screenProfile",
+  Plans: "settings.screenPlans",
+  Other: "settings.screenOther",
 };
-const STATUS_LABEL = { new: "Sent", planned: "Planned", fixed: "Fixed", closed: "Closed" };
+const COPY = {
+  bug: { prompt: "settings.bugPrompt", placeholder: "settings.bugPlaceholder", thanks: "settings.bugThanks" },
+  idea: { prompt: "settings.ideaPrompt", placeholder: "settings.ideaPlaceholder", thanks: "settings.ideaThanks" },
+};
+const STATUS_LABEL = { new: "settings.statusSent", planned: "settings.statusPlanned", fixed: "settings.statusFixed", closed: "settings.statusClosed" };
 
 export const FeedbackCard = () => {
+  const { t, lang } = useI18n();
   const [kind, setKind] = useState("bug");
   const [screen, setScreen] = useState(null);
   const [message, setMessage] = useState("");
@@ -143,12 +161,12 @@ export const FeedbackCard = () => {
     setBusy(true);
     try {
       await axios.post(`${API}/feedback`, { kind, message: message.trim(), screen: screen || undefined, app_version: VERSION, platform: "web", device: navigator.userAgent.slice(0, 180) });
-      toast.success(copy.thanks);
+      toast.success(t(copy.thanks));
       setMessage("");
       setScreen(null);
       loadMine();
     } catch (error) {
-      toast.error(apiError(error, "Could not send it. Try again."));
+      toast.error(apiError(error, t("settings.feedbackSendFailed")));
     } finally {
       setBusy(false);
     }
@@ -157,11 +175,11 @@ export const FeedbackCard = () => {
   return (
     <section className="smb-card smb-span-2">
       <div className="smb-card-head">
-        <h2 className="smb-card-title">Report a bug or suggest an idea</h2>
-        <div className="pro-seg" role="tablist" aria-label="Kind">
+        <h2 className="smb-card-title">{t("settings.feedbackTitle")}</h2>
+        <div className="pro-seg" role="tablist" aria-label={t("settings.feedbackKind")}>
           {[
-            ["bug", "Bug"],
-            ["idea", "Idea"],
+            ["bug", t("settings.bug")],
+            ["idea", t("settings.idea")],
           ].map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={kind === id} className={kind === id ? "is-active" : ""} onClick={() => setKind(id)}>
               {label}
@@ -170,37 +188,37 @@ export const FeedbackCard = () => {
         </div>
       </div>
       <div className="space-y-2">
-        <p className="smb-eyebrow">{kind === "bug" ? "Where did it happen?" : "Where would it go?"} (optional)</p>
+        <p className="smb-eyebrow">{kind === "bug" ? t("settings.whereHappened") : t("settings.whereWouldGo")}</p>
         <div className="pf-chips">
           {SCREENS.map((name) => (
             <button key={name} type="button" role="checkbox" aria-checked={screen === name} className={`pf-chip ${screen === name ? "is-active" : ""}`} onClick={() => setScreen(screen === name ? null : name)}>
-              {name}
+              {t(SCREEN_LABEL[name])}
             </button>
           ))}
         </div>
       </div>
       <div className="space-y-2">
-        <label htmlFor="feedback-message" className="smb-eyebrow block">{copy.prompt}</label>
-        <Textarea id="feedback-message" rows={4} maxLength={4000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={copy.placeholder} />
-        <p className="smb-t3 text-xs">We'll include your browser type. No passwords or personal details, please.</p>
+        <label htmlFor="feedback-message" className="smb-eyebrow block">{t(copy.prompt)}</label>
+        <Textarea id="feedback-message" rows={4} maxLength={4000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t(copy.placeholder)} />
+        <p className="smb-t3 text-xs">{t("settings.feedbackPrivacy")}</p>
       </div>
       <Button onClick={send} disabled={!ready || busy} className="smb-btn smb-btn--pri">
-        {busy ? "Sending…" : kind === "bug" ? "Send report" : "Send idea"}
+        {busy ? t("settings.sending") : kind === "bug" ? t("settings.sendReport") : t("settings.sendIdea")}
       </Button>
       {mine.length ? (
         <div>
-          <p className="smb-eyebrow">What you've sent</p>
+          <p className="smb-eyebrow">{t("settings.whatYouSent")}</p>
           <div className="pro-rows">
             {mine.slice(0, 6).map((item) => (
               <div key={item.id} className="pro-row">
                 <span className="flex-1 min-w-0">
                   <span className="block line-clamp-2">{item.message}</span>
                   <span className="smb-mono smb-t3 text-xs">
-                    {item.kind === "bug" ? "Bug" : "Idea"}
-                    {item.created_at ? ` · ${new Date(item.created_at).toLocaleDateString("en", { month: "short", day: "numeric" })}` : ""}
+                    {item.kind === "bug" ? t("settings.bug") : t("settings.idea")}
+                    {item.created_at ? ` · ${new Date(item.created_at).toLocaleDateString(lang, { month: "short", day: "numeric" })}` : ""}
                   </span>
                 </span>
-                <span className={`smb-pill ${item.status === "fixed" || item.status === "planned" ? "smb-pill--ok" : ""}`}>{STATUS_LABEL[item.status] || item.status}</span>
+                <span className={`smb-pill ${item.status === "fixed" || item.status === "planned" ? "smb-pill--ok" : ""}`}>{STATUS_LABEL[item.status] ? t(STATUS_LABEL[item.status]) : item.status}</span>
               </div>
             ))}
           </div>
@@ -211,6 +229,7 @@ export const FeedbackCard = () => {
 };
 
 export const SupportCard = ({ subscription, onFounding }) => {
+  const { t } = useI18n();
   const [config, setConfig] = useState(null);
   const [busy, setBusy] = useState(null);
   useEffect(() => {
@@ -227,7 +246,7 @@ export const SupportCard = ({ subscription, onFounding }) => {
       const res = await axios.post(`${API}/support/tip`, { amount_cents: cents, success_url: `${window.location.origin}/dashboard?tab=settings`, cancel_url: `${window.location.origin}/dashboard?tab=settings` });
       window.location.href = res.data.checkout_url;
     } catch (error) {
-      toast.error(apiError(error, "Could not open checkout"));
+      toast.error(apiError(error, t("settings.checkoutFailed")));
       setBusy(null);
     }
   };
@@ -235,19 +254,19 @@ export const SupportCard = ({ subscription, onFounding }) => {
   return (
     <section className="smb-card">
       <div className="smb-card-head">
-        <h2 className="smb-card-title">Support SendMyBeat</h2>
-        {founding && spots != null ? <span className="smb-mono smb-t3 text-xs">{spots > 0 ? `${spots} of ${founding.limit} founding spots left` : "founding spots all taken"}</span> : null}
+        <h2 className="smb-card-title">{t("settings.supportTitle")}</h2>
+        {founding && spots != null ? <span className="smb-mono smb-t3 text-xs">{spots > 0 ? t("settings.foundingSpotsLeft", { spots, limit: founding.limit }) : t("settings.foundingTaken")}</span> : null}
       </div>
-      <p className="smb-t2 text-sm">Early support pays for building the iPhone app and keeps SendMyBeat going.</p>
+      <p className="smb-t2 text-sm">{t("settings.supportBody")}</p>
       {founding ? (
         subscription?.founding_member ? (
-          <p className="smb-acc text-sm font-semibold">You're a founding member. Thank you.</p>
+          <p className="smb-acc text-sm font-semibold">{t("settings.foundingThanks")}</p>
         ) : spots === 0 ? null : (
           <>
             <Button onClick={onFounding} className="smb-btn smb-btn--pri smb-btn--full">
-              Founding member: a year of Pro for {dollars(founding.price_cents)}
+              {t("settings.foundingButton", { price: dollars(founding.price_cents) })}
             </Button>
-            <p className="smb-t3 text-xs">Normally $120. If you already pay for a plan, it switches to this one.</p>
+            <p className="smb-t3 text-xs">{t("settings.foundingNote")}</p>
           </>
         )
       ) : null}
@@ -256,11 +275,11 @@ export const SupportCard = ({ subscription, onFounding }) => {
           <div className="flex gap-2">
             {tips.map((cents) => (
               <Button key={cents} onClick={() => tip(cents)} disabled={busy !== null} className="smb-btn smb-btn--sec flex-1">
-                {busy === cents ? "…" : `Tip ${dollars(cents)}`}
+                {busy === cents ? "…" : t("settings.tip", { amount: dollars(cents) })}
               </Button>
             ))}
           </div>
-          <p className="smb-t3 text-xs">A one-time payment. It doesn't change your plan.</p>
+          <p className="smb-t3 text-xs">{t("settings.tipNote")}</p>
         </>
       ) : null}
     </section>
@@ -277,18 +296,20 @@ export const StylePlanSection = () => {
   );
 };
 
-export const AccountLinksCard = ({ onNavigate, onLogout }) => (
+export const AccountLinksCard = ({ onNavigate, onLogout }) => {
+  const { t } = useI18n();
+  return (
   <section className="smb-card">
     <div className="smb-card-head">
-      <h2 className="smb-card-title">Account</h2>
+      <h2 className="smb-card-title">{t("settings.account")}</h2>
       <span className="smb-mono smb-t3 text-xs">SendMyBeat {VERSION}</span>
     </div>
     <div className="pf-rows">
       {[
-        ["/spotlight", "My Spotlight profile", Star],
-        ["/about", "About", Info],
-        ["/privacy-policy", "Privacy policy", Shield],
-        ["/terms", "Terms", FileText],
+        ["/spotlight", t("settings.mySpotlight"), Star],
+        ["/about", t("settings.about"), Info],
+        ["/privacy-policy", t("settings.privacyPolicy"), Shield],
+        ["/terms", t("settings.terms"), FileText],
       ].map(([path, label, Icon]) => (
         <button key={path} type="button" className="pf-row" onClick={() => onNavigate(path)}>
           <Icon className="smb-ico" aria-hidden="true" />
@@ -298,8 +319,9 @@ export const AccountLinksCard = ({ onNavigate, onLogout }) => (
       ))}
       <button type="button" className="pf-row smb-danger" onClick={onLogout}>
         <LogOut className="smb-ico" aria-hidden="true" style={{ color: "inherit" }} />
-        <span className="flex-1">Log out</span>
+        <span className="flex-1">{t("settings.logOut")}</span>
       </button>
     </div>
   </section>
-);
+  );
+};

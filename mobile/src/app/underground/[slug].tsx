@@ -10,6 +10,7 @@ import type { UndergroundCard, UndergroundClaim } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
 import { Avatar, isVerified, openWebLink, TopBeat, topBeatOf, VerifiedBadge } from '@/components/producer';
 import { Button, SectionLabel } from '@/components/ui';
+import { useT } from '@/i18n';
 import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
 const SITE = 'https://sendmybeat.com';
@@ -36,6 +37,7 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 export default function UndergroundScreen() {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const profile = useRequest(() => api.undergroundProfile(slug));
@@ -47,7 +49,7 @@ export default function UndergroundScreen() {
         {profile.error ? (
           <View style={{ gap: 12, alignItems: 'center', paddingHorizontal: 32 }}>
             <Text style={s.sub}>{profile.error}</Text>
-            <Button title="Close" variant="secondary" size="md" onPress={close} />
+            <Button title={t('spotlight.close')} variant="secondary" size="md" onPress={close} />
           </View>
         ) : (
           <ActivityIndicator color={C.t2} />
@@ -61,7 +63,7 @@ export default function UndergroundScreen() {
   const samples = (p.samples ?? []).filter((x) => isWebLink(x.url));
   const share = () => {
     const url = `${SITE}${p.share_path || `/underground/${p.underground_slug}`}`;
-    const text = `${p.username} on SendMyBeat Underground`;
+    const text = t('spotlight.shareText', { name: p.username });
     void Share.share(Platform.OS === 'ios' ? { message: text, url } : { message: `${text}: ${url}`, title: text }).catch(() => {});
   };
 
@@ -76,7 +78,7 @@ export default function UndergroundScreen() {
           if (e.nativeEvent.contentOffset.y < -70) close();
         }}>
         {p.banner_url ? <Image source={{ uri: p.banner_url }} style={s.banner} contentFit="cover" /> : <View style={s.banner} />}
-        <Pressable onPress={close} style={s.grabberHit} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close profile" accessibilityHint="Or swipe down">
+        <Pressable onPress={close} style={s.grabberHit} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('spotlight.closeProfile')} accessibilityHint={t('spotlight.orSwipeDown')}>
           <View style={s.grabber} />
         </Pressable>
 
@@ -86,7 +88,7 @@ export default function UndergroundScreen() {
               <Avatar producer={p} size={76} />
             </View>
             <View style={s.actions}>
-              <Button title="Share" variant="secondary" size="sm" onPress={share} />
+              <Button title={t('spotlight.share')} variant="secondary" size="sm" onPress={share} />
             </View>
           </View>
 
@@ -96,15 +98,15 @@ export default function UndergroundScreen() {
               {isVerified(p) ? <VerifiedBadge size={16} /> : null}
             </View>
             <Text style={s.role}>
-              {p.role_tag || 'Underground'}
-              {p.claimed ? ' · Claimed' : ''}
+              {p.role_tag || t('spotlight.underground')}
+              {p.claimed ? ` · ${t('spotlight.claimed')}` : ''}
             </Text>
             {p.bio ? <Text style={s.sub}>{p.bio}</Text> : null}
             {socials.length > 0 ? (
               <View style={s.socials}>
                 {socials.map(([key, url]) => (
                   <Pressable key={key} onPress={() => openWebLink(url)} accessibilityRole="link" hitSlop={6}>
-                    <Text style={s.social}>{SOCIAL_LABELS[key.toLowerCase()] ?? key} ↗</Text>
+                    <Text style={s.social}>{key.toLowerCase() === 'website' ? t('spotlight.website') : (SOCIAL_LABELS[key.toLowerCase()] ?? key)} ↗</Text>
                   </Pressable>
                 ))}
               </View>
@@ -123,7 +125,7 @@ export default function UndergroundScreen() {
 
           {topBeat ? (
             <View style={{ gap: 8 }}>
-              <SectionLabel>Top beat</SectionLabel>
+              <SectionLabel>{t('spotlight.topBeat')}</SectionLabel>
               <TopBeat key={topBeat.url} beat={topBeat} />
             </View>
           ) : null}
@@ -131,7 +133,7 @@ export default function UndergroundScreen() {
           {samples.length > 0 ? (
             <View>
               <View style={{ paddingBottom: 8 }}>
-                <SectionLabel>Beats</SectionLabel>
+                <SectionLabel>{t('spotlight.beats')}</SectionLabel>
               </View>
               {samples.map((x, i) => (
                 <Pressable
@@ -141,7 +143,7 @@ export default function UndergroundScreen() {
                   style={({ pressed }) => [s.row, i === samples.length - 1 && s.lastRow, pressed && { backgroundColor: C.card }]}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={s.rowTitle} numberOfLines={2}>
-                      {x.title || 'Beat'}
+                      {x.title || t('spotlight.beat')}
                     </Text>
                     <Text style={s.mono} numberOfLines={1}>
                       {x.url.replace(/^https?:\/\/(www\.)?/, '')}
@@ -163,15 +165,16 @@ export default function UndergroundScreen() {
 // "Is this you?": sign in, then send a claim James reviews on the website.
 function ClaimArea({ profile: p }: { profile: UndergroundCard }) {
   const s = useStyles();
+  const t = useT();
   const { user } = useAuth();
 
   if (!user) {
     if (p.claimed) return null;
     return (
       <View style={s.claimBox}>
-        <Text style={s.claimTitle}>Is this you?</Text>
-        <Text style={s.sub}>Sign in to your SendMyBeat account to claim this profile and make it your own.</Text>
-        <Button title="Sign in to claim" size="md" onPress={() => router.push({ pathname: '/auth', params: { mode: 'login' } })} />
+        <Text style={s.claimTitle}>{t('spotlight.isThisYou')}</Text>
+        <Text style={s.sub}>{t('spotlight.signInToClaimBody')}</Text>
+        <Button title={t('spotlight.signInToClaim')} size="md" onPress={() => router.push({ pathname: '/auth', params: { mode: 'login' } })} />
       </View>
     );
   }
@@ -181,14 +184,15 @@ function ClaimArea({ profile: p }: { profile: UndergroundCard }) {
 function SignedInClaim({ profile: p }: { profile: UndergroundCard }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const mine = useRequest(() => api.myUndergroundClaim(p.underground_slug));
 
   if (mine.loading && !mine.data) return <ActivityIndicator color={C.t2} style={{ alignSelf: 'flex-start' }} />;
   if (mine.error || !mine.data) {
     return (
       <View style={s.claimBox}>
-        <Text style={[s.sub, { color: C.danger }]}>{mine.error ?? 'Could not load your claim.'}</Text>
-        <Button title="Try again" variant="secondary" size="md" onPress={mine.reload} />
+        <Text style={[s.sub, { color: C.danger }]}>{mine.error ?? t('spotlight.claimLoadFailed')}</Text>
+        <Button title={t('spotlight.tryAgain')} variant="secondary" size="md" onPress={mine.reload} />
       </View>
     );
   }
@@ -199,26 +203,26 @@ function SignedInClaim({ profile: p }: { profile: UndergroundCard }) {
       <View style={s.claimBox}>
         <View style={s.nameRow}>
           <VerifiedBadge size={16} />
-          <Text style={s.claimTitle}>This is your profile</Text>
+          <Text style={s.claimTitle}>{t('spotlight.yourProfile')}</Text>
         </View>
-        <Text style={s.sub}>Change your picture, bio, links and top beat in Edit profile. Your changes show here and in Spotlight.</Text>
-        <Button title="Edit profile" variant="secondary" size="md" onPress={() => router.push('/profile-edit')} />
+        <Text style={s.sub}>{t('spotlight.yourProfileBody')}</Text>
+        <Button title={t('spotlight.editProfile')} variant="secondary" size="md" onPress={() => router.push('/profile-edit')} />
       </View>
     );
   }
   if (claim?.status === 'pending') {
     return (
       <View style={s.claimBox}>
-        <Text style={s.claimTitle}>Claim under review</Text>
-        <Text style={s.sub}>James is checking your claim. This profile becomes yours as soon as it’s approved.</Text>
+        <Text style={s.claimTitle}>{t('spotlight.claimPending')}</Text>
+        <Text style={s.sub}>{t('spotlight.claimPendingBody')}</Text>
       </View>
     );
   }
   if (p.claimed) {
     return (
       <View style={s.claimBox}>
-        <Text style={s.claimTitle}>Already claimed</Text>
-        <Text style={s.sub}>The producer has already claimed this profile.</Text>
+        <Text style={s.claimTitle}>{t('spotlight.alreadyClaimed')}</Text>
+        <Text style={s.sub}>{t('spotlight.alreadyClaimedBody')}</Text>
       </View>
     );
   }
@@ -235,6 +239,7 @@ function SignedInClaim({ profile: p }: { profile: UndergroundCard }) {
 function ClaimForm({ slug, name, rejected, onSent }: { slug: string; name: string; rejected: UndergroundClaim | null; onSent: (c: UndergroundClaim) => void }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const [message, setMessage] = useState('');
   const [proof, setProof] = useState('');
   const [busy, setBusy] = useState(false);
@@ -253,7 +258,7 @@ function ClaimForm({ slug, name, rejected, onSent }: { slug: string; name: strin
       const res = await api.claimUnderground(slug, { message: message.trim(), proof_url: proof.trim() || undefined });
       onSent(res.claim);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send your claim.');
+      setError(e instanceof Error ? e.message : t('spotlight.claimSendFailed'));
     } finally {
       setBusy(false);
     }
@@ -261,32 +266,30 @@ function ClaimForm({ slug, name, rejected, onSent }: { slug: string; name: strin
 
   return (
     <View style={s.claimBox}>
-      <Text style={s.claimTitle}>Are you {name}?</Text>
-      <Text style={s.sub}>
-        Prove it’s you: paste a link to a post, story or DM from your own account that mentions SendMyBeat, or tell us how to reach you. James reviews every claim.
-      </Text>
+      <Text style={s.claimTitle}>{t('spotlight.areYou', { name })}</Text>
+      <Text style={s.sub}>{t('spotlight.proveIt')}</Text>
       {rejected ? (
         <Text style={s.notice}>
-          {rejected.note ? `Your last claim wasn’t approved: ${rejected.note}` : 'Your last claim wasn’t approved.'} You can send a new one.
+          {rejected.note ? t('spotlight.rejectedNote', { note: rejected.note }) : t('spotlight.rejected')} {t('spotlight.sendNewOne')}
         </Text>
       ) : null}
       <View style={{ gap: 6 }}>
-        <Text style={s.label}>MESSAGE</Text>
+        <Text style={s.label}>{t('spotlight.messageLabel')}</Text>
         <TextInput
           value={message}
           onChangeText={setMessage}
-          placeholder="e.g. It’s me, check my Instagram story from today"
+          placeholder={t('spotlight.messagePlaceholder')}
           placeholderTextColor={C.t3}
           style={[s.input, s.textArea]}
           multiline
           maxLength={MAX_MESSAGE}
           textAlignVertical="top"
-          accessibilityLabel="Message"
+          accessibilityLabel={t('spotlight.message')}
         />
-        <Text style={s.hint}>{len < MIN_MESSAGE ? `${MIN_MESSAGE - len} more characters` : `${len} / ${MAX_MESSAGE}`}</Text>
+        <Text style={s.hint}>{len < MIN_MESSAGE ? t('spotlight.moreChars', { count: MIN_MESSAGE - len }) : `${len} / ${MAX_MESSAGE}`}</Text>
       </View>
       <View style={{ gap: 6 }}>
-        <Text style={s.label}>PROOF LINK (OPTIONAL)</Text>
+        <Text style={s.label}>{t('spotlight.proofLabel')}</Text>
         <TextInput
           value={proof}
           onChangeText={setProof}
@@ -296,12 +299,12 @@ function ClaimForm({ slug, name, rejected, onSent }: { slug: string; name: strin
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
-          accessibilityLabel="Proof link"
+          accessibilityLabel={t('spotlight.proofLink')}
         />
-        {proofOk ? null : <Text style={s.hint}>Paste a full link starting with https://</Text>}
+        {proofOk ? null : <Text style={s.hint}>{t('spotlight.proofHint')}</Text>}
       </View>
       {error ? <Text style={[s.sub, { color: C.danger }]}>{error}</Text> : null}
-      <Button title={busy ? 'Sending…' : 'Send claim'} size="md" variant={ready ? 'primary' : 'secondary'} onPress={ready && !busy ? () => void send() : undefined} />
+      <Button title={busy ? t('spotlight.sending') : t('spotlight.sendClaim')} size="md" variant={ready ? 'primary' : 'secondary'} onPress={ready && !busy ? () => void send() : undefined} />
     </View>
   );
 }

@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import * as api from '@/api/endpoints';
+import { t } from '@/i18n';
 
 // A notification when a job finishes, so you can leave the app while it works. The server sends
 // them through Expo's push service; while the app is open the job card already shows it, so they
@@ -37,7 +38,7 @@ async function register() {
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   if (!projectId) return;
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('jobs', { name: 'Finished jobs', importance: AndroidImportance.DEFAULT });
+    await Notifications.setNotificationChannelAsync('jobs', { name: t('studio.notifChannel'), importance: AndroidImportance.DEFAULT });
   }
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());
@@ -49,9 +50,9 @@ async function register() {
 /** Before signing out: this phone stops getting that account's notifications. */
 export async function unregisterPush() {
   if (!token) return;
-  const t = token;
+  const old = token;
   token = null;
-  await api.removePushToken(t).catch(() => {});
+  await api.removePushToken(old).catch(() => {});
 }
 
 /** While signed in: register this phone, and open the right screen when a notification is tapped. */

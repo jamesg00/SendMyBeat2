@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Flame, Gift, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { track, trackOnce } from "@/lib/analytics";
+import { useI18n } from "@/lib/i18n";
 
 // Free "reward Plus" (launch week or a 7-day streak) and the streak progress note. Reward Plus has
 // no Stripe subscription behind it, so billing UI checks status.reward_plus before offering billing.
@@ -32,6 +33,7 @@ const isDismissed = (key) => {
 };
 
 const RewardPlusNotice = ({ status, onPlans }) => {
+  const { t } = useI18n();
   const reward = Boolean(status?.reward_plus);
   const key = reward ? dismissKey(status) : null;
   const [dismissed, setDismissed] = useState(() => (key ? isDismissed(key) : false));
@@ -50,14 +52,15 @@ const RewardPlusNotice = ({ status, onPlans }) => {
     if (dismissed) return null;
     const ends = formatRewardEnd(status.reward_ends_at);
     const planName = status.reward_plan === "max" ? "Pro" : "Plus";
-    const text =
+    const textKey =
       status.reward_kind === "beat_battle"
-        ? `You won the beat battle, so ${planName} is free until ${ends}.`
+        ? "plans.rewardBattle"
         : status.reward_kind === "admin"
-          ? `${planName} is free until ${ends}, a gift from SendMyBeat.`
+          ? "plans.rewardAdmin"
           : status.reward_kind === "streak"
-            ? `You used SendMyBeat 7 days in a row, so ${planName} is free until ${ends}.`
-            : `You're one of our first 50 producers, so ${planName} is free for a week. Ends ${ends}.`;
+            ? "plans.rewardStreak"
+            : "plans.rewardLaunch";
+    const text = t(textKey, { plan: planName, date: ends });
     const dismiss = () => {
       setDismissed(true);
       try {
@@ -77,9 +80,9 @@ const RewardPlusNotice = ({ status, onPlans }) => {
           }}
           className="smb-btn smb-btn--ghost smb-btn--sm"
         >
-          See plans
+          {t("plans.seePlans")}
         </Button>
-        <button type="button" onClick={dismiss} className="smb-btn smb-btn--ghost smb-btn--sm" aria-label="Dismiss">
+        <button type="button" onClick={dismiss} className="smb-btn smb-btn--ghost smb-btn--sm" aria-label={t("plans.dismiss")}>
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
@@ -91,10 +94,10 @@ const RewardPlusNotice = ({ status, onPlans }) => {
   const goal = Number(status.streak_goal) || 7;
   let text;
   if (days === 0) {
-    text = `Make tags or upload today to start a streak. ${goal} days in a row gets you a free Plus day.`;
+    text = t("plans.streakStart", { goal });
   } else {
-    text = `Day ${days} of ${goal}: use SendMyBeat ${goal} days in a row for a free Plus day.`;
-    if (!status.streak_today) text += " Make tags or upload today to keep it going.";
+    text = t("plans.streakDay", { days, goal });
+    if (!status.streak_today) text += ` ${t("plans.streakKeep")}`;
   }
   return (
     <div className="smb-notice" data-testid="streak-notice">

@@ -4,6 +4,7 @@ import { ArrowLeft, Check } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import AppShell from "@/components/AppShell";
+import { useI18n } from "@/lib/i18n";
 import { ProPaywall } from "@/components/pros/ProsGallery";
 import { apiError, fetchPro, startStylePlan, useLoad } from "@/components/pros/prosData";
 
@@ -20,6 +21,7 @@ const uploadDays = (count) => {
 };
 
 const ProPlanPage = () => {
+  const { t, lang } = useI18n();
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -49,10 +51,10 @@ const ProPlanPage = () => {
     setBusy(true);
     try {
       await startStylePlan(p.id, chosen);
-      toast.success(`Your ${p.name} plan is on`);
+      toast.success(t("spotlight.planIsOn", { name: p.name }));
       navigate("/dashboard");
     } catch (error) {
-      toast.error(apiError(error, "Could not start the plan"));
+      toast.error(apiError(error, t("spotlight.errStartPlan")));
       setBusy(false);
     }
   };
@@ -62,26 +64,26 @@ const ProPlanPage = () => {
       <AppShell
         active="spotlight"
         onSelect={handleShellSelect}
-        title={p ? `Your 14 days, ${p.name}'s way` : "Copy their style"}
-        crumb="Spotlight · Pros · Copy their style"
+        title={p ? t("spotlight.planTitle", { name: p.name }) : t("spotlight.copyTheirStyle")}
+        crumb={t("spotlight.planCrumb")}
         onAdmin={(path) => navigate(path)}
       >
         <div className="space-y-6">
           <Link to={`/pros/${id}`} className="inline-flex items-center gap-2 smb-t2 text-sm">
-            <ArrowLeft className="h-4 w-4" /> Back to {p?.name || "the producer"}
+            <ArrowLeft className="h-4 w-4" /> {t("spotlight.backTo", { name: p?.name || t("spotlight.theProducer") })}
           </Link>
 
           {!p ? (
-            pro.error ? <p className="smb-danger text-sm">{pro.error}</p> : <p className="smb-t3 text-sm">Loading…</p>
+            pro.error ? <p className="smb-danger text-sm">{pro.error}</p> : <p className="smb-t3 text-sm">{t("spotlight.loading")}</p>
           ) : p.locked ? (
-            <ProPaywall title="Copying a style is part of Pro" lead={`Pro turns ${p.name}'s moves into your next 14 days.`} />
+            <ProPaywall title={t("spotlight.copyingPartOfPro")} lead={t("spotlight.proTurnsMoves", { name: p.name })} />
           ) : (
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start">
               <div className="space-y-6">
                 <section className="smb-card">
                   <div className="smb-card-head">
-                    <h3 className="smb-card-title">Pick the moves</h3>
-                    <span className="smb-mono smb-t3 text-xs">{chosen.length} picked</span>
+                    <h3 className="smb-card-title">{t("spotlight.pickTheMoves")}</h3>
+                    <span className="smb-mono smb-t3 text-xs">{t("spotlight.nPicked", { count: chosen.length })}</span>
                   </div>
                   <div className="smb-opts usx-moves">
                     {p.moves.map((m) => {
@@ -93,7 +95,7 @@ const ProPlanPage = () => {
                             <b>{m.title}</b>
                             <span className="smb-t2 text-sm block">{m.body}</span>
                           </span>
-                          <span className="smb-mono smb-t3 text-xs">{m.uploads ? `${m.uploads} uploads` : "one-off"}</span>
+                          <span className="smb-mono smb-t3 text-xs">{m.uploads ? t("spotlight.nUploads", { count: m.uploads }) : t("spotlight.oneOff")}</span>
                         </button>
                       );
                     })}
@@ -104,12 +106,12 @@ const ProPlanPage = () => {
               <div className="space-y-6">
                 <section className="smb-card">
                   <div className="smb-card-head">
-                    <h3 className="smb-card-title">Your next 14 days</h3>
-                    <span className="smb-mono smb-t3 text-xs">{uploads ? `${uploads} uploads` : "no upload target"}</span>
+                    <h3 className="smb-card-title">{t("spotlight.yourNext14Days")}</h3>
+                    <span className="smb-mono smb-t3 text-xs">{uploads ? t("spotlight.nUploads", { count: uploads }) : t("spotlight.noUploadTarget")}</span>
                   </div>
                   <div className="pro-cal">
-                    {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
-                      <span key={i} className="smb-mono smb-t3 text-xs text-center">{d}</span>
+                    {["dayM", "dayT", "dayW", "dayTh", "dayF", "daySa", "daySu"].map((d, i) => (
+                      <span key={i} className="smb-mono smb-t3 text-xs text-center">{t(`spotlight.${d}`)}</span>
                     ))}
                     {Array.from({ length: 21 }, (_, n) => {
                       const day = n - offset; // days from today
@@ -120,7 +122,7 @@ const ProPlanPage = () => {
                         <span
                           key={n}
                           className={`pro-day ${inRange ? "" : "is-out"} ${on ? (day < 7 ? "is-up" : "is-up-later") : ""}`}
-                          aria-label={on ? `Upload on ${date.toDateString()}` : undefined}
+                          aria-label={on ? t("spotlight.uploadOnDate", { date: date.toLocaleDateString(lang, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) }) : undefined}
                         >
                           {on ? "↑" : date.getDate()}
                         </span>
@@ -131,20 +133,20 @@ const ProPlanPage = () => {
 
                 {steps.length ? (
                   <section className="pro-plan">
-                    <p className="smb-eyebrow smb-acc">Your plan · {steps.length} steps</p>
+                    <p className="smb-eyebrow smb-acc">{t("spotlight.yourPlanSteps", { count: steps.length })}</p>
                     <ol className="list-decimal pl-5 space-y-1 text-sm">
                       {steps.map((step) => (
                         <li key={step}>{step}</li>
                       ))}
                     </ol>
-                    <p className="smb-t3 text-xs">Upload steps tick themselves off from your SendMyBeat uploads.</p>
+                    <p className="smb-t3 text-xs">{t("spotlight.stepsTickThemselves")}</p>
                   </section>
                 ) : (
-                  <p className="smb-t2 text-sm">Pick at least one move.</p>
+                  <p className="smb-t2 text-sm">{t("spotlight.pickAtLeastOne")}</p>
                 )}
 
                 <Button onClick={start} disabled={!chosen.length || busy} className="smb-btn smb-btn--pri smb-btn--lg smb-btn--full">
-                  {busy ? "Starting…" : "Start my 14 days"}
+                  {busy ? t("spotlight.starting") : t("spotlight.startMy14Days")}
                 </Button>
               </div>
             </div>

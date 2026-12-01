@@ -37,7 +37,7 @@ import RouteMeta from "@/lib/RouteMeta";
 import { Toaster } from "@/components/ui/sonner";
 import PlansHost from "@/components/PlansHost";
 import { ThemeProvider } from "@/lib/ThemeContext";
-import { LanguageProvider } from "@/lib/i18n";
+import { LanguageProvider, t } from "@/lib/i18n";
 import { clearAuthToken, getAuthToken } from "@/lib/auth";
 import { identify } from "@/lib/analytics";
 
@@ -153,7 +153,7 @@ function MainApp() {
     if (!isAuthenticated) return <Navigate to="/" replace />;
     if (!adminChecked) {
       return (
-        <div className="app-boot" role="status" aria-label="Loading">
+        <div className="app-boot" role="status" aria-label={t("shell.loading")}>
           <span className="app-boot-mark">SENDMYBEAT</span>
           <span className="app-boot-bar"><i /></span>
         </div>
@@ -164,7 +164,7 @@ function MainApp() {
 
   if (loading) {
     return (
-      <div className="app-boot" role="status" aria-label="Loading">
+      <div className="app-boot" role="status" aria-label={t("shell.loading")}>
         <span className="app-boot-mark">SENDMYBEAT</span>
         <span className="app-boot-bar"><i /></span>
       </div>

@@ -1,5 +1,6 @@
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge"
+import { t } from "@/lib/i18n";
 
 export function cn(...inputs) {
   return twMerge(clsx(inputs));
@@ -14,6 +15,7 @@ export function paywallMessage(error, fallback) {
   return fallback;
 }
 
-// Fallback paywall copy for the free account (5 tag generations a day, 3 Upload Studio videos once).
-export const FREE_GENERATIONS_USED = "You've used today's 5 free generations. More tomorrow, or upgrade.";
-export const FREE_UPLOADS_USED = "You've used your 3 free Upload Studio videos. Upgrade to keep uploading.";
+// Fallback paywall copy for the free account (5 tag generations a day, 3 Upload Studio videos once),
+// in the language that's active when the toast shows.
+export const freeGenerationsUsed = () => t("plans.freeGenerationsUsed");
+export const freeUploadsUsed = () => t("plans.freeUploadsUsed");

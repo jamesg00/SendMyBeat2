@@ -6,6 +6,7 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Polyline, Stop, Text as 
 
 import { LandingRender } from '@/components/landing-render';
 import { AppIcon, Aurora, Button, EdgeCard, JobProgress, Meter, SectionLabel, TopLight } from '@/components/ui';
+import { useT } from '@/i18n';
 import { AccentBar, CtaCard, GradPill, GradientSpan, InkButton, Rise, onGradSoft } from '@/components/ultra';
 import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
@@ -14,49 +15,39 @@ import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
 const openAuth = (mode: 'login' | 'register') => router.push({ pathname: '/auth', params: { mode } });
 
-// Same stages the Workflow tab shows while tags generate.
-const TAG_STEPS = [
-  'Reading your search…',
-  'Searching YouTube for top type beats…',
-  'Pulling tags from similar videos…',
-  'Asking AI for type beat variations…',
-  'Scoring and ranking tags…',
-];
+// Same stages the Workflow tab shows while tags generate (translation keys).
+const TAG_STEPS = ['home.stepReading', 'home.stepSearching', 'home.stepPulling', 'home.stepAsking', 'home.stepScoring'];
 
 // Limits are FREE_STARTER_*, PLUS_V2_MONTHLY_* and PRO_V2_MONTHLY_* in backend/server.py; the
 // website's plans (frontend/src/pages/LandingPage.js) say the same. Paying happens in the app.
+// Plan names stay in English; badges and lines are translation keys, looked up at render.
 const PLANS = [
   {
     name: 'Free',
     price: '$0',
-    per: '',
-    badge: 'No card',
-    lines: ['5 AI tag generations a day, free forever', '3 Upload Studio videos to try it', 'Free MP3 uploader, 3 a day (watermarked)', 'Need more? Plus at $5/mo. Cancel anytime'],
+    monthly: false,
+    badge: 'auth.badgeNoCard',
+    lines: ['auth.freeLine1', 'auth.freeLine2', 'auth.freeLine3', 'auth.freeLine4'],
   },
   {
     name: 'Plus',
     price: '$5',
-    per: '/mo',
-    lines: ['50 AI generations a month', '50 YouTube uploads a month', 'Tags, descriptions and Upload Studio', 'No watermark'],
+    monthly: true,
+    lines: ['auth.plusLine1', 'auth.plusLine2', 'auth.plusLine3', 'auth.plusLine4'],
   },
   {
     name: 'Pro',
     price: '$10',
-    per: '/mo',
-    badge: 'Most popular',
-    lines: [
-      '100 AI generations a month',
-      '100 YouTube uploads a month',
-      'Copy a pro producer’s style with the plan agent',
-      'Pro breakdowns and channel analytics',
-      'Run several jobs at once',
-    ],
+    monthly: true,
+    badge: 'auth.badgePopular',
+    lines: ['auth.proLine1', 'auth.proLine2', 'auth.proLine3', 'auth.proLine4', 'auth.proLine5'],
   },
 ];
 
 export default function LandingScreen() {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const narrow = useWindowDimensions().width < 360; // iPhone SE (1st gen) and small Androids
   return (
@@ -74,77 +65,75 @@ export default function LandingScreen() {
           </Text>
         </View>
         <Pressable onPress={() => openAuth('login')} hitSlop={8} style={s.topLink} accessibilityRole="button">
-          <Text style={s.topLinkText}>Log in</Text>
+          <Text style={s.topLinkText}>{t('auth.logIn')}</Text>
         </Pressable>
       </View>
 
       {/* The hero rises in step by step, like the website's. */}
       <View style={{ gap: 14 }}>
         <Rise index={0}>
-          <SectionLabel>For beat producers on YouTube</SectionLabel>
+          <SectionLabel>{t('auth.heroKicker')}</SectionLabel>
         </Rise>
         <Rise index={1}>
           <Text style={[s.hero, narrow && { fontSize: 30, lineHeight: 36 }]}>
-            Tags, descriptions and uploads <GradientSpan>for every beat.</GradientSpan>
+            {t('auth.heroTitle')} <GradientSpan>{t('auth.heroTitleAccent')}</GradientSpan>
           </Text>
         </Rise>
         <Rise index={2}>
-          <Text style={s.lede}>
-            SendMyBeat finds the tags that rank, writes the description, renders the video and uploads it to your channel.
-          </Text>
+          <Text style={s.lede}>{t('auth.heroLede')}</Text>
         </Rise>
       </View>
 
       <Rise index={3} style={{ gap: 10 }}>
-        <Button title="Get started" onPress={() => openAuth('register')} />
-        <Button title="Log in" variant="secondary" onPress={() => openAuth('login')} />
-        <Text style={s.fine}>5 free generations a day · no card needed</Text>
+        <Button title={t('auth.getStarted')} onPress={() => openAuth('register')} />
+        <Button title={t('auth.logIn')} variant="secondary" onPress={() => openAuth('login')} />
+        <Text style={s.fine}>{t('auth.heroFine')}</Text>
       </Rise>
 
       <Rise index={4} style={s.demoGlow}>
         <TagRunDemo />
       </Rise>
 
-      <Feature
-        n="01"
-        title="Tags that fit YouTube's limit"
-        body="Edit the generated tags as chips. The line fills toward YouTube's 500-character limit as you go.">
+      <Feature n="01" title={t('auth.feat1Title')} body={t('auth.feat1Body')}>
         <TagEditorPreview />
       </Feature>
 
-      <Feature n="02" title="Upload Studio" body="Pick your beat and cover art, choose a visualizer, hear it under the preview, and send it to YouTube as a video.">
+      <Feature n="02" title={t('auth.feat2Title')} body={t('auth.feat2Body')}>
         <LandingRender />
       </Feature>
 
-      <Feature n="03" title="Analytics" body="Views per upload, plus which titles are working. Included with Pro.">
+      <Feature n="03" title={t('auth.feat3Title')} body={t('auth.feat3Body')}>
         <ChartPreview />
       </Feature>
 
-      <Feature n="04" title="Spotlight" body="A community of producers. Climb the leaderboard, share your top beat and follow others.">
+      <Feature n="04" title={t('auth.feat4Title')} body={t('auth.feat4Body')}>
         <LeaderboardPreview />
       </Feature>
 
       <View style={{ gap: 12 }}>
         <View style={{ gap: 6 }}>
-          <SectionLabel>Pricing</SectionLabel>
-          <Text style={s.h2}>Try it free, no card needed.</Text>
+          <SectionLabel>{t('auth.pricing')}</SectionLabel>
+          <Text style={s.h2}>{t('auth.pricingTitle')}</Text>
         </View>
         {PLANS.map((p) => {
           // The most popular plan gets the traveling gradient edge, like the plan that fits on the website.
           const pick = p.name === 'Pro';
+          const per = p.monthly ? t('auth.perMonth') : '';
+          const badge = p.badge ? t(p.badge) : null;
+          const lines = p.lines.map((k) => t(k));
           const body = (
             <>
               <View style={s.planHead}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
                   <Text style={s.planName}>{p.name}</Text>
-                  {p.badge ? pick ? <GradPill label={p.badge} style={{ alignSelf: 'center' }} /> : <Text style={s.planBadge}>{p.badge}</Text> : null}
+                  {badge ? pick ? <GradPill label={badge} style={{ alignSelf: 'center' }} /> : <Text style={s.planBadge}>{badge}</Text> : null}
                 </View>
                 <Text style={s.planPrice}>
                   {p.price}
-                  <Text style={s.planPer}>{p.per}</Text>
+                  <Text style={s.planPer}>{per}</Text>
                 </Text>
               </View>
-              {p.lines.map((line) => (
+              {lines.map((line) => (
                 <View key={line} style={s.planLine}>
                   <Text style={[s.planDash, pick && s.planDashPick]}>–</Text>
                   <Text style={s.planText}>{line}</Text>
@@ -153,7 +142,10 @@ export default function LandingScreen() {
             </>
           );
           return (
-            <View key={p.name} accessible accessibilityLabel={`${p.name} plan, ${p.price}${p.per ? ' a month' : ''}. ${p.lines.join('. ')}.`}>
+            <View
+              key={p.name}
+              accessible
+              accessibilityLabel={`${t(p.monthly ? 'auth.planA11yMonthly' : 'auth.planA11y', { name: p.name, price: p.price })} ${lines.join('. ')}.`}>
               {pick ? (
                 <EdgeCard glow style={{ gap: 8 }}>
                   {body}
@@ -167,17 +159,15 @@ export default function LandingScreen() {
             </View>
           );
         })}
-        <Text style={s.note}>
-          Without a plan you can still browse Pros and Spotlight. Change or cancel any time from Plan and billing in your profile.
-        </Text>
+        <Text style={s.note}>{t('auth.pricingNote')}</Text>
       </View>
 
       <CtaCard>
-        <Text style={[s.h2, { color: C.onGrad }]}>Your next upload, done in minutes.</Text>
-        <InkButton title="Get started" onPress={() => openAuth('register')} />
+        <Text style={[s.h2, { color: C.onGrad }]}>{t('auth.ctaTitle')}</Text>
+        <InkButton title={t('auth.getStarted')} onPress={() => openAuth('register')} />
         <Pressable onPress={() => openAuth('login')} style={s.switchBtn} accessibilityRole="button">
           <Text style={[s.switch, { color: onGradSoft(C) }]}>
-            Have an account? <Text style={{ color: C.onGrad, ...font('600') }}>Log in</Text>
+            {t('auth.haveAccount')} <Text style={{ color: C.onGrad, ...font('600') }}>{t('auth.logIn')}</Text>
           </Text>
         </Pressable>
       </CtaCard>
@@ -206,14 +196,15 @@ function Feature({ n, title, body, children }: { n: string; title: string; body:
 
 // A tag run playing on a loop, using the same log the Workflow tab shows.
 function TagRunDemo() {
+  const t = useT();
   const [startedAt, setStartedAt] = useState(() => Date.now() - 7000);
   useEffect(() => {
-    const t = setInterval(() => setStartedAt(Date.now()), 26000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setStartedAt(Date.now()), 26000);
+    return () => clearInterval(timer);
   }, []);
   return (
-    <View accessible accessibilityLabel="Example: tags being generated for dark trap type beat">
-      <JobProgress title="dark trap type beat" startedAt={startedAt} expectedSec={25} steps={TAG_STEPS} />
+    <View accessible accessibilityLabel={t('auth.demoRunA11y', { query: 'dark trap type beat' })}>
+      <JobProgress title="dark trap type beat" startedAt={startedAt} expectedSec={25} steps={TAG_STEPS.map((k) => t(k))} />
     </View>
   );
 }
@@ -223,25 +214,26 @@ const SAMPLE_TAGS = ['dark trap type beat', 'trap beat 2026', 'hard trap instrum
 function TagEditorPreview() {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const chars = 438;
   return (
-    <View style={s.panel} accessible accessibilityLabel={`Example tag editor, ${chars} of 500 characters used`}>
+    <View style={s.panel} accessible accessibilityLabel={t('auth.demoTagsA11y', { count: chars, max: 500 })}>
       <TopLight />
       <View style={s.chips}>
-        {SAMPLE_TAGS.map((t, i) => (
-          <View key={t} style={[s.chip, i === 1 && s.chipNew]}>
-            <Text style={[s.chipText, i === 1 && { color: C.acc }]}>{i === 1 ? `+ ${t}` : t}</Text>
+        {SAMPLE_TAGS.map((tag, i) => (
+          <View key={tag} style={[s.chip, i === 1 && s.chipNew]}>
+            <Text style={[s.chipText, i === 1 && { color: C.acc }]}>{i === 1 ? `+ ${tag}` : tag}</Text>
             <Text style={[s.chipX, i === 1 && { color: C.acc }]}>×</Text>
           </View>
         ))}
         <View style={s.chipMore}>
-          <Text style={s.chipText}>+64 more</Text>
+          <Text style={s.chipText}>{t('auth.moreTags', { count: 64 })}</Text>
         </View>
       </View>
       <View style={{ gap: 8 }}>
         <Meter value={chars / 500} gradient />
         <View style={s.rowBetween}>
-          <Text style={s.muted}>YouTube tag limit</Text>
+          <Text style={s.muted}>{t('auth.tagLimit')}</Text>
           <Text style={s.mono}>{chars} / 500</Text>
         </View>
       </View>
@@ -254,6 +246,7 @@ const VIEWS = [8.2, 10.6, 7.4, 12.9, 10.1, 11.8, 15.9, 21.0];
 function ChartPreview() {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const [w, setW] = useState(0);
   const h = 120;
   const top = 14;
@@ -262,10 +255,10 @@ function ChartPreview() {
   const x = (i: number) => (i / (VIEWS.length - 1)) * (w - 8) + 4;
   const pts = VIEWS.map((v, i) => `${x(i)},${y(v)}`).join(' ');
   return (
-    <View style={s.panel} accessible accessibilityLabel="Example analytics chart: views per upload rising over the last 8 uploads">
+    <View style={s.panel} accessible accessibilityLabel={t('auth.demoChartA11y')}>
       <TopLight />
       <View style={{ gap: 2 }}>
-        <Text style={s.muted}>Views, last 8 uploads · sample channel</Text>
+        <Text style={s.muted}>{t('auth.chartCaption')}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
           <Text style={s.bigNum}>97.9K</Text>
           <Text style={[s.mono, { color: C.acc }]}>+18%</Text>
@@ -284,8 +277,8 @@ function ChartPreview() {
                 <Stop offset="1" stopColor={C.gradB} stopOpacity={0} />
               </LinearGradient>
             </Defs>
-            {[10, 20].map((t) => (
-              <Line key={t} x1={0} x2={w} y1={y(t)} y2={y(t)} stroke="#1A1A1A" strokeWidth={1} />
+            {[10, 20].map((v) => (
+              <Line key={v} x1={0} x2={w} y1={y(v)} y2={y(v)} stroke="#1A1A1A" strokeWidth={1} />
             ))}
             <Line x1={0} x2={w} y1={bottom} y2={bottom} stroke={C.line} strokeWidth={1} />
             <SvgText x={0} y={y(20) - 4} fill={C.t3} fontSize={10} fontFamily={F.mono}>
@@ -298,10 +291,10 @@ function ChartPreview() {
             <Polyline points={pts} fill="none" stroke="url(#lpLine)" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
             <Circle cx={x(VIEWS.length - 1)} cy={y(VIEWS[VIEWS.length - 1])} r={4} fill={C.bg} stroke={C.acc} strokeWidth={2} />
             <SvgText x={0} y={h - 2} fill={C.t3} fontSize={10} fontFamily={F.mono}>
-              8 uploads ago
+              {t('auth.chartStart')}
             </SvgText>
             <SvgText x={w} y={h - 2} fill={C.t3} fontSize={10} fontFamily={F.mono} textAnchor="end">
-              Latest · 21.0K
+              {t('auth.chartLatest', { value: '21.0K' })}
             </SvgText>
           </Svg>
         ) : null}
@@ -318,15 +311,16 @@ const LEADERS = [
 
 function LeaderboardPreview() {
   const s = useStyles();
+  const t = useT();
   return (
-    <View style={s.panel} accessible accessibilityLabel="Example Spotlight leaderboard with you ranked 14th">
+    <View style={s.panel} accessible accessibilityLabel={t('auth.demoLeaderA11y', { rank: 14 })}>
       <TopLight />
-      <SectionLabel right={<Text style={s.muted}>Trending</Text>}>Leaderboard</SectionLabel>
+      <SectionLabel right={<Text style={s.muted}>{t('auth.trending')}</Text>}>{t('auth.leaderboard')}</SectionLabel>
       <View>
         {LEADERS.map((p, i) => (
           <LeaderRow key={p.name} rank={String(i + 1)} name={p.name} pts={p.pts} />
         ))}
-        <LeaderRow rank="14" name="You" pts={188} you />
+        <LeaderRow rank="14" name={t('auth.you')} pts={188} you />
       </View>
     </View>
   );

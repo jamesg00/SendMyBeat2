@@ -1,20 +1,22 @@
 import React, { useRef } from "react";
 import { CalendarClock, ImagePlus, ListMusic, Languages, X } from "lucide-react";
+import { t as translateNow, useI18n } from "@/lib/i18n";
 
 // Publishing extras under Details: schedule, artist playlist, custom thumbnail and language.
 // The server checks every value again; anything that fails after the video is up only warns.
 
+// Labels are translation keys, looked up at render.
 export const LANGUAGES = [
-  { value: "", label: "Not set" },
-  { value: "en", label: "English" },
-  { value: "es", label: "Spanish" },
-  { value: "pt", label: "Portuguese" },
-  { value: "fr", label: "French" },
-  { value: "de", label: "German" },
-  { value: "it", label: "Italian" },
-  { value: "ja", label: "Japanese" },
-  { value: "ko", label: "Korean" },
-  { value: "hi", label: "Hindi" },
+  { value: "", label: "studio.langNotSet" },
+  { value: "en", label: "studio.langEnglish" },
+  { value: "es", label: "studio.langSpanish" },
+  { value: "pt", label: "studio.langPortuguese" },
+  { value: "fr", label: "studio.langFrench" },
+  { value: "de", label: "studio.langGerman" },
+  { value: "it", label: "studio.langItalian" },
+  { value: "ja", label: "studio.langJapanese" },
+  { value: "ko", label: "studio.langKorean" },
+  { value: "hi", label: "studio.langHindi" },
 ];
 
 // "2026-12-01T18:00" in the viewer's time, 15 minutes from now at the earliest.
@@ -26,9 +28,9 @@ const toLocalInput = (date) => {
 export const scheduleError = (value) => {
   if (!value) return "";
   const when = new Date(value);
-  if (Number.isNaN(when.getTime())) return "Pick a date and time.";
-  if (when.getTime() < Date.now() + 15 * 60 * 1000) return "Schedule it at least 15 minutes from now.";
-  if (when.getTime() > Date.now() + 180 * 24 * 3600 * 1000) return "Schedule it within the next 180 days.";
+  if (Number.isNaN(when.getTime())) return translateNow("studio.schedulePickDate");
+  if (when.getTime() < Date.now() + 15 * 60 * 1000) return translateNow("studio.scheduleTooSoon");
+  if (when.getTime() > Date.now() + 180 * 24 * 3600 * 1000) return translateNow("studio.scheduleTooFar");
   return "";
 };
 
@@ -48,13 +50,14 @@ const PublishOptions = ({
   onAllowPlaylists,
   hasTagRun = false,
 }) => {
+  const { t } = useI18n();
   const thumbInput = useRef(null);
   const scheduling = Boolean(publishAt);
   const error = scheduleError(publishAt);
   const minValue = toLocalInput(new Date(Date.now() + 16 * 60 * 1000));
 
   return (
-    <div className="po" aria-label="Publishing">
+    <div className="po" aria-label={t("studio.publishing")}>
       <div className="po-row">
         <span className="po-icon" aria-hidden="true"><CalendarClock className="h-4 w-4" /></span>
         <div className="po-body">
@@ -64,7 +67,7 @@ const PublishOptions = ({
               checked={scheduling}
               onChange={(e) => setPublishAt(e.target.checked ? toLocalInput(new Date(Date.now() + 24 * 3600 * 1000)) : "")}
             />
-            <span>Schedule it</span>
+            <span>{t("studio.scheduleIt")}</span>
           </label>
           {scheduling ? (
             <>
@@ -74,14 +77,14 @@ const PublishOptions = ({
                 value={publishAt}
                 min={minValue}
                 onChange={(e) => setPublishAt(e.target.value)}
-                aria-label="Publish time"
+                aria-label={t("studio.publishTime")}
               />
               <p className={`po-hint ${error ? "is-error" : ""}`}>
-                {error || "It uploads now as private, and YouTube makes it public at this time."}
+                {error || t("studio.scheduleHint")}
               </p>
             </>
           ) : (
-            <p className="po-hint">Off: it goes out with the visibility above as soon as it's uploaded.</p>
+            <p className="po-hint">{t("studio.scheduleOffHint")}</p>
           )}
         </div>
       </div>
@@ -96,16 +99,16 @@ const PublishOptions = ({
               disabled={!playlistsAllowed}
               onChange={(e) => setPlaylistMode(e.target.checked ? "artist" : "none")}
             />
-            <span>Add to the artist's playlist</span>
+            <span>{t("studio.addToArtistPlaylist")}</span>
           </label>
           {playlistsAllowed ? (
             <p className="po-hint">
-              {hasTagRun ? "Files it under “Artist Type Beats”, making that playlist the first time." : "Pick a tag run so we know which artist."}
+              {hasTagRun ? t("studio.playlistHint") : t("studio.playlistNeedTagRun")}
             </p>
           ) : (
             <p className="po-hint">
-              YouTube needs your OK to manage playlists.{" "}
-              <button type="button" className="po-link" onClick={onAllowPlaylists}>Allow playlists</button>
+              {t("studio.playlistNeedsOk")}{" "}
+              <button type="button" className="po-link" onClick={onAllowPlaylists}>{t("studio.allowPlaylists")}</button>
             </p>
           )}
         </div>
@@ -115,20 +118,20 @@ const PublishOptions = ({
         <div className="po-row">
           <span className="po-icon" aria-hidden="true"><ImagePlus className="h-4 w-4" /></span>
           <div className="po-body">
-            <span className="po-title">Custom thumbnail</span>
+            <span className="po-title">{t("studio.customThumbnail")}</span>
             {thumbnailName ? (
               <div className="po-file">
                 <span className="po-file-name">{thumbnailName}</span>
-                <button type="button" className="po-icon-btn" onClick={onClearThumbnail} aria-label="Remove custom thumbnail">
+                <button type="button" className="po-icon-btn" onClick={onClearThumbnail} aria-label={t("studio.removeCustomThumbnail")}>
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
             ) : (
               <button type="button" className="us-pill-btn po-pick" onClick={() => thumbInput.current?.click()} disabled={uploadingThumbnail}>
-                {uploadingThumbnail ? "Uploading…" : "Choose image"}
+                {uploadingThumbnail ? t("studio.uploading") : t("studio.chooseImage")}
               </button>
             )}
-            <p className="po-hint">Optional. Without one, YouTube picks a frame. 1280×720 works best.</p>
+            <p className="po-hint">{t("studio.thumbnailHint")}</p>
             <input
               ref={thumbInput}
               type="file"
@@ -147,10 +150,10 @@ const PublishOptions = ({
       <div className="po-row">
         <span className="po-icon" aria-hidden="true"><Languages className="h-4 w-4" /></span>
         <div className="po-body">
-          <label className="po-title" htmlFor="po-language">Language</label>
+          <label className="po-title" htmlFor="po-language">{t("studio.language")}</label>
           <select id="po-language" className="us-input po-select" value={defaultLanguage} onChange={(e) => setDefaultLanguage(e.target.value)}>
             {LANGUAGES.map((l) => (
-              <option key={l.value || "none"} value={l.value}>{l.label}</option>
+              <option key={l.value || "none"} value={l.value}>{t(l.label)}</option>
             ))}
           </select>
         </div>

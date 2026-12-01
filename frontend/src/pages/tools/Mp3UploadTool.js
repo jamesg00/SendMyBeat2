@@ -12,7 +12,8 @@ import { track, trackOnce } from "@/lib/analytics";
 import { getAuthToken, setReturnTo, takeReturnTo } from "@/lib/auth";
 import { ARTISTS, FREE_TAG_PAGE, STYLES, TAG_HUB_PATH, TAG_SETS, tagSetLink, tagsFor } from "@/lib/seoModel";
 import { TAG_MAX_LENGTH, YOUTUBE_TAG_LIMIT, YOUTUBE_TITLE_LIMIT, charLength, parseTags, tagListChars } from "@/lib/seoTools";
-import { Field } from "@/pages/tools/toolKit";
+import { t as tNow, useI18n } from "@/lib/i18n";
+import { Field, richText } from "@/pages/tools/toolKit";
 
 // The free MP3 to YouTube uploader (TOOL_PAGES "upload" in lib/seoModel.js): an audio file
 // plus a still image or animated GIF becomes a video on the producer's own channel. No
@@ -31,11 +32,13 @@ const MAX_IMAGE_MB = 12;
 const DESCRIPTION_LIMIT = 5000;
 const POLL_MS = 3000;
 const ACTIVE_STATUSES = ["queued", "running", "processing"];
+// [value sent to the API, translation key of its label]
 const PRIVACY = [
-  ["public", "Public"],
-  ["unlisted", "Unlisted"],
-  ["private", "Private"],
+  ["public", "tools.privacyPublic"],
+  ["unlisted", "tools.privacyUnlisted"],
+  ["private", "tools.privacyPrivate"],
 ];
+const KIND_LABELS = { artist: "tools.kindArtist", style: "tools.kindStyle" };
 
 // Every tag set, artists first, for the searchable picker.
 const TAG_SET_OPTIONS = [
@@ -76,6 +79,7 @@ const useObjectUrl = (file) => {
 // ---- signed out: what it does, and the way in
 
 const SignedOut = ({ page, returnPath }) => {
+  const { t } = useI18n();
   const [opening, setOpening] = useState(false);
   const continueWithGoogle = async () => {
     setOpening(true);
@@ -84,7 +88,7 @@ const SignedOut = ({ page, returnPath }) => {
       const response = await axios.get(`${API}/auth/google/url`);
       window.location.assign(response.data.auth_url);
     } catch (error) {
-      toast.error(errorText(error, "Couldn't open Google sign-in"));
+      toast.error(errorText(error, t("tools.googleSignInFailed")));
       setOpening(false);
     }
   };
@@ -92,8 +96,8 @@ const SignedOut = ({ page, returnPath }) => {
   return (
     <section id="tool" className="ftg-result mup">
       <div className="ftg-result-head">
-        <h2 className="policy-title">Upload your MP3 in four steps</h2>
-        <span className="smb-mono smb-t3 text-xs">3 free uploads a day</span>
+        <h2 className="policy-title">{t("tools.uploadFourSteps")}</h2>
+        <span className="smb-mono smb-t3 text-xs">{t("tools.freeUploadsPerDay")}</span>
       </div>
       <ol className="mup-steps">
         {(page.steps || []).map(([title, body]) => (
@@ -106,17 +110,22 @@ const SignedOut = ({ page, returnPath }) => {
       <div className="mup-actions">
         <Button type="button" className="smb-btn smb-btn--pri smb-btn--lg" onClick={continueWithGoogle} disabled={opening}>
           <Youtube className="h-4 w-4" aria-hidden="true" />
-          {opening ? "Opening Google..." : "Continue with Google"}
+          {opening ? t("tools.openingGoogle") : t("tools.continueWithGoogle")}
         </Button>
         <Link to="/?signup=1" className="smb-btn smb-btn--sec smb-btn--lg" onClick={() => setReturnTo(returnPath)}>
-          Sign up with a username
+          {t("tools.signUpUsername")}
         </Link>
       </div>
       <p className="ftl-hint">
-        Google sign-in creates your free SendMyBeat account and connects the YouTube channel your video goes to, in one step. No card
-        needed. Already have an account?{" "}
-        <Link to="/?login=1" onClick={() => setReturnTo(returnPath)}>Log in</Link>
-        . New to SendMyBeat? <Link to="/">See what it does</Link>.
+        {t("tools.signedOutHint")}{" "}
+        {richText(t("tools.haveAccount"), {
+          link: (
+            <Link to="/?login=1" onClick={() => setReturnTo(returnPath)}>
+              {t("tools.logIn")}
+            </Link>
+          ),
+        })}{" "}
+        {richText(t("tools.newToSmb"), { link: <Link to="/">{t("tools.seeWhatItDoes")}</Link> })}
       </p>
     </section>
   );
@@ -125,6 +134,7 @@ const SignedOut = ({ page, returnPath }) => {
 // ---- signed in, but no YouTube channel connected yet
 
 const ConnectYouTube = ({ returnPath }) => {
+  const { t } = useI18n();
   const [opening, setOpening] = useState(false);
   const connect = async () => {
     setOpening(true);
@@ -133,23 +143,22 @@ const ConnectYouTube = ({ returnPath }) => {
       const response = await axios.get(`${API}/youtube/auth-url`);
       window.location.assign(response.data.auth_url);
     } catch (error) {
-      toast.error(errorText(error, "Couldn't open YouTube sign-in"));
+      toast.error(errorText(error, t("tools.youtubeSignInFailed")));
       setOpening(false);
     }
   };
   return (
     <section id="tool" className="ftg-result mup">
       <div className="ftg-result-head">
-        <h2 className="policy-title">Connect your YouTube channel</h2>
+        <h2 className="policy-title">{t("tools.connectTitle")}</h2>
       </div>
       <p className="mup-text">
-        You&apos;re signed in. To upload, connect the YouTube channel the video should go to. Google asks you to allow uploads to that
-        channel; you can disconnect it any time from your dashboard.
+        {t("tools.connectText")}
       </p>
       <div className="mup-actions">
         <Button type="button" className="smb-btn smb-btn--pri smb-btn--lg" onClick={connect} disabled={opening}>
           <Youtube className="h-4 w-4" aria-hidden="true" />
-          {opening ? "Opening Google..." : "Connect YouTube"}
+          {opening ? t("tools.openingGoogle") : t("tools.connectYouTube")}
         </Button>
       </div>
     </section>
@@ -159,6 +168,7 @@ const ConnectYouTube = ({ returnPath }) => {
 // ---- the tag set picker: search 150 artists and 21 styles
 
 const TagSetPicker = ({ value, onPick }) => {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const boxRef = useRef(null);
@@ -204,7 +214,7 @@ const TagSetPicker = ({ value, onPick }) => {
               setOpen(false);
             }
           }}
-          placeholder="Search an artist or style, e.g. Drake or dark trap"
+          placeholder={t("tools.searchArtistStyle")}
           autoComplete="off"
           role="combobox"
           aria-expanded={open && matches.length > 0}
@@ -219,17 +229,17 @@ const TagSetPicker = ({ value, onPick }) => {
               <li key={o.slug} role="option" aria-selected={o.slug === value}>
                 <button type="button" onClick={() => pick(o.slug)}>
                   <span>{o.name}</span>
-                  <span className="smb-mono smb-t3">{o.kind}</span>
+                  <span className="smb-mono smb-t3">{KIND_LABELS[o.kind] ? t(KIND_LABELS[o.kind]) : o.kind}</span>
                 </button>
               </li>
             ))
           ) : (
-            <li className="mup-empty">No tag set for that yet. Add your own tags below.</li>
+            <li className="mup-empty">{t("tools.noTagSet")}</li>
           )}
         </ul>
       ) : null}
       <p className="mup-quick">
-        <span className="smb-t3">Popular:</span>
+        <span className="smb-t3">{t("tools.popular")}</span>
         {FREE_TAG_PAGE.featured.map((slug) => (
           <button key={slug} type="button" className={slug === value ? "is-on" : ""} onClick={() => pick(slug)}>
             {TAG_SETS[slug].name}
@@ -243,6 +253,7 @@ const TagSetPicker = ({ value, onPick }) => {
 // ---- the upload form, progress and result
 
 const UploadForm = ({ status, refreshStatus }) => {
+  const { t } = useI18n();
   const [audioFile, setAudioFile] = useState(null);
   const [audioFileId, setAudioFileId] = useState("");
   const [audioProgress, setAudioProgress] = useState(null);
@@ -280,11 +291,11 @@ const UploadForm = ({ status, refreshStatus }) => {
   const pickAudio = async (file) => {
     if (!file) return;
     if (!hasExtension(file.name, AUDIO_EXTENSIONS)) {
-      toast.error("Use an MP3, WAV, M4A, FLAC or OGG file.");
+      toast.error(t("tools.audioFormat"));
       return;
     }
     if (file.size > MAX_AUDIO_MB * 1024 * 1024) {
-      toast.error(`That file is over ${MAX_AUDIO_MB} MB.`);
+      toast.error(t("tools.audioTooBig", { mb: MAX_AUDIO_MB }));
       return;
     }
     setAudioFile(file);
@@ -302,7 +313,7 @@ const UploadForm = ({ status, refreshStatus }) => {
       setAudioFileId(response.data.file_id);
     } catch (error) {
       setAudioFile(null);
-      toast.error(errorText(error, "Couldn't upload the audio. Try again."));
+      toast.error(errorText(error, t("tools.audioUploadFailed")));
     } finally {
       setAudioProgress(null);
     }
@@ -312,11 +323,11 @@ const UploadForm = ({ status, refreshStatus }) => {
     if (!file) return;
     const type = String(file.type || "").toLowerCase();
     if (!hasExtension(file.name, IMAGE_EXTENSIONS) || (type && !IMAGE_MIME_TYPES.includes(type))) {
-      toast.error("Use a JPG, PNG, WEBP or GIF image.");
+      toast.error(t("tools.imageFormat"));
       return;
     }
     if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
-      toast.error(`That image is over ${MAX_IMAGE_MB} MB.`);
+      toast.error(t("tools.imageTooBig", { mb: MAX_IMAGE_MB }));
       return;
     }
     setImageFile(file);
@@ -331,7 +342,7 @@ const UploadForm = ({ status, refreshStatus }) => {
       setImageFileId(response.data.file_id);
     } catch (error) {
       setImageFile(null);
-      toast.error(errorText(error, "Couldn't upload the image. Try again."));
+      toast.error(errorText(error, t("tools.imageUploadFailed")));
     } finally {
       setImageProgress(null);
     }
@@ -379,9 +390,9 @@ const UploadForm = ({ status, refreshStatus }) => {
       const data = response.data || {};
       setJob({ status: "queued", progress: 0, ...(data.job || {}), id: data.job?.id || data.job_id });
       if (typeof data.left_today === "number") setLeftToday(data.left_today);
-      toast.success("Upload started");
+      toast.success(t("tools.uploadStarted"));
     } catch (error) {
-      toast.error(errorText(error, "Couldn't start the upload. Try again."));
+      toast.error(errorText(error, t("tools.uploadStartFailed")));
       if (error?.response?.status === 429) refreshStatus();
     } finally {
       setSubmitting(false);
@@ -404,7 +415,7 @@ const UploadForm = ({ status, refreshStatus }) => {
         failures = 0;
         setJob(next);
         if (next.status === "succeeded") {
-          toast.success("Your video is on YouTube");
+          toast.success(tNow("tools.videoOnYouTube"));
           track("upload_completed", { source: "free_uploader" });
           trackOnce("smb_first_upload", "first_upload", { source: "free_uploader" });
         }
@@ -413,7 +424,7 @@ const UploadForm = ({ status, refreshStatus }) => {
         failures += 1;
         const code = error?.response?.status;
         if (code === 401 || code === 403 || code === 404 || failures >= 4) {
-          setJob((current) => ({ ...current, status: "failed", error: "Lost track of the upload. Check YouTube Studio to see if it arrived." }));
+          setJob((current) => ({ ...current, status: "failed", error: tNow("tools.lostTrack") }));
         }
       } finally {
         busy = false;
@@ -445,56 +456,56 @@ const UploadForm = ({ status, refreshStatus }) => {
         {active ? (
           <>
             <div className="ftg-result-head">
-              <h2 className="policy-title">Making your video</h2>
+              <h2 className="policy-title">{t("tools.makingVideo")}</h2>
               <span className="smb-mono smb-t3 text-xs">{progress}%</span>
             </div>
             <span className="smb-bar">
               <span className="smb-bar-fill smb-bar-fill--acc" style={{ width: `${Math.max(progress, 3)}%` }} />
             </span>
             <p className="ftl-hint">
-              {job.message || (job.status === "queued" ? "Waiting for a free spot..." : "Rendering and uploading...")} You can keep this
-              page open; it updates by itself.
+              {job.message || (job.status === "queued" ? t("tools.waitingSpot") : t("tools.rendering"))} {t("tools.keepOpen")}
             </p>
           </>
         ) : job.status === "succeeded" ? (
           <>
             <div className="ftg-result-head">
-              <h2 className="policy-title">Your video is on YouTube</h2>
+              <h2 className="policy-title">{t("tools.videoOnYouTube")}</h2>
             </div>
             {videoUrl ? (
               <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="smb-btn smb-btn--pri smb-btn--lg mup-link">
-                <ExternalLink className="h-4 w-4" aria-hidden="true" /> Open it on YouTube
+                <ExternalLink className="h-4 w-4" aria-hidden="true" /> {t("tools.openOnYouTube")}
               </a>
             ) : null}
             <p className="ftl-hint">
-              YouTube can take a few minutes to finish processing before the video plays in HD. {Math.max(0, Number(leftToday) || 0)} free
-              upload{Number(leftToday) === 1 ? "" : "s"} left today.
+              {t("tools.processingNote")}{" "}
+              {t(Number(leftToday) === 1 ? "tools.uploadsLeftTodayOne" : "tools.uploadsLeftTodayOther", {
+                count: Math.max(0, Number(leftToday) || 0),
+              })}
             </p>
             <div className="mup-upsell">
-              <h3 className="policy-title">Want a visualizer and AI-scored tags next time?</h3>
+              <h3 className="policy-title">{t("tools.upsellTitle")}</h3>
               <p>
-                SendMyBeat&apos;s Upload Studio turns your beat into a video with a layout and visualizer, and the tag generator scores
-                every tag on search demand and competition. Plus and Pro also drop the watermark.
+                {t("tools.upsellBody")}
               </p>
               <div className="mup-actions">
-                <Link to="/" className="smb-btn smb-btn--pri">See what SendMyBeat does</Link>
-                <Link to="/dashboard" className="smb-btn smb-btn--sec">Open my dashboard</Link>
+                <Link to="/" className="smb-btn smb-btn--pri">{t("tools.seeWhatSmbDoes")}</Link>
+                <Link to="/dashboard" className="smb-btn smb-btn--sec">{t("tools.openDashboard")}</Link>
               </div>
             </div>
             <Button type="button" className="smb-btn smb-btn--sec" onClick={startOver}>
-              <Upload className="h-4 w-4" aria-hidden="true" /> Upload another
+              <Upload className="h-4 w-4" aria-hidden="true" /> {t("tools.uploadAnother")}
             </Button>
           </>
         ) : (
           <>
             <div className="ftg-result-head">
-              <h2 className="policy-title">The upload didn&apos;t go through</h2>
+              <h2 className="policy-title">{t("tools.uploadDidntGo")}</h2>
             </div>
-            <p className="mup-text smb-warn">{job.error || job.message || "Something went wrong while making the video."}</p>
-            <p className="ftl-hint">A failed upload doesn&apos;t count toward your free uploads for today.</p>
+            <p className="mup-text smb-warn">{job.error || job.message || t("tools.somethingWrong")}</p>
+            <p className="ftl-hint">{t("tools.failedNoCount")}</p>
             <div className="mup-actions">
-              <Button type="button" className="smb-btn smb-btn--pri" onClick={() => setJob(null)}>Try again</Button>
-              <Button type="button" className="smb-btn smb-btn--sec" onClick={startOver}>Start over</Button>
+              <Button type="button" className="smb-btn smb-btn--pri" onClick={() => setJob(null)}>{t("tools.tryAgain")}</Button>
+              <Button type="button" className="smb-btn smb-btn--sec" onClick={startOver}>{t("tools.startOver")}</Button>
             </div>
           </>
         )}
@@ -506,28 +517,32 @@ const UploadForm = ({ status, refreshStatus }) => {
     <form id="tool" className="ftg-form ftl-form mup" onSubmit={submit}>
       <div className="mup-status">
         <span className={outOfUploads ? "smb-pill smb-pill--warn" : "smb-pill smb-pill--ok"}>
-          {Math.max(0, Number(leftToday) || 0)} of {status.daily_limit} free uploads left today
+          {t("tools.uploadsLeftOfLimit", { left: Math.max(0, Number(leftToday) || 0), limit: status.daily_limit })}
         </span>
         <span className="ftl-hint">
-          {status.watermark ? "Free uploads carry a small SendMyBeat watermark. Plus and Pro remove it." : "No watermark on your plan."}
+          {status.watermark ? t("tools.watermarkNote") : t("tools.noWatermark")}
         </span>
       </div>
       {status.slots_full ? (
-        <p className="mup-text smb-warn">Today&apos;s free upload spots are all taken across SendMyBeat. They open again tomorrow (Pacific time).</p>
+        <p className="mup-text smb-warn">{t("tools.slotsFull")}</p>
       ) : outOfUploads ? (
         <p className="mup-text smb-warn">
-          You&apos;ve used today&apos;s free uploads. They reset at midnight Pacific time, or <Link to="/">see the plans</Link> for more uploads.
+          {richText(t("tools.outOfUploads"), { link: <Link to="/">{t("tools.seePlans")}</Link> })}
         </p>
       ) : null}
 
       <div className="ftl-grid">
-        <Field id="mup-audio" label="Audio (MP3, WAV, M4A, FLAC or OGG)">
+        <Field id="mup-audio" label={t("tools.audioLabel")}>
           <label className={`mup-drop ${audioFile ? "is-set" : ""}`} htmlFor="mup-audio">
             <Music className="h-5 w-5" aria-hidden="true" />
             <span className="mup-drop-text">
-              {audioFile ? audioFile.name : "Choose your beat"}
+              {audioFile ? audioFile.name : t("tools.chooseBeat")}
               <small>
-                {audioProgress !== null ? `Uploading ${audioProgress}%` : audioFileId ? "Ready. Tap to change" : `Up to ${MAX_AUDIO_MB} MB`}
+                {audioProgress !== null
+                  ? t("tools.uploadingPct", { pct: audioProgress })
+                  : audioFileId
+                    ? t("tools.readyTapChange")
+                    : t("tools.upToMb", { mb: MAX_AUDIO_MB })}
               </small>
             </span>
           </label>
@@ -543,13 +558,17 @@ const UploadForm = ({ status, refreshStatus }) => {
           {audioUrl ? <audio className="mup-audio" src={audioUrl} controls preload="metadata" /> : null}
         </Field>
 
-        <Field id="mup-image" label="Picture (JPG, PNG, WEBP or animated GIF)">
+        <Field id="mup-image" label={t("tools.imageLabel")}>
           <label className={`mup-drop ${imageFile ? "is-set" : ""}`} htmlFor="mup-image">
             <ImageIcon className="h-5 w-5" aria-hidden="true" />
             <span className="mup-drop-text">
-              {imageFile ? imageFile.name : "Choose a cover or GIF"}
+              {imageFile ? imageFile.name : t("tools.chooseCover")}
               <small>
-                {imageProgress !== null ? `Uploading ${imageProgress}%` : imageFileId ? "Ready. Tap to change" : `Up to ${MAX_IMAGE_MB} MB`}
+                {imageProgress !== null
+                  ? t("tools.uploadingPct", { pct: imageProgress })
+                  : imageFileId
+                    ? t("tools.readyTapChange")
+                    : t("tools.upToMb", { mb: MAX_IMAGE_MB })}
               </small>
             </span>
           </label>
@@ -564,36 +583,37 @@ const UploadForm = ({ status, refreshStatus }) => {
           />
           {imageUrl ? (
             <figure className="mup-preview">
-              <img src={imageUrl} alt="Your video's picture" />
-              <figcaption className="ftl-hint">{isGif ? "The GIF loops for the whole track." : "Shown in a 16:9 frame on YouTube."}</figcaption>
+              <img src={imageUrl} alt={t("tools.imageAlt")} />
+              <figcaption className="ftl-hint">{isGif ? t("tools.gifLoops") : t("tools.frame169")}</figcaption>
             </figure>
           ) : null}
         </Field>
 
-        <Field id="mup-title" label="Title" wide hint={`${charLength(title)} of ${YOUTUBE_TITLE_LIMIT} characters`}>
+        <Field id="mup-title" label={t("tools.titleLabel")} wide hint={t("tools.charsOfLimit", { count: charLength(title), limit: YOUTUBE_TITLE_LIMIT })}>
           <Input
             id="mup-title"
             value={title}
             maxLength={YOUTUBE_TITLE_LIMIT}
             onChange={(e) => setTitle(noAngles(e.target.value))}
-            placeholder={`e.g. Drake Type Beat ${YEAR} - "Midnight"`}
+            placeholder={t("tools.placeholderExample", { example: `Drake Type Beat ${YEAR} - "Midnight"` })}
             required
           />
         </Field>
 
-        <Field id="mup-tagset" label="Tags: start from a type beat tag set" wide>
+        <Field id="mup-tagset" label={t("tools.tagsFromSet")} wide>
           <TagSetPicker value={tagSet} onPick={pickTagSet} />
         </Field>
 
         <div className="ftl-field ftl-field--wide">
           {tagSet ? (
             <p className="ftl-hint">
-              From the <Link to={tagSetLink(tagSet)}>{TAG_SETS[tagSet].name} tag set</Link>. Remove what doesn&apos;t fit your beat and add
-              your own. Picking another set replaces these.
+              {richText(t("tools.fromTagSet"), {
+                link: <Link to={tagSetLink(tagSet)}>{t("tools.tagSetLinkText", { name: TAG_SETS[tagSet].name })}</Link>,
+              })}
             </p>
           ) : (
             <p className="ftl-hint">
-              Pick a set above, or type your own tags. Browse every set on the <Link to={TAG_HUB_PATH}>type beat tags</Link> page.
+              {richText(t("tools.pickSetHint"), { link: <Link to={TAG_HUB_PATH}>{t("tools.typeBeatTagsLink")}</Link> })}
             </p>
           )}
           {tags.length ? (
@@ -601,7 +621,7 @@ const UploadForm = ({ status, refreshStatus }) => {
               {tags.map((tag) => (
                 <li key={tag}>
                   <span>{tag}</span>
-                  <button type="button" onClick={() => removeTag(tag)} aria-label={`Remove tag ${tag}`}>
+                  <button type="button" onClick={() => removeTag(tag)} aria-label={t("tools.removeTag", { tag })}>
                     <X className="h-3 w-3" aria-hidden="true" />
                   </button>
                 </li>
@@ -611,7 +631,7 @@ const UploadForm = ({ status, refreshStatus }) => {
           <div className="mup-addtag">
             <Input
               id="mup-addtag"
-              aria-label="Add a tag"
+              aria-label={t("tools.addTagAria")}
               value={tagInput}
               onChange={(e) => {
                 const v = e.target.value;
@@ -624,51 +644,53 @@ const UploadForm = ({ status, refreshStatus }) => {
                   addTags(tagInput);
                 }
               }}
-              placeholder="Add a tag and press Enter"
+              placeholder={t("tools.addTagPlaceholder")}
             />
             <Button type="button" className="smb-btn smb-btn--sec" onClick={() => addTags(tagInput)} disabled={!tagInput.trim()}>
-              Add
+              {t("tools.add")}
             </Button>
           </div>
           <div className="smb-meter">
             <div className="smb-meter-row">
               <span className={tagsOver ? "smb-warn" : "smb-meter-label"}>
-                {tagsOver ? "Over YouTube's tag limit. Remove a few tags." : `${tags.length} tag${tags.length === 1 ? "" : "s"}`}
+                {tagsOver
+                  ? t("tools.overLimitRemove")
+                  : t(tags.length === 1 ? "tools.tagCountOne" : "tools.tagCountOther", { count: tags.length })}
               </span>
               <span className={`smb-meter-value ${tagsOver ? "smb-warn" : ""}`}>
-                {tagChars} of {YOUTUBE_TAG_LIMIT} characters
+                {t("tools.charsOfLimit", { count: tagChars, limit: YOUTUBE_TAG_LIMIT })}
               </span>
             </div>
             <span className="smb-bar">
               <span className={`smb-bar-fill ${tagsOver ? "smb-bar-fill--warn" : ""}`} style={{ width: `${tagPct}%` }} />
             </span>
           </div>
-          <p className="ftl-hint">YouTube counts commas, and two quote marks for every tag with a space in it.</p>
+          <p className="ftl-hint">{t("tools.youtubeCountsCommas")}</p>
         </div>
 
         <Field
           id="mup-description"
-          label="Description"
+          label={t("tools.descriptionLabel")}
           wide
-          hint={`${descLength} of ${DESCRIPTION_LIMIT} characters. YouTube doesn't allow < or >, so they're left out.`}
+          hint={t("tools.descHint", { count: descLength, limit: DESCRIPTION_LIMIT })}
         >
           <Textarea
             id="mup-description"
             value={description}
             onChange={(e) => setDescription(noAngles(e.target.value))}
-            placeholder={"Purchase / download link\nBPM and key\nContact\n#typebeat"}
+            placeholder={t("tools.descPlaceholder")}
             rows={6}
           />
         </Field>
 
-        <Field id="mup-privacy" label="Who can see it">
+        <Field id="mup-privacy" label={t("tools.whoCanSee")}>
           <Select value={privacy} onValueChange={setPrivacy}>
             <SelectTrigger id="mup-privacy" className="mup-select">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {PRIVACY.map(([value, label]) => (
-                <SelectItem key={value} value={value}>{label}</SelectItem>
+                <SelectItem key={value} value={value}>{t(label)}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -677,18 +699,18 @@ const UploadForm = ({ status, refreshStatus }) => {
 
       <Button type="submit" className="smb-btn smb-btn--pri smb-btn--lg mup-submit" disabled={!canUpload}>
         <Upload className="h-4 w-4" aria-hidden="true" />
-        {submitting ? "Starting..." : "Upload to YouTube"}
+        {submitting ? t("tools.starting") : t("tools.uploadToYouTube")}
       </Button>
       {!blocked && !canUpload && !submitting ? (
         <p className="ftl-hint">
           {filesBusy
-            ? "Wait for your files to finish uploading."
+            ? t("tools.waitFiles")
             : !audioFileId || !imageFileId
-              ? "Add your audio and a picture to upload."
+              ? t("tools.addAudioPicture")
               : !title.trim()
-                ? "Add a title to upload."
+                ? t("tools.addTitle")
                 : tagsOver
-                  ? "Trim your tags to fit YouTube's limit."
+                  ? t("tools.trimTags")
                   : ""}
         </p>
       ) : null}
@@ -700,6 +722,7 @@ const UploadForm = ({ status, refreshStatus }) => {
 
 const Mp3UploadTool = ({ page }) => {
   const { pathname } = useLocation();
+  const { t } = useI18n();
   const returnPath = pathname.replace(/\/+$/, "") || "/upload-mp3-to-youtube";
   const [signedIn] = useState(() => Boolean(getAuthToken()));
   const [status, setStatus] = useState(null);
@@ -715,7 +738,7 @@ const Mp3UploadTool = ({ page }) => {
       setStatus(response.data);
       setStatusError("");
     } catch (error) {
-      const fallback = "The free uploader isn't available right now. Try again in a few minutes.";
+      const fallback = tNow("tools.uploaderUnavailable");
       setStatusError(error?.response?.status === 404 ? fallback : errorText(error, fallback));
     }
   }, [returnPath]);
@@ -732,11 +755,11 @@ const Mp3UploadTool = ({ page }) => {
           <>
             <p className="mup-text smb-warn">{statusError}</p>
             <div className="mup-actions">
-              <Button type="button" className="smb-btn smb-btn--sec" onClick={refreshStatus}>Try again</Button>
+              <Button type="button" className="smb-btn smb-btn--sec" onClick={refreshStatus}>{t("tools.tryAgain")}</Button>
             </div>
           </>
         ) : (
-          <p className="ftl-hint">Checking your account...</p>
+          <p className="ftl-hint">{t("tools.checkingAccount")}</p>
         )}
       </section>
     );

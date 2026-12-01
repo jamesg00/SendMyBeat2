@@ -7,6 +7,7 @@ import * as api from '@/api/endpoints';
 import type { Description, ScoredTag, TagLevel, TagRun } from '@/api/endpoints';
 import { Button, Card, ListGroup, ListRow, Meter, Segmented, SwipeToDelete, TopLight, confirmAction } from '@/components/ui';
 import { DESCRIPTION_TEMPLATES } from '@/data/templates';
+import { useT } from '@/i18n';
 import { useDraft, type DraftDescription } from '@/state/draft';
 import { F, R, font, makeStyles, useColors } from '@/theme';
 
@@ -19,6 +20,7 @@ const tagCost = (t: string) => t.length + (t.includes(' ') ? 2 : 0);
 export const tagChars = (tags: string[]) => (tags.length ? tags.reduce((n, t) => n + tagCost(t), 0) + tags.length - 1 : 0);
 
 type Editing = { id?: string; title: string; content: string };
+type TFn = ReturnType<typeof useT>;
 
 // Pick, write, edit and delete descriptions, like the website's description manager.
 export function DescriptionEditor({
@@ -32,6 +34,7 @@ export function DescriptionEditor({
 }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const { description, setDescription } = useDraft();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,7 +42,7 @@ export function DescriptionEditor({
 
   const options: DraftDescription[] = [
     ...saved.map((d) => ({ id: d.id, title: d.title, content: d.content, saved: true })),
-    ...DESCRIPTION_TEMPLATES.map((t) => ({ id: t.id, title: t.name, content: t.content, saved: false })),
+    ...DESCRIPTION_TEMPLATES.map((tpl) => ({ id: tpl.id, title: tpl.name, content: tpl.content, saved: false })),
   ];
   const current = options.find((o) => o.id === description.id) ?? options[0];
 
@@ -49,7 +52,7 @@ export function DescriptionEditor({
 
   const save = async () => {
     if (!editing || !editing.title.trim() || !editing.content.trim()) {
-      setError('Add a title and some text first.');
+      setError(t('studio.descNeedText'));
       return;
     }
     setBusy(true);
@@ -62,7 +65,7 @@ export function DescriptionEditor({
       setDescription({ id: d.id, title: d.title, content: d.content, saved: true });
       setEditing(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the description.');
+      setError(e instanceof Error ? e.message : t('studio.descSaveFailed'));
     } finally {
       setBusy(false);
     }
@@ -75,12 +78,12 @@ export function DescriptionEditor({
       await api.deleteDescription(id);
       onDeleted(id);
       if (description.id === id) {
-        const t = DESCRIPTION_TEMPLATES[0];
-        setDescription({ id: t.id, title: t.name, content: t.content, saved: false });
+        const tpl = DESCRIPTION_TEMPLATES[0];
+        setDescription({ id: tpl.id, title: tpl.name, content: tpl.content, saved: false });
       }
       if (editing?.id === id) setEditing(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not delete the description.');
+      setError(e instanceof Error ? e.message : t('studio.descDeleteFailed'));
     } finally {
       setBusy(false);
     }
@@ -88,41 +91,41 @@ export function DescriptionEditor({
   const askToDelete = (d: { id?: string; title: string }) => {
     const id = d.id;
     if (!id) return;
-    confirmAction(`Delete “${d.title}”?`, 'This description is removed. Uploads that already used it keep their text.', 'Delete', () => void deleteSaved(id));
+    confirmAction(t('studio.descDeleteTitle', { title: d.title }), t('studio.descDeleteBody'), t('studio.delete'), () => void deleteSaved(id));
   };
 
   if (editing) {
     return (
       <Card>
         <View style={s.cardHead}>
-          <Text style={s.cardTitle}>{editing.id ? 'Edit description' : 'New description'}</Text>
-          <Text style={[s.muted, { fontFamily: F.mono }]}>{editing.content.length} chars</Text>
+          <Text style={s.cardTitle}>{editing.id ? t('studio.editDescription') : t('studio.newDescription')}</Text>
+          <Text style={[s.muted, { fontFamily: F.mono }]}>{t('studio.chars', { count: editing.content.length })}</Text>
         </View>
         <TextInput
           value={editing.title}
           onChangeText={(title) => setEditing({ ...editing, title })}
-          placeholder="Name it, e.g. Dark trap template"
+          placeholder={t('studio.descNamePlaceholder')}
           placeholderTextColor={C.t3}
           style={s.input}
-          accessibilityLabel="Description title"
+          accessibilityLabel={t('studio.descTitleA11y')}
         />
         <TextInput
           value={editing.content}
           onChangeText={(content) => setEditing({ ...editing, content })}
-          placeholder={'Write your description.\nPurchase links, contact info, credits…'}
+          placeholder={t('studio.descTextPlaceholder')}
           placeholderTextColor={C.t3}
           style={[s.input, s.textArea]}
           multiline
           textAlignVertical="top"
-          accessibilityLabel="Description text"
+          accessibilityLabel={t('studio.descTextA11y')}
         />
         {error ? <Text style={s.error}>{error}</Text> : null}
         <View style={s.row}>
-          <Button title="Cancel" variant="secondary" size="md" style={{ flex: 1 }} onPress={() => setEditing(null)} />
+          <Button title={t('studio.cancel')} variant="secondary" size="md" style={{ flex: 1 }} onPress={() => setEditing(null)} />
           {editing.id ? (
-            <Button title="Delete" variant="secondary" size="md" style={{ flex: 1 }} onPress={busy ? undefined : () => askToDelete(editing)} />
+            <Button title={t('studio.delete')} variant="secondary" size="md" style={{ flex: 1 }} onPress={busy ? undefined : () => askToDelete(editing)} />
           ) : null}
-          <Button title={busy ? 'Saving…' : 'Save'} size="md" style={{ flex: 1 }} onPress={busy ? undefined : save} />
+          <Button title={busy ? t('studio.saving') : t('studio.save')} size="md" style={{ flex: 1 }} onPress={busy ? undefined : save} />
         </View>
       </Card>
     );
@@ -131,22 +134,22 @@ export function DescriptionEditor({
   return (
     <Card>
       <View style={s.cardHead}>
-        <Text style={s.cardTitle}>Description</Text>
-        <Button title="+ New" variant="secondary" size="sm" onPress={() => setEditing({ title: '', content: '' })} />
+        <Text style={s.cardTitle}>{t('studio.description')}</Text>
+        <Button title={t('studio.newShort')} variant="secondary" size="sm" onPress={() => setEditing({ title: '', content: '' })} />
       </View>
       <ListGroup>
         {options.map((o, i) => {
           const row = (
             <ListRow
               title={o.title}
-              subtitle={o.saved ? undefined : 'Template'}
+              subtitle={o.saved ? undefined : t('studio.template')}
               last={i === options.length - 1}
               onPress={() => setDescription(o)}
               right={o.id === current.id ? <Text style={{ color: C.acc, fontSize: 16, ...font() }}>✓</Text> : <View />}
             />
           );
           return o.saved ? (
-            <SwipeToDelete key={o.id} onDelete={() => askToDelete(o)} label="Delete" radius={0}>
+            <SwipeToDelete key={o.id} onDelete={() => askToDelete(o)} label={t('studio.delete')} radius={0}>
               <View style={{ backgroundColor: C.card }}>{row}</View>
             </SwipeToDelete>
           ) : (
@@ -154,20 +157,22 @@ export function DescriptionEditor({
           );
         })}
       </ListGroup>
-      {saved.length ? <Text style={s.hint}>Swipe a saved description left to delete it</Text> : null}
+      {saved.length ? <Text style={s.hint}>{t('studio.swipeToDelete')}</Text> : null}
       {error ? <Text style={s.error}>{error}</Text> : null}
       <Text style={s.description} numberOfLines={6}>
         {current.content}
       </Text>
-      <Button title={current.saved ? 'Edit description' : 'Customize this template'} variant="secondary" size="md" onPress={() => edit(current)} />
+      <Button title={current.saved ? t('studio.editDescription') : t('studio.customizeTemplate')} variant="secondary" size="md" onPress={() => edit(current)} />
     </Card>
   );
 }
 
 const keyOf = (t: string) => t.trim().toLowerCase();
 
-const DEMAND: Record<TagLevel, string> = { high: 'High demand', medium: 'Some demand', low: 'Low demand', unknown: '' };
-const COMPETITION: Record<TagLevel, string> = { low: 'Low competition', medium: 'Medium competition', high: 'High competition', unknown: '' };
+// Translation keys ('' = say nothing).
+const DEMAND: Record<TagLevel, string> = { high: 'studio.demandHigh', medium: 'studio.demandMedium', low: 'studio.demandLow', unknown: '' };
+const COMPETITION: Record<TagLevel, string> = { low: 'studio.competitionLow', medium: 'studio.competitionMedium', high: 'studio.competitionHigh', unknown: '' };
+const LEGEND: Record<'high' | 'medium' | 'low', string> = { high: 'studio.legendHigh', medium: 'studio.legendMedium', low: 'studio.legendLow' };
 // High demand is the good-news status, so it gets the mint dot; some demand is grey, low is a ring.
 function DemandDot({ level }: { level: TagLevel }) {
   const C = useColors();
@@ -176,19 +181,21 @@ function DemandDot({ level }: { level: TagLevel }) {
   return <View style={[s.dot, level === 'high' && { backgroundColor: C.acc }, level === 'medium' && { backgroundColor: C.t2 }, level === 'low' && s.dotLow]} />;
 }
 
-const record = (entry: ScoredTag) => {
+const record = (t: TFn, entry: ScoredTag) => {
   const n = entry.signals?.record_videos ?? 0;
-  if (entry.signals?.record === 'proven') return `Proven on ${n} uploads`;
-  if (entry.signals?.record === 'weak') return `Underperforms on ${n} uploads`;
+  if (entry.signals?.record === 'proven') return t('studio.recordProven', { count: n });
+  if (entry.signals?.record === 'weak') return t('studio.recordWeak', { count: n });
   return '';
 };
-const levels = (entry: ScoredTag) =>
-  [DEMAND[entry.signals?.demand ?? 'unknown'], COMPETITION[entry.signals?.competition ?? 'unknown'], record(entry)].filter(Boolean).join(' · ');
+const tk = (t: TFn, key: string) => (key ? t(key) : '');
+const levels = (t: TFn, entry: ScoredTag) =>
+  [tk(t, DEMAND[entry.signals?.demand ?? 'unknown']), tk(t, COMPETITION[entry.signals?.competition ?? 'unknown']), record(t, entry)].filter(Boolean).join(' · ');
 
 // Remove tags with a tap, add your own, and save back to the run (the server learns from removals).
 export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) => void }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const [tags, setTags] = useState(run.tags);
   const [input, setInput] = useState('');
   const [showAll, setShowAll] = useState(false);
@@ -200,11 +207,11 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
   const original = new Set(run.tags.map(keyOf));
   const scores = new Map((run.scored_tags ?? []).map((e) => [keyOf(e.tag), e]));
   const demandCounts = (['high', 'medium', 'low'] as const)
-    .map((level) => [level, tags.filter((t) => scores.get(keyOf(t))?.signals?.demand === level).length] as const)
+    .map((level) => [level, tags.filter((tag) => scores.get(keyOf(tag))?.signals?.demand === level).length] as const)
     .filter(([, n]) => n > 0);
   const current = new Set(tags.map(keyOf));
-  const removed = run.tags.filter((t) => !current.has(keyOf(t)));
-  const added = tags.filter((t) => !original.has(keyOf(t)));
+  const removed = run.tags.filter((tag) => !current.has(keyOf(tag)));
+  const added = tags.filter((tag) => !original.has(keyOf(tag)));
   const dirty = removed.length > 0 || added.length > 0;
   const chars = tagChars(tags);
   const over = chars > TAG_CHAR_LIMIT;
@@ -217,22 +224,22 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
     let used = tagChars(next);
     const skipped: string[] = [];
     for (const part of input.split(',')) {
-      const t = part.trim();
-      if (!t || seen.has(keyOf(t))) continue;
-      const cost = tagCost(t) + (next.length ? 1 : 0);
+      const tag = part.trim();
+      if (!tag || seen.has(keyOf(tag))) continue;
+      const cost = tagCost(tag) + (next.length ? 1 : 0);
       if (used + cost > TAG_CHAR_LIMIT) {
-        skipped.push(t);
+        skipped.push(tag);
         continue;
       }
-      next.push(t);
-      seen.add(keyOf(t));
+      next.push(tag);
+      seen.add(keyOf(tag));
       used += cost;
     }
     setTags(next);
     setInput(skipped.join(', '));
     setNote(
       skipped.length
-        ? { text: `${skipped.length === 1 ? 'That tag doesn’t' : `${skipped.length} tags don’t`} fit in YouTube’s ${TAG_CHAR_LIMIT} characters. Remove some first.`, error: true }
+        ? { text: skipped.length === 1 ? t('studio.tagDoesntFit', { limit: TAG_CHAR_LIMIT }) : t('studio.tagsDontFit', { count: skipped.length, limit: TAG_CHAR_LIMIT }), error: true }
         : null,
     );
   };
@@ -240,7 +247,7 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
   const save = async () => {
     if (!dirty || saving || tags.length === 0) return;
     if (over) {
-      setNote({ text: `Remove tags until you’re under ${TAG_CHAR_LIMIT} characters, then save.`, error: true });
+      setNote({ text: t('studio.removeUntilUnder', { limit: TAG_CHAR_LIMIT }), error: true });
       return;
     }
     setSaving(true);
@@ -248,9 +255,9 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
     try {
       const updated = await api.updateTags(run.id, tags, removed, added);
       onSaved(updated);
-      setNote({ text: 'Tags saved ✓' });
+      setNote({ text: t('studio.tagsSaved') });
     } catch (e) {
-      setNote({ text: e instanceof Error ? e.message : 'Could not save tags.', error: true });
+      setNote({ text: e instanceof Error ? e.message : t('studio.tagsSaveFailed'), error: true });
     } finally {
       setSaving(false);
     }
@@ -258,10 +265,14 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
 
   const copy = async () => {
     await Clipboard.setStringAsync(tags.join(', '));
-    setNote({ text: 'Copied ✓' });
+    setNote({ text: t('studio.copiedCheck') });
   };
 
-  const counts = [`${tags.length} tags`, removed.length && `${removed.length} removed`, added.length && `${added.length} added`]
+  const counts = [
+    tags.length === 1 ? t('studio.tagsOne') : t('studio.tagsOther', { count: tags.length }),
+    removed.length && t('studio.removedCount', { count: removed.length }),
+    added.length && t('studio.addedCount', { count: added.length }),
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -275,7 +286,7 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
           <Text style={s.sub}>{counts}</Text>
         </View>
         <Pressable onPress={copy} accessibilityRole="button" hitSlop={8}>
-          <Text style={s.sub}>Copy all</Text>
+          <Text style={s.sub}>{t('studio.copyAll')}</Text>
         </Pressable>
       </View>
 
@@ -283,7 +294,7 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
         <Meter value={Math.min(1, chars / TAG_CHAR_LIMIT)} color={over ? C.warn : C.text} gradient={!over} />
         <View style={s.meterHead}>
           <Text style={[s.muted, over && { color: C.warn }]}>
-            {over ? 'Over the YouTube limit. Tap tags to remove some.' : 'YouTube tag limit'}
+            {over ? t('studio.overLimit') : t('studio.tagLimit')}
           </Text>
           <Text style={[s.mono, over && { color: C.warn }]}>
             {chars} / {TAG_CHAR_LIMIT}
@@ -297,8 +308,8 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
           value={view}
           onChange={setView}
           options={[
-            { value: 'tags', label: 'Tags' },
-            { value: 'ranking', label: 'Ranking' },
+            { value: 'tags', label: t('studio.tags') },
+            { value: 'ranking', label: t('studio.ranking') },
           ]}
         />
       ) : null}
@@ -312,12 +323,10 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
           {demandCounts.map(([level, n]) => (
             <View key={level} style={s.legendItem}>
               <DemandDot level={level} />
-              <Text style={s.muted}>
-                {n} {DEMAND[level].toLowerCase()}
-              </Text>
+              <Text style={s.muted}>{t(LEGEND[level], { count: n })}</Text>
             </View>
           ))}
-          <Text style={s.muted}>Hold a tag to see why</Text>
+          <Text style={s.muted}>{t('studio.holdToSeeWhy')}</Text>
         </View>
       ) : null}
 
@@ -326,7 +335,7 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
         rank={detail ? rankOf(tags, scores, detail.tag) : 0}
         onClose={() => setDetail(null)}
         onRemove={(tag) => {
-          setTags((cur) => cur.filter((t) => keyOf(t) !== keyOf(tag)));
+          setTags((cur) => cur.filter((x) => keyOf(x) !== keyOf(tag)));
           setDetail(null);
         }}
       />
@@ -338,12 +347,12 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
           return (
             <Pressable
               key={tag}
-              onPress={() => setTags(tags.filter((t) => t !== tag))}
+              onPress={() => setTags(tags.filter((x) => x !== tag))}
               onLongPress={scored ? () => setDetail(scored) : undefined}
               style={({ pressed }) => [s.chip, isNew && s.chipNew, pressed && { opacity: 0.6 }]}
               accessibilityRole="button"
-              accessibilityLabel={`Remove tag ${tag}`}
-              accessibilityHint={scored ? `Score ${scored.score}. ${DEMAND[scored.signals?.demand ?? 'unknown']}. Hold for details.` : undefined}>
+              accessibilityLabel={t('studio.removeTagA11y', { tag })}
+              accessibilityHint={scored ? t('studio.tagHintA11y', { score: scored.score, demand: tk(t, DEMAND[scored.signals?.demand ?? 'unknown']) }) : undefined}>
               {scored ? <DemandDot level={scored.signals?.demand ?? 'unknown'} /> : null}
               <Text style={[s.chipText, isNew && { color: C.acc }]}>{isNew ? `+ ${tag}` : tag}</Text>
               {scored ? <Text style={s.chipScore}>{scored.score}</Text> : null}
@@ -353,7 +362,7 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
         })}
         {tags.length > 24 ? (
           <Pressable onPress={() => setShowAll(!showAll)} style={s.chipMore} accessibilityRole="button">
-            <Text style={s.sub}>{showAll ? 'Show less' : `Show ${tags.length - 24} more`}</Text>
+            <Text style={s.sub}>{showAll ? t('studio.showLess') : t('studio.showMore', { count: tags.length - 24 })}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -362,25 +371,25 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
         <TextInput
           value={input}
           onChangeText={setInput}
-          placeholder="Add tags, comma separated"
+          placeholder={t('studio.addTagsPlaceholder')}
           placeholderTextColor={C.t3}
           style={s.inputBare}
           returnKeyType="done"
           onSubmitEditing={add}
           autoCapitalize="none"
-          accessibilityLabel="Add tags"
+          accessibilityLabel={t('studio.addTags')}
         />
-        <Pressable onPress={add} accessibilityRole="button" accessibilityLabel="Add tags">
-          <Text style={s.kbd}>return</Text>
+        <Pressable onPress={add} accessibilityRole="button" accessibilityLabel={t('studio.addTags')}>
+          <Text style={s.kbd}>{t('studio.returnKey')}</Text>
         </Pressable>
       </View>
 
       {note ? <Text style={[s.muted, { color: note.error ? C.danger : C.acc }]}>{note.text}</Text> : null}
 
       <View style={s.row}>
-        <Button title="Undo" variant="secondary" size="md" style={{ flex: 1 }} onPress={dirty ? () => setTags(run.tags) : undefined} />
+        <Button title={t('studio.undo')} variant="secondary" size="md" style={{ flex: 1 }} onPress={dirty ? () => setTags(run.tags) : undefined} />
         <Button
-          title={saving ? 'Saving…' : 'Save tags'}
+          title={saving ? t('studio.saving') : t('studio.saveTags')}
           variant={dirty && !over ? 'primary' : 'secondary'}
           size="md"
           style={{ flex: 2 }}
@@ -394,13 +403,15 @@ export function TagEditor({ run, onSaved }: { run: TagRun; onSaved: (r: TagRun) 
 // Where a tag sits in the ranking (1 = best), counting only scored tags.
 const rankOf = (tags: string[], scores: Map<string, ScoredTag>, tag: string) =>
   tags
-    .map((t) => scores.get(keyOf(t)))
+    .map((tag) => scores.get(keyOf(tag)))
     .filter((e): e is ScoredTag => !!e)
     .sort((a, b) => b.score - a.score)
     .findIndex((e) => keyOf(e.tag) === keyOf(tag)) + 1;
 
-const verdict = (score: number) => (score >= 80 ? 'Strong tag' : score >= 60 ? 'Good tag' : score >= 40 ? 'Okay tag' : 'Weak tag');
-const LEVEL_WORD: Record<TagLevel, string> = { high: 'High', medium: 'Medium', low: 'Low', unknown: 'Not measured' };
+const verdict = (t: TFn, score: number) =>
+  t(score >= 80 ? 'studio.verdictStrong' : score >= 60 ? 'studio.verdictGood' : score >= 40 ? 'studio.verdictOkay' : 'studio.verdictWeak');
+// Translation keys.
+const LEVEL_WORD: Record<TagLevel, string> = { high: 'studio.levelHigh', medium: 'studio.levelMedium', low: 'studio.levelLow', unknown: 'studio.levelUnknown' };
 
 // Hold a tag on the Tags screen: a sheet with its score, what the score is made of, and why.
 function TagDetail({
@@ -416,6 +427,7 @@ function TagDetail({
 }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const [copied, setCopied] = useState(false);
   const demand = entry?.signals?.demand ?? 'unknown';
@@ -434,14 +446,14 @@ function TagDetail({
 
   return (
     <Modal visible={!!entry} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
-      <Pressable style={s.sheetBackdrop} onPress={close} accessibilityLabel="Close" accessibilityRole="button" />
+      <Pressable style={s.sheetBackdrop} onPress={close} accessibilityLabel={t('studio.close')} accessibilityRole="button" />
       {entry ? (
         <View style={[s.sheet, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal>
           <TopLight />
           <View style={s.grabber} />
 
           <View style={{ gap: 6 }}>
-            <Text style={s.sheetKicker}>{rank ? `#${rank} IN THIS RUN` : 'TAG'}</Text>
+            <Text style={s.sheetKicker}>{rank ? t('studio.rankInRun', { rank }) : t('studio.tagKicker')}</Text>
             <Text style={s.sheetTag} selectable>
               {entry.tag}
             </Text>
@@ -451,7 +463,7 @@ function TagDetail({
             <Text style={[s.scoreBig, strong && { color: C.acc }]}>{entry.score}</Text>
             <View style={{ flex: 1, gap: 8 }}>
               <View style={s.meterHead}>
-                <Text style={s.verdict}>{verdict(entry.score)}</Text>
+                <Text style={s.verdict}>{verdict(t, entry.score)}</Text>
                 <Text style={s.mono}>/100</Text>
               </View>
               <Meter value={entry.score / 100} color={strong ? C.acc : C.text} height={4} gradient={strong} />
@@ -459,40 +471,40 @@ function TagDetail({
           </View>
 
           <View style={s.signals}>
-            <Signal label="Search demand" value={LEVEL_WORD[demand]} good={demand === 'high'} bad={demand === 'low'} hint="How often people search it on YouTube" />
+            <Signal label={t('studio.searchDemand')} value={t(LEVEL_WORD[demand])} good={demand === 'high'} bad={demand === 'low'} hint={t('studio.searchDemandHint')} />
             <Signal
-              label="Competition"
-              value={LEVEL_WORD[competition]}
+              label={t('studio.competition')}
+              value={t(LEVEL_WORD[competition])}
               good={competition === 'low'}
               bad={competition === 'high'}
-              hint="How many videos already fight for it"
+              hint={t('studio.competitionHint')}
             />
             {entry.signals?.record ? (
               <Signal
-                label="On real uploads"
-                value={record(entry)}
+                label={t('studio.onRealUploads')}
+                value={record(t, entry)}
                 good={entry.signals.record === 'proven'}
                 bad={entry.signals.record === 'weak'}
-                hint="How videos with this tag did against their channel's normal"
+                hint={t('studio.onRealUploadsHint')}
                 last
               />
             ) : (
-              <Signal label="On real uploads" value="Not enough uploads yet" hint="Shows once videos with this tag have results" last />
+              <Signal label={t('studio.onRealUploads')} value={t('studio.notEnoughUploads')} hint={t('studio.notEnoughUploadsHint')} last />
             )}
           </View>
 
           {entry.reason ? (
             <View style={{ gap: 6 }}>
-              <Text style={s.sheetKicker}>WHY THIS SCORE</Text>
+              <Text style={s.sheetKicker}>{t('studio.whyThisScore')}</Text>
               <Text style={s.reason}>{entry.reason}</Text>
             </View>
           ) : null}
 
           <View style={s.row}>
-            <Button title={copied ? 'Copied' : 'Copy tag'} variant="secondary" size="md" style={{ flex: 1 }} onPress={() => void copy()} />
-            <Button title="Remove tag" variant="secondary" size="md" style={{ flex: 1 }} onPress={() => onRemove(entry.tag)} />
+            <Button title={copied ? t('studio.copied') : t('studio.copyTag')} variant="secondary" size="md" style={{ flex: 1 }} onPress={() => void copy()} />
+            <Button title={t('studio.removeTag')} variant="secondary" size="md" style={{ flex: 1 }} onPress={() => onRemove(entry.tag)} />
           </View>
-          <Button title="Done" size="md" onPress={close} />
+          <Button title={t('studio.done')} size="md" onPress={close} />
         </View>
       ) : null}
     </Modal>
@@ -524,6 +536,7 @@ const RANK_VISIBLE = 10;
 function Ranking({ tags, scores }: { tags: string[]; scores: Map<string, ScoredTag> }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const [all, setAll] = useState(false);
   const rows = tags
     .map((tag) => ({ tag, entry: scores.get(keyOf(tag)) }))
@@ -533,7 +546,7 @@ function Ranking({ tags, scores }: { tags: string[]; scores: Map<string, ScoredT
     <View style={{ gap: 8 }}>
       {more ? (
         <Text style={s.muted}>
-          {rows.length} tags · {all ? 'all shown' : `top ${RANK_VISIBLE} shown`}
+          {t('studio.tagsOther', { count: rows.length })} · {all ? t('studio.allShown') : t('studio.topShown', { count: RANK_VISIBLE })}
         </Text>
       ) : null}
       <View style={s.rankBox}>
@@ -542,7 +555,7 @@ function Ranking({ tags, scores }: { tags: string[]; scores: Map<string, ScoredT
             key={tag}
             style={[s.rankRow, i === 0 && { borderTopWidth: 0 }]}
             accessible
-            accessibilityLabel={entry ? `Number ${i + 1}, ${tag}, score ${entry.score}. ${levels(entry)}` : `${tag}, not scored yet`}>
+            accessibilityLabel={entry ? t('studio.rankRowA11y', { n: i + 1, tag, score: entry.score, levels: levels(t, entry) }) : t('studio.notScoredA11y', { tag })}>
             <Text style={s.rankNum}>{entry ? i + 1 : '–'}</Text>
             <View style={{ flex: 1, gap: 5 }}>
               <View style={s.meterHead}>
@@ -553,7 +566,7 @@ function Ranking({ tags, scores }: { tags: string[]; scores: Map<string, ScoredT
               </View>
               {entry ? <Meter value={entry.score / 100} color={entry.signals?.demand === 'high' ? C.acc : C.text} /> : null}
               <Text style={s.muted} numberOfLines={1}>
-                {entry ? levels(entry) || 'Scored on relevance' : 'Save to score this tag'}
+                {entry ? levels(t, entry) || t('studio.scoredOnRelevance') : t('studio.saveToScore')}
               </Text>
             </View>
           </View>
@@ -561,7 +574,7 @@ function Ranking({ tags, scores }: { tags: string[]; scores: Map<string, ScoredT
       </View>
       {more ? (
         <Pressable onPress={() => setAll((v) => !v)} hitSlop={6} style={s.rankMore} accessibilityRole="button">
-          <Text style={s.rankMoreText}>{all ? `Show top ${RANK_VISIBLE}` : `Show all ${rows.length} tags`}</Text>
+          <Text style={s.rankMoreText}>{all ? t('studio.showTop', { count: RANK_VISIBLE }) : t('studio.showAllTags', { count: rows.length })}</Text>
         </Pressable>
       ) : null}
     </View>
