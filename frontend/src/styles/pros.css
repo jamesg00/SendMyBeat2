@@ -662,6 +662,12 @@ button.adm-btn-danger.adm-btn-danger:hover { background: color-mix(in srgb, var(
 .us-bg-swatch--black { background-color: #000; }
 .us-bg-swatch--white { background-color: #fff; }
 .us-bg-swatch--blurred { background-color: #555; filter: blur(1.5px) saturate(1.2); }
+.us-scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.us-scene { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 12px; border: 1px solid var(--c-line); background: var(--c-card2); font-size: 12px; cursor: pointer; min-width: 0; }
+.us-scene.is-active { border-color: var(--c-accline); background: var(--c-accsoft); }
+.us-scene:focus-visible { outline: 2px solid var(--c-accline); outline-offset: 2px; }
+.us-scene-swatch { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; background-size: cover; box-shadow: inset 0 -14px 18px -10px rgba(0, 0, 0, 0.7); }
+.us-scene-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
 .us-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px; border-radius: 12px; border: 1px solid var(--c-line); background: var(--c-card2); }
 .us-row-text { display: grid; gap: 2px; min-width: 0; }
 .us-row-text b { font-size: 14px; font-weight: 600; }

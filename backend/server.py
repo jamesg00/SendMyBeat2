@@ -3122,6 +3122,9 @@ def _normalize_upload_render_settings(
         raise HTTPException(status_code=400, detail="image_rotation must be between -180 and 180 degrees.")
 
     safe_background_color = (background_color or "black").strip().lower()
+    if safe_background_color.startswith("scene:"):
+        # Animated scenes are baked into the visual in the browser; render on plain black.
+        safe_background_color = "black"
     if safe_background_color in ("blur", "blurred", "image"):
         safe_background_mode = "blurred"
         safe_background_color = "black"

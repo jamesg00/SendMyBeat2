@@ -3,6 +3,7 @@ import { Film } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DEFAULT_VIDEO_RENDER_FPS, VIDEO_RENDER_FPS_OPTIONS } from "@/lib/constants";
 import StudioSection, { StudioSwitch } from "@/components/upload-studio/StudioSection";
+import { SCENE_BACKGROUNDS, SCENE_BACKGROUNDS_PAID_ONLY, sceneById, sceneValue } from "@/lib/sceneBackgrounds";
 
 // Video: the frame shape, frame rate, background behind the artwork, and the watermark.
 
@@ -37,6 +38,16 @@ const LayoutSettings = ({
   const selectedFpsOption = VIDEO_RENDER_FPS_OPTIONS.find((option) => option.value === String(videoRenderFps)) || VIDEO_RENDER_FPS_OPTIONS[0];
   const aspect = ASPECTS.find((a) => a.value === videoAspectRatio) || ASPECTS[0];
 
+  const scene = sceneById(backgroundColor);
+  const backgroundLabel = scene ? scene.label : BACKGROUNDS.find((b) => b.value === backgroundColor)?.label || "Black";
+  const pickScene = (id) => {
+    if (SCENE_BACKGROUNDS_PAID_ONLY && !isPaid) {
+      onUpgrade?.();
+      return;
+    }
+    setBackgroundColor(sceneValue(id));
+  };
+
   const toggleWatermark = (next) => {
     if (!isPaid && next) {
       onUpgrade?.();
@@ -47,11 +58,12 @@ const LayoutSettings = ({
 
   let note = null;
   if (isAnimatedVisual && String(videoRenderFps) === "2") note = { tone: "warn", text: "Animated artwork at 2 fps will look choppy. Use 30 fps for smooth motion." };
+  else if (scene) note = { tone: "acc", text: `${scene.label} moves with your beat and is recorded into the video at ${String(videoRenderFps) === "60" ? 60 : 30} fps.` };
   else if (visualizerEnabled) note = { tone: "acc", text: "The visualizer is recorded into the video. Use 30 or 60 fps so it moves smoothly." };
   else if (!isAnimatedVisual && ["30", "60"].includes(String(videoRenderFps))) note = { tone: "warn", text: "Still artwork looks the same at 2 fps and uploads much faster. Higher rates are for GIFs and visualizers." };
 
   return (
-    <StudioSection icon={Film} tone="amber" title="Video" summary={`${aspect.value} ${aspect.label} · ${selectedFpsOption.label.split(" ")[0]} fps · ${BACKGROUNDS.find((b) => b.value === backgroundColor)?.label || "Black"} background`}>
+    <StudioSection icon={Film} tone="amber" title="Video" summary={`${aspect.value} ${aspect.label} · ${selectedFpsOption.label.split(" ")[0]} fps · ${backgroundLabel} background`}>
       <div className="us-field">
         <span className="us-label">Shape</span>
         <div className="us-aspects" role="radiogroup" aria-label="Video shape">
@@ -79,6 +91,25 @@ const LayoutSettings = ({
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="us-field">
+        <span className="us-label">Animated scenes</span>
+        <div className="us-scenes" role="radiogroup" aria-label="Animated background">
+          {SCENE_BACKGROUNDS.map((s) => {
+            const value = sceneValue(s.id);
+            const active = backgroundColor === value;
+            return (
+              <button key={s.id} type="button" role="radio" aria-checked={active} className={`us-scene ${active ? "is-active" : ""}`} onClick={() => pickScene(s.id)}>
+                <span className="us-scene-swatch" style={{ backgroundImage: s.swatch }} aria-hidden="true" />
+                <span className="us-scene-name">{s.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <span className="us-hint">
+          {SCENE_BACKGROUNDS_PAID_ONLY && !isPaid ? "On paid plans. " : ""}Night skylines that pulse with the beat, behind your artwork.
+        </span>
       </div>
 
       <div className="us-field">

@@ -19,7 +19,7 @@ import { getMediaAspectRatio, getPreviewImageTransform } from "@/lib/mediaLayout
 import FreeTransform, { SCALE_MAX, SCALE_MIN } from "@/components/upload-studio/FreeTransform";
 import { OfflineAnalyser, decodeBeat } from "@/lib/offlineAnalysis";
 import { canExportOffline, exportVisualizerVideo } from "@/lib/visualizerExport";
-import { buildBeatTrack } from "@/lib/viz2/track";
+import { TRACK_STEP_HZ, buildBeatTrack } from "@/lib/viz2/track";
 import { isPremiumMode, isV2Mode } from "@/lib/viz2";
 import { buildVisualizerOptions, designSizeFor, outputDimsFor } from "@/lib/visualizerOptions";
 import {
@@ -45,6 +45,9 @@ import VisualizerSettings from "./upload-studio/VisualizerSettings";
 import ImageEditorControls from "./upload-studio/ImageEditorControls";
 import LayoutSettings from "./upload-studio/LayoutSettings";
 import VisualizerCanvas from "./upload-studio/VisualizerCanvas";
+import SceneBackdropCanvas from "./upload-studio/SceneBackdropCanvas";
+import { SceneRenderer, isSceneBackground, loadSceneDraw, sceneBeatState } from "@/lib/sceneBackgrounds";
+import { createFrame } from "@/lib/viz2/engine";
 
 const UploadStudio = ({
   user,
@@ -245,6 +248,8 @@ const UploadStudio = ({
     imageFile?.type === "image/gif" ||
     (imageFile?.name || "").toLowerCase().endsWith(".gif")
   );
+  // An animated scene background is drawn in the browser into the video, like the visualizer.
+  const sceneBackgroundOn = isSceneBackground(backgroundColor);
   const previewUsesBlurredBackground = Boolean(
     backgroundColor === "blurred" &&
     imagePreviewUrl &&
@@ -430,9 +435,11 @@ const UploadStudio = ({
     toast.success("Image settings applied. Image is now locked.");
   };
 
-  // Decode the beat once the visualizer is on, so the preview and the export share one analysis.
+  // Decode the beat once the visualizer (or an animated background) is on, so the preview and the
+  // export share one analysis.
+  const needsBeatAnalysis = visualizerEnabled || isSceneBackground(backgroundColor);
   useEffect(() => {
-    if (!visualizerEnabled || !audioFile) {
+    if (!needsBeatAnalysis || !audioFile) {
       setBeatSpectrum(null);
       setBeatTrack(null);
       return undefined;
@@ -462,12 +469,13 @@ const UploadStudio = ({
       alive = false;
       abort.abort();
     };
-  }, [visualizerEnabled, audioFile]);
+  }, [needsBeatAnalysis, audioFile]);
 
-  // A visualizer at 2 fps is a slideshow: turning it on moves the frame rate to 30.
+  // A visualizer or a moving background at 2 fps is a slideshow: turning one on moves the frame
+  // rate to 30.
   useEffect(() => {
-    if (visualizerEnabled) setVideoRenderFps((fps) => (String(fps) === "2" ? "30" : fps));
-  }, [visualizerEnabled]);
+    if (needsBeatAnalysis) setVideoRenderFps((fps) => (String(fps) === "2" ? "30" : fps));
+  }, [needsBeatAnalysis]);
 
   const handlePreviewClick = () => {
     if (previewDraggedRef.current || imageSettingsOpen) {
@@ -1074,6 +1082,7 @@ const UploadStudio = ({
     const [targetW, targetH] = outputDimsFor(videoAspectRatio);
     const exportFps = Number(videoRenderFps) === 60 ? 60 : 30;
     const recordFps = exportFps;
+    const sceneOn = isSceneBackground(backgroundColor);
     const RECORD_SECONDS = Math.min(15 * 60, Math.max(1, Math.ceil(Number.isFinite(audioEl.duration) ? audioEl.duration : audioDuration || 20)));
 
     // Load cover image
@@ -1090,7 +1099,10 @@ const UploadStudio = ({
 
     // Everything behind the visualizer: background, then the artwork with its transform.
     const paintBackdrop = (ctx, w, h) => {
-      if (backgroundColor === "blurred") {
+      if (sceneOn) {
+        // The animated scene is drawn underneath each frame; leave this layer see-through.
+        ctx.clearRect(0, 0, w, h);
+      } else if (backgroundColor === "blurred") {
         ctx.fillStyle = "#000000";
         ctx.fillRect(0, 0, w, h);
         const coverScale = Math.max(w / coverImg.naturalWidth, h / coverImg.naturalHeight) * 1.08;
@@ -1133,12 +1145,41 @@ const UploadStudio = ({
       return res.data?.file_id || null;
     };
 
-    const drawingOptions = buildVisualizerOptions(visualizerSettings, { imagePreviewUrl, centerVisualizerImageUrl, spectrumRecordImageUrl });
+    const drawingOptions = visualizerEnabled
+      ? buildVisualizerOptions(visualizerSettings, { imagePreviewUrl, centerVisualizerImageUrl, spectrumRecordImageUrl })
+      : null;
+
+    // Animated scene background: one renderer for the whole video, warmed up so the city is
+    // built before the first frame. Drawn at up to 1280 px wide and scaled to the output.
+    let sceneRenderer = null;
+    if (sceneOn) {
+      try {
+        sceneRenderer = new SceneRenderer(await loadSceneDraw(backgroundColor), { maxWidth: 1280 });
+        sceneRenderer.warmUp(targetW, targetH, 0, uploadBeatBpm);
+      } catch (error) {
+        console.error("Could not load the animated background", error);
+        return null;
+      }
+    }
+    const sceneFrame = createFrame();
+    const sceneState = {};
+    const paintScene = (ctx, w, h, seconds, track, stepOrNull) => {
+      if (!sceneRenderer) return;
+      let frame = null;
+      if (track) {
+        // fillStep, not fillAtTime: fillAtTime moves the track's shared cursor, which the
+        // visualizer reads for its hits.
+        track.fillStep(stepOrNull == null ? Math.floor(seconds * TRACK_STEP_HZ) : stepOrNull, sceneFrame);
+        frame = sceneFrame;
+      }
+      sceneRenderer.paint(ctx, w, h, seconds, sceneBeatState(seconds, uploadBeatBpm, frame, sceneState));
+    };
 
     let fastRenderError = null;
+    // The beat-engine track: from the preview, or built below if the preview hadn't finished.
+    let track = beatTrack;
     if (canExportOffline() && audioFile) {
       let source = null;
-      let track = beatTrack;
       let rendered = null;
       // Try the chosen frame rate first. If the phone's encoder gives up (60 fps at full size is
       // too much for some phones, or memory runs out on a long beat), try again at 30 fps before
@@ -1150,7 +1191,7 @@ const UploadStudio = ({
           setVizBakeProgress(0);
           if (!source) source = beatSpectrum || new OfflineAnalyser(await decodeBeat(audioFile));
           // The new styles need the beat-engine track; build it now if the preview hadn't yet.
-          if (!track && isV2Mode(visualizerSettings.mode)) {
+          if (!track && ((visualizerEnabled && isV2Mode(visualizerSettings.mode)) || sceneOn)) {
             track = await buildBeatTrack({ samples: source.samples, sampleRate: source.sampleRate, duration: source.duration }, { signal });
           }
           const result = await exportVisualizerVideo({
@@ -1162,6 +1203,7 @@ const UploadStudio = ({
             fps,
             duration: source.duration,
             drawBackdrop: paintBackdrop,
+            drawAnimatedBackdrop: sceneOn ? (c, w, h, seconds, step) => paintScene(c, w, h, seconds, track, step) : undefined,
             onProgress: setVizBakeProgress,
             signal,
           });
@@ -1195,7 +1237,7 @@ const UploadStudio = ({
     const fallbackReason = fastRenderError
       ? `The fast render failed (${String(fastRenderError?.message || fastRenderError).slice(0, 120)}),`
       : "This browser can't encode video directly,";
-    toast.info(`${fallbackReason} so the visualizer is recorded in real time. Keep this tab open and in front until it finishes.`, { duration: 15000 });
+    toast.info(`${fallbackReason} so the video is recorded in real time. Keep this tab open and in front until it finishes.`, { duration: 15000 });
 
     // Create a full-res hidden canvas for the dedicated baking visualizer.
     // It must be in the DOM so clientWidth/clientHeight return valid values.
@@ -1212,21 +1254,24 @@ const UploadStudio = ({
 
     const bakingVizOptions = drawingOptions;
 
+    // With the visualizer off (an animated background alone) there is nothing to set up here.
     let bakingViz = null;
-    try {
-      bakingViz = new AudioVisualizer(bakingCanvas, bakingVizOptions);
-      // Exact output size, laid out in the same design size as the preview.
-      bakingViz.setDesignSize(...designSizeFor(videoAspectRatio));
-      bakingViz.setOutputSize(targetW, targetH);
-      if (beatTrack) bakingViz.setBeatProvider((A) => beatTrack.fillAtTime(audioEl.currentTime, A));
-      const reusedLiveAnalyser = bakingViz.attachAudioAnalysisFrom?.(visualizerRef.current, audioEl);
-      if (!reusedLiveAnalyser) {
-        await bakingViz.connectMediaElement(audioEl);
+    if (bakingVizOptions) {
+      try {
+        bakingViz = new AudioVisualizer(bakingCanvas, bakingVizOptions);
+        // Exact output size, laid out in the same design size as the preview.
+        bakingViz.setDesignSize(...designSizeFor(videoAspectRatio));
+        bakingViz.setOutputSize(targetW, targetH);
+        if (beatTrack) bakingViz.setBeatProvider((A) => beatTrack.fillAtTime(audioEl.currentTime, A));
+        const reusedLiveAnalyser = bakingViz.attachAudioAnalysisFrom?.(visualizerRef.current, audioEl);
+        if (!reusedLiveAnalyser) {
+          await bakingViz.connectMediaElement(audioEl);
+        }
+      } catch {
+        try { bakingViz?.destroy(); } catch {}
+        removeBakingCanvas();
+        return null;
       }
-    } catch {
-      try { bakingViz?.destroy(); } catch {}
-      removeBakingCanvas();
-      return null;
     }
 
     // Create the composite canvas (cover image + visualizer overlay)
@@ -1235,10 +1280,25 @@ const UploadStudio = ({
     composite.height = targetH;
     const ctx = composite.getContext("2d");
 
+    // With an animated background the artwork is a see-through layer drawn once and laid over
+    // the scene each frame (paintBackdrop clears its canvas first, so it can't draw over the scene).
+    let artLayer = null;
+    if (sceneOn) {
+      artLayer = document.createElement("canvas");
+      artLayer.width = targetW;
+      artLayer.height = targetH;
+      paintBackdrop(artLayer.getContext("2d"), targetW, targetH);
+    }
+
     const drawFrame = () => {
-      paintBackdrop(ctx, targetW, targetH);
+      if (artLayer) {
+        paintScene(ctx, targetW, targetH, audioEl.currentTime, track, null);
+        ctx.drawImage(artLayer, 0, 0);
+      } else {
+        paintBackdrop(ctx, targetW, targetH);
+      }
       // Draw baking visualizer — explicit size ensures correct compositing at any DPR
-      ctx.drawImage(bakingCanvas, 0, 0, targetW, targetH);
+      if (bakingViz) ctx.drawImage(bakingCanvas, 0, 0, targetW, targetH);
     };
 
     // Start/ensure audio is playing so the analyser has data
@@ -1247,14 +1307,14 @@ const UploadStudio = ({
     try {
       audioEl.pause();
       audioEl.currentTime = 0;
-      await bakingViz.resumeAudioContext();
+      if (bakingViz) await bakingViz.resumeAudioContext();
       await audioEl.play();
     } catch {
       try { bakingViz?.destroy(); } catch {}
       removeBakingCanvas();
       return null;
     }
-    bakingViz.start();
+    bakingViz?.start();
 
 
     const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
@@ -1292,7 +1352,7 @@ const UploadStudio = ({
     recorder.stop();
 
     // Cleanup baking resources
-    bakingViz.destroy();
+    bakingViz?.destroy();
     removeBakingCanvas();
 
     audioEl.pause();
@@ -1459,7 +1519,7 @@ const UploadStudio = ({
     let visualFileId = imageFileId;
     let vizBaked = false;
     let vizFps = 30;
-    if (visualizerEnabled) {
+    if (visualizerEnabled || sceneBackgroundOn) {
       const baked = await bakeVisualizerToVideo(controller.signal);
       setVizBakeStatus(null);
       if (controller.signal.aborted) {
@@ -1472,7 +1532,9 @@ const UploadStudio = ({
         vizFps = baked.fps;
         vizBaked = true;
       } else {
-        toast.error("The visualizer video couldn't be made, so nothing was uploaded. Try again, or turn the visualizer off.");
+        toast.error(visualizerEnabled
+          ? "The visualizer video couldn't be made, so nothing was uploaded. Try again, or turn the visualizer off."
+          : "The animated background couldn't be rendered, so nothing was uploaded. Try again, or pick a plain background.");
         setUploadingToYouTube(false);
         setUploadController(null);
         setVizBakeStatus(null);
@@ -1492,7 +1554,7 @@ const UploadStudio = ({
     formData.append('description_override', buildUploadDescriptionWithMetadata());
     formData.append('aspect_ratio', videoAspectRatio);
     formData.append('render_fps', String(vizBaked ? vizFps : (videoRenderFps || DEFAULT_VIDEO_RENDER_FPS)));
-    formData.append('background_color', backgroundColor);
+    formData.append('background_color', sceneBackgroundOn ? 'black' : backgroundColor);
     if (vizBaked) {
       // The WebM already has background + image + visualizer fully composited.
       // Use neutral transforms so the backend passes it through as-is,
@@ -1952,6 +2014,16 @@ const UploadStudio = ({
                onTouchStart={handleTouchStart}
                onClick={handlePreviewClick}
             >
+               {/* Animated background: under the artwork, and not zoomed with it (same as the export). */}
+               {sceneBackgroundOn && (
+                  <SceneBackdropCanvas
+                    background={backgroundColor}
+                    audioRef={audioPlayerRef}
+                    beatTrack={beatTrack}
+                    bpm={uploadBeatBpm}
+                    className="absolute inset-0 pointer-events-none select-none"
+                  />
+               )}
                {/* Background + artwork: one layer, so the visualizer can zoom it on the kick. */}
                <div ref={previewBackdropRef} className="absolute inset-0" style={{ transformOrigin: "center center" }}>
                {previewUsesBlurredBackground && (

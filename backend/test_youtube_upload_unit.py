@@ -549,6 +549,15 @@ class TestYouTubeUpload(unittest.IsolatedAsyncioTestCase):
                 image_pos_x=1.4, image_pos_y=0.0, image_rotation=0.0, background_color="black",
             )
 
+    def test_render_settings_treat_scene_background_as_black(self):
+        for value in ("scene:moonlit-span", "  SCENE:Neon-Grid "):
+            settings = server._normalize_upload_render_settings(
+                aspect_ratio="16:9", image_scale=1.0, image_scale_x=1.0, image_scale_y=1.0,
+                image_pos_x=0.0, image_pos_y=0.0, image_rotation=0.0, background_color=value,
+            )
+            self.assertEqual(settings["background_color"], "black")
+            self.assertEqual(settings["background_mode"], "black")
+
     def test_sniff_visual_format_accepts_gif(self):
         self.assertEqual(server._sniff_visual_format(b"GIF87a" + b"\x00" * 16), ".gif")
         self.assertEqual(server._sniff_visual_format(b"GIF89a" + b"\x00" * 16), ".gif")
