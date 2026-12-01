@@ -100,7 +100,7 @@ export default function ProfileScreen() {
             accessibilityRole="button">
             <Text style={s.upgradeText}>
               {sub.reward_plus
-                ? 'Choose a plan to keep Plus'
+                ? `Choose a plan to keep ${sub.reward_plan === 'max' ? 'Pro' : 'Plus'}`
                 : !sub.is_subscribed
                   ? sub.trial_available
                     ? 'Start your 3-day free trial'
@@ -195,7 +195,7 @@ export default function ProfileScreen() {
 }
 
 const planChip = (sub: SubscriptionStatus) =>
-  sub.trial ? 'TRIAL' : sub.reward_plus ? 'PLUS · FREE' : sub.plan === 'max' || sub.plan === 'pro' ? (sub.founding_member ? 'PRO · FOUNDING' : 'PRO') : sub.plan === 'plus' ? 'PLUS' : 'FREE';
+  sub.trial ? 'TRIAL' : sub.reward_plus ? (sub.reward_plan === 'max' ? 'PRO · FREE' : 'PLUS · FREE') : sub.plan === 'max' || sub.plan === 'pro' ? (sub.founding_member ? 'PRO · FOUNDING' : 'PRO') : sub.plan === 'plus' ? 'PLUS' : 'FREE';
 
 function planLine(sub: SubscriptionStatus | null) {
   if (!sub) return '…';

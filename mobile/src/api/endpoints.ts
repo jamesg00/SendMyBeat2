@@ -28,8 +28,10 @@ export type SubscriptionStatus = {
   plan_version?: number;
   /** Plus from a free reward, not Stripe: there's no billing to manage. Ends at reward_ends_at. */
   reward_plus?: boolean;
-  reward_kind?: 'launch_week' | 'streak' | null;
+  reward_kind?: 'launch_week' | 'streak' | 'beat_battle' | 'admin' | null;
   reward_ends_at?: string | null;
+  /** 'plus', or 'max' (Pro) for a gifted Pro week such as the beat battle prize. */
+  reward_plan?: 'plus' | 'max' | null;
   /** Days in a row with a tag generation or an upload; streak_goal in a row earns a free Plus day. */
   streak_days?: number;
   streak_goal?: number;

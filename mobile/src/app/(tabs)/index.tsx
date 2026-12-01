@@ -265,7 +265,12 @@ function RewardNote({ sub }: { sub: SubscriptionStatus }) {
   const days = sub.streak_days ?? 0;
   const goal = sub.streak_goal ?? 7;
   let text: string;
-  if (sub.reward_plus && sub.reward_kind === 'launch_week') {
+  const rewardName = sub.reward_plan === 'max' ? 'Pro' : 'Plus';
+  if (sub.reward_plus && sub.reward_kind === 'beat_battle') {
+    text = `You won the beat battle, so ${rewardName} is free${end ? ` until ${end}` : ''}.`;
+  } else if (sub.reward_plus && sub.reward_kind === 'admin') {
+    text = `${rewardName} is free${end ? ` until ${end}` : ''}, a gift from SendMyBeat.`;
+  } else if (sub.reward_plus && sub.reward_kind === 'launch_week') {
     text = `You're one of our first 50 producers, so Plus is free for a week.${end ? ` Ends ${end}.` : ''}`;
   } else if (sub.reward_plus && sub.reward_kind === 'streak') {
     text = `You used SendMyBeat ${goal} days in a row, so Plus is free${end ? ` until ${end}` : ''}.`;

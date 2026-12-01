@@ -50,7 +50,7 @@ export const CreditsCard = ({ subscription, onPlans }) => {
             <p className="smb-t2 text-sm">Your free trial ends {new Date(s.trial_ends_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}, then Plus at $5/month.</p>
           ) : null}
           {s.reward_plus && s.reward_ends_at ? (
-            <p className="smb-t2 text-sm">Free Plus until {formatRewardEnd(s.reward_ends_at)}. Choose a plan to keep it after that.</p>
+            <p className="smb-t2 text-sm">Free {s.reward_plan === "max" ? "Pro" : "Plus"} until {formatRewardEnd(s.reward_ends_at)}. Choose a plan to keep it after that.</p>
           ) : null}
         </>
       ) : (

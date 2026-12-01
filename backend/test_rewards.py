@@ -168,7 +168,7 @@ async def test_reward_time_stacks_and_expires():
     until = await rewards.grant_plus(db, "u1", kind="streak", duration=timedelta(hours=24), now=NOW)
     assert until == (NOW + timedelta(days=8)).isoformat()
     doc = await db.users.find_one({"id": "u1"})
-    assert rewards.active_reward(doc, now=NOW) == {"kind": "streak", "ends_at": until}
+    assert rewards.active_reward(doc, now=NOW) == {"kind": "streak", "ends_at": until, "plan": "plus"}
     assert rewards.active_reward(doc, now=NOW + timedelta(days=8, seconds=1)) is None
 
 
@@ -232,3 +232,69 @@ async def test_a_reward_never_changes_a_paying_users_plan():
         status = await server.get_user_subscription_status("u1")
     assert status["plan"] == "max" and status["counter"] == "monthly"
     assert not status["reward_plus"] and not status["streak_reward_available"]
+
+
+# ---- beat battle prize: an admin gift of Pro ----------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_pro_gift_stays_pro_when_a_streak_day_lands_on_top():
+    db = _db_with({"id": "u1"})
+    await rewards.grant_plus(db, "u1", kind="beat_battle", duration=timedelta(days=7), now=NOW, plan="max")
+    until = await rewards.grant_plus(db, "u1", kind="streak", duration=timedelta(hours=24), now=NOW)
+    doc = await db.users.find_one({"id": "u1"})
+    assert rewards.active_reward(doc, now=NOW) == {"kind": "beat_battle", "ends_at": until, "plan": "max"}
+    assert until == (NOW + timedelta(days=8)).isoformat()
+
+
+@pytest.mark.asyncio
+async def test_a_pro_gift_on_top_of_launch_week_becomes_pro():
+    db = _db_with({"id": "u1"})
+    await rewards.grant_plus(db, "u1", kind="launch_week", duration=timedelta(days=7), now=NOW)
+    await rewards.grant_plus(db, "u1", kind="beat_battle", duration=timedelta(days=7), now=NOW, plan="max")
+    doc = await db.users.find_one({"id": "u1"})
+    assert rewards.active_reward(doc, now=NOW)["plan"] == "max"
+
+
+@pytest.mark.asyncio
+async def test_status_during_a_pro_gift_is_pro_with_pro_features():
+    future = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()
+    p_db, p_cost = _status_for({"id": "u1", "reward_plus_until": future, "reward_plus_kind": "beat_battle",
+                                "reward_plan": "max"})
+    with p_db, p_cost:
+        status = await server.get_user_subscription_status("u1")
+        response = await server._subscription_response(status)
+    assert status["plan"] == "max" and status["pro_access"] and status["counter"] == "reward"
+    assert status["credits_total"] == rewards.REWARD_PRO_DAILY_AI_CREDITS
+    assert response.reward_plan == "max" and response.reward_kind == "beat_battle"
+
+
+@pytest.mark.asyncio
+async def test_only_admins_can_gift_a_plan():
+    request = server.AdminGiftPlanRequest(plan="max", days=7, reason="beat_battle")
+    with patch.object(server, "_is_admin_user", return_value=False):
+        with pytest.raises(server.HTTPException) as exc:
+            await server.admin_gift_plan("u1", request, {"id": "someone"})
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_admin_gives_the_battle_winner_a_pro_week_and_can_take_it_back():
+    db = _db_with({"id": "u1", "username": "winner"})
+    request = server.AdminGiftPlanRequest(plan="max", days=7, reason="beat_battle")
+    with patch.object(server, "db", db), patch.object(server, "_is_admin_user", return_value=True):
+        result = await server.admin_gift_plan("u1", request, {"id": "admin"})
+        assert result["reward_plan"] == "max"
+        assert rewards.active_reward(await db.users.find_one({"id": "u1"}))["plan"] == "max"
+        await server.admin_gift_plan("u1", server.AdminGiftPlanRequest(plan="none", days=0), {"id": "admin"})
+    assert rewards.active_reward(await db.users.find_one({"id": "u1"})) is None
+
+
+@pytest.mark.asyncio
+async def test_no_gift_for_someone_who_already_pays():
+    db = _db_with({"id": "u1", "subscription_plan": "plus", "subscription_status": "active", "stripe_subscription_id": "s"})
+    request = server.AdminGiftPlanRequest(plan="max", days=7, reason="beat_battle")
+    with patch.object(server, "db", db), patch.object(server, "_is_admin_user", return_value=True):
+        with pytest.raises(server.HTTPException) as exc:
+            await server.admin_gift_plan("u1", request, {"id": "admin"})
+    assert exc.value.status_code == 409
