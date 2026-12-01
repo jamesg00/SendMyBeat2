@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { track, trackOnce } from "@/lib/analytics";
 import { getAuthToken, setReturnTo, takeReturnTo } from "@/lib/auth";
-import { ARTISTS, FREE_TAG_PAGE, STYLES, TAG_HUB_PATH, TAG_SETS, tagSetPath, tagsFor } from "@/lib/seoModel";
+import { ARTISTS, FREE_TAG_PAGE, STYLES, TAG_HUB_PATH, TAG_SETS, tagSetLink, tagsFor } from "@/lib/seoModel";
 import { TAG_MAX_LENGTH, YOUTUBE_TAG_LIMIT, YOUTUBE_TITLE_LIMIT, charLength, parseTags, tagListChars } from "@/lib/seoTools";
 import { Field } from "@/pages/tools/toolKit";
 
@@ -588,7 +588,7 @@ const UploadForm = ({ status, refreshStatus }) => {
         <div className="ftl-field ftl-field--wide">
           {tagSet ? (
             <p className="ftl-hint">
-              From the <Link to={tagSetPath(tagSet)}>{TAG_SETS[tagSet].name} tag set</Link>. Remove what doesn&apos;t fit your beat and add
+              From the <Link to={tagSetLink(tagSet)}>{TAG_SETS[tagSet].name} tag set</Link>. Remove what doesn&apos;t fit your beat and add
               your own. Picking another set replaces these.
             </p>
           ) : (

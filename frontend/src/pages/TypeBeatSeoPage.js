@@ -4,8 +4,10 @@ import { Copy, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SEO_PAGES } from "@/lib/seoPages";
 import {
+  ARTISTS,
   BLOG,
   BLOG_POSTS,
+  FEATURED_TAG_SETS,
   GUIDES,
   STYLES,
   TAG_HUB_PATH,
@@ -17,7 +19,7 @@ import {
   freeTagLink,
   postDate,
   relatedBlocks,
-  tagSetPath,
+  tagSetLink,
   tagsFor,
   withYear,
   youtubeTagChars,
@@ -71,7 +73,7 @@ const TagSetBlock = ({ slug }) => {
         <Link to={freeTagLink(query)} className="smb-btn smb-btn--pri">
           <Sparkles className="h-4 w-4" aria-hidden="true" /> Generate fresh tags free
         </Link>
-        <Link to={tagSetPath(slug)} className="smb-btn smb-btn--sec">
+        <Link to={tagSetLink(slug)} className="smb-btn smb-btn--sec">
           {set.name} tag page
         </Link>
       </div>
@@ -114,12 +116,19 @@ const TypeBeatSeoPage = () => {
               <p>
                 Not sure who to make a beat for? See the <Link to={TRENDING_PAGE.path}>type beats trending this week</Link>.
               </p>
+              <p className="ftg-links">
+                {FEATURED_TAG_SETS.filter((slug) => ARTISTS[slug]).map((slug) => (
+                  <Link key={slug} to={tagSetLink(slug)}>{ARTISTS[slug].name}</Link>
+                ))}
+              </p>
+              <h2 className="policy-title">Every artist</h2>
+              <p>Artists without a full page open the free generator with their type beat search filled in.</p>
               {artistsByLetter().map(([letter, list]) => (
                 <div key={letter}>
                   <h3 className="policy-title ftg-q">{letter}</h3>
                   <p className="ftg-links">
                     {list.map(([slug, name]) => (
-                      <Link key={slug} to={tagSetPath(slug)}>{name}</Link>
+                      <Link key={slug} to={tagSetLink(slug)}>{name}</Link>
                     ))}
                   </p>
                 </div>
@@ -127,7 +136,7 @@ const TypeBeatSeoPage = () => {
               <h2 className="policy-title">Tags by style</h2>
               <p className="ftg-links">
                 {Object.entries(STYLES).map(([slug, s]) => (
-                  <Link key={slug} to={tagSetPath(slug)}>{s.name}</Link>
+                  <Link key={slug} to={tagSetLink(slug)}>{s.name}</Link>
                 ))}
               </p>
             </nav>
