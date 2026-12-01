@@ -1903,7 +1903,7 @@ class SubscriptionStatus(BaseModel):
     founding_member: bool = False
     founding_spots_left: Optional[int] = None
     plan_version: int = 1
-    # "starter" = a free account's one-time credits, "daily" = the trial, "monthly" = a paid plan.
+    # "starter" = a free account (daily generations, one-time uploads), "daily" = the trial, "monthly" = a paid plan.
     counter: Optional[str] = None
 
 class CheckoutSessionRequest(BaseModel):
@@ -8628,7 +8628,7 @@ def _free_tag_keys(request: Request, visitor_id: str) -> list[str]:
 
 FREE_TAGS_USED_MESSAGE = (
     "You've used today's {n} free tag runs. Come back tomorrow for more, "
-    "or sign up free to get 3 more generations right now."
+    "or sign up free to get 5 generations every day."
 )
 
 
