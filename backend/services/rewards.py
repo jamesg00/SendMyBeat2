@@ -1,9 +1,12 @@
 """Free Plus rewards: launch week and the 7-day streak.
 
-Neither touches Stripe. A reward sets `reward_plus_until` (an ISO time) on the user; while that is in
+A reward sets `reward_plus_until` (an ISO time) on the user; while that is in
 the future and the user's real plan is Free, get_user_subscription_status in server.py treats them
 as Plus with daily credits (REWARD_DAILY_*). When the time passes they are simply Free again. A
 paying user is never changed: their real plan always wins, and rewards aren't granted to them.
+
+Stripe never bills for a reward. server.py also shows each running reward in Stripe as a trialing
+subscription with no card (tagged free_reward=1) that Stripe cancels when the reward ends.
 
 Launch week: the first LAUNCH_WEEK_SPOTS new accounts get LAUNCH_WEEK_DAYS of Plus when they sign
 up. Spots are counted in `promotions` ({_id: "launch_week", granted: n}) with one conditional

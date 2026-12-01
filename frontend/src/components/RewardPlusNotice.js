@@ -86,20 +86,32 @@ const RewardPlusNotice = ({ status, onPlans }) => {
     );
   }
 
+  // Free plan only, and only while no reward runs (the banner above shows then).
   if (!status.streak_reward_available) return null;
-  const days = Number(status.streak_days) || 0;
-  const goal = Number(status.streak_goal) || 7;
-  let text;
-  if (days === 0) {
-    text = `Make tags or upload today to start a streak. ${goal} days in a row gets you a free Plus day.`;
-  } else {
-    text = `Day ${days} of ${goal}: use SendMyBeat ${goal} days in a row for a free Plus day.`;
-    if (!status.streak_today) text += " Make tags or upload today to keep it going.";
-  }
+  const days = Math.max(0, Math.floor(Number(status.streak_days)) || 0);
+  const goal = Math.min(14, Math.max(1, Math.floor(Number(status.streak_goal)) || 7));
+  // The reward repeats every `goal` days in a row, so day 8 starts the next round at 1.
+  const round = days > 0 ? ((days - 1) % goal) + 1 : 0;
+  const today = Boolean(status.streak_today);
+  let todayText;
+  if (today) todayText = "Today counts. Come back tomorrow to keep it going.";
+  else if (days === 0) todayText = "Make tags or upload a video today to start your streak.";
+  else todayText = "Today doesn't count yet. Make tags or upload a video to keep your streak.";
   return (
-    <div className="smb-notice" data-testid="streak-notice">
-      <Flame className="smb-ico" aria-hidden="true" />
-      <p className="text-sm">{text}</p>
+    <div className="smb-notice smb-streak" data-testid="streak-notice">
+      <Flame className={`smb-ico ${days > 0 ? "smb-acc" : ""}`} aria-hidden="true" />
+      <div className="smb-streak-body">
+        <div className="smb-streak-row">
+          <b className="smb-streak-count">{`${round} of ${goal} days`}</b>
+          <span className="smb-dots" role="img" aria-label={`${round} of ${goal} days in a row`}>
+            {Array.from({ length: goal }, (_, i) => (
+              <i key={i} className={i < round ? "is-on" : i === round && !today ? "is-next" : ""} />
+            ))}
+          </span>
+          {days > goal ? <span className="smb-mono smb-t3 text-xs">{`${days} days in a row`}</span> : null}
+        </div>
+        <p className="text-sm">{`${todayText} ${goal} days in a row gets you a free day of Plus.`}</p>
+      </div>
     </div>
   );
 };
