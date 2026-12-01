@@ -58,7 +58,7 @@ export const HOME = {
   ticks: ["No card to start", "Uploads to your own channel", "Works on your phone too"],
   // High-intent paths producers search for; shown as plain links under the hero CTAs.
   intentLinks: [
-    ["/tunestotube-alternative", "Free TunesToTube alternative"],
+    ["/upload-mp3-to-youtube", "Free MP3 to YouTube uploader"],
     ["/upload-beats-to-youtube", "Upload beats to YouTube"],
     ["/free-beat-uploader", "Free beat uploader"],
   ],
@@ -77,16 +77,16 @@ export const HOME = {
     { id: "spotlight", title: "Spotlight", body: "A public profile with your top beat, a leaderboard driven by upload streaks, and other producers to follow." },
   ],
   plans: [
-    { id: "trial", name: "Free", price: "$0", per: "no card", limit: 3, unit: "in total", lines: ["3 AI generations to try it", "3 YouTube uploads to try it", "One-time credits that don't renew", "Then Plus at $5/mo. Cancel anytime"] },
+    { id: "trial", name: "Free", price: "$0", per: "no card", limit: 5, unit: "a day", lines: ["5 AI tag generations a day, free forever", "3 Upload Studio videos to try it", "Free MP3 uploader, 3 a day (watermarked)", "Need more? Plus at $5/mo. Cancel anytime"] },
     { id: "plus", name: "Plus", price: "$5", per: "/mo", limit: 50, unit: "a month", lines: ["50 AI generations a month", "50 YouTube uploads a month", "Tags, descriptions and Upload Studio", "No watermark"] },
     { id: "pro", name: "Pro", price: "$10", per: "/mo", limit: 100, unit: "a month", lines: ["100 AI generations a month", "100 YouTube uploads a month", "Copy a pro producer's style", "Pro breakdowns and channel analytics", "Run several jobs at once"] },
   ],
   faq: [
-    ["Do I need a card to try it?", "No. A free account comes with 3 AI generations and 3 YouTube uploads, no card needed. They don't renew, so after that you pick Plus or Pro."],
+    ["Do I need a card to try it?", "No. A free account gets 5 AI tag generations a day, free forever (they reset at midnight UTC), plus 3 Upload Studio videos to try it and the free MP3 uploader at 3 uploads a day. No card needed. Plus and Pro add more generations and uploads every month."],
     ["Is this a free TunesToTube alternative?", "Yes, for beat producers. The free uploader turns an MP3 and a still image or GIF into a YouTube video on your channel. Upload Studio adds visualizers, layouts and AI-scored tags. Plus removes the watermark."],
     ["Where do the tags come from?", "From YouTube itself: what people type into search, and the tags on videos that already rank for your artist. AI adds variations, then every tag is scored."],
     ["Does it upload to my own channel?", "Yes. You connect your Google account once, and uploads go to that YouTube channel as public, unlisted or private videos."],
-    ["What can I do without a plan?", "Use your 3 free generations and 3 free uploads, browse Spotlight and read the Pros stories. After the free credits, generating, uploading and analytics need a plan."],
+    ["What can I do without a plan?", "Generate tags 5 times a day, make your 3 free Upload Studio videos, upload with the free MP3 uploader 3 times a day (with a small watermark), browse Spotlight and read the Pros stories. More Upload Studio videos, no watermark and analytics need a plan."],
     ["Is there a phone app?", "An Android app with the same account and features is on the way."],
   ],
 };
@@ -113,7 +113,7 @@ export const FREE_TAG_PAGE = {
   faq: [
     [
       "Is the tag generator really free?",
-      "Yes. You get 3 full runs a day without an account. Sign up free for 3 more AI generations and 3 YouTube uploads, no card needed. After that, Plus is $5 a month for 50 of each.",
+      "Yes. You get 3 full runs a day without an account. Sign up free for 5 tag generations a day, plus 3 Upload Studio videos, no card needed. Need more? Plus is $5 a month for 50 of each.",
     ],
     [
       "How many tags should a type beat have?",
@@ -175,7 +175,7 @@ export const TOOL_PAGES = {
     faq: [
       [
         "Is it free to tag my beat here?",
-        "Yes. You get 3 full tag runs a day without an account. Sign up free for 3 more AI generations and 3 YouTube uploads, no card needed. The title, description, hashtag and tag counter tools on this site run in your browser and are free with no limit.",
+        "Yes. You get 3 full tag runs a day without an account. Sign up free for 5 tag generations a day, plus 3 Upload Studio videos, no card needed. The title, description, hashtag and tag counter tools on this site run in your browser and are free with no limit.",
       ],
       [
         "Does this make a producer tag or voice tag?",
@@ -421,7 +421,7 @@ export const TOOL_PAGES = {
     extra: [
       [
         "What the free uploader includes",
-        "3 uploads a day, to your own channel, with a small SendMyBeat watermark on the video. Free uploads don't use the 3 trial uploads that come with your account. Plus ($5 a month) and Pro ($10 a month) remove the watermark and add 50 or 100 Upload Studio uploads a month, with layouts, visualizers and AI-scored tags.",
+        "3 uploads a day, to your own channel, with a small SendMyBeat watermark on the video. Free uploads don't use the 3 Upload Studio videos that come with your account. Plus ($5 a month) and Pro ($10 a month) remove the watermark and add 50 or 100 Upload Studio uploads a month, with layouts, visualizers and AI-scored tags.",
       ],
     ],
     faq: [
@@ -503,7 +503,6 @@ export const TOOL_PAGES = {
           ["/audio-visualizer-for-beats", "Audio visualizer for beats"],
           ["/upload-mp3-to-youtube", "Free MP3 to YouTube uploader"],
           ["/upload-beats-to-youtube", "Upload beats to YouTube"],
-          ["/tunestotube-alternative", "TunesToTube alternative"],
         ],
       },
     ],
@@ -518,7 +517,7 @@ export const TOOL_PAGES = {
       ],
       [
         "Can I add an audio visualizer?",
-        "Yes, in Upload Studio with a SendMyBeat account. Eight visualizer styles work on any account, including the 3 trial uploads a free account starts with. The 13 premium styles need Plus or Pro. The free uploader on this page doesn't have a visualizer.",
+        "Yes, in Upload Studio with a SendMyBeat account. Eight visualizer styles work on any account, including the 3 Upload Studio videos a free account starts with. The 13 premium styles need Plus or Pro. The free uploader on this page doesn't have a visualizer.",
       ],
       [
         "Can I make a video for YouTube Shorts?",
@@ -569,15 +568,14 @@ export const TOOL_PAGES = {
     extra: [
       [
         "Related tools",
-        "If you came from TunesToTube, the alternative page compares the two. If you already have tags and just need the upload step, the MP3 to YouTube uploader is the same free tool with a more general title.",
+        "If you already have tags and just need the upload step, the MP3 to YouTube uploader is the same free tool with a more general title.",
       ],
     ],
     related: [
       {
         heading: "More ways to get on YouTube",
-        body: "Compare with TunesToTube, or open Upload Studio for visualizers and full layouts.",
+        body: "Open Upload Studio for visualizers and full layouts, or upload just an MP3 and a picture.",
         links: [
-          ["/tunestotube-alternative", "TunesToTube alternative"],
           ["/upload-beats-to-youtube", "Upload beats to YouTube"],
           ["/upload-mp3-to-youtube", "Free MP3 to YouTube uploader"],
           ["/type-beat-video-maker", "Type beat video maker"],
@@ -600,251 +598,6 @@ export const TOOL_PAGES = {
       [
         "Where does the video go?",
         "To your own YouTube channel. You sign in with Google and choose public, unlisted or private.",
-      ],
-    ],
-  },
-  "/tunestotube-alternative": {
-    tool: "upload",
-    account: true,
-    cta: "Try the free uploader",
-    nav: "TunesToTube alternative",
-    appName: "SendMyBeat Free Uploader, a TunesToTube Alternative",
-    eyebrow: "Free MP3 to YouTube uploader, free account",
-    title: "Free TunesToTube Alternative for Beat Producers | SendMyBeat",
-    description:
-      "Free TunesToTube alternative for beat producers: SendMyBeat turns your MP3 and a still image or animated GIF into a video on your YouTube channel, with ready-made type beat tags.",
-    h1: "Free TunesToTube alternative for beat producers",
-    lede: "TunesToTube made uploading audio to YouTube easy. SendMyBeat's free uploader does the same job, MP3 plus picture to a video on your channel, and adds animated GIFs and ready-made type beat tags so you're not retyping them every upload.",
-    steps: [
-      ["Sign in with Google", "Creates your free SendMyBeat account and connects your YouTube channel in one step."],
-      ["Add your audio and a picture", "MP3, WAV, M4A, FLAC or OGG, plus a still image or an animated GIF."],
-      ["Pick a tag set", "Choose an artist or style, keep the tags that fit and add your own."],
-      ["Upload", "The video goes to your channel as public, unlisted or private."],
-    ],
-    how: [
-      [
-        "What TunesToTube does",
-        "TunesToTube is a free website that turns an audio file and an image into a YouTube video and uploads it to your channel. It's simple and has worked for years. As of this writing, the picture is a still image (an animated GIF uses its first frame), free videos are 720p with a TunesToTube watermark, and you type your tags and description for each upload. It doesn't make visualizers or show channel analytics.",
-      ],
-      [
-        "What SendMyBeat's free uploader does differently",
-        "The picture can be a still image or an animated GIF that loops for the whole track. Tags come from ready-made type beat sets for 150 artists and 21 styles: pick one, remove what doesn't fit, add your own, and a counter keeps you under YouTube's 500 characters. You get 3 free uploads a day, with a small SendMyBeat watermark that Plus and Pro remove.",
-      ],
-      [
-        "When TunesToTube may suit you better",
-        "If you only ever upload a still picture and don't need tags, TunesToTube does that job without a SendMyBeat account. Our uploader needs a free account because it publishes to your channel through it.",
-      ],
-    ],
-    extra: [
-      [
-        "The rest of SendMyBeat",
-        "The free uploader is one tool. With an account you also get the AI tag generator, which scores every tag on search demand and competition, Upload Studio with layouts and beat visualizers, description templates, and on Pro, channel analytics and the Pros breakdowns of how the biggest type beat producers grew.",
-      ],
-    ],
-    related: [
-      {
-        heading: "Comparing other tools?",
-        body: "See how SendMyBeat compares with a general tag generator and a general YouTube growth suite, or make a full type beat video.",
-        links: [
-          ["/rapidtags-alternative", "Rapidtags alternative"],
-          ["/vidiq-for-beat-producers", "vidIQ for beat producers"],
-          ["/type-beat-video-maker", "Type beat video maker"],
-        ],
-      },
-    ],
-    faq: [
-      [
-        "Is SendMyBeat's uploader free like TunesToTube?",
-        "Yes. You get 3 uploads a day free with a SendMyBeat account, no card needed. Plus ($5 a month) and Pro ($10 a month) remove the watermark and add the rest of the app.",
-      ],
-      [
-        "Can I upload an animated GIF?",
-        "Yes. The GIF keeps playing on a loop for the length of your track. Still JPG, PNG and WEBP images work too.",
-      ],
-      [
-        "Do I have to retype my tags every time?",
-        "No. Pick one of our type beat tag sets, edit it, and the tags go into the upload. The sets cover 150 artists and 21 styles.",
-      ],
-      [
-        "Does it have a visualizer?",
-        "Not the free uploader: it's a still image or a GIF, like TunesToTube. Beat visualizers are in SendMyBeat's Upload Studio.",
-      ],
-      [
-        "Why do I need an account?",
-        "The video is uploaded to your own YouTube channel, so you sign in with Google and allow uploads to it. That sign-in also creates your free SendMyBeat account.",
-      ],
-    ],
-  },
-  // Comparison pages. The tool on the page is the free tag generator; "pitch" is the sign-up
-  // box under the copy. Keep what they say about other tools modest and dated.
-  "/rapidtags-alternative": {
-    tool: "tags",
-    cta: "Generate my tags",
-    nav: "Rapidtags alternative",
-    appName: "SendMyBeat Type Beat Tag Generator, a Rapidtags Alternative",
-    eyebrow: "Free tool, no account",
-    title: "Rapidtags Alternative for Type Beat Tags, Free | SendMyBeat",
-    description:
-      "A Rapidtags alternative made for type beats: tags from live YouTube searches for your artist, scored and sized to 500 characters, plus titles and upload.",
-    h1: "A Rapidtags alternative built for type beats",
-    lede: 'Rapidtags is a quick YouTube tag generator for any kind of video. SendMyBeat\'s tag generator is made for type beat producers: type the artist your beat is for, like "drake type beat", and get tags from live YouTube searches, each scored and sized to fit the 500-character tag box. 3 free runs a day, no sign-up.',
-    how: [
-      [
-        "What Rapidtags does",
-        "Rapidtags turns a keyword into a list of YouTube tags for any topic, with a counter for YouTube's 500-character limit and a score for the tags. It's quick and works for most kinds of videos. As of November 2026, it isn't built around type beats: it has no artist or type beat logic, and it doesn't write beat titles or descriptions, make visualizer videos or upload beats for you.",
-      ],
-      [
-        "What SendMyBeat does differently",
-        "It starts from your artist. The generator reads YouTube's search suggestions and the tags on type beats that already rank for that artist, and AI adds the variations buyers type: the year, \"free\", spellings, the style and close artists. Every tag is scored on search demand, competition and how close it is to your search, and the best ones are packed into the 500 characters, up to 50 tags per run.",
-      ],
-      [
-        "Tags, then the rest of the upload",
-        "With a SendMyBeat account, the same search also suggests titles in the type beat format, and descriptions start from templates you can save and reuse. Upload Studio turns your beat and cover art into a video with an audio visualizer and uploads it to your channel with everything filled in.",
-      ],
-    ],
-    extra: [
-      [
-        "When Rapidtags may suit you better",
-        "If you make videos that aren't beats, like vlogs, gaming or tutorials, a general tag tool such as Rapidtags fits better: SendMyBeat's generator is tuned for type beat searches and won't help much with other topics.",
-      ],
-    ],
-    pitch: {
-      heading: "Tags are step one",
-      body: "Sign up free for 3 AI generations and 3 YouTube uploads, no card needed: scored tags, titles, a description and a video with a visualizer, uploaded to your channel. After that, Plus is $5 a month for 50 of each and Pro is $10 a month for 100.",
-      links: [
-        ["/?signup=1", "Sign up free"],
-        ["/", "See everything SendMyBeat does"],
-      ],
-    },
-    related: [
-      {
-        heading: "Ready-made type beat tags",
-        body: "Want a starting set right now? These pages have tags to copy for popular artists, sized for the 500-character limit.",
-        links: [
-          ["/type-beat-tags", "All type beat tags"],
-          ["/type-beat-tags/drake", "Drake type beat tags"],
-          ["/type-beat-tags/travis-scott", "Travis Scott type beat tags"],
-          ["/type-beat-tags/future", "Future type beat tags"],
-          ["/type-beat-tags/ken-carson", "Ken Carson type beat tags"],
-          ["/youtube-tag-counter", "YouTube tag counter"],
-        ],
-      },
-      {
-        heading: "Compare other tools",
-        body: "How SendMyBeat compares with a general YouTube growth suite and with a simple audio-to-video uploader.",
-        links: [
-          ["/vidiq-for-beat-producers", "vidIQ for beat producers"],
-          ["/tunestotube-alternative", "TunesToTube alternative"],
-        ],
-      },
-    ],
-    faq: [
-      [
-        "Is SendMyBeat's tag generator free?",
-        "You get 3 full runs a day without an account. Sign up free for 3 more AI generations and 3 YouTube uploads, no card needed. After that, Plus is $5 a month for 50 generations and Pro is $10 a month for 100.",
-      ],
-      [
-        "Why use a type beat tag generator instead of a general one?",
-        "Type beat buyers search in a particular way: the artist's name with \"type beat\", the year, \"free\", the style and common misspellings. A generator built around those searches gives you tags for them, instead of broad one-word tags that put your beat up against millions of other videos.",
-      ],
-      [
-        "Does it keep me under the 500-character limit?",
-        "Yes. The set is sized for YouTube's 500 characters, counted the way YouTube counts them: commas between tags, and two extra characters for the quote marks around any tag with a space in it.",
-      ],
-      [
-        "What do the tag scores mean?",
-        "Each tag gets a score out of 100 from search demand, competition and how close it is to your search. Green is 60 or more, amber 45 to 59 and red under 45, so you can swap the weak ones.",
-      ],
-      [
-        "Can SendMyBeat upload the beat too?",
-        "Yes, with an account. Upload Studio turns your beat and artwork into a video and publishes it to your YouTube channel with the tags, title and description filled in. For just an MP3 and a picture, the free uploader does 3 uploads a day.",
-      ],
-    ],
-  },
-  "/vidiq-for-beat-producers": {
-    tool: "tags",
-    cta: "Try the type beat tag generator",
-    nav: "vidIQ for beat producers",
-    appName: "SendMyBeat for Beat Producers, a vidIQ Alternative",
-    eyebrow: "Comparison, free tool inside",
-    title: "vidIQ for Beat Producers: A Type Beat Alternative | SendMyBeat",
-    description:
-      "vidIQ is a YouTube growth suite for every kind of channel. SendMyBeat is made for type beat channels: scored artist tags, titles, descriptions and upload.",
-    h1: "vidIQ for beat producers: what fits a type beat channel",
-    lede: "vidIQ is one of the best-known YouTube growth tools, made for every kind of channel. If your channel is type beats, here's an honest look at where it fits and where SendMyBeat, which is built only for beat producers, does the job more directly. Try the type beat tag generator below, 3 free runs a day, no sign-up.",
-    how: [
-      [
-        "What vidIQ does",
-        "vidIQ is a general YouTube growth suite: keyword research, scores for keywords and videos, and channel analytics, for creators in any niche. As of November 2026, it has a free plan and paid monthly plans. It's broad by design rather than built around type beats, so it isn't set up for the beat-specific parts: artist-based type beat tags, beat titles and descriptions, a visualizer video and the upload.",
-      ],
-      [
-        "What SendMyBeat does for a type beat channel",
-        "Type the artist your beat is for and get a scored tag set from live YouTube searches for that artist, sized to the 500-character limit, plus titles in the type beat format. Descriptions start from templates for type beats, beat sales or free-for-profit. Upload Studio turns your beat and cover art into a video with a visualizer and uploads it to your channel.",
-      ],
-      [
-        "Analytics made for beat uploads",
-        "On Pro, channel analytics compare each upload with your own average, show which title patterns win and lose on your channel, and suggest a better title for weak uploads. The Pros section breaks down how big type beat producers grew, with a plan to close the gap with your style.",
-      ],
-    ],
-    extra: [
-      [
-        "When vidIQ suits you better",
-        "If your channel isn't music, or you want broad keyword research and analytics across any topic, vidIQ is the more complete tool. SendMyBeat only does type beats. Some producers use both: a general tool for research, and SendMyBeat for tagging, making and uploading each beat.",
-      ],
-      [
-        "What SendMyBeat costs",
-        "Free to start with 3 AI generations and 3 YouTube uploads, no card needed. Plus is $5 a month for 50 of each with no watermark, and Pro is $10 a month for 100 of each, with channel analytics and the Pros breakdowns. Check vidIQ's own site for its current prices.",
-      ],
-    ],
-    pitch: {
-      heading: "Built for one kind of channel: yours",
-      body: "Sign up free for 3 AI generations and 3 YouTube uploads, no card needed. Tag, title, describe, render and upload a beat from one place, then see what's working.",
-      links: [
-        ["/?signup=1", "Sign up free"],
-        ["/", "See everything SendMyBeat does"],
-      ],
-    },
-    related: [
-      {
-        heading: "Compare other tools",
-        body: "How SendMyBeat compares with a general tag generator and with a simple audio-to-video uploader.",
-        links: [
-          ["/rapidtags-alternative", "Rapidtags alternative"],
-          ["/tunestotube-alternative", "TunesToTube alternative"],
-        ],
-      },
-      {
-        heading: "Free tools for your next upload",
-        body: "These work without a plan.",
-        links: [
-          ["/free-tag-generator", "Free tag generator"],
-          ["/type-beat-title-generator", "Type beat title generator"],
-          ["/beat-description-generator", "Beat description generator"],
-          ["/type-beat-tags", "Type beat tags"],
-          ["/type-beat-video-maker", "Type beat video maker"],
-        ],
-      },
-    ],
-    faq: [
-      [
-        "Is vidIQ good for beat producers?",
-        "It can be, especially for general keyword research and channel stats. It isn't made for type beats, though, so you'll do the artist tags, beat titles, descriptions and video yourself. SendMyBeat does those parts for type beat channels specifically.",
-      ],
-      [
-        "Can I use vidIQ and SendMyBeat together?",
-        "Yes. They do different jobs. SendMyBeat connects to your YouTube channel through your Google account to upload, and doesn't need you to give up any other tool.",
-      ],
-      [
-        "Does SendMyBeat have channel analytics?",
-        "Yes, on Pro ($10 a month): views per upload against your own average, the title patterns that win and lose on your channel, and a better title for each weak upload.",
-      ],
-      [
-        "Does SendMyBeat work for channels that aren't beats?",
-        "Not well. Everything in it, from the tag logic to the description templates, is built around type beats. For other niches, a general tool like vidIQ is a better fit.",
-      ],
-      [
-        "How much does SendMyBeat cost?",
-        "Free to try with 3 AI generations and 3 uploads, no card needed. Plus is $5 a month and Pro is $10 a month. Cancel anytime.",
       ],
     ],
   },
@@ -905,7 +658,6 @@ export const GUIDES = {
       body: "The free uploader skips the visualizer: an MP3 plus a still image or animated GIF, with a ready-made tag set, uploaded to your channel. 3 free uploads a day with a free account.",
       links: [
         ["/upload-mp3-to-youtube", "Free MP3 to YouTube uploader"],
-        ["/tunestotube-alternative", "TunesToTube alternative"],
       ],
     },
   },
@@ -950,7 +702,7 @@ export const GUIDES = {
     },
     cta: {
       heading: "Make your first visualizer video",
-      body: "Sign up free for 3 YouTube uploads and 3 AI generations, no card needed. The eight standard visualizer styles work on the free uploads; Plus ($5 a month) and Pro ($10 a month) add the premium styles and remove the watermark.",
+      body: "Sign up free for 3 Upload Studio videos and 5 AI generations a day, no card needed. The eight standard visualizer styles work on the free uploads; Plus ($5 a month) and Pro ($10 a month) add the premium styles and remove the watermark.",
       links: [
         ["/?signup=1", "Sign up free"],
         ["/upload-mp3-to-youtube", "Free still-image uploader"],
@@ -1455,7 +1207,7 @@ export const BLOG_POSTS = {
     ],
     cta: {
       heading: "Do the basics on every upload, faster",
-      body: "SendMyBeat gives you scored tags, titles and a description from one search, turns your beat into a video with a visualizer, and uploads it to your channel. Sign up free for 3 generations and 3 uploads, no card needed.",
+      body: "SendMyBeat gives you scored tags, titles and a description from one search, turns your beat into a video with a visualizer, and uploads it to your channel. Sign up free for 5 generations a day and 3 Upload Studio videos, no card needed.",
       links: [
         ["/?signup=1", "Sign up free"],
         ["/free-tag-generator", "Try the free tag generator"],
@@ -1533,7 +1285,7 @@ export const BLOG_POSTS = {
     ],
     cta: {
       heading: "Get tags scored on live searches",
-      body: "The tag generator reads today's YouTube searches for your artist and scores every tag on demand and competition. You get 3 free runs a day with no account; sign up free for 3 more and 3 YouTube uploads, no card needed.",
+      body: "The tag generator reads today's YouTube searches for your artist and scores every tag on demand and competition. You get 3 free runs a day with no account; sign up free for 5 a day and 3 Upload Studio videos, no card needed.",
       links: [
         [freeTagLink("drake type beat"), "Generate Drake tags"],
         ["/?signup=1", "Sign up free"],

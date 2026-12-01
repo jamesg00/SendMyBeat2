@@ -139,6 +139,14 @@ ADMIN_USER_IDS = {
 }
 SENDGRID_API_KEY = os.environ.get('SENDGRID_API_KEY')
 SENDGRID_FROM_EMAIL = os.environ.get('SENDGRID_FROM_EMAIL')
+# Free email sending (password resets): any SMTP server, e.g. a Gmail account with an app password
+# (smtp.gmail.com, port 587). Used before SendGrid when set.
+SMTP_HOST = os.environ.get("SMTP_HOST", "").strip()
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587") or 587)
+SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+SMTP_FROM = os.environ.get("SMTP_FROM", "").strip() or SMTP_USER
+PASSWORD_RESET_TTL_MINUTES = int(os.environ.get("PASSWORD_RESET_TTL_MINUTES", "60"))
 VERIFICATION_REVIEW_EMAIL = os.environ.get("VERIFICATION_REVIEW_EMAIL", "jamesbeatsmanagement1234@gmail.com").strip()
 TEXTBELT_API_KEY = os.environ.get('TEXTBELT_API_KEY')
 REMINDER_SERIALIZER = URLSafeSerializer(REMINDER_SECRET)
@@ -474,6 +482,9 @@ GROK_OUTPUT_COST = 10.0 / 1_000_000
 FREE_DAILY_AI_CREDITS = int(os.environ.get("FREE_DAILY_AI_CREDITS", "0"))
 FREE_DAILY_UPLOAD_CREDITS = int(os.environ.get("FREE_DAILY_UPLOAD_CREDITS", "0"))
 FREE_STARTER_AI_CREDITS = int(os.environ.get("FREE_STARTER_AI_CREDITS", "3"))
+# Free accounts get this many tag generations every day (reset at midnight UTC), so signing up
+# always beats staying logged out (3 a day). Upload Studio uploads stay one-time starter credits.
+FREE_ACCOUNT_DAILY_AI_CREDITS = int(os.environ.get("FREE_ACCOUNT_DAILY_AI_CREDITS", "5"))
 FREE_STARTER_UPLOAD_CREDITS = int(os.environ.get("FREE_STARTER_UPLOAD_CREDITS", "3"))
 # The card-up-front Stripe trial. Off by default: the free starter credits replace it.
 TRIAL_ENABLED = os.environ.get("TRIAL_ENABLED", "false").strip().lower() in {"1", "true", "yes"}
@@ -1580,9 +1591,39 @@ class User(BaseModel):
     reminder_last_sent: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+def _normalize_email(value: Optional[str]) -> Optional[str]:
+    """Lowercased, checked email address, or None for blank. Raises ValueError if it's not an address."""
+    raw = (value or "").strip()
+    if not raw:
+        return None
+    if len(raw) > 254:
+        raise ValueError("That email address is too long.")
+    from email_validator import validate_email, EmailNotValidError
+    try:
+        return validate_email(raw, check_deliverability=False).normalized.lower()
+    except EmailNotValidError:
+        raise ValueError("Enter a valid email address.")
+
+
+def _validate_new_password(value: str) -> str:
+    raw = value or ""
+    if len(raw) < 8 or len(raw) > 128:
+        raise ValueError("Password must be between 8 and 128 characters.")
+    if raw.strip() != raw:
+        raise ValueError("Password cannot start or end with spaces.")
+    return raw
+
+
 class UserRegister(BaseModel):
     username: str
     password: str
+    # Optional: only used to reset a forgotten password.
+    email: Optional[str] = None
+
+    @field_validator("email")
+    @classmethod
+    def validate_email_field(cls, value: Optional[str]) -> Optional[str]:
+        return _normalize_email(value)
 
     @field_validator("username")
     @classmethod
@@ -1595,12 +1636,7 @@ class UserRegister(BaseModel):
     @field_validator("password")
     @classmethod
     def validate_password(cls, value: str) -> str:
-        raw = value or ""
-        if len(raw) < 8 or len(raw) > 128:
-            raise ValueError("Password must be between 8 and 128 characters.")
-        if raw.strip() != raw:
-            raise ValueError("Password cannot start or end with spaces.")
-        return raw
+        return _validate_new_password(value)
 
 class UserLogin(BaseModel):
     username: str
@@ -1613,6 +1649,27 @@ class UserLogin(BaseModel):
         if not normalized:
             raise ValueError("Username is required.")
         return normalized
+
+class ForgotPasswordRequest(BaseModel):
+    # A username or the email on the account.
+    identifier: str = Field(..., min_length=1, max_length=254)
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=20, max_length=200)
+    password: str
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        return _validate_new_password(value)
+
+class AccountEmailRequest(BaseModel):
+    email: Optional[str] = None
+
+    @field_validator("email")
+    @classmethod
+    def validate_email_field(cls, value: Optional[str]) -> Optional[str]:
+        return _normalize_email(value)
 
 class ReminderSettingsRequest(BaseModel):
     email_enabled: bool = False
@@ -1846,7 +1903,7 @@ class SubscriptionStatus(BaseModel):
     founding_member: bool = False
     founding_spots_left: Optional[int] = None
     plan_version: int = 1
-    # "starter" = a free account's one-time credits, "daily" = the trial, "monthly" = a paid plan.
+    # "starter" = a free account (daily generations, one-time uploads), "daily" = the trial, "monthly" = a paid plan.
     counter: Optional[str] = None
 
 class CheckoutSessionRequest(BaseModel):
@@ -2286,7 +2343,8 @@ async def _daily_usage(user_id: str, user_doc: dict) -> tuple[int, int, str]:
 
 async def get_user_subscription_status(user_id: str) -> dict:
     """The user's plan and credits. `counter` says which usage fields their credits come from:
-    "monthly" for paid plans, "daily" for the free trial, "starter" for free accounts' one-time credits."""
+    "monthly" for paid plans, "daily" for the free trial, "starter" for free accounts (daily
+    generations plus one-time upload credits)."""
     user_doc = await db.users.find_one({"id": user_id})
 
     if not user_doc:
@@ -2357,8 +2415,8 @@ async def get_user_subscription_status(user_id: str) -> dict:
             "cost_guardrail_hit": cost_guardrail_hit,
         }
 
-    # Free: the one-time starter credits (they don't reset).
-    credits_used = int(user_doc.get("free_ai_used") or 0)
+    # Free: daily generations (reset at midnight UTC) and one-time starter upload credits.
+    credits_used, _, resets_at = await _daily_usage(user_id, user_doc)
     uploads_used = int(user_doc.get("free_upload_used") or 0)
     return {
         **common,
@@ -2366,11 +2424,11 @@ async def get_user_subscription_status(user_id: str) -> dict:
         "plan": "free",
         "counter": "starter",
         "trial": False,
-        "credits_remaining": max(0, FREE_STARTER_AI_CREDITS - credits_used),
-        "credits_total": FREE_STARTER_AI_CREDITS,
+        "credits_remaining": max(0, FREE_ACCOUNT_DAILY_AI_CREDITS - credits_used),
+        "credits_total": FREE_ACCOUNT_DAILY_AI_CREDITS,
         "upload_credits_remaining": max(0, FREE_STARTER_UPLOAD_CREDITS - uploads_used),
         "upload_credits_total": FREE_STARTER_UPLOAD_CREDITS,
-        "resets_at": None,
+        "resets_at": resets_at,
         "monthly_llm_cost_usd": await _get_user_monthly_llm_cost(user_id),
         "cost_guardrail_hit": False,
     }
@@ -2381,7 +2439,7 @@ def _usage_fields(status: dict) -> tuple[str, str]:
     if counter == "monthly":
         return "plus_monthly_ai_used", "plus_monthly_upload_used"
     if counter == "starter":
-        return "free_ai_used", "free_upload_used"
+        return "daily_usage_count", "free_upload_used"
     return "daily_usage_count", "daily_upload_count"
 
 
@@ -2390,6 +2448,11 @@ def _paywall_detail(status: dict, what: str) -> dict:
     if status.get("plan") == "free":
         if status.get("trial_available"):
             message = f"Start your {TRIAL_DAYS}-day free trial to use {what}."
+        elif what != "uploads" and int(status.get("credits_total") or 0) > 0:
+            # Every AI feature shares the free account's daily credits.
+            message = (f"You've used today's {int(status.get('credits_total') or 0)} free credits. "
+                       "You get more tomorrow, or pick a plan to keep going now.")
+            return {"message": message, "code": "needs_plan", "resets_at": status.get("resets_at")}
         elif int(status.get("credits_total") or 0) > 0 or int(status.get("upload_credits_total") or 0) > 0:
             message = f"You've used your free {what}. Pick a plan to keep going."
         else:
@@ -2432,7 +2495,7 @@ async def _reserve_ai_credit(user_id: str) -> bool:
         return True
     if status.get("cost_guardrail_hit"):
         return False
-    default_limit = FREE_STARTER_AI_CREDITS if status.get("plan") == "free" else 0
+    default_limit = FREE_ACCOUNT_DAILY_AI_CREDITS if status.get("plan") == "free" else 0
     field, limit = _usage_fields(status)[0], int(status.get("credits_total", default_limit) or 0)
     if limit <= 0:
         return False
@@ -5698,6 +5761,54 @@ def _send_email_notification(to_email: str, subject: str, message: str) -> bool:
         return False
 
 
+def _send_smtp_email(to_email: str, subject: str, message: str) -> bool:
+    """Send a plain-text email through the configured SMTP server. Blocking; call via asyncio.to_thread."""
+    if not SMTP_HOST or not SMTP_FROM or not to_email:
+        return False
+    import smtplib
+    import ssl
+    from email.message import EmailMessage
+    from email.utils import formataddr
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = formataddr(("SendMyBeat", SMTP_FROM))
+    msg["To"] = to_email
+    msg.set_content(message)
+    try:
+        context = ssl.create_default_context()
+        if SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=context, timeout=15) as server:
+                if SMTP_USER:
+                    server.login(SMTP_USER, SMTP_PASSWORD)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
+                server.starttls(context=context)
+                if SMTP_USER:
+                    server.login(SMTP_USER, SMTP_PASSWORD)
+                server.send_message(msg)
+        return True
+    except Exception as exc:
+        logging.error(f"SMTP email failed: {type(exc).__name__}")
+        return False
+
+
+def _email_sending_configured() -> bool:
+    return bool((SMTP_HOST and SMTP_FROM) or (SENDGRID_API_KEY and SENDGRID_FROM_EMAIL))
+
+
+async def _send_account_email(to_email: str, subject: str, message: str) -> bool:
+    """SMTP first (free), then SendGrid if that's set up instead."""
+    if SMTP_HOST and await asyncio.to_thread(_send_smtp_email, to_email, subject, message):
+        return True
+    return await asyncio.to_thread(_send_email_notification, to_email, subject, message)
+
+
+def _password_reset_token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 def _send_sms_notification(to_phone: str, message: str) -> bool:
     if not TEXTBELT_API_KEY or not to_phone:
         return False
@@ -5754,7 +5865,7 @@ async def register(user_data: UserRegister, request: Request):
     hashed_password = await asyncio.to_thread(bcrypt.hash, user_data.password)
     
     # Create user
-    user = User(username=user_data.username, is_admin=False)
+    user = User(username=user_data.username, is_admin=False, email=user_data.email)
     user_doc = user.model_dump()
     user_doc['password_hash'] = hashed_password
     user_doc['created_at'] = user_doc['created_at'].isoformat()
@@ -5812,6 +5923,119 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     user_doc["is_admin"] = _is_admin_user(user_doc)
 
     return User(**user_doc)
+
+
+_FORGOT_PASSWORD_REPLY = {
+    "success": True,
+    "message": "If that account has an email on file, a reset link is on its way. Check your inbox and spam folder.",
+}
+
+
+@api_router.post("/auth/forgot-password")
+async def forgot_password(body: ForgotPasswordRequest, request: Request):
+    """Email a one-hour reset link. Always gives the same answer, so it can't be used to find accounts."""
+    await _check_rate_limit_persistent(f"auth:forgot:{_client_ip(request)}", 5, 900)
+    identifier = re.sub(r"\s+", "", body.identifier.strip().lower())
+    if "@" in identifier:
+        try:
+            email = _normalize_email(identifier)
+        except ValueError:
+            return _FORGOT_PASSWORD_REPLY
+        users = await db.users.find(
+            {"email": email, "deleted": {"$ne": True}}, {"_id": 0, "id": 1, "username": 1, "email": 1}
+        ).to_list(5)
+    else:
+        user_doc = await db.users.find_one(
+            {"username": identifier, "deleted": {"$ne": True}}, {"_id": 0, "id": 1, "username": 1, "email": 1}
+        )
+        users = [user_doc] if user_doc and user_doc.get("email") else []
+    if not users:
+        return _FORGOT_PASSWORD_REPLY
+    if not _email_sending_configured():
+        logging.warning("Password reset asked for, but no email sending is configured (SMTP_HOST or SendGrid).")
+        return _FORGOT_PASSWORD_REPLY
+
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=PASSWORD_RESET_TTL_MINUTES)
+    links = []
+    for user_doc in users:
+        # One email per address per 15 minutes, whatever IP asks.
+        try:
+            await _check_rate_limit_persistent(f"auth:forgot-user:{user_doc['id']}", 3, 900)
+        except HTTPException:
+            continue
+        token = secrets.token_urlsafe(32)
+        await db.users.update_one(
+            {"id": user_doc["id"]},
+            {"$set": {
+                "password_reset_token_hash": _password_reset_token_hash(token),
+                "password_reset_expires_at": expires_at.isoformat(),
+            }},
+        )
+        links.append((user_doc["username"], f"{FRONTEND_URL.rstrip('/')}/reset-password?token={token}"))
+    if not links:
+        return _FORGOT_PASSWORD_REPLY
+
+    lines = [f"Username: {username}\nReset link: {link}" for username, link in links]
+    message = (
+        "Someone asked to reset the password for your SendMyBeat account.\n\n"
+        + "\n\n".join(lines)
+        + f"\n\nThe link works once and expires in {PASSWORD_RESET_TTL_MINUTES} minutes. "
+        "If you didn't ask for this, you can ignore this email; your password stays the same.\n"
+    )
+    sent = await _send_account_email(users[0]["email"], "Reset your SendMyBeat password", message)
+    if not sent:
+        logging.error("Password reset email could not be sent.")
+    return _FORGOT_PASSWORD_REPLY
+
+
+@api_router.post("/auth/reset-password", response_model=TokenResponse)
+async def reset_password(body: ResetPasswordRequest, request: Request):
+    """Set a new password from an emailed link, and sign in."""
+    await _check_rate_limit_persistent(f"auth:reset:{_client_ip(request)}", AUTH_RATE_LIMIT_ATTEMPTS, AUTH_RATE_LIMIT_WINDOW_SECONDS)
+    token_hash = _password_reset_token_hash(body.token.strip())
+    now_iso = datetime.now(timezone.utc).isoformat()
+    user_doc = await db.users.find_one({
+        "password_reset_token_hash": token_hash,
+        "password_reset_expires_at": {"$gt": now_iso},
+        "deleted": {"$ne": True},
+    })
+    if not user_doc:
+        raise HTTPException(status_code=400, detail="This reset link has expired or was already used. Ask for a new one.")
+    hashed_password = await asyncio.to_thread(bcrypt.hash, body.password)
+    # Clear the token in the same conditional write, so a link only works once.
+    result = await db.users.update_one(
+        {"id": user_doc["id"], "password_reset_token_hash": token_hash},
+        {
+            "$set": {"password_hash": hashed_password, "password_changed_at": now_iso},
+            "$unset": {"password_reset_token_hash": "", "password_reset_expires_at": ""},
+        },
+    )
+    if int(getattr(result, "modified_count", 0) or 0) != 1:
+        raise HTTPException(status_code=400, detail="This reset link has expired or was already used. Ask for a new one.")
+    await _ensure_producer_profile(user_doc["id"], user_doc["username"])
+    created_at = user_doc.get("created_at")
+    user = User(
+        id=user_doc["id"],
+        username=user_doc["username"],
+        is_admin=_is_admin_user(user_doc),
+        email=user_doc.get("email"),
+        created_at=datetime.fromisoformat(created_at) if isinstance(created_at, str) else (created_at or datetime.now(timezone.utc)),
+    )
+    return TokenResponse(access_token=create_access_token(user_doc["id"], user_doc["username"]), user=user)
+
+
+@api_router.put("/auth/email")
+async def update_account_email(body: AccountEmailRequest, current_user: dict = Depends(get_current_user)):
+    """Add, change or remove the email used for password resets."""
+    _enforce_action_rate_limit(
+        f"account_email:{current_user['id']}", limit=10, window_seconds=3600,
+        detail_message="Too many email changes. Try again in a bit.",
+    )
+    if body.email:
+        await db.users.update_one({"id": current_user["id"]}, {"$set": {"email": body.email}})
+    else:
+        await db.users.update_one({"id": current_user["id"]}, {"$unset": {"email": ""}})
+    return {"success": True, "email": body.email}
 
 @api_router.post("/theme/generate", response_model=ThemeGenerateResponse)
 async def generate_theme(request: ThemeGenerateRequest, current_user: dict = Depends(get_current_user)):
@@ -6846,8 +7070,9 @@ async def get_subscription_config():
         ],
         "trial": {"days": TRIAL_DAYS, "daily_generations": TRIAL_DAILY_AI_CREDITS, "daily_uploads": TRIAL_DAILY_UPLOAD_CREDITS},
         "trial_enabled": TRIAL_ENABLED,
-        # One-time credits every free account starts with, no card needed.
-        "free": {"generations": FREE_STARTER_AI_CREDITS, "uploads": FREE_STARTER_UPLOAD_CREDITS},
+        # Free accounts, no card needed: generations every day, upload credits once.
+        "free": {"generations": FREE_ACCOUNT_DAILY_AI_CREDITS, "generations_period": "day",
+                 "uploads": FREE_STARTER_UPLOAD_CREDITS, "uploads_period": "once"},
         "founding": {"price_cents": FOUNDING_PRICE_CENTS, "interval": "year", "limit": FOUNDING_MEMBER_LIMIT},
         "tip_amounts_cents": list(TIP_AMOUNTS_CENTS),
     }
@@ -8403,7 +8628,7 @@ def _free_tag_keys(request: Request, visitor_id: str) -> list[str]:
 
 FREE_TAGS_USED_MESSAGE = (
     "You've used today's {n} free tag runs. Come back tomorrow for more, "
-    "or sign up free to get 3 more generations right now."
+    "or sign up free to get 5 generations every day."
 )
 
 

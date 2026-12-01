@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ProgressBar from "@/components/ProgressBar";
 import TrendingArtistsBox from "@/components/seo/TrendingArtistsBox";
+import { track } from "@/lib/analytics";
 import { youtubeTagChars } from "@/lib/seoModel";
 import { scoreTone, verdictFor } from "@/lib/seoTools";
 import "@/components/seo/FreeTagTool.css";
@@ -61,8 +62,8 @@ const formatReset = (iso) => {
   return `${at.toLocaleDateString(undefined, { weekday: "long" })} at ${time}`;
 };
 
-const usedMessage = (runsPerDay) =>
-  `You've used today's ${runsPerDay} free tag runs. Come back tomorrow for more, or sign up free to get 3 more generations right now.`;
+const usedMessage = (runsPerDay) => `You've used today's ${runsPerDay} free tag runs. Come back tomorrow for more.`;
+const SIGNUP_PITCH = "Sign up free for 5 tag generations a day, plus 3 Upload Studio videos. No card.";
 
 // Results saved before scores were kept have no scored_tags; they still show, without colours.
 const savedResult = () => {
@@ -103,7 +104,6 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
   const [result, setResult] = useState(savedResult);
   // null until the server answers; until then the form shows and the server has the last word.
   const [allowance, setAllowance] = useState(null);
-  const [usedNote, setUsedNote] = useState("");
   const id = useMemo(visitorId, []);
   const inputRef = useRef(null);
 
@@ -128,10 +128,7 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
     if (!usedUp || !resetsAt) return undefined;
     const wait = new Date(resetsAt).getTime() - Date.now() + 5000;
     if (!Number.isFinite(wait) || wait <= 0 || wait > 86400000) return undefined;
-    const timer = setTimeout(() => {
-      setUsedNote("");
-      refreshStatus();
-    }, wait);
+    const timer = setTimeout(refreshStatus, wait);
     return () => clearTimeout(timer);
   }, [usedUp, resetsAt, refreshStatus]);
 
@@ -169,6 +166,7 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
         scored_tags: Array.isArray(res.data.scored_tags) ? res.data.scored_tags : [],
       };
       setResult(next);
+      track("free_tag_run", { query_length: q.length, success: true });
       if (count(res.data?.runs_left) !== null) {
         setAllowance((prev) => allowanceFrom(res.data, prev));
       } else if (res.data && "runs_left" in res.data) {
@@ -185,9 +183,9 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
       }
     } catch (err) {
       const detail = err.response?.data?.detail;
+      track("free_tag_run", { query_length: q.length, success: false, out_of_runs: detail?.code === "free_tags_used" });
       if (detail?.code === "free_tags_used") {
         setAllowance((prev) => ({ ...allowanceFrom(detail, prev), runsLeft: 0 }));
-        setUsedNote(typeof detail.message === "string" ? detail.message : "");
       } else {
         toast.error(typeof detail === "string" ? detail : detail?.message || "Couldn't generate tags. Try again.");
       }
@@ -284,9 +282,15 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
       {usedUp ? (
         <section className="ftg-cta policy-feature-card u-cta" aria-live="polite">
           <h2 className="policy-title">You've used today's free runs.</h2>
-          <p>{usedNote || usedMessage(runsPerDay)}</p>
+          <p>
+            {usedMessage(runsPerDay)} {SIGNUP_PITCH}
+          </p>
           {resetText ? <p className="ftt-reset">Your free runs come back {resetText}.</p> : null}
-          <Link to="/?signup=1" className="smb-btn smb-btn--pri smb-btn--lg">
+          <Link
+            to="/?signup=1"
+            className="smb-btn smb-btn--pri smb-btn--lg"
+            onClick={() => track("free_signup_click", { placement: "out_of_runs" })}
+          >
             Sign up free
           </Link>
         </section>
@@ -294,10 +298,13 @@ const FreeTagTool = ({ heading, placeholder = "e.g. ken carson type beat", initi
         <section className="ftg-cta policy-feature-card u-cta">
           <h2 className="policy-title">Want more runs?</h2>
           <p>
-            Sign up free to get 3 more AI generations and 3 YouTube uploads, no card needed. After that, Plus is $5 a month for 50 of
-            each.
+            {SIGNUP_PITCH} Need more? Plus is $5 a month for 50 generations and 50 uploads, with no watermark.
           </p>
-          <Link to="/?signup=1" className="smb-btn smb-btn--pri smb-btn--lg">
+          <Link
+            to="/?signup=1"
+            className="smb-btn smb-btn--pri smb-btn--lg"
+            onClick={() => track("free_signup_click", { placement: "after_result" })}
+          >
             Sign up free
           </Link>
         </section>

@@ -29,6 +29,7 @@ const SubscriptionBanner = ({
   resetsAt,
   isSubscribed,
   plan = "free",
+  counter,
   onUpgrade,
   API,
   showManageButton = true,
@@ -41,8 +42,11 @@ const SubscriptionBanner = ({
     return () => clearInterval(timer);
   }, []);
 
+  // Free accounts ("starter"): AI generations reset every day, Upload Studio videos are one-time.
+  const isStarter = counter === "starter";
+
   const getResetMessage = () => {
-    if (!resetsAt) return "Resets monthly for paid plans";
+    if (!resetsAt) return isStarter ? "AI generations reset daily at midnight UTC" : "Credits reset at midnight UTC";
     const resetDate = new Date(resetsAt);
     if (Number.isNaN(resetDate.getTime())) return "Credits reset at midnight UTC";
     const diffMs = resetDate.getTime() - nowMs;
@@ -50,7 +54,7 @@ const SubscriptionBanner = ({
     const totalSec = Math.floor(diffMs / 1000);
     const hours = Math.floor(totalSec / 3600);
     const minutes = Math.floor((totalSec % 3600) / 60);
-    return `Resets in ${hours}h ${minutes}m`;
+    return isStarter ? `AI resets in ${hours}h ${minutes}m` : `Resets in ${hours}h ${minutes}m`;
   };
 
   const handleManageSubscription = async () => {
@@ -99,11 +103,12 @@ const SubscriptionBanner = ({
   return (
     <div className="smb-credits" data-testid="subscription-banner">
       <div className="smb-credits-head">
-        <span className="smb-credits-title">Free Daily Credits</span>
+        <span className="smb-credits-title">{isStarter ? "Free Plan" : "Free Daily Credits"}</span>
       </div>
-      <Meter label="AI" remaining={creditsRemaining} total={creditsTotal} />
-      <Meter label="Uploads" remaining={uploadCreditsRemaining} total={uploadsTotal} />
+      <Meter label={isStarter ? "AI today" : "AI"} remaining={creditsRemaining} total={creditsTotal} />
+      <Meter label={isStarter ? "Studio uploads" : "Uploads"} remaining={uploadCreditsRemaining} total={uploadsTotal} />
       <p className="smb-credits-meta">{getResetMessage()}</p>
+      {isStarter ? <p className="smb-credits-meta">Upload Studio videos are one-time</p> : null}
       <Button
         onClick={onUpgrade}
         className="smb-btn smb-btn--pri smb-btn--sm smb-btn--full"

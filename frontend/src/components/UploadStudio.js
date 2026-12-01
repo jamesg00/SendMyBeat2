@@ -15,6 +15,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Drawer, DrawerContent, DrawerTrigger, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter } from "@/components/ui/drawer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import AudioVisualizer from "@/lib/AudioVisualizer";
+import { track, trackOnce } from "@/lib/analytics";
+import { FREE_GENERATIONS_USED, FREE_UPLOADS_USED, paywallMessage } from "@/lib/utils";
 import { getMediaAspectRatio, getPreviewImageTransform } from "@/lib/mediaLayout";
 import FreeTransform, { SCALE_MAX, SCALE_MIN } from "@/components/upload-studio/FreeTransform";
 import { OfflineAnalyser, decodeBeat } from "@/lib/offlineAnalysis";
@@ -982,6 +984,7 @@ const UploadStudio = ({
       toast.success(`Analysis: ${result.overall_score}/100`);
     } catch (error) {
       if (error.response?.status === 402) {
+        track("paywall_shown", { feature: "beat_analysis" });
         toast.error(getApiErrorMessage(error, "Beat analysis is on paid plans."));
         onUpgrade();
       } else {
@@ -1049,7 +1052,8 @@ const UploadStudio = ({
     } catch (error) {
       if (error?.code !== "ERR_CANCELED") {
          if (error.response?.status === 402) {
-            toast.error("Daily limit reached! Upgrade to continue.");
+            track("paywall_shown", { feature: "thumbnail_check" });
+            toast.error(paywallMessage(error, FREE_GENERATIONS_USED));
             onUpgrade();
          } else if (error.response?.data?.detail) {
             toast.error(typeof error.response.data.detail === "string" ? error.response.data.detail : (error.response.data.detail?.message || "Thumbnail check failed"));
@@ -1313,6 +1317,7 @@ const UploadStudio = ({
     const controller = new AbortController();
     setUploadController(controller);
     setUploadingToYouTube(true);
+    track("upload_started", { source: "upload_studio", visualizer: false });
 
     const formData = new FormData();
     formData.append('title', uploadTitle);
@@ -1346,6 +1351,8 @@ const UploadStudio = ({
       });
       if (response.data.video_url) {
         toast.success("Video Uploaded Successfully! 🎉");
+        track("upload_completed", { source: "upload_studio", visualizer: false });
+        trackOnce("smb_first_upload", "first_upload", { source: "upload_studio", visualizer: false });
         window.open(response.data.video_url, '_blank');
       } else {
         toast.success(response.data.message || "Upload process started!");
@@ -1354,10 +1361,12 @@ const UploadStudio = ({
       if (axios.isCancel(error)) return;
       if (error.response?.status === 402) {
          if (error.response.data.detail?.feature === 'remove_watermark') {
+             track("paywall_shown", { feature: "remove_watermark" });
              toast.error("Watermark removal is Pro only!");
              setRemoveWatermark(false);
          } else {
-             toast.error("Daily upload limit reached!");
+             track("paywall_shown", { feature: "uploads" });
+             toast.error(paywallMessage(error, FREE_UPLOADS_USED));
          }
          onUpgrade();
       } else {
@@ -1434,6 +1443,7 @@ const UploadStudio = ({
 
     // Premium styles are for paid plans (Plus, and Pro which is the max plan). The server checks this too.
     if (visualizerEnabled && isPremiumMode(visualizerSettings.mode) && !canUsePremiumVisualizers(subscriptionStatus)) {
+      track("paywall_shown", { feature: "premium_visualizer" });
       toast.error("That visualizer is a premium style. Upgrade to Plus or Pro to upload with it, or pick a free style.");
       onUpgrade();
       return;
@@ -1442,6 +1452,7 @@ const UploadStudio = ({
     const controller = new AbortController();
     setUploadController(controller);
     setUploadingToYouTube(true);
+    track("upload_started", { source: "upload_studio", visualizer: Boolean(visualizerEnabled) });
 
     // With the visualizer on, the whole video (artwork + visualizer) is rendered here for the
     // full beat and used as the visual; the server only adds the audio and the watermark.
@@ -1532,6 +1543,8 @@ const UploadStudio = ({
 
       if (response?.data?.video_url) {
         toast.success("Video uploaded successfully!");
+        track("upload_completed", { source: "upload_studio", visualizer: vizBaked });
+        trackOnce("smb_first_upload", "first_upload", { source: "upload_studio", visualizer: vizBaked });
         window.open(response.data.video_url, "_blank");
         startFreshAfterUpload();
         return;
@@ -1543,13 +1556,15 @@ const UploadStudio = ({
       setUploadingToYouTube(false);
       if (axios.isCancel(error)) return;
       if (error.response?.status === 402) {
-        if (error.response.data.detail?.feature === 'remove_watermark') {
+        const paywallFeature = error.response.data.detail?.feature;
+        track("paywall_shown", { feature: paywallFeature === 'remove_watermark' || paywallFeature === 'premium_visualizer' ? paywallFeature : "uploads" });
+        if (paywallFeature === 'remove_watermark') {
           toast.error("Watermark removal is Pro only!");
           setRemoveWatermark(false);
-        } else if (error.response.data.detail?.feature === 'premium_visualizer') {
+        } else if (paywallFeature === 'premium_visualizer') {
           toast.error("That visualizer is a premium style. Upgrade to Plus or Pro to upload with it.");
         } else {
-          toast.error("Daily upload limit reached!");
+          toast.error(paywallMessage(error, FREE_UPLOADS_USED));
         }
         onUpgrade();
       } else {
@@ -1582,6 +1597,8 @@ const UploadStudio = ({
           window.clearInterval(interval);
           setUploadingToYouTube(false);
           toast.success(nextJob?.result?.message || "Video uploaded successfully!");
+          track("upload_completed", { source: "upload_studio", queued: true });
+          trackOnce("smb_first_upload", "first_upload", { source: "upload_studio", queued: true });
           showUploadWarnings(nextJob?.result);
           if (nextJob?.result?.video_url) {
             window.open(nextJob.result.video_url, "_blank");

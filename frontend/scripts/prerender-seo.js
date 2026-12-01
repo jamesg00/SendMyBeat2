@@ -113,7 +113,7 @@ const ctaBox = (c) =>
 
 const GUIDE_CTA = {
   heading: "Try it on your next beat",
-  body: "Run the tag generator free, 3 times a day with no account. Sign up for 3 free generations and 3 uploads, no card needed.",
+  body: "Run the tag generator free, 3 times a day with no account. Sign up free for 5 generations a day and 3 Upload Studio videos, no card needed.",
   links: [
     ["/free-tag-generator", "Free tag generator"],
     ["/?signup=1", "Sign up free"],
@@ -191,7 +191,7 @@ function blogIndexBody(m, year) {
         .join("")}</ul></section>` +
       ctaBox({
         heading: "Put it into practice",
-        body: "SendMyBeat turns one search into scored tags, titles and a description, makes your beat into a video and uploads it to your channel. Sign up free for 3 generations and 3 uploads, no card needed.",
+        body: "SendMyBeat turns one search into scored tags, titles and a description, makes your beat into a video and uploads it to your channel. Sign up free for 5 generations a day and 3 Upload Studio videos, no card needed.",
         links: [
           ["/?signup=1", "Sign up free"],
           ["/free-tag-generator", "Try the free tag generator"],
@@ -222,7 +222,7 @@ function trendingBody(m, year) {
       )} page.</p>${linkRow(popular.map(([s, name]) => [m.tagSetPath(s), name]))}</nav>` +
       ctaBox({
         heading: "Make tags for the artist you picked",
-        body: "The free tag generator reads today's YouTube searches for your artist and scores every tag. 3 free runs a day with no account, and signing up free adds 3 more AI generations and 3 YouTube uploads, no card needed.",
+        body: "The free tag generator reads today's YouTube searches for your artist and scores every tag. 3 free runs a day with no account, and signing up free gets you 5 AI generations a day plus 3 Upload Studio videos, no card needed.",
         links: [
           [m.FREE_TAG_PAGE.path, "Free tag generator"],
           ["/?signup=1", "Sign up free"],
@@ -356,7 +356,7 @@ function toolBody(m, pagePath, year, tools) {
       ? uploadPitch(m)
       : t.tool === "tags"
       ? ""
-      : `<section class="ftg-cta policy-feature-card u-cta"><h2 class="policy-title">Need tags for this beat too?</h2><p>The tag generator pulls YouTube tags from live searches for your artist. You get 3 free runs a day with no account, and signing up free adds 3 more AI generations and 3 YouTube uploads, no card needed.</p><p>${a(
+      : `<section class="ftg-cta policy-feature-card u-cta"><h2 class="policy-title">Need tags for this beat too?</h2><p>The tag generator pulls YouTube tags from live searches for your artist. You get 3 free runs a day with no account, and signing up free gets you 5 AI generations a day plus 3 Upload Studio videos, no card needed.</p><p>${a(
           "/free-tag-generator",
           "Free tag generator",
           "smb-btn smb-btn--pri smb-btn--lg"

@@ -99,7 +99,7 @@ const ToolPage = () => {
               <h2 className="policy-title">Need tags for this beat too?</h2>
               <p>
                 The tag generator pulls YouTube tags from live searches for your artist. You get 3 free runs a day with no account, and signing up
-                free adds 3 more AI generations and 3 YouTube uploads, no card needed.
+                free gets you 5 AI generations a day plus 3 Upload Studio videos, no card needed.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link to="/free-tag-generator" className="smb-btn smb-btn--pri smb-btn--lg">Free tag generator</Link>

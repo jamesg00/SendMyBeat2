@@ -32,7 +32,7 @@ const BlogIndex = () => (
           <h2 className="policy-title">Put it into practice</h2>
           <p>
             SendMyBeat turns one search into scored tags, titles and a description, makes your beat into a video and uploads it to
-            your channel. Sign up free for 3 generations and 3 uploads, no card needed.
+            your channel. Sign up free for 5 generations a day and 3 Upload Studio videos, no card needed.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link to="/?signup=1" className="smb-btn smb-btn--pri smb-btn--lg">Sign up free</Link>

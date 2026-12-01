@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { track, trackOnce } from "@/lib/analytics";
 import { getAuthToken, setReturnTo, takeReturnTo } from "@/lib/auth";
 import { ARTISTS, FREE_TAG_PAGE, STYLES, TAG_HUB_PATH, TAG_SETS, tagSetPath, tagsFor } from "@/lib/seoModel";
 import { TAG_MAX_LENGTH, YOUTUBE_TAG_LIMIT, YOUTUBE_TITLE_LIMIT, charLength, parseTags, tagListChars } from "@/lib/seoTools";
@@ -372,6 +373,7 @@ const UploadForm = ({ status, refreshStatus }) => {
     form.append("privacy_status", privacy);
     form.append("audio_file_id", audioFileId);
     form.append("image_file_id", imageFileId);
+    track("upload_started", { source: "free_uploader" });
     try {
       const response = await axios.post(`${API}/free-upload/youtube`, form);
       const data = response.data || {};
@@ -401,7 +403,11 @@ const UploadForm = ({ status, refreshStatus }) => {
         if (!next) return;
         failures = 0;
         setJob(next);
-        if (next.status === "succeeded") toast.success("Your video is on YouTube");
+        if (next.status === "succeeded") {
+          toast.success("Your video is on YouTube");
+          track("upload_completed", { source: "free_uploader" });
+          trackOnce("smb_first_upload", "first_upload", { source: "free_uploader" });
+        }
         if (next.status === "failed" || next.status === "cancelled") refreshStatus();
       } catch (error) {
         failures += 1;

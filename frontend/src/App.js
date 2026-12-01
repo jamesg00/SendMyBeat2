@@ -17,6 +17,7 @@ import ProducerSpotlight from "@/pages/ProducerSpotlight";
 import ProPage from "@/pages/ProPage";
 import ProPlanPage from "@/pages/ProPlanPage";
 import YouTubeCallback from "@/pages/YouTubeCallback";
+import ResetPassword from "@/pages/ResetPassword";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import TermsAndConditions from "@/pages/TermsAndConditions";
 import About from "@/pages/About";
@@ -34,6 +35,7 @@ import RouteMeta from "@/lib/RouteMeta";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import { clearAuthToken, getAuthToken } from "@/lib/auth";
+import { identify } from "@/lib/analytics";
 
 const BACKEND_URL =
   process.env.REACT_APP_BACKEND_URL || process.env.REACT_APP_API_BASE_URL;
@@ -96,6 +98,7 @@ function MainApp() {
       if (token) {
         try {
           const me = await axios.get(`${API}/auth/me`);
+          identify(me?.data);
           setIsAdmin(Boolean(me?.data?.is_admin));
           setAdminChecked(true);
           setIsAuthenticated(true);
@@ -127,6 +130,7 @@ function MainApp() {
     axios.get(`${API}/auth/me`).then(
       (me) => {
         if (!alive) return;
+        identify(me?.data);
         setIsAdmin(Boolean(me?.data?.is_admin));
         setAdminChecked(true);
       },
@@ -215,12 +219,17 @@ function MainApp() {
               path="/youtube-callback"
               element={<YouTubeCallback isAuthenticated={isAuthenticated} setIsAuthenticated={setIsAuthenticated} />}
             />
+            <Route path="/reset-password" element={<ResetPassword setIsAuthenticated={setIsAuthenticated} />} />
             <Route path="/pros/:id" element={isAuthenticated ? <ProPage /> : <Navigate to="/" replace />} />
             <Route path="/pros/:id/plan" element={isAuthenticated ? <ProPlanPage /> : <Navigate to="/" replace />} />
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsAndConditions />} />
             <Route path="/about" element={<About />} />
             <Route path="/free-tag-generator" element={<FreeTagGenerator />} />
+            {/* Old comparison pages, removed Dec 2026: send old links to the free tag generator. */}
+            <Route path="/rapidtags-alternative" element={<Navigate to="/free-tag-generator" replace />} />
+            <Route path="/vidiq-for-beat-producers" element={<Navigate to="/free-tag-generator" replace />} />
+            <Route path="/tunestotube-alternative" element={<Navigate to="/free-beat-uploader" replace />} />
             {/* Guides and blog posts (lib/seoModel.js GUIDES, BLOG_POSTS) */}
             {SEO_PATHS.map((path) => (
               <Route key={path} path={path} element={<TypeBeatSeoPage />} />
