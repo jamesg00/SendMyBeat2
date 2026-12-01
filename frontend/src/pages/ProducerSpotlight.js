@@ -7,60 +7,26 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import { Trophy, Star, TrendingUp, Music, User, Globe, Youtube, Crown, BadgeCheck, Shield, Flame, Eye, BarChart3, Pause, Loader2 } from "lucide-react";
+import { Trophy, Star, TrendingUp, User, Globe, Youtube, Crown, BadgeCheck, Shield, Flame, Eye, BarChart3 } from "lucide-react";
 import { getAuthToken } from "@/lib/auth";
 import AppShell from "@/components/AppShell";
 import SpotlightParticles from "@/components/SpotlightParticles";
 import ProsGallery from "@/components/pros/ProsGallery";
 import { toast } from "sonner";
+import SpotlightCard, { playableBeatUrl, spotlightRoleLabel } from "@/components/profile/SpotlightCard";
+import SpotlightProfileEditor from "@/components/profile/SpotlightProfileEditor";
+import { DEFAULT_AVATAR_URL } from "@/components/profile/avatarChoices";
+import {
+  SOCIAL_PLATFORMS,
+  TOP_BEAT_EXTENSIONS,
+  TOP_BEAT_MAX_BYTES,
+  buildSocialLinks,
+  fileProblem,
+  spotlightPlacement,
+  tagsFromProfile,
+  topBeatStatus,
+} from "@/components/profile/spotlightProfile";
 
-const createGlossyAvatarDataUrl = ({ rim, shell, glow, inner, highlight }) => {
-  const svg = `
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
-      <defs>
-        <radialGradient id="bgGlow" cx="50%" cy="46%" r="54%">
-          <stop offset="0%" stop-color="${glow}" stop-opacity="0.95" />
-          <stop offset="72%" stop-color="${glow}" stop-opacity="0.12" />
-          <stop offset="100%" stop-color="${glow}" stop-opacity="0" />
-        </radialGradient>
-        <linearGradient id="headFill" x1="50%" y1="14%" x2="50%" y2="100%">
-          <stop offset="0%" stop-color="${highlight}" />
-          <stop offset="58%" stop-color="${shell}" />
-          <stop offset="100%" stop-color="${inner}" />
-        </linearGradient>
-        <linearGradient id="bodyFill" x1="50%" y1="10%" x2="50%" y2="100%">
-          <stop offset="0%" stop-color="${highlight}" />
-          <stop offset="48%" stop-color="${shell}" />
-          <stop offset="100%" stop-color="${inner}" />
-        </linearGradient>
-        <linearGradient id="gloss" x1="18%" y1="16%" x2="78%" y2="78%">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.88" />
-          <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
-        </linearGradient>
-      </defs>
-      <rect width="240" height="240" fill="url(#bgGlow)" />
-      <g filter="drop-shadow(0 0 16px ${glow})">
-        <circle cx="120" cy="60" r="34" fill="url(#headFill)" stroke="${rim}" stroke-width="4" />
-        <path d="M61 190c0-42 26-72 59-72s59 30 59 72c0 8-6 14-14 16-17 5-33 8-45 8s-28-3-45-8c-8-2-14-8-14-16Z" fill="url(#bodyFill)" stroke="${rim}" stroke-width="4" stroke-linejoin="round" />
-        <ellipse cx="120" cy="118" rx="42" ry="12" fill="${rim}" opacity="0.16" />
-        <ellipse cx="120" cy="42" rx="20" ry="10" fill="url(#gloss)" opacity="0.7" />
-        <ellipse cx="88" cy="150" rx="18" ry="56" fill="url(#gloss)" opacity="0.3" transform="rotate(8 88 150)" />
-        <ellipse cx="152" cy="150" rx="18" ry="56" fill="url(#gloss)" opacity="0.3" transform="rotate(-8 152 150)" />
-      </g>
-    </svg>
-  `;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-};
-
-const AVATAR_CHOICES = [
-  { id: "1", label: "Blue", url: createGlossyAvatarDataUrl({ rim: "#0b42d9", shell: "#4fa7ff", glow: "#2d7dff", inner: "#7cecff", highlight: "#c5ebff" }) },
-  { id: "2", label: "Red", url: createGlossyAvatarDataUrl({ rim: "#8f0011", shell: "#ff2641", glow: "#ff3048", inner: "#ff8b93", highlight: "#ffe0e4" }) },
-  { id: "3", label: "Green", url: createGlossyAvatarDataUrl({ rim: "#0d6c08", shell: "#65dd2f", glow: "#63f53d", inner: "#b5ff98", highlight: "#ebffd9" }) },
-  { id: "4", label: "Orange", url: createGlossyAvatarDataUrl({ rim: "#a64f00", shell: "#ffab1f", glow: "#ff8d18", inner: "#ffd36c", highlight: "#fff0bf" }) },
-  { id: "5", label: "Gold", url: createGlossyAvatarDataUrl({ rim: "#b57b00", shell: "#ffd432", glow: "#ffbd20", inner: "#ffe98b", highlight: "#fff8d2" }) },
-  { id: "6", label: "Purple", url: createGlossyAvatarDataUrl({ rim: "#6e1fcf", shell: "#b659ff", glow: "#a246ff", inner: "#deb0ff", highlight: "#f4e4ff" }) },
-];
-const DEFAULT_AVATAR_URL = AVATAR_CHOICES[0].url;
 
 const TIER_CLASS_MAP = {
   Bronze: "spotlight-tier-tag spotlight-tier-tag--bronze",
@@ -70,14 +36,26 @@ const TIER_CLASS_MAP = {
   Diamond: "spotlight-tier-tag spotlight-tier-tag--diamond",
 };
 
-// A top beat that is an audio file (uploaded in the app, or a direct .mp3/.wav… link) plays
-// right on the page; YouTube and other pages still open in a new tab.
-const AUDIO_FILE_RE = /\.(mp3|m4a|wav|aac|ogg|flac)(\?|#|$)/i;
-function playableBeatUrl(producer) {
-  const beat = producer?.top_beat;
-  const url = (beat?.url || producer?.top_beat_url || "").trim();
-  if (!url) return null;
-  if (beat?.kind === "audio" || /\/top-beat\/audio/.test(url) || AUDIO_FILE_RE.test(url)) return url;
+const EMPTY_LINKS = Object.fromEntries(SOCIAL_PLATFORMS.map((p) => [p.key, ""]));
+
+// The editor's copy of a saved profile. Tags are a list here (chips); links keep every key the
+// profile already has, since saving replaces social_links as a whole.
+function formFromProfile(profile) {
+  const links = Object.fromEntries(Object.entries(profile?.social_links || {}).filter(([, v]) => typeof v === "string"));
+  return {
+    avatar_url: profile?.avatar_url || DEFAULT_AVATAR_URL,
+    banner_url: profile?.banner_url || "",
+    bio: profile?.bio || "",
+    top_beat_url: profile?.top_beat_url || "",
+    tags: tagsFromProfile(profile?.tags),
+    social_links: { ...EMPTY_LINKS, ...links },
+  };
+}
+
+function apiDetail(error) {
+  const detail = error?.response?.data?.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail) && detail[0]?.msg) return String(detail[0].msg).replace(/^Value error, /, "");
   return null;
 }
 
@@ -131,6 +109,8 @@ export default function ProducerSpotlight() {
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [uploadingBeat, setUploadingBeat] = useState(false);
   const [spotlightApiMissing, setSpotlightApiMissing] = useState(false);
   const [profileApiMissing, setProfileApiMissing] = useState(false);
   const [applyingVerification, setApplyingVerification] = useState(false);
@@ -149,14 +129,7 @@ export default function ProducerSpotlight() {
     notable_work: "",
     reason: ""
   });
-  const [editForm, setEditForm] = useState({
-    avatar_url: DEFAULT_AVATAR_URL,
-    banner_url: "",
-    bio: "",
-    top_beat_url: "",
-    tags: "",
-    youtube: ""
-  });
+  const [editForm, setEditForm] = useState(() => formFromProfile(null));
 
   useEffect(() => {
     fetchSpotlight();
@@ -187,14 +160,7 @@ export default function ProducerSpotlight() {
       setMyProfile(response.data);
       setYouTubeConnected(Boolean(response.data?.google_connected));
       setProfileApiMissing(false);
-      setEditForm({
-        avatar_url: response.data.avatar_url || DEFAULT_AVATAR_URL,
-        banner_url: response.data.banner_url || "",
-        bio: response.data.bio || "",
-        top_beat_url: response.data.top_beat_url || "",
-        tags: response.data.tags ? response.data.tags.join(", ") : "",
-        youtube: response.data.social_links?.youtube || ""
-      });
+      setEditForm(formFromProfile(response.data));
     } catch (error) {
       if (error?.response?.status === 401 || error?.response?.status === 403) {
         setMyProfile(null);
@@ -248,19 +214,19 @@ export default function ProducerSpotlight() {
     }
     setSavingProfile(true);
     try {
+      const beat = topBeatStatus(editForm.top_beat_url, myProfile?.top_beat);
       const updateData = {
         avatar_url: editForm.avatar_url,
         banner_url: editForm.banner_url,
         bio: editForm.bio,
-        top_beat_url: editForm.top_beat_url,
-        tags: editForm.tags.split(",").map(t => t.trim()).filter(Boolean),
-        social_links: {
-          youtube: editForm.youtube
-        }
+        // An unchanged value (an uploaded beat's own link included) is left alone by the server.
+        top_beat_url: beat.kind === "invalid" ? editForm.top_beat_url.trim() : beat.url,
+        tags: editForm.tags.map((t) => t.trim()).filter(Boolean),
+        social_links: buildSocialLinks(editForm.social_links).payload,
       };
 
       await axios.put(`${API}/producers/me`, updateData);
-      toast.success(youtubeConnected ? "Profile updated! You are now discoverable." : "Profile updated. Connect Google next to unlock the full spotlight setup.");
+      toast.success(youtubeConnected ? "Profile saved. Your Spotlight card is updated." : "Profile saved. Connect Google next to show fuller stats on your card.");
       setIsEditing(false);
       fetchMyProfile();
       fetchSpotlight(); // Refresh list to see if we appear (if algorithm picks us)
@@ -268,20 +234,20 @@ export default function ProducerSpotlight() {
       if (error?.response?.status === 404) {
         toast.error("Spotlight backend routes are not deployed yet (404).");
       } else {
-        toast.error("Failed to update profile");
+        toast.error(apiDetail(error) || "Failed to update profile");
       }
     } finally {
       setSavingProfile(false);
     }
   };
 
-  const handleBannerUpload = async (e) => {
+  // Pictures save on the server as soon as they upload; keep the saved copy in step.
+  const handleBannerUpload = async (file) => {
     if (!isAuthenticated) {
       toast.error("Sign in to edit your producer profile.");
       navigate("/");
       return;
     }
-    const file = e.target.files?.[0];
     if (!file) return;
     const allowed = ["image/jpeg", "image/png", "image/webp"];
     if (!allowed.includes(file.type)) {
@@ -292,6 +258,7 @@ export default function ProducerSpotlight() {
       toast.error("Banner must be under 4MB.");
       return;
     }
+    setUploadingBanner(true);
     try {
       const formData = new FormData();
       formData.append("file", file);
@@ -299,21 +266,21 @@ export default function ProducerSpotlight() {
         headers: { "Content-Type": "multipart/form-data" }
       });
       setEditForm((prev) => ({ ...prev, banner_url: response.data.banner_url }));
+      setMyProfile((prev) => (prev ? { ...prev, banner_url: response.data.banner_url } : prev));
       toast.success("Banner uploaded.");
     } catch (error) {
-      toast.error(error?.response?.data?.detail || "Failed to upload banner.");
+      toast.error(apiDetail(error) || "Failed to upload banner.");
     } finally {
-      e.target.value = "";
+      setUploadingBanner(false);
     }
   };
 
-  const handleAvatarUpload = async (e) => {
+  const handleAvatarUpload = async (file) => {
     if (!isAuthenticated) {
       toast.error("Sign in to edit your producer profile.");
       navigate("/");
       return;
     }
-    const file = e.target.files?.[0];
     if (!file) return;
 
     const allowed = ["image/jpeg", "image/png", "image/webp"];
@@ -335,12 +302,43 @@ export default function ProducerSpotlight() {
         headers: { "Content-Type": "multipart/form-data" }
       });
       setEditForm((prev) => ({ ...prev, avatar_url: response.data.avatar_url }));
+      setMyProfile((prev) => (prev ? { ...prev, avatar_url: response.data.avatar_url } : prev));
       toast.success("Avatar uploaded.");
     } catch (error) {
-      toast.error(error?.response?.data?.detail || "Failed to upload avatar.");
+      toast.error(apiDetail(error) || "Failed to upload avatar.");
     } finally {
       setUploadingAvatar(false);
-      e.target.value = "";
+    }
+  };
+
+  // An audio top beat (POST /producers/top-beat/audio) replaces the old one right away and
+  // plays on the card; the profile form then sends its link back unchanged.
+  const handleTopBeatUpload = async (file) => {
+    if (!isAuthenticated) {
+      toast.error("Sign in to edit your producer profile.");
+      navigate("/");
+      return;
+    }
+    const problem = fileProblem(file, { extensions: TOP_BEAT_EXTENSIONS, maxBytes: TOP_BEAT_MAX_BYTES, label: "beat" });
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    setUploadingBeat(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await axios.post(`${API}/producers/top-beat/audio`, formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
+      const topBeat = response.data?.top_beat || null;
+      setEditForm((prev) => ({ ...prev, top_beat_url: topBeat?.url || "" }));
+      setMyProfile((prev) => (prev ? { ...prev, top_beat: topBeat, top_beat_url: topBeat?.url || "" } : prev));
+      toast.success("Beat uploaded. It plays right on your card.");
+    } catch (error) {
+      toast.error(apiDetail(error) || "Failed to upload beat.");
+    } finally {
+      setUploadingBeat(false);
     }
   };
 
@@ -388,10 +386,7 @@ export default function ProducerSpotlight() {
     return <User className="h-3 w-3" />;
   };
 
-  const getRoleTagLabel = (roleTag) => {
-    if (roleTag === "Verified") return "Blue Magic";
-    return roleTag || "Newbie";
-  };
+  const getRoleTagLabel = spotlightRoleLabel;
 
   const getTierClass = (tier) => TIER_CLASS_MAP[tier] || TIER_CLASS_MAP.Bronze;
 
@@ -426,6 +421,21 @@ export default function ProducerSpotlight() {
     [allProducers]
   );
   const visibleNetwork = useMemo(() => allProducers.slice(0, 16), [allProducers]);
+  // Where you show up right now, and your own card with its live numbers for the editor's preview.
+  const myPlacement = useMemo(() => spotlightPlacement(spotlightData, myProfile?.user_id), [spotlightData, myProfile?.user_id]);
+  const myListing = useMemo(() => {
+    const id = myProfile?.user_id;
+    if (!id || !spotlightData) return null;
+    for (const key of ["all_producers", "trending_producers", "new_producers", "featured_producers"]) {
+      const hit = (spotlightData[key] || []).find((p) => p?.user_id === id);
+      if (hit) return hit;
+    }
+    return null;
+  }, [spotlightData, myProfile?.user_id]);
+  const profileDirty = useMemo(
+    () => Boolean(myProfile) && JSON.stringify(editForm) !== JSON.stringify(formFromProfile(myProfile)),
+    [editForm, myProfile]
+  );
 
   if (loading) {
     return (
@@ -436,84 +446,20 @@ export default function ProducerSpotlight() {
   }
 
   // One producer: who they are, what they make, and the numbers that rank them.
-  const ProducerCard = ({ producer, badge }) => (
-    <article
-      className={`sp-card ${producer.featured ? "sp-card--featured" : ""}`}
-      role="button"
-      tabIndex={0}
-      onClick={() => openProducerStats(producer)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openProducerStats(producer);
-        }
-      }}
-    >
-      <div className="sp-card-top">
-        <img src={producer.avatar_url || DEFAULT_AVATAR_URL} alt="" className="sp-card-avatar" loading="lazy" />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 min-w-0">
-            <h3 className="sp-card-name truncate">{producer.username}</h3>
-            {producer.verification_status === "approved" ? <BadgeCheck className="h-4 w-4 flex-shrink-0" aria-label="Verified" /> : null}
-            {producer.social_links?.youtube && (
-              <a
-                href={producer.social_links.youtube}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="spotlight-yt-link inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full"
-                aria-label={`${producer.username} on YouTube`}
-              >
-                <Youtube className="h-3.5 w-3.5" />
-              </a>
-            )}
-          </div>
-          <p className="sp-card-meta">
-            {badge === "featured" ? "Featured · " : badge === "trending" ? "Trending · " : badge === "new" ? "New · " : ""}
-            {producer.spotlight_tier || "Bronze"} tier · {getRoleTagLabel(producer.role_tag)}
-          </p>
-        </div>
-        <span className="sp-card-score" title="Spotlight score">{producer.spotlight_score || 0}</span>
-      </div>
-
-      <p className="sp-card-bio">{producer.bio || "No bio yet."}</p>
-
-      {producer.tags?.length ? (
-        <div className="flex flex-wrap gap-1.5">
-          {producer.tags.slice(0, 3).map((tag) => (
-            <span key={tag} className="smb-pill">{tag}</span>
-          ))}
-        </div>
-      ) : null}
-
-      <div className="sp-card-foot">
-        <span><b>{producer.current_streak || 0}</b> day streak</span>
-        <span><b>{producer.total_days_completed || 0}</b> days</span>
-        <span><b>{producer.likes || 0}</b> likes</span>
-        {producer.top_beat_url || producer.top_beat?.url ? (() => {
-          const id = producer.user_id || producer.id;
-          const active = beatPlayer.id === id;
-          const playable = Boolean(playableBeatUrl(producer));
-          return (
-            <button
-              type="button"
-              className={`sp-card-beat${active ? " is-playing" : ""}`}
-              aria-pressed={playable ? active : undefined}
-              aria-label={playable ? (active ? "Pause top beat" : "Play top beat") : "Open top beat"}
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleTopBeat(producer);
-              }}
-            >
-              {active && beatPlayer.state === "loading" ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                : active ? <Pause className="h-3.5 w-3.5" /> : <Music className="h-3.5 w-3.5" />}
-              {active ? (beatPlayer.state === "loading" ? "Loading…" : "Playing") : "Top beat"}
-            </button>
-          );
-        })() : null}
-      </div>
-    </article>
-  );
+  const ProducerCard = ({ producer, badge }) => {
+    const id = producer.user_id || producer.id;
+    const active = beatPlayer.id === id;
+    return (
+      <SpotlightCard
+        producer={producer}
+        badge={badge}
+        onOpen={openProducerStats}
+        beatActive={active}
+        beatLoading={active && beatPlayer.state === "loading"}
+        onBeat={toggleTopBeat}
+      />
+    );
+  };
 
   const MiniProducerCard = ({ producer }) => (
     <button
@@ -580,188 +526,83 @@ export default function ProducerSpotlight() {
                   : "Connect Google to Join"}
             </Button>
           </DialogTrigger>
-          <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl max-h-[85vh] overflow-y-auto bg-[var(--card-bg)] border border-[var(--border-color)] p-4 sm:p-6">
-            <DialogHeader>
-              <DialogTitle>Your Producer Profile</DialogTitle>
-              <DialogDescription>
-                Customize how you appear in the spotlight.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              {!isAuthenticated && (
-                <div className="rounded-2xl border p-4 text-sm" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-secondary)", color: "var(--text-primary)" }}>
-                  <p className="font-semibold">Sign in first</p>
-                  <p className="mt-1">
-                    Public visitors can browse Producer Spotlight, but only signed-in users can create or edit a profile.
-                  </p>
-                  <Button type="button" className="mt-3 btn-modern" onClick={() => navigate("/")}>
-                    Go to Sign In
-                  </Button>
-                </div>
-              )}
-              {isAuthenticated && !youtubeConnected && (
-                <div className="rounded-2xl border p-4 text-sm" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-secondary)", color: "var(--text-primary)" }}>
-                  <p className="font-semibold">Connect Google / YouTube first</p>
-                  <p className="mt-1">
-                    Your profile can exist without Google, but connecting YouTube improves identity and stats coverage.
-                  </p>
-                  <Button type="button" className="mt-3 btn-modern" onClick={connectYouTube} disabled={connectingYouTube}>
-                    {connectingYouTube ? "Connecting..." : "Connect Google Account"}
-                  </Button>
-                </div>
-              )}
-              <div className="grid gap-2">
-                <label>Profile Picture</label>
-                <div className="flex items-center gap-3">
-                  <Input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleAvatarUpload}
-                    disabled={uploadingAvatar}
-                    className="max-w-sm"
-                  />
-                  <span className="text-xs text-muted-foreground">
-                    {uploadingAvatar ? "Uploading..." : "Upload your own (max 2MB)"}
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
-                  {AVATAR_CHOICES.map((avatar) => (
-                    <button
-                      key={avatar.id}
-                      type="button"
-                      title={avatar.label}
-                      onClick={() => setEditForm({ ...editForm, avatar_url: avatar.url })}
-                      className={`rounded-xl border p-2 transition-all ${
-                        editForm.avatar_url === avatar.url
-                          ? "border-[var(--c-acc)] ring-2 ring-[var(--c-accsoft)]"
-                          : "border-[var(--border-color)] hover:border-[var(--c-t3)]"
-                      } min-w-0 min-h-[96px] text-center flex flex-col items-center justify-center gap-1`}
+          <DialogContent className="pe-dialog bg-[var(--card-bg)] border border-[var(--border-color)]">
+            <SpotlightProfileEditor
+              isAuthenticated={isAuthenticated}
+              youtubeConnected={youtubeConnected}
+              connectingYouTube={connectingYouTube}
+              onConnectYouTube={connectYouTube}
+              onSignIn={() => navigate("/")}
+              form={editForm}
+              setForm={setEditForm}
+              baseProducer={myListing ? { ...(myProfile || {}), ...myListing } : myProfile}
+              placement={myPlacement}
+              topBeat={myProfile?.top_beat || null}
+              uploading={{ avatar: uploadingAvatar, banner: uploadingBanner, beat: uploadingBeat }}
+              onAvatarFile={handleAvatarUpload}
+              onBannerFile={handleBannerUpload}
+              onBeatFile={handleTopBeatUpload}
+              saving={savingProfile}
+              dirty={profileDirty}
+              onSave={handleUpdateProfile}
+              verificationStatus={`${getRoleTagLabel(myProfile?.role_tag)} · ${myProfile?.verification_status || "none"}`}
+              verification={isAuthenticated ? (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${getRoleTagClass(myProfile?.role_tag || "Newbie")}`}
                     >
-                      <img
-                        src={avatar.url}
-                        alt={avatar.label}
-                        className="h-12 w-12 rounded-full object-cover"
-                      />
-                      <p className="text-[11px] leading-tight whitespace-nowrap">{avatar.label}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="grid gap-2">
-                <label>Profile Banner</label>
-                <div className="flex items-center gap-3">
-                  <Input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleBannerUpload}
-                    className="max-w-sm"
-                  />
-                  <span className="text-xs text-muted-foreground">Upload banner (max 4MB)</span>
-                </div>
-                {editForm.banner_url && (
-                  <img
-                    src={editForm.banner_url}
-                    alt="Banner preview"
-                    className="w-full h-24 rounded-lg object-cover border border-[var(--border-color)]"
-                  />
-                )}
-              </div>
-              <div className="grid gap-2">
-                <label>Bio (Short & Sweet)</label>
-                <Textarea
-                  placeholder="Tell the world who you are..."
-                  value={editForm.bio}
-                  onChange={e => setEditForm({...editForm, bio: e.target.value})}
-                />
-              </div>
-              <div className="grid md:grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <label>Top Beat URL</label>
-                  <Input
-                    placeholder="https://youtube.com/..."
-                    value={editForm.top_beat_url}
-                    onChange={e => setEditForm({...editForm, top_beat_url: e.target.value})}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <label>Tags (comma separated)</label>
-                  <Input
-                    placeholder="trap, dark, drake"
-                    value={editForm.tags}
-                    onChange={e => setEditForm({...editForm, tags: e.target.value})}
-                  />
-                </div>
-              </div>
-              <div className="grid gap-2">
-                <label className="font-semibold">Social Links</label>
-                <div className="grid gap-2">
-                  <div className="flex items-center gap-2">
-                    <Youtube className="h-4 w-4 text-red-500" />
-                    <Input
-                      placeholder="YouTube URL"
-                      value={editForm.youtube}
-                      onChange={e => setEditForm({...editForm, youtube: e.target.value})}
-                    />
+                      {getRoleTagIcon(myProfile?.role_tag)}
+                      {getRoleTagLabel(myProfile?.role_tag)}
+                    </span>
+                    <span className="text-xs">
+                      Status: <span className="font-semibold">{(myProfile?.verification_status || "none").toUpperCase()}</span>
+                    </span>
                   </div>
-                </div>
-              </div>
-              <div className="grid gap-2 border rounded-xl p-3 border-[var(--border-color)] bg-[var(--bg-secondary)]">
-                <div className="flex items-center justify-between">
-                  <label className="font-semibold">Verification</label>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${getRoleTagClass(myProfile?.role_tag || "Newbie")}`}
-                  >
-                    {getRoleTagIcon(myProfile?.role_tag)}
-                    {getRoleTagLabel(myProfile?.role_tag)}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Verification is manual and reserved for notable producers. Pro status does not auto-grant verification.
-                </p>
-                <p className="text-xs">
-                  Status: <span className="font-semibold">{(myProfile?.verification_status || "none").toUpperCase()}</span>
-                </p>
-                {myProfile?.verification_status !== "approved" && myProfile?.verification_status !== "pending" && (
-                  <>
-                    <div className="grid md:grid-cols-2 gap-2">
+                  <p className="text-xs text-muted-foreground">
+                    Verification is manual and reserved for notable producers. Pro status does not auto-grant verification.
+                  </p>
+                  {myProfile?.verification_status !== "approved" && myProfile?.verification_status !== "pending" && (
+                    <>
+                      <div className="grid md:grid-cols-2 gap-2">
+                        <Input
+                          placeholder="Stage name"
+                          aria-label="Stage name"
+                          value={verificationForm.stage_name}
+                          onChange={(e) => setVerificationForm((prev) => ({ ...prev, stage_name: e.target.value }))}
+                        />
+                        <Input
+                          placeholder="Main platform URL"
+                          aria-label="Main platform URL"
+                          value={verificationForm.main_platform_url}
+                          onChange={(e) => setVerificationForm((prev) => ({ ...prev, main_platform_url: e.target.value }))}
+                        />
+                      </div>
                       <Input
-                        placeholder="Stage name"
-                        value={verificationForm.stage_name}
-                        onChange={(e) => setVerificationForm((prev) => ({ ...prev, stage_name: e.target.value }))}
+                        placeholder="Notable work / placements (optional)"
+                        aria-label="Notable work or placements (optional)"
+                        value={verificationForm.notable_work}
+                        onChange={(e) => setVerificationForm((prev) => ({ ...prev, notable_work: e.target.value }))}
                       />
-                      <Input
-                        placeholder="Main platform URL"
-                        value={verificationForm.main_platform_url}
-                        onChange={(e) => setVerificationForm((prev) => ({ ...prev, main_platform_url: e.target.value }))}
+                      <Textarea
+                        placeholder="Why should you be verified? (minimum 20 chars)"
+                        aria-label="Why should you be verified? (minimum 20 characters)"
+                        value={verificationForm.reason}
+                        onChange={(e) => setVerificationForm((prev) => ({ ...prev, reason: e.target.value }))}
                       />
-                    </div>
-                    <Input
-                      placeholder="Notable work / placements (optional)"
-                      value={verificationForm.notable_work}
-                      onChange={(e) => setVerificationForm((prev) => ({ ...prev, notable_work: e.target.value }))}
-                    />
-                    <Textarea
-                      placeholder="Why should you be verified? (minimum 20 chars)"
-                      value={verificationForm.reason}
-                      onChange={(e) => setVerificationForm((prev) => ({ ...prev, reason: e.target.value }))}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleVerificationApply}
-                      disabled={applyingVerification}
-                    >
-                      {applyingVerification ? "Submitting..." : "Apply for Verification"}
-                    </Button>
-                  </>
-                )}
-              </div>
-              <div className="sticky bottom-0 pt-3 pb-1 bg-[var(--card-bg)]">
-                <Button onClick={handleUpdateProfile} className="w-full" disabled={savingProfile}>
-                  {savingProfile ? "Saving..." : "Save Profile"}
-                </Button>
-              </div>
-            </div>
+                      <button
+                        type="button"
+                        className="smb-btn smb-btn--sec smb-btn--sm pe-btn"
+                        onClick={handleVerificationApply}
+                        disabled={applyingVerification}
+                      >
+                        {applyingVerification ? "Submitting..." : "Apply for Verification"}
+                      </button>
+                    </>
+                  )}
+                </>
+              ) : null}
+            />
           </DialogContent>
         </Dialog>
 

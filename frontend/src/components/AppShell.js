@@ -8,7 +8,7 @@ import { getAuthToken } from "@/lib/auth";
 // `active` is one of "workflow" | "analytics" | "spotlight" | "settings".
 
 export const NAV_ITEMS = [
-  { id: "workflow", label: "Create", short: "Create", Icon: Layers },
+  { id: "workflow", label: "Drop", short: "Drop", Icon: Layers },
   { id: "analytics", label: "Analytics", short: "Analytics", Icon: BarChart3 },
   { id: "spotlight", label: "Spotlight", short: "Spotlight", Icon: Star },
   { id: "settings", label: "Settings", short: "Profile", Icon: Settings },

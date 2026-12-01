@@ -136,10 +136,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   padding-top: 2px;
 }
-.smb-tour-dots { display: flex; align-items: center; gap: 4px; }
+.smb-tour-dots { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .smb-tour-dots span {
   width: 6px;
   height: 6px;
@@ -150,7 +151,9 @@
 .smb-tour-dots span.is-past { background: var(--c-t3); }
 .smb-tour-dots span.is-on { width: 18px; background: var(--c-text); }
 
-.smb-tour-actions { display: flex; align-items: center; gap: 8px; }
+/* The buttons keep their labels on one line; on a narrow card they drop below the dots instead. */
+.smb-tour-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; }
+.smb-tour-actions .smb-btn { flex-shrink: 0; white-space: nowrap; }
 .smb-tour-actions .smb-btn--sec { padding: 0 10px; }
 
 .smb-tour-sr {

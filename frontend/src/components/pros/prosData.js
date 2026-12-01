@@ -66,5 +66,5 @@ export function useProAccess() {
   return { status: state.status, checking: state.checking, proAccess: state.status?.pro_access === true };
 }
 
-/** The plans open on the Dashboard; `reason` picks which plan it starts on. */
-export const plansHref = (reason = "pro") => `/dashboard?plans=${reason}`;
+/** Opens the plans over the current page; `reason` picks which plan it starts on. */
+export { openPlans } from "@/components/PlansHost";

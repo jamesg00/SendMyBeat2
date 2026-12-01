@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { BadgeCheck, Check, Copy, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import StylePlanCard from "@/components/pros/StylePlanCard";
-import { compactNumber, fetchPros, plansHref, useLoad, useProAccess, useStylePlan } from "@/components/pros/prosData";
+import { compactNumber, fetchPros, openPlans, useLoad, useProAccess, useStylePlan } from "@/components/pros/prosData";
 
 // The Pros section of Spotlight: producers who blew up on YouTube, who you're closest to, and
 // your current style plan (the app's Pros tab).
@@ -57,8 +57,8 @@ export const ProPaywall = ({ status, title = "Pros is part of Pro", lead }) => (
       ))}
     </ul>
     <div className="pro-paywall-cta">
-      <Button asChild className="smb-btn smb-btn--pri">
-        <a href={plansHref("pro")}>{status?.trial_available ? "Start free, then get Pro" : status?.is_subscribed ? "Upgrade to Pro" : "See Pro"}</a>
+      <Button type="button" onClick={() => openPlans("pro")} className="smb-btn smb-btn--pri">
+        {status?.trial_available ? "Start free, then get Pro" : status?.is_subscribed ? "Upgrade to Pro" : "See Pro"}
       </Button>
     </div>
   </section>
@@ -66,7 +66,6 @@ export const ProPaywall = ({ status, title = "Pros is part of Pro", lead }) => (
 
 /** Free accounts: a preview of who's inside, with every door leading to Pro. */
 const LockedGallery = ({ items, status }) => {
-  const navigate = useNavigate();
   return (
     <div className="space-y-6">
       <div className="space-y-2">
@@ -77,7 +76,7 @@ const LockedGallery = ({ items, status }) => {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {items.map((pro) => (
           <article key={pro.id} className="pro-card pro-card--locked">
-            <button type="button" className="pro-card-open" onClick={() => navigate(plansHref("pro"))} aria-label={`${pro.name}: part of Pro`}>
+            <button type="button" className="pro-card-open" onClick={() => openPlans("pro")} aria-label={`${pro.name}: part of Pro`}>
               <ProHero pro={pro}>
                 <div className="flex items-center gap-2 min-w-0">
                   <h3 className="pro-card-name truncate">{pro.name}</h3>
@@ -103,7 +102,7 @@ const ProsGallery = () => {
   const { proAccess, checking, status } = useProAccess();
   const [hovered, setHovered] = useState(null);
 
-  const copyStyle = (id) => navigate(proAccess ? `/pros/${id}/plan` : plansHref("pro"));
+  const copyStyle = (id) => (proAccess ? navigate(`/pros/${id}/plan`) : openPlans("pro"));
 
   if (checking || (pros.loading && !pros.data)) {
     return <p className="smb-t3 text-sm">Loading the pros…</p>;

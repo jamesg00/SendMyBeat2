@@ -15,6 +15,31 @@ export const RENDER_STYLES = [
 ];
 const STYLE_COUNT = 21; // 8 free styles plus 13 Pro styles in lib/constants.js
 
+// Bar styles get a drawn glyph: their icon PNGs are wide, thin lines that turn grey and faint
+// when shrunk to a small tile. Heights are 0 to 1.
+const MONSTERCAT_BARS = [1, 1, 0.95, 0.8, 0.55, 0.35, 0.3, 0.4, 0.6, 0.7, 0.5, 0.35, 0.4, 0.5, 0.4, 0.25];
+const SPECTRUM_BARS = [0.35, 0.3, 0.25, 0.4, 0.6, 0.35, 0.5, 1, 1, 0.5, 0.35, 0.6, 0.4, 0.25, 0.3, 0.35];
+const PROXIMITY_BARS = [0.15, 0.3, 0.35, 0.25, 0.4, 0.5, 0.35, 0.3, 0.8, 1, 1, 0.8, 0.3, 0.35, 0.5, 0.4, 0.25, 0.35, 0.3, 0.15];
+const barX = (i, n) => 2 + (i * 48) / (n - 1);
+const GLYPHS = {
+  monstercat: MONSTERCAT_BARS.map((v, i, a) => (
+    <line key={i} x1={barX(i, a.length)} x2={barX(i, a.length)} y1={25} y2={25 - v * 22} />
+  )),
+  spectrum: SPECTRUM_BARS.map((v, i, a) => (
+    <g key={i}>
+      <line x1={barX(i, a.length)} x2={barX(i, a.length)} y1={21} y2={21 - v * 15} />
+      <line x1={barX(i, a.length)} x2={barX(i, a.length)} y1={18 - v * 15} y2={17.6 - v * 15} />
+      <line x1={barX(i, a.length)} x2={barX(i, a.length)} y1={23} y2={23 + v * 2.5} opacity="0.3" />
+    </g>
+  )),
+  proximity: [
+    <line key="axis" x1={1} x2={51} y1={13} y2={13} strokeWidth="0.8" opacity="0.5" />,
+    ...PROXIMITY_BARS.map((v, i, a) => (
+      <line key={i} x1={barX(i, a.length)} x2={barX(i, a.length)} y1={13 - v * 11} y2={13 + v * 11} strokeWidth="1.4" />
+    )),
+  ],
+};
+
 const COVER = "/landing/cover.jpg";
 const MINT = "#8BFFD0";
 const BLUE = "#4C8DFF";
@@ -295,7 +320,13 @@ export default function RenderPreview() {
       <div className="lp-viz-pick" role="radiogroup" aria-label="Visualizer style">
         {RENDER_STYLES.map((s) => (
           <button key={s.mode} type="button" role="radio" aria-checked={mode === s.mode} className={`lp-viz ${mode === s.mode ? "is-active" : ""}`} onClick={() => setMode(s.mode)}>
-            <img src={`/visualizer-icons/${s.mode}.png`} alt="" aria-hidden="true" loading="lazy" draggable="false" />
+            {GLYPHS[s.mode] ? (
+              <svg viewBox="0 0 52 26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                {GLYPHS[s.mode]}
+              </svg>
+            ) : (
+              <img src={`/visualizer-icons/${s.mode}.png`} alt="" aria-hidden="true" loading="lazy" draggable="false" />
+            )}
             <span>
               {s.name}
               {s.pro ? <em className="lp-pro">Pro</em> : null}

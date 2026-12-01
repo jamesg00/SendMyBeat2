@@ -1,0 +1,286 @@
+/* Spotlight profile editor (SpotlightProfileEditor.js). Colors come from the palette tokens in
+   styles/tokens.css, so it follows every theme. Some rules need !important or an extra
+   selector because App.css gives every dialog, button and input global !important styles. */
+
+/* ---------- the dialog: a wide sheet on desktop, full screen on phones ---------- */
+[role="dialog"].pe-dialog {
+  display: flex !important;
+  flex-direction: column;
+  gap: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: calc(100vw - 1rem) !important;
+  max-width: 1040px !important;
+  height: calc(100vh - 1rem);
+  height: min(880px, calc(100dvh - 1rem));
+  max-height: calc(100dvh - 1rem);
+  overflow: hidden;
+}
+@media (max-width: 639px) {
+  [role="dialog"].pe-dialog {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+  }
+}
+
+.pe-shell { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; color: var(--c-text); }
+
+/* App.css pads and sizes every button with !important; reset that inside the editor. */
+.pe-shell button { padding: 0 !important; font-size: 14px !important; font-family: var(--font-sans); }
+.pe-shell button:focus-visible { outline: 2px solid var(--c-acc); outline-offset: 2px; }
+.pe-shell button:disabled { opacity: 0.55; cursor: not-allowed; }
+.pe-shell .pe-btn { height: 36px; padding: 0 14px !important; gap: 6px; font-size: 14px !important; }
+.pe-shell .smb-btn--sm.pe-btn { height: 34px; padding: 0 12px !important; font-size: 13.5px !important; }
+.pe-shell .smb-btn--ghost.pe-btn { border: 1px solid transparent; }
+.pe-shell .smb-btn--ghost.pe-btn:hover:not(:disabled) { color: var(--c-danger); }
+
+/* ---------- header, scrolling body, footer ---------- */
+.pe-head { flex: none; padding: 18px 56px 14px 22px; border-bottom: 1px solid var(--c-line-soft); text-align: left; }
+.pe-head p { max-width: 62ch; }
+
+.pe-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.pe-form { padding: 0 22px 28px; min-width: 0; }
+/* Phones: the preview comes first (visually), so people see what they are making. */
+.pe-aside { order: -1; min-width: 0; border-bottom: 1px solid var(--c-line-soft); background: color-mix(in srgb, var(--c-card2) 45%, transparent); }
+.pe-aside-inner { display: grid; gap: 12px; padding: 16px 22px 18px; }
+
+/* Desktop: form on the left, preview and checklist on the right, each scrolling on its own. */
+@media (min-width: 900px) {
+  .pe-body { overflow: hidden; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: minmax(0, 1fr); }
+  .pe-form, .pe-aside { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  .pe-form { order: 1; }
+  .pe-aside { order: 2; border-bottom: 0; border-left: 1px solid var(--c-line-soft); }
+  .pe-aside-inner { padding: 18px 20px 24px; }
+}
+
+.pe-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 22px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--c-line-soft);
+  background: var(--c-card);
+}
+.pe-foot-note { margin: 0; font-size: 12.5px; color: var(--c-t3); min-width: 0; }
+.pe-foot-actions { display: flex; gap: 8px; flex: none; }
+@media (max-width: 639px) {
+  .pe-head { padding: 16px 52px 12px 16px; }
+  .pe-form { padding: 0 16px 24px; }
+  .pe-aside-inner { padding: 14px 16px 16px; }
+  .pe-foot { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .pe-foot-actions .pe-btn { flex: 1 1 0; }
+}
+
+/* ---------- preview and checklist ---------- */
+.pe-kicker { margin: 0; font: 500 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-t3); }
+.pe-preview .sp-card--preview { cursor: default; }
+.pe-preview .sp-card--preview:hover { transform: none; border-color: var(--c-line); }
+.pe-placement { padding-left: 2px; }
+
+.pe-check { display: grid; gap: 10px; padding-top: 4px; }
+.pe-check-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pe-check-title { font-size: 14px; font-weight: 600; }
+.pe-check-count { font: 500 12.5px var(--font-mono); color: var(--c-t2); }
+.pe-meter { height: 6px; border-radius: 999px; background: var(--c-seg); overflow: hidden; }
+.pe-meter span { display: block; height: 100%; border-radius: inherit; background: var(--c-acc); transition: width 0.3s var(--ease); }
+.pe-check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.pe-shell .pe-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px !important;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.pe-shell .pe-check-item:hover { background: var(--c-seg); }
+.pe-check-ico { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--c-t3); }
+.pe-check-item.is-done .pe-check-ico { color: var(--c-acc); }
+.pe-check-text { display: grid; gap: 2px; min-width: 0; }
+.pe-check-label { font-size: 13.5px; font-weight: 500; }
+.pe-check-item.is-done .pe-check-label { color: var(--c-t2); }
+.pe-check-hint { font-size: 12px; line-height: 1.4; color: var(--c-t3); white-space: normal; }
+
+/* On phones the checklist is a row of pills, so the form starts sooner. */
+@media (max-width: 899px) {
+  .pe-check-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pe-shell .pe-check-item { width: auto; align-items: center; gap: 6px; padding: 5px 10px 5px 8px !important; border-color: var(--c-line); border-radius: 999px; }
+  .pe-check-ico { width: 15px; height: 15px; margin-top: 0; }
+  .pe-check-label { font-size: 12.5px; }
+  .pe-check-hint { display: none; }
+}
+
+/* ---------- form sections and fields ---------- */
+.pe-sec { display: grid; gap: 14px; padding: 20px 0; border-bottom: 1px solid var(--c-line-soft); }
+.pe-sec-head { display: grid; gap: 3px; }
+.pe-sec-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
+.pe-field { display: grid; gap: 8px; min-width: 0; }
+.pe-label { font-size: 13.5px; font-weight: 600; color: var(--c-text); }
+.pe-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pe-count { font: 12px var(--font-mono); color: var(--c-t3); }
+.pe-help { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--c-t3); overflow-wrap: anywhere; }
+.pe-help--ok { color: var(--c-acc); }
+.pe-help--warn { color: var(--c-warn); }
+.pe-help--bad { color: var(--c-danger); }
+
+.pe-notice { display: grid; gap: 6px; justify-items: start; margin-top: 16px; padding: 14px; border: 1px solid var(--c-line); border-radius: var(--r-card); background: var(--c-card2); font-size: 14px; color: var(--c-t2); }
+.pe-notice p { margin: 0; }
+.pe-notice-title { font-weight: 600; color: var(--c-text); }
+.pe-notice .pe-btn { margin-top: 4px; }
+
+/* drop zones */
+.pe-drop {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed var(--c-line);
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--c-card2) 55%, transparent);
+  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+.pe-drop.is-over { border-color: var(--c-acc); border-style: solid; background: var(--c-accsoft); }
+.pe-drop--avatar { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; }
+.pe-avatar-img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: var(--c-card2); border: 1px solid var(--c-line); }
+.pe-drop-copy { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.pe-drop-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.pe-banner-frame {
+  position: relative;
+  aspect-ratio: 4 / 1;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--c-line-soft);
+  background: linear-gradient(120deg, var(--c-seg), transparent 70%), var(--c-card2);
+}
+.pe-banner-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pe-banner-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--c-t3); }
+
+/* color avatars */
+.pe-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pe-shell .pe-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--c-line);
+  background: var(--c-card2);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.pe-shell .pe-swatch:hover { transform: translateY(-1px); }
+.pe-swatch img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pe-shell .pe-swatch.is-on { box-shadow: 0 0 0 2px var(--c-card), 0 0 0 4px var(--c-acc); }
+
+/* tags */
+.pe-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-control);
+  background: var(--c-bg);
+  cursor: text;
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.pe-tags:focus-within { border-color: color-mix(in srgb, var(--c-text) 40%, transparent); box-shadow: 0 0 0 3px var(--c-seg); }
+#pe-tags.pe-tags-input,
+#pe-tags.pe-tags-input:focus {
+  flex: 1 1 140px;
+  width: auto !important;
+  min-width: 120px;
+  height: 30px;
+  padding: 0 4px;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: var(--c-text) !important;
+  font-size: 14px !important;
+}
+.pe-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 4px 3px 10px; border-radius: 999px; border: 1px solid var(--c-accline); background: var(--c-accsoft); color: var(--c-text); font: 12.5px var(--font-mono); overflow-wrap: anywhere; }
+.pe-shell .pe-chip-x { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 0; border-radius: 50%; background: transparent; color: var(--c-t2); cursor: pointer; }
+.pe-shell .pe-chip-x:hover { background: var(--c-seg); color: var(--c-text); }
+.pe-suggest { display: flex; flex-wrap: wrap; gap: 6px; }
+.pe-shell .pe-suggest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px 0 8px !important;
+  border: 1px dashed var(--c-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-t2);
+  font: 12.5px var(--font-mono) !important;
+  cursor: pointer;
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.pe-shell .pe-suggest-chip:hover { color: var(--c-text); border-color: var(--c-accline); }
+
+/* top beat */
+.pe-seg { display: inline-grid; grid-auto-flow: column; justify-self: start; gap: 2px; padding: 3px; border-radius: 10px; background: var(--c-seg); max-width: 100%; }
+.pe-shell .pe-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 14px !important; border: 0; border-radius: 8px; background: transparent; color: var(--c-t2); font-weight: 500; cursor: pointer; white-space: nowrap; }
+.pe-shell .pe-seg button:hover { color: var(--c-text); }
+.pe-shell .pe-seg button.is-on { background: var(--c-thumb); color: var(--c-text); font-weight: 600; }
+.pe-input-row { position: relative; }
+.pe-input-row input { padding-right: 40px; }
+.pe-shell .pe-icon-btn { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--c-t3); cursor: pointer; }
+.pe-shell .pe-icon-btn:hover { color: var(--c-text); background: var(--c-seg); }
+.pe-beat-found { display: flex; align-items: center; gap: 10px; }
+.pe-beat-thumb { flex: none; width: 96px; aspect-ratio: 16 / 9; border-radius: 6px; object-fit: cover; background: var(--c-card2); border: 1px solid var(--c-line-soft); }
+.pe-beat-file { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.pe-beat-title { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+
+/* links */
+.pe-social { display: grid; gap: 10px; }
+.pe-social-row { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: start; gap: 10px; }
+.pe-social-label { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13.5px; font-weight: 500; color: var(--c-t2); }
+.pe-social-label svg { color: var(--c-text); }
+.pe-social-input { display: grid; gap: 4px; min-width: 0; }
+.pe-social-input input[aria-invalid="true"] { border-color: var(--c-danger) !important; }
+@media (max-width: 520px) {
+  .pe-social-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .pe-social-label { min-height: 0; }
+}
+
+/* verification */
+.pe-details { margin-top: 20px; border: 1px solid var(--c-line); border-radius: var(--r-card); background: color-mix(in srgb, var(--c-card2) 55%, transparent); }
+.pe-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; font-size: 14px; font-weight: 600; cursor: pointer; list-style: none; }
+.pe-details > summary::-webkit-details-marker { display: none; }
+.pe-details > summary::after { content: "+"; font: 500 16px var(--font-mono); color: var(--c-t3); }
+.pe-details[open] > summary::after { content: "−"; }
+.pe-details > summary:focus-visible { outline: 2px solid var(--c-acc); outline-offset: 2px; border-radius: var(--r-card); }
+.pe-details > summary .pe-help { margin-left: auto; font-weight: 400; }
+.pe-details-body { display: grid; gap: 10px; padding: 0 14px 14px; }
+.pe-details-body .pe-btn { justify-self: start; }
+
+@media (prefers-reduced-motion: reduce) {
+  [role="dialog"].pe-dialog { animation: none !important; }
+  .pe-shell *, .pe-shell *::before, .pe-shell *::after { transition: none !important; animation: none !important; }
+  .pe-shell .pe-swatch:hover { transform: none; }
+}

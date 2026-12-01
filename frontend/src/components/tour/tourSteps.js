@@ -19,7 +19,7 @@ export const TOUR_STEPS = [
     kicker: "Getting around",
     title: "Four places to know",
     body:
-      "Create is where you work on a beat. Analytics checks how your channel is doing. Spotlight is where producers get seen. Settings holds your plan, Google account and theme.",
+      "Drop is where you get a beat ready and send it out. Analytics checks how your channel is doing. Spotlight is where producers get seen. Settings holds your plan, Google account and theme.",
     targets: ["nav", "tabbar"],
     tab: "workflow",
   },

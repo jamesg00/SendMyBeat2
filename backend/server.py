@@ -1591,6 +1591,8 @@ class User(BaseModel):
     reminder_last_sent: Optional[str] = None
     # New accounts get a placeholder username and pick their producer name on their first visit.
     needs_producer_name: bool = False
+    # False for Google-only accounts (Settings asks them to type DELETE instead of a password).
+    has_password: bool = True
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 def _normalize_email(value: Optional[str]) -> Optional[str]:
@@ -1676,6 +1678,12 @@ class ProducerNameRequest(BaseModel):
         if not re.fullmatch(r"[a-z0-9_.-]{3,32}", normalized):
             raise ValueError("Use 3 to 32 letters, numbers, dots, dashes or underscores.")
         return normalized
+
+
+class DeleteAccountRequest(BaseModel):
+    # Accounts with a password type it again; everyone types DELETE.
+    password: Optional[str] = Field(None, max_length=256)
+    confirm: str = Field(..., max_length=32)
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -6006,16 +6014,62 @@ async def set_producer_name(body: ProducerNameRequest, current_user: dict = Depe
 async def get_me(current_user: dict = Depends(get_current_user)):
     user_doc = await db.users.find_one(
         {"id": current_user['id'], "deleted": {"$ne": True}},
-        {"_id": 0, "password_hash": 0},
+        {"_id": 0},
     )
     if not user_doc:
         raise HTTPException(status_code=404, detail="User not found")
+    user_doc["has_password"] = bool(user_doc.pop("password_hash", None))
     
     if isinstance(user_doc['created_at'], str):
         user_doc['created_at'] = datetime.fromisoformat(user_doc['created_at'])
     user_doc["is_admin"] = _is_admin_user(user_doc)
 
     return User(**user_doc)
+
+
+_LIVE_SUBSCRIPTION_STATUSES = {"active", "trialing", "past_due", "unpaid", "incomplete"}
+
+
+@api_router.post("/auth/delete-account")
+async def delete_my_account(body: DeleteAccountRequest, current_user: dict = Depends(get_current_user)):
+    """Delete your own account: cancels a paid plan right away, removes your profile and YouTube link."""
+    user_id = current_user["id"]
+    await _check_rate_limit_persistent(f"auth:delete:{user_id}", 5, 900)
+    if (body.confirm or "").strip().upper() != "DELETE":
+        raise HTTPException(status_code=400, detail="Type DELETE to confirm.")
+
+    user_doc = await db.users.find_one({"id": user_id, "deleted": {"$ne": True}})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="User not found")
+    if _is_admin_user(user_doc):
+        raise HTTPException(status_code=400, detail="Admin accounts can't be deleted from here.")
+
+    password_hash = user_doc.get("password_hash")
+    if password_hash:
+        if not body.password or not await asyncio.to_thread(bcrypt.verify, body.password, password_hash):
+            raise HTTPException(status_code=401, detail="That password isn't right.")
+
+    # Stop billing before the account goes, so nobody pays for an account that no longer exists.
+    subscription_id = str(user_doc.get("stripe_subscription_id") or "").strip()
+    if subscription_id and stripe.api_key:
+        try:
+            subscription = await asyncio.to_thread(stripe.Subscription.retrieve, subscription_id)
+            if subscription.get("status") in _LIVE_SUBSCRIPTION_STATUSES:
+                await asyncio.to_thread(stripe.Subscription.cancel, subscription_id)
+        except stripe.error.InvalidRequestError as exc:
+            logging.warning(f"Delete account: subscription {subscription_id} not found or already ended: {exc}")
+        except Exception as exc:
+            logging.error(f"Delete account: could not cancel subscription {subscription_id}: {exc}")
+            raise HTTPException(
+                status_code=502,
+                detail="We couldn't cancel your plan just now, so your account wasn't deleted. Try again in a minute.",
+            )
+
+    await db.youtube_connections.delete_many({"user_id": user_id})
+    cleared = await _clear_user_spotlight_records(user_id)
+    result = await db.users.delete_one({"id": user_id})
+    logging.info(f"User {user_id} deleted their own account; cleared {cleared}")
+    return {"success": True, "deleted": bool(getattr(result, "deleted_count", 0))}
 
 
 _FORGOT_PASSWORD_REPLY = {

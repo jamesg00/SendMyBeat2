@@ -21,6 +21,7 @@ import StylePlanCard from "@/components/pros/StylePlanCard";
 import { useStylePlan } from "@/components/pros/prosData";
 import { AccountLinksCard, CreditsCard, FeedbackCard, StylePlanSection, SupportCard, VerificationCard } from "@/components/profile/ProfileExtras";
 import AccountEmailCard from "@/components/profile/AccountEmailCard";
+import DeleteAccountCard from "@/components/profile/DeleteAccountCard";
 import { clearAuthToken } from "@/lib/auth";
 import { identify, reset as resetAnalytics, track, trackOnce } from "@/lib/analytics";
 import { FREE_GENERATIONS_USED, paywallMessage } from "@/lib/utils";
@@ -32,7 +33,7 @@ const TAG_LIMIT = 120;
 const TAG_HISTORY_LIMIT = 100;
 const DEFAULT_TAG_PROVIDER = "grok";
 const DASHBOARD_TABS = [
-  { value: "workflow", label: "Create" },
+  { value: "workflow", label: "Drop" },
   { value: "analytics", label: "Analytics", proOnly: true },
 ];
 
@@ -1154,7 +1155,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
 
   const pageTitles = {
-    workflow: { title: "Create", crumb: "Tags, description and upload for one beat" },
+    workflow: { title: "Drop", crumb: "Tags, description and upload for one beat" },
     analytics: { title: "Analytics", crumb: "How your channel is doing" },
     settings: { title: "Settings", crumb: "Plan, Google account and theme" },
   };
@@ -1416,6 +1417,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
               <FeedbackCard />
               <SupportCard subscription={subscriptionStatus} onFounding={() => handleUpgrade("founding", false)} />
               <AccountLinksCard onNavigate={(path) => navigate(path)} onLogout={handleLogout} />
+              <DeleteAccountCard user={user} subscription={subscriptionStatus} onDeleted={() => { clearAuthToken(); resetAnalytics(); setIsAuthenticated(false); }} />
             </div>
           </TabsContent>
 
