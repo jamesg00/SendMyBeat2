@@ -1363,7 +1363,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
                 </div>
                 <p className="smb-t2">
                   {subscriptionStatus?.reward_plus
-                    ? `Free Plus until ${formatRewardEnd(subscriptionStatus.reward_ends_at)}. Nothing is billed. Choose a plan to keep Plus after that.`
+                    ? `Free ${subscriptionStatus.reward_plan === "max" ? "Pro" : "Plus"} until ${formatRewardEnd(subscriptionStatus.reward_ends_at)}. Nothing is billed. Choose a plan to keep it after that.`
                     : subscriptionStatus?.is_subscribed
                     ? subscriptionStatus?.trial
                       ? "Your free trial is on. You can manage or cancel it in billing."

@@ -999,3 +999,12 @@ button.adm-btn-danger.adm-btn-danger:hover { background: color-mix(in srgb, var(
 .po-switch span { white-space: nowrap; }
 .po-pick { font-size: 12.5px !important; height: 30px !important; min-height: 0 !important; padding: 0 12px !important; }
 .po-link { font-size: inherit !important; font-weight: inherit !important; }
+
+/* Admin users: gift a plan and feature on Spotlight. */
+.adm-status { display: flex; flex-wrap: wrap; gap: 4px; }
+.adm-icon-btn.is-on { color: var(--c-acc) !important; border-color: var(--c-accline) !important; background: var(--c-accsoft) !important; }
+.adm-icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.adm-grant { display: grid; gap: 12px; }
+.adm-field { display: grid; gap: 6px; }
+.adm-field .adm-select { width: 100%; height: 36px; }
+.adm-grant-foot { gap: 8px; flex-wrap: wrap; }

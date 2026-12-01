@@ -13,6 +13,10 @@ update, so two signups can't both take the last spot. Each email can claim once 
 Streak: a day counts when the user generates tags or uploads a video to YouTube (UTC days, the same
 day the free credits reset on). Every STREAK_GOAL_DAYS in a row gives STREAK_REWARD_HOURS of Plus.
 The streak lives on the user doc: `streak_days` and `streak_last_day`.
+
+Gifts: an admin can give Plus or Pro for some days (the weekly beat battle prize) through the same
+`reward_plus_until`. `reward_plan` says which plan ("plus", or "max" for Pro) and `reward_plus_kind`
+says why ("beat_battle" or "admin"). Like the other rewards, a gift only shows for users on Free.
 """
 
 from __future__ import annotations
@@ -43,8 +47,24 @@ STREAK_REWARD_HOURS = max(1, int(os.environ.get("STREAK_REWARD_HOURS", "24")))
 REWARD_DAILY_AI_CREDITS = max(1, int(os.environ.get("REWARD_DAILY_AI_CREDITS", "10")))
 REWARD_DAILY_UPLOAD_CREDITS = max(0, int(os.environ.get("REWARD_DAILY_UPLOAD_CREDITS", "2")))
 
+# A gifted Pro day (the beat battle prize) gets more room than a Plus one.
+REWARD_PRO_DAILY_AI_CREDITS = max(1, int(os.environ.get("REWARD_PRO_DAILY_AI_CREDITS", "20")))
+REWARD_PRO_DAILY_UPLOAD_CREDITS = max(0, int(os.environ.get("REWARD_PRO_DAILY_UPLOAD_CREDITS", "5")))
+
 LAUNCH_WEEK = "launch_week"
 STREAK = "streak"
+# Given by an admin: a beat battle prize, or any other gift.
+BEAT_BATTLE = "beat_battle"
+ADMIN_GIFT = "admin"
+KINDS = (LAUNCH_WEEK, STREAK, BEAT_BATTLE, ADMIN_GIFT)
+# "max" is the plan the apps call Pro.
+REWARD_PLANS = ("plus", "max")
+MAX_GIFT_DAYS = 365
+
+
+def reward_plan(user_doc: Optional[dict]) -> str:
+    plan = str((user_doc or {}).get("reward_plan") or "plus").strip().lower()
+    return plan if plan in REWARD_PLANS else "plus"
 
 
 def _now(now: Optional[datetime] = None) -> datetime:
@@ -64,11 +84,13 @@ def _parse_time(value: Any) -> Optional[datetime]:
 
 
 def active_reward(user_doc: dict, now: Optional[datetime] = None) -> Optional[dict]:
-    """{"kind", "ends_at"} while a reward Plus is running, else None."""
+    """{"kind", "ends_at", "plan"} while a reward is running, else None. `plan` is "plus", or
+    "max" (Pro) for a gifted Pro week."""
     until = _parse_time((user_doc or {}).get("reward_plus_until"))
     if not until or until <= _now(now):
         return None
-    return {"kind": user_doc.get("reward_plus_kind") or LAUNCH_WEEK, "ends_at": until.isoformat()}
+    return {"kind": user_doc.get("reward_plus_kind") or LAUNCH_WEEK, "ends_at": until.isoformat(),
+            "plan": reward_plan(user_doc)}
 
 
 def streak_state(user_doc: dict, now: Optional[datetime] = None) -> dict:
@@ -84,20 +106,42 @@ def streak_state(user_doc: dict, now: Optional[datetime] = None) -> dict:
 
 
 async def grant_plus(db: Any, user_id: str, *, kind: str, duration: timedelta,
-                     now: Optional[datetime] = None) -> Optional[str]:
-    """Add `duration` of reward Plus, on top of any reward time left. Returns the new end time."""
+                     now: Optional[datetime] = None, plan: str = "plus") -> Optional[str]:
+    """Add `duration` of reward Plus (or Pro, plan="max"), on top of any reward time left. Returns
+    the new end time. While a gifted Pro is running, a Plus reward adds time and stays Pro."""
     current = _now(now)
-    doc = await db.users.find_one({"id": user_id}, {"_id": 0, "reward_plus_until": 1})
+    doc = await db.users.find_one(
+        {"id": user_id}, {"_id": 0, "reward_plus_until": 1, "reward_plan": 1, "reward_plus_kind": 1}
+    )
     if doc is None:
         return None
+    running = active_reward(doc, current)
+    if plan not in REWARD_PLANS:
+        plan = "plus"
+    keep_pro = bool(running and running["plan"] == "max" and plan == "plus")
     start = max(current, _parse_time(doc.get("reward_plus_until")) or current)
     until = (start + duration).isoformat()
+    fields = {
+        "reward_plus_until": until,
+        # A streak day during a Pro prize week keeps the prize's plan and reason on the banner.
+        "reward_plus_kind": running["kind"] if keep_pro else kind,
+        "reward_plan": "max" if keep_pro else plan,
+    }
     await db.users.update_one(
         {"id": user_id},
-        {"$set": {"reward_plus_until": until, "reward_plus_kind": kind},
-         "$push": {"reward_history": {"kind": kind, "granted_at": current.isoformat(), "until": until}}},
+        {"$set": fields,
+         "$push": {"reward_history": {"kind": kind, "plan": plan, "granted_at": current.isoformat(), "until": until}}},
     )
     return until
+
+
+async def end_reward(db: Any, user_id: str, now: Optional[datetime] = None) -> None:
+    """End any running reward now (an admin taking a gift back)."""
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"reward_plus_until": _now(now).isoformat()},
+         "$push": {"reward_history": {"kind": "ended", "granted_at": _now(now).isoformat()}}},
+    )
 
 
 async def launch_week_spots_left(db: Any) -> int:

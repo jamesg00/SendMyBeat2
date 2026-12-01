@@ -49,10 +49,15 @@ const RewardPlusNotice = ({ status, onPlans }) => {
   if (reward) {
     if (dismissed) return null;
     const ends = formatRewardEnd(status.reward_ends_at);
+    const planName = status.reward_plan === "max" ? "Pro" : "Plus";
     const text =
-      status.reward_kind === "streak"
-        ? `You used SendMyBeat 7 days in a row, so Plus is free until ${ends}.`
-        : `You're one of our first 50 producers, so Plus is free for a week. Ends ${ends}.`;
+      status.reward_kind === "beat_battle"
+        ? `You won the beat battle, so ${planName} is free until ${ends}.`
+        : status.reward_kind === "admin"
+          ? `${planName} is free until ${ends}, a gift from SendMyBeat.`
+          : status.reward_kind === "streak"
+            ? `You used SendMyBeat 7 days in a row, so ${planName} is free until ${ends}.`
+            : `You're one of our first 50 producers, so ${planName} is free for a week. Ends ${ends}.`;
     const dismiss = () => {
       setDismissed(true);
       try {
