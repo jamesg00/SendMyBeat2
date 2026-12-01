@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { TRENDING_PAGE, tagSetPath } from "@/lib/seoModel";
+import { TRENDING_PAGE, tagSetLink } from "@/lib/seoModel";
 import { trendingHeading, useTrending } from "@/components/seo/useTrending";
 import "@/components/seo/TrendingArtists.css";
 
@@ -43,7 +43,7 @@ const TrendingArtistsBox = ({ onPick, limit = 8, className = "" }) => {
                   {change}
                 </button>
               ) : (
-                <Link to={tagSetPath(a.slug)} className="tab-chip" title={`${a.name} type beat tags`}>
+                <Link to={tagSetLink(a.slug)} className="tab-chip" title={`${a.name} type beat tags`}>
                   {a.name}
                   {change}
                 </Link>

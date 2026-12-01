@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Copy, Sparkles } from "lucide-react";
 import { API } from "@/App";
 import { Button } from "@/components/ui/button";
-import { TAG_HUB_PATH, TAG_SETS, freeTagLink, moreTagSets, tagSetPage, tagSetPath, tagsFor, withYear, youtubeTagChars } from "@/lib/seoModel";
+import { TAG_HUB_PATH, TAG_SETS, freeTagLink, moreTagSets, searchesFor, tagSetLink, tagSetPage, tagsFor, withYear, youtubeTagChars } from "@/lib/seoModel";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
 
@@ -21,37 +21,44 @@ const copyText = async (text, done) => {
   }
 };
 
-// What people type into YouTube search for this artist or style right now, from the backend's
-// weekly autocomplete cache. Hidden while there's nothing to show (empty list or failed request).
-const BuyerSearches = ({ query }) => {
-  const [searches, setSearches] = useState(null); // null while loading
+// What people type into YouTube search for this artist or style. Indexed pages start from the
+// searches saved in seoModel.js (so the prerendered page carries them too); the backend's weekly
+// autocomplete cache replaces them once it loads. Hidden when there's nothing to show.
+const BuyerSearches = ({ query, initial, checkedOn }) => {
+  const [live, setLive] = useState(null); // null while loading
 
   useEffect(() => {
     let cancelled = false;
-    setSearches(null);
+    setLive(null);
     axios
       .get(`${API}/seo/searches`, { params: { q: query } })
       .then((res) => {
         if (cancelled) return;
         const list = Array.isArray(res.data?.suggestions) ? res.data.suggestions : [];
-        setSearches(list.filter((s) => typeof s === "string" && s.trim()).slice(0, 10));
+        setLive(list.filter((s) => typeof s === "string" && s.trim()).slice(0, 10));
       })
       .catch(() => {
-        if (!cancelled) setSearches([]);
+        if (!cancelled) setLive([]);
       });
     return () => {
       cancelled = true;
     };
   }, [query]);
 
+  const saved = initial && initial.length ? initial : null;
+  const fresh = live && live.length ? live : null;
+  const searches = fresh || saved || (live === null ? null : []);
   if (searches && searches.length === 0) return null;
   const loading = searches === null;
+  const note = fresh
+    ? "Live from YouTube search suggestions, updated weekly."
+    : `From YouTube search suggestions, checked ${checkedOn}.`;
 
   return (
     <section className="ftg-result" aria-label={`What buyers search for ${query}`} aria-busy={loading}>
       <div className="ftg-result-head">
-        <h2 className="policy-title">What buyers search this week</h2>
-        <span className="smb-mono smb-t3 text-xs">Live from YouTube search suggestions, updated weekly.</span>
+        <h2 className="policy-title">What buyers search on YouTube</h2>
+        <span className="smb-mono smb-t3 text-xs">{loading ? "Loading YouTube search suggestions." : note}</span>
       </div>
       {loading ? (
         <ul className="ftg-tags" aria-hidden="true">
@@ -146,12 +153,18 @@ const TagSetPage = () => {
             </div>
           </section>
 
-          <BuyerSearches query={page.query} />
+          <BuyerSearches query={page.query} initial={searchesFor(slug, YEAR)} checkedOn={page.searchedOn} />
 
           <section className="ftg-copy">
             <h2 className="policy-title">What buyers expect from a {page.query}</h2>
             <p>
               {page.sound} Tempo is {page.bpm}.
+            </p>
+            {page.insight ? <p>{page.insight}</p> : null}
+            <h2 className="policy-title">A title that matches</h2>
+            <p>
+              Most titles that rank for this search follow the same order: free or not, the artist, &quot;type beat&quot;, the year, your beat&apos;s name,
+              then a style. For example: <code>{withYear(page.titleExample, YEAR)}</code>
             </p>
             <h2 className="policy-title">How to use these tags</h2>
             <p>{page.howTo}</p>
@@ -183,13 +196,13 @@ const TagSetPage = () => {
             <h2 className="policy-title">Related type beat tags</h2>
             <ul>
               {page.related.map((s) => (
-                <li key={s}><Link to={tagSetPath(s)}>{TAG_SETS[s].name} type beat tags</Link></li>
+                <li key={s}><Link to={tagSetLink(s)}>{TAG_SETS[s].name} type beat tags</Link></li>
               ))}
             </ul>
             <h2 className="policy-title">More {page.kind === "artist" ? "artists" : "styles"}</h2>
             <p className="ftg-links">
               {others.map(([s, set]) => (
-                <Link key={s} to={tagSetPath(s)}>{set.name}</Link>
+                <Link key={s} to={tagSetLink(s)}>{set.name}</Link>
               ))}
             </p>
           </nav>

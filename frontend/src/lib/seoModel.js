@@ -944,7 +944,126 @@ export const TAG_SETS = {
 };
 export const TAG_SET_SLUGS = Object.keys(TAG_SETS);
 
-// Other tag sets to link from a tag set page, capped so a page doesn't list every artist.
+// ---- Indexed tag sets ----------------------------------------------------------------
+// Only these tag set pages go in the sitemap and get indexed. Every other artist or style
+// page still works for anyone with a link, but stays out of search (RouteMeta marks it
+// noindex) and links to it point at the free generator instead. Thin, near-identical pages
+// get a site filtered by Google and turned down by AdSense, so each page here carries real
+// search data below rather than only the shared template.
+export const FEATURED_TAG_SETS = [
+  "drake", "travis-scott", "future", "ken-carson", "playboi-carti", "lil-uzi-vert", "yeat", "gunna",
+  "lil-baby", "21-savage", "nba-youngboy", "juice-wrld", "pop-smoke", "central-cee", "j-cole", "kendrick-lamar",
+  "trap", "drill", "rage", "boom-bap",
+];
+const FEATURED = new Set(FEATURED_TAG_SETS);
+export const isIndexedTagSet = (slug) => FEATURED.has(slug);
+
+// Where a link to a tag set should go: its page when that page is indexed, otherwise the
+// free generator with the search filled in.
+export const tagSetLink = (slug) => {
+  const set = TAG_SETS[slug];
+  if (!set) return freeTagLink(String(slug).replace(/-/g, " "));
+  return isIndexedTagSet(slug) ? tagSetPath(slug) : freeTagLink(`${set.name.toLowerCase()} type beat`);
+};
+
+// What buyers type into YouTube search for each indexed tag set, from YouTube's search
+// suggestions on the date below, cleaned of video ids, producer names and song titles.
+// "{year}" stands for the current year. "results" is YouTube's own count of videos for
+// "<name> type beat" where we had it (the API stops counting at 1,000,000).
+// Refresh these by hand every few months; the live page also loads this week's searches.
+export const SEARCH_DATA_CHECKED = "2026-12-01";
+export const SEARCH_DATA = {
+  drake: {
+    searches: ["drake type beat", "drake type beat {year}", "drake type beat free for profit", "drake type beat hard", "drake type beat rnb", "drake type beat sample", "free drake type beat", "free drake type beat no tags"],
+    insight: "Drake buyers lean R&B: \"rnb\" and \"sample\" are among the top words they add, next to \"hard\" for his rap side. Free searches also ask for beats with \"no tags\", meaning no producer tag in the audio.",
+  },
+  "travis-scott": {
+    searches: ["travis scott type beat", "travis scott type beat free for profit", "travis scott type beat free", "travis scott type beat {year}", "travis scott type beat hard", "free travis scott type beat beat switch", "free travis scott type beat astroworld", "free travis scott type beat no tags"],
+    insight: "Buyers name albums like Astroworld and ask for a beat switch, which fits his songs that change halfway. The titles that rank often pair him with Don Toliver or Drake.",
+    results: 1000000,
+  },
+  future: {
+    searches: ["future type beat", "future type beat {year}", "future type beat melodic", "future type beat free for profit", "free future type beat", "free future type beat money"],
+    insight: "\"Melodic\" is the word buyers add most. The titles that rank often pair Future with Metro Boomin or Drake, then add \"trap type beat\" or \"hard rap beat\" after the name.",
+    results: 1000000,
+  },
+  "ken-carson": {
+    searches: ["ken carson type beat", "ken carson type beat free for profit", "ken carson type beat melodic", "ken carson type beat beat switch", "ken carson type beat {year}", "ken carson type beat sample", "free melodic ken carson type beat", "free ken carson trap type beat"],
+    insight: "Buyers want melodic and beat switch versions, and his album name Xperiment shows up too. Many of the titles that rank are written in lower case, like \"[free] ken carson type beat\", which fits the scene.",
+    results: 447021,
+  },
+  "playboi-carti": {
+    searches: ["playboi carti type beat", "playboi carti type beat {year}", "playboi carti type beat free for profit", "playboi carti type beat hard", "free playboi carti type beat", "free playboi carti type beat hard"],
+    insight: "\"Hard\" is the mood buyers add most. Rage searches also name him directly (\"rage type beat playboi carti\"), so a Carti beat can carry rage tags too.",
+  },
+  "lil-uzi-vert": {
+    searches: ["lil uzi vert type beat", "lil uzi vert type beat {year}", "lil uzi vert type beat free for profit", "lil uzi vert type beat hard", "lil uzi vert type beat melodic", "lil uzi vert type beat sample", "free lil uzi vert type beat melodic", "free lil uzi type beats"],
+    insight: "Buyers split between \"hard\" and \"melodic\", and some still search 2016 and 2018 for his early sound. \"Lil Uzi\" without \"Vert\" is a real search, so tag both spellings.",
+  },
+  yeat: {
+    searches: ["yeat type beat", "yeat type beat free for profit", "yeat type beat {year}", "yeat type beat hard", "yeat type beat tiktok", "free yeat type beat", "free yeat type beat hard"],
+    insight: "\"TikTok\" is one of the top words buyers add, so short, catchy loops do well. Rage searches name Yeat as well.",
+  },
+  gunna: {
+    searches: ["gunna type beat", "gunna type beat {year}", "gunna type beat free for profit", "gunna type beat hard", "gunna type beat melodic", "gunna type beat classic", "free gunna type beat"],
+    insight: "Next to \"hard\" and \"melodic\", buyers ask for \"classic\" Gunna, which means his earlier smooth guitar and flute sound.",
+  },
+  "lil-baby": {
+    searches: ["lil baby type beat", "lil baby type beat {year}", "lil baby type beat hard", "lil baby type beat free for profit", "lil baby type beat sample", "lil baby type beat melodic", "free lil baby type beat hard"],
+    insight: "Buyers mostly add \"hard\", \"sample\" and \"melodic\". Searches for 2023 and 2024 still show up, so his older sound still sells.",
+  },
+  "21-savage": {
+    searches: ["21 savage type beat", "21 savage type beat {year}", "21 savage type beat hard", "21 savage type beat sample", "free 21 savage type beat", "free drake x 21 savage type beat", "free 21 savage sample type beat"],
+    insight: "Drake x 21 Savage is one of the pairings buyers search most, from their joint album. \"Sample\" and \"hard\" are the top moods.",
+  },
+  "nba-youngboy": {
+    searches: ["nba youngboy type beat", "nba youngboy type beat {year}", "nba youngboy type beat melodic", "nba youngboy type beat pain", "nba youngboy type beat hard", "nba youngboy type beat guitar", "nba youngboy type beat sad", "free nba youngboy type beat aggressive"],
+    insight: "YoungBoy buyers search by feeling more than most: \"pain\", \"sad\", \"melodic\" and \"aggressive\" all show up, plus \"guitar\".",
+  },
+  "juice-wrld": {
+    searches: ["juice wrld type beat", "juice wrld type beat hard", "juice wrld type beat free", "juice wrld type beat free for profit", "juice wrld type beat sad", "juice wrld type beat {year}", "free juice wrld type beat guitar", "free juice wrld type beat melodic"],
+    insight: "\"Sad\", \"guitar\" and \"melodic\" are the top words buyers add. The titles that rank stack genres after the name, like \"Melodic Type Beat | Guitar Type Beat\".",
+    results: 1000000,
+  },
+  "pop-smoke": {
+    searches: ["pop smoke type beat", "pop smoke type beat {year}", "pop smoke type beat drill", "pop smoke type beat free for profit", "pop smoke type beat melodic", "pop smoke type beat sample", "pop smoke type beat love", "free pop smoke fivio foreign type beat"],
+    insight: "Buyers add \"drill\" to his name more than anything else, and pair him with Fivio Foreign. \"Love\", for his softer side, is a top search too.",
+  },
+  "central-cee": {
+    searches: ["central cee type beat", "central cee type beat drill", "central cee type beat {year}", "central cee type beat melodic", "central cee type beat free for profit", "central cee type beat sample", "central cee type beat hard", "free central cee type beat melodic drill"],
+    insight: "\"Drill\", \"melodic\" and \"sample\" lead. Free searches ask for melodic drill and sample drill, the flipped R&B and pop samples he's known for.",
+  },
+  "j-cole": {
+    searches: ["j cole type beat", "j cole type beat {year}", "j cole type beat free for profit", "j cole type beat hard", "j cole type beat sample", "j cole type beat instrumental", "j cole type instrumental", "free j cole type beat boom bap"],
+    insight: "Buyers ask for \"sample\" and \"boom bap\", and many type \"j cole type instrumental\" instead of \"beat\", so put \"instrumental\" in your tags too.",
+  },
+  "kendrick-lamar": {
+    searches: ["kendrick lamar type beat", "kendrick lamar type beat {year}", "kendrick lamar type beat free for profit", "kendrick lamar type beat hard", "kendrick lamar type beat beat switch", "kendrick lamar type beat gnx", "kendrick lamar type beat jazz", "free kendrick lamar type beat x baby keem"],
+    insight: "His album GNX shows up in searches, along with \"beat switch\" and \"jazz\". Kendrick x Baby Keem is a pairing buyers search.",
+  },
+  trap: {
+    searches: ["trap type beat", "trap type beat {year}", "trap type beat free for profit", "free trap type beat", "free trap type beat instrumental", "free trap type beat no copyright"],
+    insight: "Plain trap searches lean on \"free\", \"free for profit\" and \"no copyright\". The word is so broad that an artist name in your title does more for a trap beat than the genre alone.",
+  },
+  drill: {
+    searches: ["drill type beat", "drill type beat sample", "drill type beat nyc", "drill type beat chicago", "drill type beat uk", "drill type beat {year}", "drill type beat fast", "free drill type beat with hook"],
+    insight: "Drill buyers say which city they want: NYC, Chicago or UK. \"Sample\" is the top word they add, and some want a beat \"with hook\".",
+  },
+  rage: {
+    searches: ["rage type beat", "rage type beat free for profit", "rage type beat hard", "rage type beat ken carson", "rage type beat playboi carti", "rage type beat yeat", "rage type beat trippie redd", "free melodic rage type beat"],
+    insight: "Rage searches name artists directly: Ken Carson, Playboi Carti, Yeat and Trippie Redd. Moods like melodic, dark and ambient show up after them.",
+  },
+  "boom-bap": {
+    searches: ["boom bap type beat", "boom bap type beat free for profit", "boom bap type beat 90s", "boom bap type beat jazz", "boom bap type beat old school", "boom bap type beat hard", "boom bap type beat sample", "free boom bap type beat with hook"],
+    insight: "Buyers want the 90s, old school sound, often with jazz or samples. \"90 bpm\" is a real search, so a BPM in your title helps.",
+  },
+};
+
+// The searches for a tag set with the year filled in, or [] when we have none.
+export const searchesFor = (slug, year) =>
+  ((SEARCH_DATA[slug] && SEARCH_DATA[slug].searches) || []).map((s) => withYear(s, year));
+
+// Other indexed tag sets to link from a tag set page, capped so a page doesn't list every artist.
 // Sets that share a style come first; the rest start right after this one in the list,
 // so every page gets links from some of its neighbours.
 export const moreTagSets = (slug, limit = 24) => {
@@ -952,7 +1071,7 @@ export const moreTagSets = (slug, limit = 24) => {
   if (!set) return [];
   const skip = new Set([slug, ...(set.related || [])]);
   const mine = new Set((set.styles || []).map((s) => s.toLowerCase()));
-  const keys = TAG_SET_SLUGS.filter((s) => TAG_SETS[s].kind === set.kind);
+  const keys = TAG_SET_SLUGS.filter((s) => TAG_SETS[s].kind === set.kind && isIndexedTagSet(s));
   const at = keys.indexOf(slug);
   return keys
     .map((s, i) => ({
@@ -1009,9 +1128,13 @@ export const tagsFor = (slug, year) => {
   if (!set) return [];
   const n = set.name.toLowerCase();
   const rel = (set.related || []).map((r) => (ARTISTS[r] ? ARTISTS[r].name.toLowerCase() : "")).filter(Boolean);
+  // What buyers actually search comes first; "no tags" and "no copyright" describe the audio,
+  // not the beat, so they stay out of the tag box.
+  const searched = searchesFor(slug, year).filter((q) => !/\bno (tags|copyright)\b/.test(q));
   if (set.kind === "artist") {
     return fitTags([
       `${n} type beat`,
+      ...searched,
       `${n} type beat ${year}`,
       `free ${n} type beat`,
       `${n} type beat free`,
@@ -1031,6 +1154,7 @@ export const tagsFor = (slug, year) => {
   }
   return fitTags([
     `${n} type beat`,
+    ...searched,
     `${n} type beat ${year}`,
     `free ${n} type beat`,
     `${n} beat`,
@@ -1053,9 +1177,40 @@ export const tagSetPage = (slug) => {
   const n = set.name;
   const artist = set.kind === "artist";
   const query = `${n.toLowerCase()} type beat`;
+  const data = SEARCH_DATA[slug] || null;
+  const style = (set.styles && set.styles[0]) || (artist ? "trap" : n.toLowerCase());
+  const styleName = style.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bR&b\b/, "R&B");
+  const faqExtra = [];
+  if (data) {
+    const asked = data.searches
+      .filter((q) => q !== query && q.startsWith(query))
+      .map((q) => q.slice(query.length).trim())
+      .filter(Boolean)
+      .slice(0, 5);
+    if (asked.length) {
+      faqExtra.push([
+        `What do buyers add when they search "${query}"?`,
+        `YouTube's suggestions for "${query}" add ${asked.map((w) => `"${w}"`).join(", ")}. ${data.insight}`,
+      ]);
+    }
+    if (data.results) {
+      faqExtra.push([
+        `How many ${query}s are on YouTube?`,
+        data.results >= 1000000
+          ? `More than a million videos come up for "${query}", so your title, thumbnail and first tags have to be specific. Add a mood or a second artist that fits the beat.`
+          : `About ${(Math.round(data.results / 1000) * 1000).toLocaleString("en-US")} videos come up for "${query}". It's a busy search, so a mood or a second artist in your title helps you stand out.`,
+      ]);
+    }
+  }
   return {
     slug,
     kind: set.kind,
+    indexed: isIndexedTagSet(slug),
+    insight: data ? data.insight : "",
+    searchedOn: data ? postDate(SEARCH_DATA_CHECKED) : "",
+    titleExample: artist
+      ? `[FREE] ${n} Type Beat {year} - "Your Title" | ${styleName} Type Beat`
+      : `[FREE] ${(ARTISTS[(set.related || [])[0]] || { name: "Hard" }).name} Type Beat {year} - "Your Title" | ${n} Type Beat`,
     name: n,
     query,
     path: tagSetPath(slug),
@@ -1068,6 +1223,7 @@ export const tagSetPage = (slug) => {
     howTo: `Paste them into the Tags box in YouTube Studio. Keep the ${artist ? "artist" : "style"} tags, then swap a few for what makes your beat different, like the mood, the key or a second artist it sounds like. Put "${n} type beat" in your title too, since the title counts more than tags.`,
     related: (set.related || []).filter((r) => TAG_SETS[r]),
     faq: [
+      ...faqExtra,
       [
         `How many tags should a ${query} have?`,
         `Use the 500 characters YouTube gives you, but only with tags that fit the beat. A ${query} usually needs the artist with "type beat" and the year, ${artist ? "the spellings buyers use, " : ""}the style, and two or three close ${artist ? "artists" : "artists who use the sound"}.`,
@@ -1135,12 +1291,12 @@ export const TRENDING_PAGE = {
   ],
 };
 
-// The artists the trending page links to before (or without) live data: the first 20 tag
+// The artists the trending page links to before (or without) live data: the indexed artist
 // pages, which are the most-searched artists.
 export const trendingFallbackArtists = (limit = 20) =>
-  Object.entries(ARTISTS)
+  FEATURED_TAG_SETS.filter((slug) => ARTISTS[slug])
     .slice(0, limit)
-    .map(([slug, a]) => [slug, a.name]);
+    .map((slug) => [slug, ARTISTS[slug].name]);
 
 // ---- Producer blog ------------------------------------------------------------------
 // /blog lists the posts; each post renders with the guide template (pages/TypeBeatSeoPage.js),
@@ -1269,7 +1425,7 @@ export const BLOG_POSTS = {
         body: "Ready-made sets to copy, each sized for the 500-character limit.",
         links: [
           [tagSetPath("drake"), "Drake type beat tags"],
-          ...ARTISTS.drake.related.map((s) => [tagSetPath(s), `${ARTISTS[s].name} type beat tags`]),
+          ...ARTISTS.drake.related.filter(isIndexedTagSet).map((s) => [tagSetPath(s), `${ARTISTS[s].name} type beat tags`]),
           [TAG_HUB_PATH, "All type beat tags"],
         ],
       },
@@ -1417,7 +1573,7 @@ export const PUBLIC_PATHS = [
   TRENDING_PAGE.path,
   BLOG.path,
   ...BLOG_PATHS,
-  ...TAG_SET_SLUGS.map(tagSetPath),
+  ...FEATURED_TAG_SETS.map(tagSetPath),
 ];
 
 // Title and description for a public path, with the year filled in. Null for anything

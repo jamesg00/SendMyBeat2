@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import FreeTagTool from "@/components/seo/FreeTagTool";
 import { FreeToolAd } from "@/components/AdBanner";
-import { BLOG, FREE_TAG_PAGE, GUIDES, STYLES, TAG_HUB_PATH, TAG_SETS, TOOL_PAGES, TRENDING_PAGE, tagSetPath, withYear } from "@/lib/seoModel";
+import { BLOG, FREE_TAG_PAGE, GUIDES, STYLES, TAG_HUB_PATH, TAG_SETS, TOOL_PAGES, TRENDING_PAGE, tagSetLink, withYear } from "@/lib/seoModel";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
 
@@ -41,7 +41,7 @@ const FreeTagGenerator = () => {
             <ul className="ftg-examples">
               {FREE_TAG_PAGE.featured.map((slug) => (
                 <li key={slug}>
-                  <Link to={tagSetPath(slug)}>{TAG_SETS[slug].name} type beat tags</Link>
+                  <Link to={tagSetLink(slug)}>{TAG_SETS[slug].name} type beat tags</Link>
                   <p>{TAG_SETS[slug].sound}</p>
                 </li>
               ))}
@@ -49,7 +49,7 @@ const FreeTagGenerator = () => {
             <h2 className="policy-title">Tags by style</h2>
             <p className="ftg-links">
               {Object.entries(STYLES).map(([slug, st]) => (
-                <Link key={slug} to={tagSetPath(slug)}>{st.name}</Link>
+                <Link key={slug} to={tagSetLink(slug)}>{st.name}</Link>
               ))}
             </p>
           </section>

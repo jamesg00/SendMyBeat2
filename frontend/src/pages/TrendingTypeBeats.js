@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { BLOG, FREE_TAG_PAGE, TAG_HUB_PATH, TOOL_PAGES, TRENDING_PAGE, freeTagLink, tagSetPath, trendingFallbackArtists, withYear } from "@/lib/seoModel";
+import { BLOG, FREE_TAG_PAGE, TAG_HUB_PATH, TOOL_PAGES, TRENDING_PAGE, freeTagLink, tagSetLink, tagSetPath, trendingFallbackArtists, withYear } from "@/lib/seoModel";
 import { formatUpdated, trendingHeading, useTrending } from "@/components/seo/useTrending";
 import { changeLabel, changeTone } from "@/components/seo/TrendingArtistsBox";
 import "@/pages/PolicyPages.css";
@@ -88,7 +88,7 @@ const TrendingList = () => {
               <span className="trd-rank smb-mono">{i + 1}</span>
               <div className="trd-main">
                 <div className="trd-line">
-                  <Link to={tagSetPath(a.slug)} className="trd-name">{a.name}</Link>
+                  <Link to={tagSetLink(a.slug)} className="trd-name">{a.name}</Link>
                   <span className="trd-meta smb-mono">
                     <span title="Demand score, 0 to 100. Not a search count.">{score}/100</span>
                     {a.change !== null ? (
