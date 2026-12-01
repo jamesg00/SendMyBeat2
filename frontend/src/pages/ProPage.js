@@ -4,7 +4,7 @@ import { ArrowLeft, BadgeCheck, ExternalLink, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AppShell from "@/components/AppShell";
 import { ProHero, ProPaywall } from "@/components/pros/ProsGallery";
-import { compactNumber, fetchPro, fetchStyleMatch, plansHref, useLoad, useProAccess, useStylePlan } from "@/components/pros/prosData";
+import { compactNumber, fetchPro, fetchStyleMatch, openPlans, useLoad, useProAccess, useStylePlan } from "@/components/pros/prosData";
 
 // A pro producer's page: why they blew up, how their channel works, and how close you are to their
 // style (the app's pro/[id] screen).
@@ -35,7 +35,7 @@ const ProPage = () => {
   const locked = !!p?.locked;
   const following = p && plan?.pro_id === p.id;
   const copy = (moves) => {
-    if (locked) navigate(plansHref("pro"));
+    if (locked) openPlans("pro");
     else navigate(`/pros/${p.id}/plan${moves?.length ? `?moves=${moves.join(",")}` : ""}`);
   };
 
@@ -159,8 +159,8 @@ const ProLock = ({ name, what }) => (
     <p className="smb-t2 text-sm max-w-md">
       Pro shows {name}'s title formula, upload rhythm and best days, and compares your uploads with theirs.
     </p>
-    <Button asChild className="smb-btn smb-btn--pri">
-      <a href={plansHref("pro")}>See Pro</a>
+    <Button type="button" onClick={() => openPlans("pro")} className="smb-btn smb-btn--pri">
+      See Pro
     </Button>
   </section>
 );

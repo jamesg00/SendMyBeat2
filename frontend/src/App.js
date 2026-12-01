@@ -33,6 +33,7 @@ import VizEmbed from "@/pages/VizEmbed";
 import Footer from "@/components/Footer";
 import RouteMeta from "@/lib/RouteMeta";
 import { Toaster } from "@/components/ui/sonner";
+import PlansHost from "@/components/PlansHost";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import { clearAuthToken, getAuthToken } from "@/lib/auth";
 import { identify } from "@/lib/analytics";
@@ -171,6 +172,7 @@ function MainApp() {
     <ThemeProvider>
       <div className="App flex flex-col min-h-screen">
         <Toaster position="top-right" richColors />
+        <PlansHost />
         <BrowserRouter>
         <RouteMeta />
         <div className="flex-grow">

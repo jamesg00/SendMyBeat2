@@ -29,7 +29,7 @@ const PLANS = [
   },
 ];
 
-const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription }) => {
+const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription, initialPlan }) => {
   const trialAvailable = Boolean(subscription?.trial_available);
   const onTrial = Boolean(subscription?.trial);
   const plan = subscription?.plan;
@@ -40,9 +40,10 @@ const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription }) => {
 
   useEffect(() => {
     if (!open) return;
-    // Preselect the plan the user doesn't have yet.
-    setSelected(currentPlan === "plus" ? "max" : "plus");
-  }, [open, currentPlan]);
+    // Preselect the plan the page asked for, or else the plan the user doesn't have yet.
+    if (initialPlan && initialPlan !== currentPlan) setSelected(initialPlan);
+    else setSelected(currentPlan === "plus" ? "max" : "plus");
+  }, [open, currentPlan, initialPlan]);
 
   const choice = PLANS.find((p) => p.id === selected) || PLANS[0];
   const isCurrent = currentPlan === choice.id;
