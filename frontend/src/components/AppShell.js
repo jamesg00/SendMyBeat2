@@ -61,6 +61,7 @@ export const planLabelFor = (subscription) => {
   if (!subscription) return null;
   if (subscription.trial) return "Trial";
   if (!subscription.is_subscribed) return "Free";
+  if (subscription.reward_plus) return "Plus (free)";
   return subscription.plan === "max" || subscription.plan === "pro" ? "Pro" : "Plus";
 };
 

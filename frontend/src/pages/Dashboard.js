@@ -8,6 +8,7 @@ import { API } from "@/App";
 import { toast } from "sonner";
 import { Sparkles, Youtube, AlertCircle, Link, CircleAlert, CheckCircle2, Music, BarChart3 } from "lucide-react";
 import SubscriptionBanner from "@/components/SubscriptionBanner";
+import RewardPlusNotice, { formatRewardEnd } from "@/components/RewardPlusNotice";
 import AppShell, { planLabelFor } from "@/components/AppShell";
 import ThemePicker from "@/components/ThemePicker";
 import { useNavigate } from "react-router-dom";
@@ -351,7 +352,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
     syncSubscriptionStatus({ silent: true })
       .then((data) => {
-        if (data?.is_subscribed) {
+        if (data?.is_subscribed && !data.reward_plus) {
           track("upgraded", { plan: data.plan, trial: !!data.trial });
           toast.success(data.trial ? "Your free trial is on" : `Your ${data.plan === "max" ? "Pro" : "Plus"} plan is active`);
         } else {
@@ -518,7 +519,13 @@ const Dashboard = ({ setIsAuthenticated }) => {
       const response = await axios.post(`${API}/subscription/sync`);
       setSubscriptionStatus(response.data);
       if (!silent) {
-        toast.success(response.data?.is_subscribed ? "Subscription refreshed" : "No active paid subscription found");
+        toast.success(
+          response.data?.reward_plus
+            ? `Free Plus until ${formatRewardEnd(response.data.reward_ends_at)}. No paid subscription yet.`
+            : response.data?.is_subscribed
+              ? "Subscription refreshed"
+              : "No active paid subscription found",
+        );
       }
       return response.data;
     } catch (error) {
@@ -1188,6 +1195,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
       counter={subscriptionStatus.counter}
       resetsAt={subscriptionStatus.resets_at}
       isSubscribed={subscriptionStatus.is_subscribed}
+      rewardPlus={Boolean(subscriptionStatus.reward_plus)}
       onUpgrade={() => setShowUpgradeModal(true)}
       API={API}
       showManageButton={false}
@@ -1222,6 +1230,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
             </Button>
           </div>
         )}
+
+        <RewardPlusNotice status={subscriptionStatus} onPlans={() => setShowUpgradeModal(true)} />
 
         <ProgressBar
           isActive={progressActive}
@@ -1343,13 +1353,15 @@ const Dashboard = ({ setIsAuthenticated }) => {
                   <span className="smb-badge">{planLabelFor(subscriptionStatus) || "Free"}</span>
                 </div>
                 <p className="smb-t2">
-                  {subscriptionStatus?.is_subscribed
+                  {subscriptionStatus?.reward_plus
+                    ? `Free Plus until ${formatRewardEnd(subscriptionStatus.reward_ends_at)}. Nothing is billed. Choose a plan to keep Plus after that.`
+                    : subscriptionStatus?.is_subscribed
                     ? subscriptionStatus?.trial
                       ? "Your free trial is on. You can manage or cancel it in billing."
                       : "Your paid plan is active."
                     : "You're on the free plan."}
                 </p>
-                {subscriptionStatus?.is_subscribed ? (
+                {subscriptionStatus?.is_subscribed && !subscriptionStatus?.reward_plus ? (
                   <Button onClick={handleManageSubscriptionPortal} className="smb-btn smb-btn--sec smb-btn--full">
                     Manage billing
                   </Button>

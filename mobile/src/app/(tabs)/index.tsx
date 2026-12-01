@@ -5,10 +5,10 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-nativ
 
 import { useAuth } from '@/api/auth';
 import * as api from '@/api/endpoints';
-import type { Description, TagRun } from '@/api/endpoints';
+import type { Description, SubscriptionStatus, TagRun } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
 import { Checklist } from '@/components/checklist';
-import { openPaywall, planName, refreshSubscription, requireCredit, useSubscription } from '@/state/billing';
+import { monthDay, openPaywall, planName, refreshSubscription, requireCredit, useSubscription } from '@/state/billing';
 import { Button, Card, EdgeCard, IconTile, JobProgress, ListGroup, ListRow, Meter, Pill, PlayPauseIcon, Screen, SectionLabel, Segmented, SwipeToDelete, confirmAction, useUiStyles } from '@/components/ui';
 import { DescriptionEditor, TagEditor } from '@/components/editors';
 import { Avatar } from '@/components/producer';
@@ -120,6 +120,8 @@ export default function WorkflowScreen() {
           )}
         </Pressable>
       )}
+
+      {sub ? <RewardNote sub={sub} /> : null}
 
       <StudioBanner />
 
@@ -252,6 +254,32 @@ function FreePlanCard({
         </Text>
       </View>
       <Button title={trialAvailable ? 'Start free trial' : 'See plans'} onPress={() => openPaywall('needs_plan')} />
+    </Card>
+  );
+}
+
+// Free Plus from a reward (launch week or a streak), or how far along the streak is.
+function RewardNote({ sub }: { sub: SubscriptionStatus }) {
+  const s = useStyles();
+  const end = monthDay(sub.reward_ends_at);
+  const days = sub.streak_days ?? 0;
+  const goal = sub.streak_goal ?? 7;
+  let text: string;
+  if (sub.reward_plus && sub.reward_kind === 'launch_week') {
+    text = `You're one of our first 50 producers, so Plus is free for a week.${end ? ` Ends ${end}.` : ''}`;
+  } else if (sub.reward_plus && sub.reward_kind === 'streak') {
+    text = `You used SendMyBeat ${goal} days in a row, so Plus is free${end ? ` until ${end}` : ''}.`;
+  } else if (sub.streak_reward_available) {
+    text =
+      days === 0
+        ? `Make tags or upload today to start a streak. ${goal} days in a row gets you a free Plus day.`
+        : `Day ${days} of ${goal}: use SendMyBeat ${goal} days in a row for a free Plus day.${sub.streak_today ? '' : ' Make tags or upload today to keep it going.'}`;
+  } else {
+    return null;
+  }
+  return (
+    <Card>
+      <Text style={s.sub}>{text}</Text>
     </Card>
   );
 }

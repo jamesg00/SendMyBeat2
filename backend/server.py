@@ -63,6 +63,7 @@ try:
     from backend.services import thumbnail_legibility as thumbnail_legibility_service  # noqa: F401
     from backend.services import pros as pros_service  # noqa: F401
     from backend.services import watchdog as watchdog_service  # noqa: F401
+    from backend.services import rewards as rewards_service  # noqa: F401
     from backend.models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
@@ -87,6 +88,7 @@ except ImportError:
     from services import thumbnail_legibility as thumbnail_legibility_service
     from services import pros as pros_service
     from services import watchdog as watchdog_service
+    from services import rewards as rewards_service
     from models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
@@ -1939,8 +1941,18 @@ class SubscriptionStatus(BaseModel):
     founding_member: bool = False
     founding_spots_left: Optional[int] = None
     plan_version: int = 1
-    # "starter" = a free account (daily generations, one-time uploads), "daily" = the trial, "monthly" = a paid plan.
+    # "starter" = a free account (daily generations, one-time uploads), "daily" = the trial, "monthly" = a paid plan,
+    # "reward" = free Plus from a reward (daily credits, no billing).
     counter: Optional[str] = None
+    # Free Plus from a reward (launch week or a 7-day streak). No Stripe subscription behind it.
+    reward_plus: bool = False
+    reward_kind: Optional[Literal["launch_week", "streak"]] = None
+    reward_ends_at: Optional[str] = None
+    # Days in a row with a tag generation or upload, and the run that earns a free Plus day.
+    streak_days: int = 0
+    streak_goal: int = 7
+    streak_today: bool = False
+    streak_reward_available: bool = False
 
 class CheckoutSessionRequest(BaseModel):
     success_url: str = Field(max_length=2000)
@@ -2377,6 +2389,39 @@ async def _daily_usage(user_id: str, user_doc: dict) -> tuple[int, int, str]:
     return credits_used, uploads_used, resets_at
 
 
+def _reward_status_fields(user_doc: dict, real_plan: str) -> dict:
+    """Reward Plus and streak fields for the status. Rewards only ever apply on top of Free."""
+    reward = rewards_service.active_reward(user_doc) if real_plan == "free" else None
+    streak = rewards_service.streak_state(user_doc)
+    return {
+        "reward_plus": bool(reward),
+        "reward_kind": reward["kind"] if reward else None,
+        "reward_ends_at": reward["ends_at"] if reward else None,
+        "streak_days": streak["days"],
+        "streak_goal": rewards_service.STREAK_GOAL_DAYS,
+        "streak_today": streak["today"],
+        "streak_reward_available": rewards_service.STREAK_REWARD_ENABLED and real_plan == "free",
+    }
+
+
+async def _record_reward_activity(user_id: str) -> None:
+    """A tag generation or upload happened: count today toward the streak, and on every
+    STREAK_GOAL_DAYS-th day in a row give a free Plus day to users on Free. Never raises."""
+    try:
+        days = await rewards_service.record_activity(db, user_id)
+        if not rewards_service.streak_reward_due(days):
+            return
+        user_doc = await db.users.find_one({"id": user_id})
+        if not user_doc or _resolve_subscription_plan(user_doc) != "free":
+            return
+        await rewards_service.grant_plus(
+            db, user_id, kind=rewards_service.STREAK,
+            duration=timedelta(hours=rewards_service.STREAK_REWARD_HOURS),
+        )
+    except Exception as exc:
+        logging.error(f"Streak reward failed for user {user_id}: {exc}")
+
+
 async def get_user_subscription_status(user_id: str) -> dict:
     """The user's plan and credits. `counter` says which usage fields their credits come from:
     "monthly" for paid plans, "daily" for the free trial, "starter" for free accounts (daily
@@ -2410,7 +2455,28 @@ async def get_user_subscription_status(user_id: str) -> dict:
         # the $10 plan, and admins (by user id) so they can test them. Credits still follow the plan.
         "pro_access": plan == "max" or _is_admin_user(user_doc),
         "trial_available": TRIAL_ENABLED and plan == "free" and not user_doc.get("trial_used"),
+        **_reward_status_fields(user_doc, plan),
     }
+
+    if plan == "free" and common.get("reward_plus"):
+        # Free Plus from a reward: Plus features with daily credits. Never applies to paying users,
+        # and ends on its own when reward_ends_at passes.
+        credits_used, uploads_used, resets_at = await _daily_usage(user_id, user_doc)
+        return {
+            **common,
+            "is_subscribed": True,
+            "plan": "plus",
+            "counter": "reward",
+            "trial": False,
+            "trial_available": False,
+            "credits_remaining": max(0, rewards_service.REWARD_DAILY_AI_CREDITS - credits_used),
+            "credits_total": rewards_service.REWARD_DAILY_AI_CREDITS,
+            "upload_credits_remaining": max(0, rewards_service.REWARD_DAILY_UPLOAD_CREDITS - uploads_used),
+            "upload_credits_total": rewards_service.REWARD_DAILY_UPLOAD_CREDITS,
+            "resets_at": resets_at,
+            "monthly_llm_cost_usd": await _get_user_monthly_llm_cost(user_id),
+            "cost_guardrail_hit": False,
+        }
 
     if trialing:
         credits_used, uploads_used, resets_at = await _daily_usage(user_id, user_doc)
@@ -2494,6 +2560,9 @@ def _paywall_detail(status: dict, what: str) -> dict:
         else:
             message = f"Pick a plan to use {what}."
         return {"message": message, "code": "needs_plan"}
+    if status.get("reward_plus"):
+        return {"message": f"You've used today's free Plus {what}. More tomorrow, or pick a plan to keep going now.",
+                "code": "needs_plan", "resets_at": status.get("resets_at")}
     if status.get("trial"):
         return {"message": f"You've used today's trial {what}. More tomorrow, or start your plan now.", "code": "trial_limit", "resets_at": status.get("resets_at")}
     if status.get("cost_guardrail_hit"):
@@ -4677,6 +4746,7 @@ async def _execute_youtube_upload_job(job: dict) -> dict:
         if not free_upload:
             await consume_upload_credit(user_id)
         await _record_upload_outcome(user_id=user_id, video_id=video_id, payload=payload)
+        await _record_reward_activity(user_id)
         extras = await _run_publish_extras(youtube, job_id=job_id, user_id=user_id, video_id=video_id, payload=payload)
         media_debug = {
             **media_debug,
@@ -5920,6 +5990,7 @@ async def register(user_data: UserRegister, request: Request):
                 raise HTTPException(status_code=400, detail="Username already exists")
     if user is None:
         raise HTTPException(status_code=409, detail="Couldn't create your account. Try again.")
+    await rewards_service.maybe_grant_launch_week(db, user_doc)
     await _ensure_producer_profile(user.id, user.username)
     
     # Generate token
@@ -6485,9 +6556,10 @@ async def _find_or_create_google_user(user_info: dict) -> dict:
         user_doc.update({"auth_provider": "google", "google_sub": google_sub, "google_email": email or None})
         try:
             await db.users.insert_one(user_doc)
-            return user_doc
         except DuplicateKeyError:
             continue
+        await rewards_service.maybe_grant_launch_week(db, user_doc)
+        return user_doc
     raise HTTPException(status_code=409, detail="Couldn't create your account. Try again.")
 
 
@@ -6940,6 +7012,13 @@ async def _subscription_response(status: dict) -> SubscriptionStatus:
         founding_spots_left=await _founding_spots_left(),
         plan_version=int(status.get("plan_version") or 1),
         counter=status.get("counter"),
+        reward_plus=bool(status.get("reward_plus")),
+        reward_kind=status.get("reward_kind"),
+        reward_ends_at=status.get("reward_ends_at"),
+        streak_days=int(status.get("streak_days") or 0),
+        streak_goal=int(status.get("streak_goal") or rewards_service.STREAK_GOAL_DAYS),
+        streak_today=bool(status.get("streak_today")),
+        streak_reward_available=bool(status.get("streak_reward_available")),
     )
 
 
@@ -8700,6 +8779,7 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             return tag_gen
 
         await db.tag_generations.insert_one(tag_doc)
+        await _record_reward_activity(current_user['id'])
         
         # Auto check-in for Grow in 120 (same logic as upload)
         try:

@@ -32,9 +32,11 @@ const PLANS = [
 const UpgradeModal = ({ open, onClose, onUpgrade, loading, subscription, initialPlan }) => {
   const trialAvailable = Boolean(subscription?.trial_available);
   const onTrial = Boolean(subscription?.trial);
+  // Free reward Plus has no Stripe subscription: choosing a plan works like it does for free users.
+  const onReward = Boolean(subscription?.reward_plus);
   const plan = subscription?.plan;
-  const currentPlan = onTrial ? null : plan === "max" || plan === "pro" ? "max" : plan === "plus" ? "plus" : null;
-  const subscribed = Boolean(subscription?.is_subscribed);
+  const currentPlan = onTrial || onReward ? null : plan === "max" || plan === "pro" ? "max" : plan === "plus" ? "plus" : null;
+  const subscribed = Boolean(subscription?.is_subscribed) && !onReward;
 
   const [selected, setSelected] = useState("plus");
 

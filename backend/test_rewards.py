@@ -1,0 +1,234 @@
+"""Launch week and streak rewards: free Plus without Stripe, never touching paying users."""
+
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from pymongo.errors import DuplicateKeyError
+
+os.environ.setdefault('MONGO_URL', 'mongodb://mock-mongo:27017/testdb')
+os.environ.setdefault('JWT_SECRET_KEY', 'test-secret-key')
+os.environ.setdefault('JWT_ALGORITHM', 'HS256')
+os.environ.setdefault('JWT_EXPIRATION_MINUTES', '60')
+os.environ.setdefault('STRIPE_SECRET_KEY', 'sk_test_mock')
+os.environ.setdefault('STRIPE_PRICE_ID', 'price_mock')
+
+backend_dir = os.path.dirname(os.path.abspath(__file__))
+if backend_dir not in sys.path:
+    sys.path.insert(0, backend_dir)
+
+with patch('motor.motor_asyncio.AsyncIOMotorClient'):
+    import server
+
+rewards = server.rewards_service
+
+_MISSING = object()
+
+
+def _matches(doc, query):
+    for key, cond in query.items():
+        value = doc.get(key, _MISSING)
+        if isinstance(cond, dict):
+            if "$exists" in cond and (value is not _MISSING) != cond["$exists"]:
+                return False
+            if "$lt" in cond and not (value is not _MISSING and value < cond["$lt"]):
+                return False
+        elif cond is None:
+            if value not in (None, _MISSING):
+                return False
+        elif value != cond:
+            return False
+    return True
+
+
+class FakeCollection:
+    def __init__(self, key="id"):
+        self.docs = []
+        self.key = key
+
+    async def find_one(self, query, projection=None):
+        return next((dict(d) for d in self.docs if _matches(d, query)), None)
+
+    async def insert_one(self, doc):
+        if "_id" in doc and any(d.get("_id") == doc["_id"] for d in self.docs):
+            raise DuplicateKeyError("dup")
+        self.docs.append(dict(doc))
+
+    async def delete_one(self, query):
+        self.docs = [d for d in self.docs if not _matches(d, query)]
+
+    def _apply(self, doc, update, inserting=False):
+        for k, v in update.get("$set", {}).items():
+            doc[k] = v
+        for k in update.get("$unset", {}):
+            doc.pop(k, None)
+        for k, v in update.get("$inc", {}).items():
+            doc[k] = doc.get(k, 0) + v
+        for k, v in update.get("$push", {}).items():
+            doc.setdefault(k, []).append(v)
+        if inserting:
+            for k, v in update.get("$setOnInsert", {}).items():
+                doc[k] = v
+
+    async def update_one(self, query, update, upsert=False):
+        for doc in self.docs:
+            if _matches(doc, query):
+                self._apply(doc, update)
+                return SimpleNamespace(modified_count=1)
+        if upsert:
+            doc = {k: v for k, v in query.items() if not isinstance(v, dict)}
+            self._apply(doc, update, inserting=True)
+            self.docs.append(doc)
+        return SimpleNamespace(modified_count=0)
+
+    async def find_one_and_update(self, query, update):
+        for doc in self.docs:
+            if _matches(doc, query):
+                before = dict(doc)
+                self._apply(doc, update)
+                return before
+        return None
+
+
+class FakeDB:
+    def __init__(self):
+        self.users = FakeCollection()
+        self.promotions = FakeCollection()
+        self.promotion_claims = FakeCollection()
+
+
+def _db_with(*users):
+    db = FakeDB()
+    for user in users:
+        db.users.docs.append(dict(user))
+    return db
+
+
+NOW = datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc)
+
+
+@pytest.mark.asyncio
+async def test_launch_week_goes_to_the_first_signups_only():
+    db = _db_with(*[{"id": f"u{i}", "email": f"p{i}@x.com"} for i in range(4)])
+    with patch.object(rewards, "LAUNCH_WEEK_SPOTS", 3):
+        results = [await rewards.maybe_grant_launch_week(db, {"id": f"u{i}", "email": f"p{i}@x.com"}, now=NOW)
+                   for i in range(4)]
+    assert [bool(r) for r in results] == [True, True, True, False]
+    assert results[0] == (NOW + timedelta(days=7)).isoformat()
+    assert (await db.promotions.find_one({"_id": "launch_week"}))["granted"] == 3
+    # The one that missed out isn't marked as claimed.
+    late = await db.users.find_one({"id": "u3"})
+    assert "launch_week_granted_at" not in late and "reward_plus_until" not in late
+    assert await db.promotion_claims.find_one({"_id": "launch_week:p3@x.com"}) is None
+
+
+@pytest.mark.asyncio
+async def test_launch_week_is_once_per_account_and_per_email():
+    db = _db_with({"id": "u1", "email": "a@x.com"}, {"id": "u2", "email": "a@x.com"})
+    assert await rewards.maybe_grant_launch_week(db, {"id": "u1", "email": "a@x.com"}, now=NOW)
+    assert await rewards.maybe_grant_launch_week(db, {"id": "u1", "email": "a@x.com"}, now=NOW) is None
+    # Same email again (a deleted account signing up again).
+    assert await rewards.maybe_grant_launch_week(db, {"id": "u2", "email": "A@x.com"}, now=NOW) is None
+    assert (await db.promotions.find_one({"_id": "launch_week"}))["granted"] == 1
+
+
+@pytest.mark.asyncio
+async def test_a_launch_week_problem_never_breaks_signup():
+    broken = SimpleNamespace(promotion_claims=SimpleNamespace(insert_one=AsyncMock(side_effect=RuntimeError("down"))))
+    assert await rewards.maybe_grant_launch_week(broken, {"id": "u1", "email": "a@x.com"}, now=NOW) is None
+
+
+@pytest.mark.asyncio
+async def test_streak_counts_each_day_once_and_restarts_after_a_gap():
+    db = _db_with({"id": "u1"})
+    day = NOW
+    assert await rewards.record_activity(db, "u1", now=day) == 1
+    assert await rewards.record_activity(db, "u1", now=day + timedelta(hours=2)) is None
+    assert await rewards.record_activity(db, "u1", now=day + timedelta(days=1)) == 2
+    assert await rewards.record_activity(db, "u1", now=day + timedelta(days=3)) == 1
+    assert await rewards.record_activity(db, "guest:abc", now=day) is None
+    doc = await db.users.find_one({"id": "u1"})
+    assert rewards.streak_state(doc, now=day + timedelta(days=3)) == {"days": 1, "today": True}
+    assert rewards.streak_state(doc, now=day + timedelta(days=4)) == {"days": 1, "today": False}
+    assert rewards.streak_state(doc, now=day + timedelta(days=5)) == {"days": 0, "today": False}
+
+
+def test_a_reward_is_due_every_seventh_day():
+    assert [d for d in range(1, 22) if rewards.streak_reward_due(d)] == [7, 14, 21]
+    assert not rewards.streak_reward_due(None)
+
+
+@pytest.mark.asyncio
+async def test_reward_time_stacks_and_expires():
+    db = _db_with({"id": "u1"})
+    until = await rewards.grant_plus(db, "u1", kind="launch_week", duration=timedelta(days=7), now=NOW)
+    until = await rewards.grant_plus(db, "u1", kind="streak", duration=timedelta(hours=24), now=NOW)
+    assert until == (NOW + timedelta(days=8)).isoformat()
+    doc = await db.users.find_one({"id": "u1"})
+    assert rewards.active_reward(doc, now=NOW) == {"kind": "streak", "ends_at": until}
+    assert rewards.active_reward(doc, now=NOW + timedelta(days=8, seconds=1)) is None
+
+
+@pytest.mark.asyncio
+async def test_seventh_day_gives_a_free_user_a_plus_day():
+    db = _db_with({"id": "u1", "streak_days": 6, "streak_last_day": (datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat()})
+    with patch.object(server, "db", db):
+        await server._record_reward_activity("u1")
+    doc = await db.users.find_one({"id": "u1"})
+    assert doc["streak_days"] == 7 and doc["reward_plus_kind"] == "streak"
+    assert rewards.active_reward(doc) is not None
+
+
+@pytest.mark.asyncio
+async def test_paying_users_never_get_streak_grants():
+    yesterday = (datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat()
+    db = _db_with({"id": "u1", "streak_days": 6, "streak_last_day": yesterday,
+                   "subscription_plan": "plus", "subscription_status": "active", "stripe_subscription_id": "sub_1"})
+    with patch.object(server, "db", db):
+        await server._record_reward_activity("u1")
+    doc = await db.users.find_one({"id": "u1"})
+    assert doc["streak_days"] == 7 and "reward_plus_until" not in doc
+
+
+def _status_for(user_doc):
+    db = _db_with(user_doc)
+    return patch.object(server, "db", db), patch.object(server, "_get_user_monthly_llm_cost", AsyncMock(return_value=0.0))
+
+
+@pytest.mark.asyncio
+async def test_status_during_a_reward_is_plus_with_daily_credits():
+    future = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()
+    p_db, p_cost = _status_for({"id": "u1", "reward_plus_until": future, "reward_plus_kind": "launch_week",
+                                "daily_usage_count": 4})
+    with p_db, p_cost:
+        status = await server.get_user_subscription_status("u1")
+        response = await server._subscription_response(status)
+    assert status["plan"] == "plus" and status["is_subscribed"] and status["counter"] == "reward"
+    assert status["credits_remaining"] == rewards.REWARD_DAILY_AI_CREDITS - 4
+    assert response.reward_plus and response.reward_kind == "launch_week" and response.reward_ends_at
+    assert server._paywall_detail({**status, "credits_remaining": 0}, "generations")["code"] == "needs_plan"
+
+
+@pytest.mark.asyncio
+async def test_status_after_a_reward_ends_is_free_again():
+    past = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
+    p_db, p_cost = _status_for({"id": "u1", "reward_plus_until": past, "reward_plus_kind": "streak"})
+    with p_db, p_cost:
+        status = await server.get_user_subscription_status("u1")
+    assert status["plan"] == "free" and not status["is_subscribed"] and not status["reward_plus"]
+    assert status["streak_reward_available"]
+
+
+@pytest.mark.asyncio
+async def test_a_reward_never_changes_a_paying_users_plan():
+    future = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()
+    p_db, p_cost = _status_for({"id": "u1", "reward_plus_until": future, "reward_plus_kind": "launch_week",
+                                "subscription_plan": "max", "subscription_status": "active",
+                                "stripe_subscription_id": "sub_1"})
+    with p_db, p_cost:
+        status = await server.get_user_subscription_status("u1")
+    assert status["plan"] == "max" and status["counter"] == "monthly"
+    assert not status["reward_plus"] and not status["streak_reward_available"]

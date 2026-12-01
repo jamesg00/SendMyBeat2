@@ -28,6 +28,7 @@ const SubscriptionBanner = ({
   uploadsTotal = 3,
   resetsAt,
   isSubscribed,
+  rewardPlus = false,
   plan = "free",
   counter,
   onUpgrade,
@@ -70,7 +71,7 @@ const SubscriptionBanner = ({
 
   if (isSubscribed) {
     const isPro = plan === "max" || plan === "pro";
-    const title = isPro ? "SendMyBeat Pro" : "SendMyBeat Plus";
+    const title = isPro ? "SendMyBeat Pro" : rewardPlus ? "SendMyBeat Plus (free)" : "SendMyBeat Plus";
 
     return (
       <div className="smb-credits" data-testid="subscription-banner">
@@ -80,8 +81,9 @@ const SubscriptionBanner = ({
         </div>
         <Meter label="AI" remaining={creditsRemaining} total={creditsTotal} />
         <Meter label="Uploads" remaining={uploadCreditsRemaining} total={uploadsTotal} />
-        <p className="smb-credits-meta">{`${creditsTotal} AI generations + ${uploadsTotal} uploads per month`}</p>
-        {showManageButton ? (
+        <p className="smb-credits-meta">{`${creditsTotal} AI generations + ${uploadsTotal} uploads per ${rewardPlus ? "day" : "month"}`}</p>
+        {/* Reward Plus has no Stripe subscription, so there is nothing to manage. */}
+        {showManageButton && !rewardPlus ? (
           <Button
             onClick={handleManageSubscription}
             disabled={loadingPortal}

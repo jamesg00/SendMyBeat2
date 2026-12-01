@@ -52,6 +52,7 @@ export function resetSubscription() {
 export const planName = (s: SubscriptionStatus | null) => {
   if (!s) return '…';
   if (s.trial) return 'Free trial';
+  if (s.reward_plus) return 'Plus (free)';
   if (s.plan === 'max' || s.plan === 'pro') return s.founding_member ? 'Pro · Founding' : 'Pro';
   if (s.plan === 'plus') return 'Plus';
   return 'Free';
@@ -82,7 +83,8 @@ export function requireCredit(kind: 'ai' | 'upload') {
   if (!status || status.plan === 'pro') return true;
   const left = kind === 'ai' ? status.daily_credits_remaining : status.upload_credits_remaining;
   if (left > 0) return true;
-  openPaywall(!status.is_subscribed ? 'needs_plan' : status.trial ? 'trial_limit' : 'out_of_credits');
+  // Reward Plus counts per day like the trial, so it's today's limit, not the month's.
+  openPaywall(!status.is_subscribed ? 'needs_plan' : status.trial || status.reward_plus ? 'trial_limit' : 'out_of_credits');
   return false;
 }
 
@@ -127,5 +129,8 @@ export async function manageBilling() {
   const { url } = await api.billingPortal(returnUrl('done'));
   await openStripe(url);
 }
+
+/** "Dec 8": the short date for when a trial or reward ends. */
+export const monthDay = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '');
 
 export const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;

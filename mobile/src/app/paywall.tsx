@@ -52,10 +52,14 @@ export default function PaywallScreen() {
   const plus = plans.find((p) => p.id === 'plus') ?? FALLBACK.plus;
   const pro = plans.find((p) => p.id === 'max') ?? FALLBACK.max;
   const trial = config.data?.trial ?? FALLBACK.trial;
-  const current: PlanId | 'trial' | 'free' = sub?.trial ? 'trial' : sub?.plan === 'max' || sub?.plan === 'pro' ? 'max' : sub?.plan === 'plus' ? 'plus' : 'free';
+  // Reward Plus is free and has no Stripe plan, so Plus stays open to buy, like in the trial.
+  const current: PlanId | 'trial' | 'free' = sub?.trial || sub?.reward_plus ? 'trial' : sub?.plan === 'max' || sub?.plan === 'pro' ? 'max' : sub?.plan === 'plus' ? 'plus' : 'free';
   const canTrial = !!sub?.trial_available && pick === 'plus';
   const onPlan = !canTrial && current === pick;
-  const head = HEADLINE[reason] ?? HEADLINE.needs_plan;
+  const head =
+    reason === 'trial_limit' && sub?.reward_plus
+      ? { title: 'That’s today’s free Plus', sub: 'Your credits come back tomorrow, or pick a plan to keep going now.' }
+      : (HEADLINE[reason] ?? HEADLINE.needs_plan);
   const name = pick === 'max' ? 'Pro' : 'Plus';
   const price = pick === 'max' ? pro.price_cents : plus.price_cents;
 
