@@ -172,7 +172,6 @@ function MainApp() {
   }
 
   return (
-    <LanguageProvider>
     <ThemeProvider>
       <div className="App flex flex-col min-h-screen">
         <Toaster position="top-right" richColors />
@@ -258,14 +257,17 @@ function MainApp() {
         </BrowserRouter>
       </div>
     </ThemeProvider>
-    </LanguageProvider>
   );
 }
 
 // The mobile app's visualizer page (opened in a WebView) skips the site's sign-in and layout.
 function App() {
-  if (window.location.pathname.startsWith("/viz-embed")) return <VizEmbed />;
-  return <MainApp />;
+  // Every page, the sign-in check's loading screen included, reads the chosen language.
+  return (
+    <LanguageProvider>
+      {window.location.pathname.startsWith("/viz-embed") ? <VizEmbed /> : <MainApp />}
+    </LanguageProvider>
+  );
 }
 
 export default App;
