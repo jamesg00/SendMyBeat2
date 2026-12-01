@@ -149,7 +149,7 @@ const TrendingTypeBeats = () => {
             <h2 className="policy-title">Make tags for the artist you picked</h2>
             <p>
               The free tag generator reads today's YouTube searches for your artist and scores every tag. 3 free runs a day with no
-              account, and signing up free adds 3 more AI generations and 3 YouTube uploads, no card needed.
+              account, and signing up free gets you 5 AI generations a day plus 3 Upload Studio videos, no card needed.
             </p>
             <div className="flex flex-wrap gap-3">
               <Link to={FREE_TAG_PAGE.path} className="smb-btn smb-btn--pri smb-btn--lg">Free tag generator</Link>

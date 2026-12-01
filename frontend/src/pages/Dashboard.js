@@ -22,6 +22,8 @@ import { useStylePlan } from "@/components/pros/prosData";
 import { AccountLinksCard, CreditsCard, FeedbackCard, StylePlanSection, SupportCard, VerificationCard } from "@/components/profile/ProfileExtras";
 import AccountEmailCard from "@/components/profile/AccountEmailCard";
 import { clearAuthToken } from "@/lib/auth";
+import { identify, reset as resetAnalytics, track, trackOnce } from "@/lib/analytics";
+import { FREE_GENERATIONS_USED, paywallMessage } from "@/lib/utils";
 import ProductTour from "@/components/tour/ProductTour";
 import { markTourSeen, shouldAutoStartTour } from "@/components/tour/tourStorage";
 
@@ -334,6 +336,11 @@ const Dashboard = ({ setIsAuthenticated }) => {
     fetchSubscriptionStatus();
   }, []);
 
+  // Tell analytics who this is (id, username and plan only).
+  useEffect(() => {
+    if (user?.id) identify(user, { plan: subscriptionStatus?.plan });
+  }, [user, subscriptionStatus?.plan]);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("upgraded") !== "true") {
@@ -522,6 +529,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
   };
 
   const handleUpgrade = async (plan = "plus", trial = false) => {
+    track("upgrade_clicked", { plan, trial: Boolean(trial) });
     setUpgradingSubscription(true);
     try {
       const response = await axios.post(`${API}/subscription/create-checkout`, {
@@ -550,6 +558,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
   const handleLogout = () => {
     clearAuthToken();
+    resetAnalytics();
     setIsAuthenticated(false);
     toast.success("Logged out successfully");
   };
@@ -604,8 +613,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
       await fetchSubscriptionStatus();
     } catch (error) {
       if (error.response?.status === 402) {
-      const detail = error.response.data.detail;
-      toast.error(detail.message || "Analytics limit reached");
+      track("paywall_shown", { feature: "channel_analytics" });
+      toast.error(paywallMessage(error, "Analytics limit reached"));
       setShowUpgradeModal(true);
       } else if (error.response?.status === 400) {
         const detail = error.response?.data?.detail;
@@ -648,6 +657,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
     setProgressActive(true);
     setProgressMessage("Generating optimized tags using AI + YouTube signals...");
     setProgressDuration(45000); // 45 seconds for tag generation
+    track("tag_run_started", { query_length: tagQuery.trim().length, custom_tag_count: customTagsArray.length });
 
     try {
       const response = await axios.post(
@@ -671,6 +681,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
         ?? resultPayload?.debug?.tag_metrics?.effective_min_score
         ?? 58;
       toast.success(`Generated ${resultPayload.tags.length} high-intent tags (score ≥ ${minScore})`);
+      track("tag_run_completed", { tag_count: resultPayload.tags.length });
+      trackOnce("smb_first_tag_run", "first_tag_run", { tag_count: resultPayload.tags.length });
 
       // Refresh credits after a short delay to ensure backend has updated
       setTimeout(() => {
@@ -686,8 +698,9 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
       // Handle credit limit
       if (error.response?.status === 402) {
+        track("paywall_shown", { feature: "tag_generation" });
         setShowUpgradeModal(true);
-        toast.error("Daily limit reached! Upgrade to continue.");
+        toast.error(paywallMessage(error, FREE_GENERATIONS_USED));
       } else {
         toast.error(getApiErrorMessage(error, "Failed to generate tags"));
       }
@@ -928,8 +941,9 @@ const Dashboard = ({ setIsAuthenticated }) => {
       );
     } catch (error) {
       if (error.response?.status === 402) {
+        track("paywall_shown", { feature: "tag_join" });
         setShowUpgradeModal(true);
-        toast.error("Daily limit reached! Upgrade to continue.");
+        toast.error(paywallMessage(error, FREE_GENERATIONS_USED));
       } else {
         toast.error(getApiErrorMessage(error, "Failed to join with AI. Please try again."));
       }
@@ -1167,6 +1181,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
       creditsTotal={subscriptionStatus.daily_credits_total}
       uploadsTotal={subscriptionStatus.upload_credits_total}
       plan={subscriptionStatus.plan}
+      counter={subscriptionStatus.counter}
       resetsAt={subscriptionStatus.resets_at}
       isSubscribed={subscriptionStatus.is_subscribed}
       onUpgrade={() => setShowUpgradeModal(true)}

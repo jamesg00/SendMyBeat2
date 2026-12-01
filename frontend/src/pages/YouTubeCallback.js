@@ -4,6 +4,15 @@ import axios from 'axios';
 import { API } from '@/App';
 import { toast } from 'sonner';
 import { setAuthToken, takeReturnTo } from '@/lib/auth';
+import { identify, track } from '@/lib/analytics';
+
+// The sign-in response has no "new account" flag, so an account made in the last few minutes
+// counts as a sign-up.
+const NEW_ACCOUNT_WINDOW_MS = 5 * 60 * 1000;
+const isNewAccount = (user) => {
+  const created = Date.parse(user?.created_at || '');
+  return Number.isFinite(created) && Date.now() - created < NEW_ACCOUNT_WINDOW_MS;
+};
 
 // Google sends people back here for two things: linking YouTube to the account they're signed
 // into, and "Continue with Google" sign-in. Sign-in states start with this prefix.
@@ -31,6 +40,8 @@ const YouTubeCallback = ({ isAuthenticated, setIsAuthenticated }) => {
       try {
         const response = await axios.post(`${API}/auth/google`, { code, state });
         setAuthToken(response.data.access_token);
+        track(isNewAccount(response.data.user) ? 'signed_up' : 'logged_in', { method: 'google' });
+        identify(response.data.user);
         setIsAuthenticated?.(true);
         toast.success(`Welcome, ${response.data.user?.username || 'producer'}!`);
         // Back to the page they signed in from (e.g. the free uploader), else the dashboard.

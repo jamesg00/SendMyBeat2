@@ -35,7 +35,9 @@ export const CreditsCard = ({ subscription, onPlans }) => {
     <section className="smb-card usx-credits">
       <div className="smb-card-head">
         <h2 className="smb-card-title">Credits</h2>
-        <span className="smb-mono smb-t3 text-xs">{s.trial ? "resets every day" : s.is_subscribed ? "resets every month" : "free, one time"}</span>
+        <span className="smb-mono smb-t3 text-xs">
+          {s.trial ? "resets every day" : s.is_subscribed ? "resets every month" : s.counter === "starter" ? "AI resets every day" : "free"}
+        </span>
       </div>
       {s.is_subscribed ? (
         <>
@@ -49,14 +51,18 @@ export const CreditsCard = ({ subscription, onPlans }) => {
         <>
           {s.counter === "starter" ? (
             <>
-              <Usage label="Free AI generations" left={s.daily_credits_remaining} total={s.daily_credits_total} />
-              <Usage label="Free uploads" left={s.upload_credits_remaining} total={s.upload_credits_total} />
+              <Usage label="Free AI generations today" left={s.daily_credits_remaining} total={s.daily_credits_total} />
+              <Usage label="Free Upload Studio videos" left={s.upload_credits_remaining} total={s.upload_credits_total} />
             </>
           ) : null}
           <p className="smb-t2 text-sm">
             {s.trial_available
               ? "Try everything free for 3 days: 3 generations and 3 uploads a day."
-              : `${s.counter === "starter" ? "Free credits don't renew. " : ""}Plus is 50 generations and 50 uploads a month for $5. Pro is 100 of each for $10.`}
+              : `${
+                  s.counter === "starter"
+                    ? `Your ${s.daily_credits_total || 5} free AI generations come back every day at midnight UTC. The ${s.upload_credits_total || 3} Upload Studio videos are one-time. `
+                    : ""
+                }Plus is 50 generations and 50 uploads a month for $5. Pro is 100 of each for $10.`}
           </p>
         </>
       )}

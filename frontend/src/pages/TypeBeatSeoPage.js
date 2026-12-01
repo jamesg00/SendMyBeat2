@@ -30,7 +30,7 @@ const YEAR = new Date().getFullYear();
 // The box near the end of a guide when the page doesn't set its own "cta".
 const DEFAULT_CTA = {
   heading: "Try it on your next beat",
-  body: "Run the tag generator free, 3 times a day with no account. Sign up for 3 free generations and 3 uploads, no card needed.",
+  body: "Run the tag generator free, 3 times a day with no account. Sign up free for 5 generations a day and 3 Upload Studio videos, no card needed.",
   links: [
     ["/free-tag-generator", "Free tag generator"],
     ["/?signup=1", "Sign up free"],

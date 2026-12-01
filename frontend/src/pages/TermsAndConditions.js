@@ -63,7 +63,7 @@ const TermsAndConditions = () => {
 
             <PolicySection icon={CreditCard} title="4. Plans and Payments">
               <ul className="list-disc ml-6 space-y-2">
-                <li><strong>Free:</strong> new accounts get 3 AI generations and 3 YouTube uploads, one time. They don't renew. Visitors without an account can run the free tag generator once.</li>
+                <li><strong>Free:</strong> free accounts get 5 AI generations a day (they reset at midnight UTC), 3 Upload Studio videos one time, and 3 uploads a day with the free MP3 uploader, with a watermark. Visitors without an account can run the free tag generator 3 times a day.</li>
                 <li><strong>Plus:</strong> $5 a month for 50 AI generations and 50 YouTube uploads a month.</li>
                 <li><strong>Pro:</strong> $10 a month for 100 of each a month, plus the Pro features.</li>
                 <li><strong>Founding Pro:</strong> when offered, $40 a year for Pro, limited to the first 50 members.</li>

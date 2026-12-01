@@ -35,6 +35,7 @@ import RouteMeta from "@/lib/RouteMeta";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import { clearAuthToken, getAuthToken } from "@/lib/auth";
+import { identify } from "@/lib/analytics";
 
 const BACKEND_URL =
   process.env.REACT_APP_BACKEND_URL || process.env.REACT_APP_API_BASE_URL;
@@ -97,6 +98,7 @@ function MainApp() {
       if (token) {
         try {
           const me = await axios.get(`${API}/auth/me`);
+          identify(me?.data);
           setIsAdmin(Boolean(me?.data?.is_admin));
           setAdminChecked(true);
           setIsAuthenticated(true);
@@ -128,6 +130,7 @@ function MainApp() {
     axios.get(`${API}/auth/me`).then(
       (me) => {
         if (!alive) return;
+        identify(me?.data);
         setIsAdmin(Boolean(me?.data?.is_admin));
         setAdminChecked(true);
       },

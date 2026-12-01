@@ -77,16 +77,16 @@ export const HOME = {
     { id: "spotlight", title: "Spotlight", body: "A public profile with your top beat, a leaderboard driven by upload streaks, and other producers to follow." },
   ],
   plans: [
-    { id: "trial", name: "Free", price: "$0", per: "no card", limit: 3, unit: "in total", lines: ["3 AI generations to try it", "3 YouTube uploads to try it", "One-time credits that don't renew", "Then Plus at $5/mo. Cancel anytime"] },
+    { id: "trial", name: "Free", price: "$0", per: "no card", limit: 5, unit: "a day", lines: ["5 AI tag generations a day, free forever", "3 Upload Studio videos to try it", "Free MP3 uploader, 3 a day (watermarked)", "Need more? Plus at $5/mo. Cancel anytime"] },
     { id: "plus", name: "Plus", price: "$5", per: "/mo", limit: 50, unit: "a month", lines: ["50 AI generations a month", "50 YouTube uploads a month", "Tags, descriptions and Upload Studio", "No watermark"] },
     { id: "pro", name: "Pro", price: "$10", per: "/mo", limit: 100, unit: "a month", lines: ["100 AI generations a month", "100 YouTube uploads a month", "Copy a pro producer's style", "Pro breakdowns and channel analytics", "Run several jobs at once"] },
   ],
   faq: [
-    ["Do I need a card to try it?", "No. A free account comes with 3 AI generations and 3 YouTube uploads, no card needed. They don't renew, so after that you pick Plus or Pro."],
+    ["Do I need a card to try it?", "No. A free account gets 5 AI tag generations a day, free forever (they reset at midnight UTC), plus 3 Upload Studio videos to try it and the free MP3 uploader at 3 uploads a day. No card needed. Plus and Pro add more generations and uploads every month."],
     ["Is this a free TunesToTube alternative?", "Yes, for beat producers. The free uploader turns an MP3 and a still image or GIF into a YouTube video on your channel. Upload Studio adds visualizers, layouts and AI-scored tags. Plus removes the watermark."],
     ["Where do the tags come from?", "From YouTube itself: what people type into search, and the tags on videos that already rank for your artist. AI adds variations, then every tag is scored."],
     ["Does it upload to my own channel?", "Yes. You connect your Google account once, and uploads go to that YouTube channel as public, unlisted or private videos."],
-    ["What can I do without a plan?", "Use your 3 free generations and 3 free uploads, browse Spotlight and read the Pros stories. After the free credits, generating, uploading and analytics need a plan."],
+    ["What can I do without a plan?", "Generate tags 5 times a day, make your 3 free Upload Studio videos, upload with the free MP3 uploader 3 times a day (with a small watermark), browse Spotlight and read the Pros stories. More Upload Studio videos, no watermark and analytics need a plan."],
     ["Is there a phone app?", "An Android app with the same account and features is on the way."],
   ],
 };
@@ -113,7 +113,7 @@ export const FREE_TAG_PAGE = {
   faq: [
     [
       "Is the tag generator really free?",
-      "Yes. You get 3 full runs a day without an account. Sign up free for 3 more AI generations and 3 YouTube uploads, no card needed. After that, Plus is $5 a month for 50 of each.",
+      "Yes. You get 3 full runs a day without an account. Sign up free for 5 tag generations a day, plus 3 Upload Studio videos, no card needed. Need more? Plus is $5 a month for 50 of each.",
     ],
     [
       "How many tags should a type beat have?",
@@ -175,7 +175,7 @@ export const TOOL_PAGES = {
     faq: [
       [
         "Is it free to tag my beat here?",
-        "Yes. You get 3 full tag runs a day without an account. Sign up free for 3 more AI generations and 3 YouTube uploads, no card needed. The title, description, hashtag and tag counter tools on this site run in your browser and are free with no limit.",
+        "Yes. You get 3 full tag runs a day without an account. Sign up free for 5 tag generations a day, plus 3 Upload Studio videos, no card needed. The title, description, hashtag and tag counter tools on this site run in your browser and are free with no limit.",
       ],
       [
         "Does this make a producer tag or voice tag?",
@@ -421,7 +421,7 @@ export const TOOL_PAGES = {
     extra: [
       [
         "What the free uploader includes",
-        "3 uploads a day, to your own channel, with a small SendMyBeat watermark on the video. Free uploads don't use the 3 trial uploads that come with your account. Plus ($5 a month) and Pro ($10 a month) remove the watermark and add 50 or 100 Upload Studio uploads a month, with layouts, visualizers and AI-scored tags.",
+        "3 uploads a day, to your own channel, with a small SendMyBeat watermark on the video. Free uploads don't use the 3 Upload Studio videos that come with your account. Plus ($5 a month) and Pro ($10 a month) remove the watermark and add 50 or 100 Upload Studio uploads a month, with layouts, visualizers and AI-scored tags.",
       ],
     ],
     faq: [
@@ -518,7 +518,7 @@ export const TOOL_PAGES = {
       ],
       [
         "Can I add an audio visualizer?",
-        "Yes, in Upload Studio with a SendMyBeat account. Eight visualizer styles work on any account, including the 3 trial uploads a free account starts with. The 13 premium styles need Plus or Pro. The free uploader on this page doesn't have a visualizer.",
+        "Yes, in Upload Studio with a SendMyBeat account. Eight visualizer styles work on any account, including the 3 Upload Studio videos a free account starts with. The 13 premium styles need Plus or Pro. The free uploader on this page doesn't have a visualizer.",
       ],
       [
         "Can I make a video for YouTube Shorts?",
@@ -710,7 +710,7 @@ export const TOOL_PAGES = {
     ],
     pitch: {
       heading: "Tags are step one",
-      body: "Sign up free for 3 AI generations and 3 YouTube uploads, no card needed: scored tags, titles, a description and a video with a visualizer, uploaded to your channel. After that, Plus is $5 a month for 50 of each and Pro is $10 a month for 100.",
+      body: "Sign up free for 5 AI generations a day, plus 3 Upload Studio videos, no card needed: scored tags, titles, a description and a video with a visualizer, uploaded to your channel. Need more? Plus is $5 a month for 50 of each and Pro is $10 a month for 100.",
       links: [
         ["/?signup=1", "Sign up free"],
         ["/", "See everything SendMyBeat does"],
@@ -741,7 +741,7 @@ export const TOOL_PAGES = {
     faq: [
       [
         "Is SendMyBeat's tag generator free?",
-        "You get 3 full runs a day without an account. Sign up free for 3 more AI generations and 3 YouTube uploads, no card needed. After that, Plus is $5 a month for 50 generations and Pro is $10 a month for 100.",
+        "You get 3 full runs a day without an account. Sign up free for 5 tag generations a day, plus 3 Upload Studio videos, no card needed. Need more? Plus is $5 a month for 50 generations and Pro is $10 a month for 100.",
       ],
       [
         "Why use a type beat tag generator instead of a general one?",
@@ -793,12 +793,12 @@ export const TOOL_PAGES = {
       ],
       [
         "What SendMyBeat costs",
-        "Free to start with 3 AI generations and 3 YouTube uploads, no card needed. Plus is $5 a month for 50 of each with no watermark, and Pro is $10 a month for 100 of each, with channel analytics and the Pros breakdowns. Check vidIQ's own site for its current prices.",
+        "Free to start with 5 AI generations a day and 3 Upload Studio videos, no card needed. Plus is $5 a month for 50 of each with no watermark, and Pro is $10 a month for 100 of each, with channel analytics and the Pros breakdowns. Check vidIQ's own site for its current prices.",
       ],
     ],
     pitch: {
       heading: "Built for one kind of channel: yours",
-      body: "Sign up free for 3 AI generations and 3 YouTube uploads, no card needed. Tag, title, describe, render and upload a beat from one place, then see what's working.",
+      body: "Sign up free for 5 AI generations a day, plus 3 Upload Studio videos, no card needed. Tag, title, describe, render and upload a beat from one place, then see what's working.",
       links: [
         ["/?signup=1", "Sign up free"],
         ["/", "See everything SendMyBeat does"],
@@ -844,7 +844,7 @@ export const TOOL_PAGES = {
       ],
       [
         "How much does SendMyBeat cost?",
-        "Free to try with 3 AI generations and 3 uploads, no card needed. Plus is $5 a month and Pro is $10 a month. Cancel anytime.",
+        "Free to use with 5 AI generations a day and 3 Upload Studio videos to try it, no card needed. Plus is $5 a month and Pro is $10 a month. Cancel anytime.",
       ],
     ],
   },
@@ -950,7 +950,7 @@ export const GUIDES = {
     },
     cta: {
       heading: "Make your first visualizer video",
-      body: "Sign up free for 3 YouTube uploads and 3 AI generations, no card needed. The eight standard visualizer styles work on the free uploads; Plus ($5 a month) and Pro ($10 a month) add the premium styles and remove the watermark.",
+      body: "Sign up free for 3 Upload Studio videos and 5 AI generations a day, no card needed. The eight standard visualizer styles work on the free uploads; Plus ($5 a month) and Pro ($10 a month) add the premium styles and remove the watermark.",
       links: [
         ["/?signup=1", "Sign up free"],
         ["/upload-mp3-to-youtube", "Free still-image uploader"],
@@ -1455,7 +1455,7 @@ export const BLOG_POSTS = {
     ],
     cta: {
       heading: "Do the basics on every upload, faster",
-      body: "SendMyBeat gives you scored tags, titles and a description from one search, turns your beat into a video with a visualizer, and uploads it to your channel. Sign up free for 3 generations and 3 uploads, no card needed.",
+      body: "SendMyBeat gives you scored tags, titles and a description from one search, turns your beat into a video with a visualizer, and uploads it to your channel. Sign up free for 5 generations a day and 3 Upload Studio videos, no card needed.",
       links: [
         ["/?signup=1", "Sign up free"],
         ["/free-tag-generator", "Try the free tag generator"],
@@ -1533,7 +1533,7 @@ export const BLOG_POSTS = {
     ],
     cta: {
       heading: "Get tags scored on live searches",
-      body: "The tag generator reads today's YouTube searches for your artist and scores every tag on demand and competition. You get 3 free runs a day with no account; sign up free for 3 more and 3 YouTube uploads, no card needed.",
+      body: "The tag generator reads today's YouTube searches for your artist and scores every tag on demand and competition. You get 3 free runs a day with no account; sign up free for 5 a day and 3 Upload Studio videos, no card needed.",
       links: [
         [freeTagLink("drake type beat"), "Generate Drake tags"],
         ["/?signup=1", "Sign up free"],

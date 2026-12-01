@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { track } from "@/lib/analytics";
 import { setAuthToken, takeReturnTo } from "@/lib/auth";
 import { HOME } from "@/lib/seoModel";
 import { resolvePalette, useTheme } from "@/lib/ThemeContext";
@@ -459,7 +460,7 @@ function Pricing({ onStart }) {
           <i /> I want analytics and to copy a pro's style
         </button>
         <p className="lp-calc-out">
-          {pick === "pro" ? "Pro fits: 100 uploads a month, plus analytics and Pros." : "Plus fits: 50 uploads a month covers you."} Either way, try it first with 3 free credits.
+          {pick === "pro" ? "Pro fits: 100 uploads a month, plus analytics and Pros." : "Plus fits: 50 uploads a month covers you."} Or stay free: 5 AI generations a day, plus 3 Upload Studio videos to try it.
         </p>
       </div>
       <div className="lp-plans">
@@ -556,6 +557,7 @@ const LandingPage = ({ setIsAuthenticated }) => {
       if (authMode === "register" && email.trim()) body.email = email.trim();
       const response = await axios.post(`${API}${endpoint}`, body);
       setAuthToken(response.data.access_token);
+      track(authMode === "login" ? "logged_in" : "signed_up", { method: "username" });
       // Started from another page (like the free uploader)? Go back there instead of the dashboard.
       const returnTo = takeReturnTo();
       if (returnTo) navigate(returnTo, { replace: true });

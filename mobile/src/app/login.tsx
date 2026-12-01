@@ -31,7 +31,7 @@ const PLANS = [
     price: '$0',
     per: '',
     badge: 'No card',
-    lines: ['3 AI generations to try it', '3 YouTube uploads to try it', "One-time credits that don't renew", 'Then Plus at $5/mo. Cancel anytime'],
+    lines: ['5 AI tag generations a day, free forever', '3 Upload Studio videos to try it', 'Free MP3 uploader, 3 a day (watermarked)', 'Need more? Plus at $5/mo. Cancel anytime'],
   },
   {
     name: 'Plus',
@@ -98,7 +98,7 @@ export default function LandingScreen() {
       <Rise index={3} style={{ gap: 10 }}>
         <Button title="Get started" onPress={() => openAuth('register')} />
         <Button title="Log in" variant="secondary" onPress={() => openAuth('login')} />
-        <Text style={s.fine}>3 free credits · no card needed</Text>
+        <Text style={s.fine}>5 free generations a day · no card needed</Text>
       </Rise>
 
       <Rise index={4} style={s.demoGlow}>
