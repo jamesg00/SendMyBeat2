@@ -24,8 +24,14 @@
   backdrop-filter: blur(20px) saturate(160%);
 }
 .lp-wordmark { text-decoration: none; }
-.lp-links { display: flex; gap: 22px; margin: 0 auto; }
-.lp-links a { font-size: 14px; color: var(--c-t2); text-decoration: none; transition: color 0.2s var(--ease); }
+/* Section links stay on one line each. Narrower screens drop the in-page links first, and any
+   link that still doesn't fit (longer languages) wraps onto a hidden second row instead of
+   splitting in two. */
+.lp-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 20px; min-width: 0; height: 20px; overflow: hidden; margin: 0 auto; }
+.lp-links a { font-size: 14px; line-height: 20px; white-space: nowrap; color: var(--c-t2); text-decoration: none; transition: color 0.2s var(--ease); }
+@media (max-width: 1260px) { .lp-links a[href="#pros"] { display: none; } }
+@media (max-width: 1160px) { .lp-links a[href="#how"] { display: none; } .lp-links { gap: 0 18px; } }
+@media (max-width: 1060px) { .lp-links a[href="#features"] { display: none; } }
 .lp-links a:hover { color: var(--c-text); }
 .lp-nav-actions { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 .lp-login { background: none; border: 0; padding: 6px 2px; font: inherit; font-size: 14.5px; color: var(--c-t2); cursor: pointer; transition: color 0.2s var(--ease); }

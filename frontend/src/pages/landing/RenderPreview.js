@@ -18,42 +18,32 @@ const STYLE_COUNT = 21; // 8 free styles plus 13 Pro styles in lib/constants.js
 
 // Bar styles get a drawn glyph: their icon PNGs are wide, thin lines that turn grey and faint
 // when shrunk to a small tile. Fewer, thicker bars in the same mint-to-blue as the round icons
-// keep all five tiles the same weight. The gradient is in viewBox units because a straight line
-// has no width, so a gradient sized to each line would draw nothing. Heights are 0 to 1.
+// keep all five tiles the same weight. Each bar gets its own solid colour rather than a
+// url(#gradient) fill: the preview is mounted twice (a hidden phone copy comes first), and a
+// gradient id that resolves to the hidden copy draws nothing. Heights are 0 to 1.
 const MONSTERCAT_BARS = [1, 0.92, 0.7, 0.42, 0.3, 0.48, 0.66, 0.5, 0.36, 0.46, 0.34, 0.22];
 const SPECTRUM_BARS = [0.3, 0.42, 0.62, 0.4, 0.55, 1, 0.95, 0.5, 0.62, 0.38, 0.46, 0.3];
 const PROXIMITY_BARS = [0.18, 0.34, 0.26, 0.5, 0.36, 0.82, 1, 0.82, 0.36, 0.5, 0.26, 0.34, 0.18];
 const barX = (i, n) => 4 + (i * 44) / (n - 1);
-const glyphGradient = (id) => (
-  <defs>
-    <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="52" y2="0">
-      <stop offset="0" stopColor="#8BFFD0" />
-      <stop offset="1" stopColor="#4C8DFF" />
-    </linearGradient>
-  </defs>
-);
+// Mint (#8BFFD0) on the left to blue (#4C8DFF) on the right.
+const barColor = (i, n) => {
+  const t = n > 1 ? i / (n - 1) : 0;
+  const mix = (a, b) => Math.round(a + (b - a) * t);
+  return `rgb(${mix(0x8b, 0x4c)}, ${mix(0xff, 0x8d)}, ${mix(0xd0, 0xff)})`;
+};
 const GLYPHS = {
-  monstercat: [
-    <g key="g">{glyphGradient("lp-glyph-monstercat")}</g>,
-    ...MONSTERCAT_BARS.map((v, i, a) => (
-      <line key={i} x1={barX(i, a.length)} x2={barX(i, a.length)} y1={24} y2={24 - v * 21} stroke="url(#lp-glyph-monstercat)" strokeWidth="2.6" />
-    )),
-  ],
-  spectrum: [
-    <g key="g">{glyphGradient("lp-glyph-spectrum")}</g>,
-    ...SPECTRUM_BARS.map((v, i, a) => (
-      <g key={i} stroke="url(#lp-glyph-spectrum)" strokeWidth="2.6">
-        <line x1={barX(i, a.length)} x2={barX(i, a.length)} y1={24} y2={24 - v * 17} />
-        <line x1={barX(i, a.length)} x2={barX(i, a.length)} y1={20.5 - v * 17 - 2.5} y2={20.5 - v * 17 - 2.4} />
-      </g>
-    )),
-  ],
-  proximity: [
-    <g key="g">{glyphGradient("lp-glyph-proximity")}</g>,
-    ...PROXIMITY_BARS.map((v, i, a) => (
-      <line key={i} x1={barX(i, a.length)} x2={barX(i, a.length)} y1={13 - v * 10.5} y2={13 + v * 10.5} stroke="url(#lp-glyph-proximity)" strokeWidth="2.4" />
-    )),
-  ],
+  monstercat: MONSTERCAT_BARS.map((v, i, a) => (
+    <line key={i} x1={barX(i, a.length)} x2={barX(i, a.length)} y1={24} y2={24 - v * 21} stroke={barColor(i, a.length)} strokeWidth="2.6" />
+  )),
+  spectrum: SPECTRUM_BARS.map((v, i, a) => (
+    <g key={i} stroke={barColor(i, a.length)} strokeWidth="2.6">
+      <line x1={barX(i, a.length)} x2={barX(i, a.length)} y1={24} y2={24 - v * 17} />
+      <line x1={barX(i, a.length)} x2={barX(i, a.length)} y1={20.5 - v * 17 - 2.5} y2={20.5 - v * 17 - 2.4} />
+    </g>
+  )),
+  proximity: PROXIMITY_BARS.map((v, i, a) => (
+    <line key={i} x1={barX(i, a.length)} x2={barX(i, a.length)} y1={13 - v * 10.5} y2={13 + v * 10.5} stroke={barColor(i, a.length)} strokeWidth="2.4" />
+  )),
 };
 
 const COVER = "/landing/cover.jpg";
