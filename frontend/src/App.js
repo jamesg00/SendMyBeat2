@@ -229,6 +229,7 @@ function MainApp() {
             {/* Old comparison pages, removed Dec 2026: send old links to the free tag generator. */}
             <Route path="/rapidtags-alternative" element={<Navigate to="/free-tag-generator" replace />} />
             <Route path="/vidiq-for-beat-producers" element={<Navigate to="/free-tag-generator" replace />} />
+            <Route path="/tunestotube-alternative" element={<Navigate to="/free-beat-uploader" replace />} />
             {/* Guides and blog posts (lib/seoModel.js GUIDES, BLOG_POSTS) */}
             {SEO_PATHS.map((path) => (
               <Route key={path} path={path} element={<TypeBeatSeoPage />} />

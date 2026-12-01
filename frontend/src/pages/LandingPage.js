@@ -623,7 +623,7 @@ const LandingPage = ({ setIsAuthenticated }) => {
           <a href="#pricing" onClick={scrollTo("pricing")}>Pricing</a>
           <Link to="/spotlight">Spotlight</Link>
           <Link to="/free-tag-generator">Free tags</Link>
-          <Link to="/tunestotube-alternative">TunesToTube alt</Link>
+          <Link to="/free-beat-uploader">Free uploader</Link>
         </nav>
         <div className="lp-nav-actions">
           <button type="button" className="lp-login" onClick={() => openAuth("login")}>Log in</button>

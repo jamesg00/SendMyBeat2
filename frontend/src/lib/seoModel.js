@@ -58,7 +58,7 @@ export const HOME = {
   ticks: ["No card to start", "Uploads to your own channel", "Works on your phone too"],
   // High-intent paths producers search for; shown as plain links under the hero CTAs.
   intentLinks: [
-    ["/tunestotube-alternative", "Free TunesToTube alternative"],
+    ["/upload-mp3-to-youtube", "Free MP3 to YouTube uploader"],
     ["/upload-beats-to-youtube", "Upload beats to YouTube"],
     ["/free-beat-uploader", "Free beat uploader"],
   ],
@@ -503,7 +503,6 @@ export const TOOL_PAGES = {
           ["/audio-visualizer-for-beats", "Audio visualizer for beats"],
           ["/upload-mp3-to-youtube", "Free MP3 to YouTube uploader"],
           ["/upload-beats-to-youtube", "Upload beats to YouTube"],
-          ["/tunestotube-alternative", "TunesToTube alternative"],
         ],
       },
     ],
@@ -569,15 +568,14 @@ export const TOOL_PAGES = {
     extra: [
       [
         "Related tools",
-        "If you came from TunesToTube, the alternative page compares the two. If you already have tags and just need the upload step, the MP3 to YouTube uploader is the same free tool with a more general title.",
+        "If you already have tags and just need the upload step, the MP3 to YouTube uploader is the same free tool with a more general title.",
       ],
     ],
     related: [
       {
         heading: "More ways to get on YouTube",
-        body: "Compare with TunesToTube, or open Upload Studio for visualizers and full layouts.",
+        body: "Open Upload Studio for visualizers and full layouts, or upload just an MP3 and a picture.",
         links: [
-          ["/tunestotube-alternative", "TunesToTube alternative"],
           ["/upload-beats-to-youtube", "Upload beats to YouTube"],
           ["/upload-mp3-to-youtube", "Free MP3 to YouTube uploader"],
           ["/type-beat-video-maker", "Type beat video maker"],
@@ -600,76 +598,6 @@ export const TOOL_PAGES = {
       [
         "Where does the video go?",
         "To your own YouTube channel. You sign in with Google and choose public, unlisted or private.",
-      ],
-    ],
-  },
-  "/tunestotube-alternative": {
-    tool: "upload",
-    account: true,
-    cta: "Try the free uploader",
-    nav: "TunesToTube alternative",
-    appName: "SendMyBeat Free Uploader, a TunesToTube Alternative",
-    eyebrow: "Free MP3 to YouTube uploader, free account",
-    title: "Free TunesToTube Alternative for Beat Producers | SendMyBeat",
-    description:
-      "Free TunesToTube alternative for beat producers: SendMyBeat turns your MP3 and a still image or animated GIF into a video on your YouTube channel, with ready-made type beat tags.",
-    h1: "Free TunesToTube alternative for beat producers",
-    lede: "TunesToTube made uploading audio to YouTube easy. SendMyBeat's free uploader does the same job, MP3 plus picture to a video on your channel, and adds animated GIFs and ready-made type beat tags so you're not retyping them every upload.",
-    steps: [
-      ["Sign in with Google", "Creates your free SendMyBeat account and connects your YouTube channel in one step."],
-      ["Add your audio and a picture", "MP3, WAV, M4A, FLAC or OGG, plus a still image or an animated GIF."],
-      ["Pick a tag set", "Choose an artist or style, keep the tags that fit and add your own."],
-      ["Upload", "The video goes to your channel as public, unlisted or private."],
-    ],
-    how: [
-      [
-        "What TunesToTube does",
-        "TunesToTube is a free website that turns an audio file and an image into a YouTube video and uploads it to your channel. It's simple and has worked for years. As of this writing, the picture is a still image (an animated GIF uses its first frame), free videos are 720p with a TunesToTube watermark, and you type your tags and description for each upload. It doesn't make visualizers or show channel analytics.",
-      ],
-      [
-        "What SendMyBeat's free uploader does differently",
-        "The picture can be a still image or an animated GIF that loops for the whole track. Tags come from ready-made type beat sets for 150 artists and 21 styles: pick one, remove what doesn't fit, add your own, and a counter keeps you under YouTube's 500 characters. You get 3 free uploads a day, with a small SendMyBeat watermark that Plus and Pro remove.",
-      ],
-      [
-        "When TunesToTube may suit you better",
-        "If you only ever upload a still picture and don't need tags, TunesToTube does that job without a SendMyBeat account. Our uploader needs a free account because it publishes to your channel through it.",
-      ],
-    ],
-    extra: [
-      [
-        "The rest of SendMyBeat",
-        "The free uploader is one tool. With an account you also get the AI tag generator, which scores every tag on search demand and competition, Upload Studio with layouts and beat visualizers, description templates, and on Pro, channel analytics and the Pros breakdowns of how the biggest type beat producers grew.",
-      ],
-    ],
-    related: [
-      {
-        heading: "Want a full type beat video?",
-        body: "Upload Studio adds layouts and beat visualizers, with AI-scored tags filled in.",
-        links: [
-          ["/type-beat-video-maker", "Type beat video maker"],
-        ],
-      },
-    ],
-    faq: [
-      [
-        "Is SendMyBeat's uploader free like TunesToTube?",
-        "Yes. You get 3 uploads a day free with a SendMyBeat account, no card needed. Plus ($5 a month) and Pro ($10 a month) remove the watermark and add the rest of the app.",
-      ],
-      [
-        "Can I upload an animated GIF?",
-        "Yes. The GIF keeps playing on a loop for the length of your track. Still JPG, PNG and WEBP images work too.",
-      ],
-      [
-        "Do I have to retype my tags every time?",
-        "No. Pick one of our type beat tag sets, edit it, and the tags go into the upload. The sets cover 150 artists and 21 styles.",
-      ],
-      [
-        "Does it have a visualizer?",
-        "Not the free uploader: it's a still image or a GIF, like TunesToTube. Beat visualizers are in SendMyBeat's Upload Studio.",
-      ],
-      [
-        "Why do I need an account?",
-        "The video is uploaded to your own YouTube channel, so you sign in with Google and allow uploads to it. That sign-in also creates your free SendMyBeat account.",
       ],
     ],
   },
@@ -730,7 +658,6 @@ export const GUIDES = {
       body: "The free uploader skips the visualizer: an MP3 plus a still image or animated GIF, with a ready-made tag set, uploaded to your channel. 3 free uploads a day with a free account.",
       links: [
         ["/upload-mp3-to-youtube", "Free MP3 to YouTube uploader"],
-        ["/tunestotube-alternative", "TunesToTube alternative"],
       ],
     },
   },
