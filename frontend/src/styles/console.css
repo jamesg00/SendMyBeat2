@@ -91,6 +91,8 @@ img.smb-logo-img { height: var(--smb-logo-h, 22px) !important; width: auto !impo
 .smb-logo-img--light { display: none; }
 html:not(.dark) .smb-logo-img--dark { display: none; }
 html:not(.dark) .smb-logo-img--light { display: block; }
+/* Phones: scale the logo with the screen so the header never runs off the edge. */
+@media (max-width: 640px) { .smb-brand { --smb-logo-h: clamp(11px, 3.5vw, 16px); } }
 
 /* Tailwind/shadcn neutrals follow the palette */
 .text-muted-foreground { color: var(--c-t2) !important; }
@@ -1198,7 +1200,7 @@ html:not(.dark) [role="tab"][data-state="active"] {
     background: color-mix(in srgb, var(--c-bg) 86%, transparent);
     backdrop-filter: blur(12px);
   }
-  .smb-topbar .smb-brand { --smb-logo-h: 18px; }
+  .smb-topbar .smb-brand { --smb-logo-h: clamp(12px, 3.6vw, 16px); }
   .smb-topbar-right { display: flex; align-items: center; gap: 10px; }
   .smb-main { padding: 18px 16px 120px; gap: 16px; }
   .smb-page-title { font-size: 26px; }
