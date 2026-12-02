@@ -244,6 +244,13 @@ class TestFreePayload(unittest.IsolatedAsyncioTestCase):
         payload, _ = await self._build(_image("img1.gif"))
         self.assertTrue(payload["free_uploader"])
 
+    async def test_gif_fps_defaults_to_15_and_takes_only_offered_values(self):
+        for raw, expected in ((None, 15), ("15", 15), ("10", 10), ("30", 15), ("2", 15), ("abc", 15)):
+            with self.subTest(raw=raw):
+                payload, _ = await self._build(_image("img1.gif"), gif_fps=raw)
+                self.assertEqual(payload["gif_fps"], expected)
+
+
     async def test_video_visuals_are_rejected(self):
         for name in ("clip.mp4", "clip.mov", "clip.webm", "clip.m4v"):
             with self.subTest(name=name):
@@ -278,6 +285,39 @@ class TestFreePayload(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(HTTPException) as ctx:
                 await server._build_youtube_upload_job_payload(**{**regular, "description_override": ""})
             self.assertEqual(ctx.exception.status_code, 400)
+
+
+class TestGifFrameRate(unittest.TestCase):
+    def test_free_uploader_gif_fps_beats_the_2_fps_still_default(self):
+        # The free uploader sends render_fps 2 (the still default); a GIF must not drop to 2 fps.
+        self.assertEqual(server._gif_target_fps({"gif_fps": 15}, 2), 15)
+        self.assertEqual(server._gif_target_fps({"gif_fps": 10}, 2), 10)
+        self.assertEqual(server._gif_target_fps({"gif_fps": 99}, 2), server.GIF_TRANSCODE_MAX_FPS)
+
+    def test_upload_studio_keeps_its_render_fps(self):
+        self.assertEqual(server._gif_target_fps({}, 30), 30)
+        self.assertEqual(server._resolve_gif_mux_fps(server._gif_target_fps({}, 30)), 15)
+
+    def _settings(self, *, width, height, nb_frames, size):
+        source = MagicMock()
+        source.stat.return_value = SimpleNamespace(st_size=size)
+        meta = {"width": width, "height": height, "nb_frames": nb_frames}
+        with patch.object(server, "_probe_gif_metadata", return_value=meta):
+            return server._resolve_gif_transcode_settings(source_path=source, user_render_fps=15)
+
+    def test_wide_gif_keeps_15_fps_in_a_smaller_frame(self):
+        settings = self._settings(width=1280, height=720, nb_frames=60, size=3 * 1024 * 1024)
+        self.assertEqual(settings["cache_fps"], 15)
+        self.assertEqual(settings["max_height"], 480)
+
+    def test_long_gif_still_drops_to_10_fps(self):
+        settings = self._settings(width=640, height=360, nb_frames=900, size=3 * 1024 * 1024)
+        self.assertEqual(settings["cache_fps"], 10)
+
+    def test_small_gif_plays_at_15_fps_full_size(self):
+        settings = self._settings(width=640, height=360, nb_frames=40, size=1024 * 1024)
+        self.assertEqual(settings["cache_fps"], 15)
+        self.assertEqual(settings["max_height"], server.GIF_TRANSCODE_MAX_HEIGHT)
 
 
 # ---- giving the slot back when a job fails ----------------------------------------------------
