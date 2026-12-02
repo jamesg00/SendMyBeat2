@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Copy, Sparkles } from "lucide-react";
 import { API } from "@/App";
 import { Button } from "@/components/ui/button";
-import { TAG_HUB_PATH, TAG_SETS, freeTagLink, moreTagSets, searchesFor, tagSetLink, tagSetPage, tagsFor, withYear, youtubeTagChars } from "@/lib/seoModel";
+import { TAG_HUB_PATH, TAG_SETS, freeTagLink, moreTagSets, moreTagsFor, searchesFor, tagSetLink, tagSetPage, tagsFor, withYear, youtubeTagChars } from "@/lib/seoModel";
 import { t as tNow, useI18n } from "@/lib/i18n";
 import { richText } from "@/pages/tools/toolKit";
 import "@/pages/PolicyPages.css";
@@ -122,6 +122,7 @@ const TagSetPage = () => {
   }
 
   const tags = tagsFor(slug, YEAR);
+  const moreTags = moreTagsFor(slug, YEAR);
   const copyAll = () => copyText(tags.join(", "), t("tools.tagsCopied"));
   const others = moreTagSets(slug, 24);
 
@@ -156,6 +157,20 @@ const TagSetPage = () => {
               </Link>
             </div>
           </section>
+
+          {moreTags.length ? (
+            <section className="ftg-result" aria-label="More tags to swap in">
+              <h2 className="policy-title">More tags to swap in</h2>
+              <p className="policy-muted">
+                These didn&apos;t fit in the 500 characters above. Swap one in for a tag that doesn&apos;t describe your beat.
+              </p>
+              <ul className="ftg-tags">
+                {moreTags.map((tag) => (
+                  <li key={tag}>{tag}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <BuyerSearches query={page.query} initial={searchesFor(slug, YEAR)} checkedOn={page.searchedOn} />
 
