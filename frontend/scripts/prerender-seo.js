@@ -241,12 +241,18 @@ function tagSetBody(m, slug, year) {
   const tags = m.tagsFor(slug, year);
   const others = m.moreTagSets(slug, 24);
   const searches = m.searchesFor(slug, year);
+  const moreTags = m.moreTagsFor ? m.moreTagsFor(slug, year) : [];
   return shell(
     `<p class="smb-eyebrow">${a(m.TAG_HUB_PATH, "Type beat tags")} / ${esc(p.name)}</p>` +
       `<h1 class="policy-title ftg-h1">${esc(p.h1)}</h1><p class="policy-muted ftg-lede">${esc(p.lede)}</p>` +
       `<section class="ftg-result"><h2 class="policy-title">Tags to copy</h2><p class="smb-mono smb-t3 text-xs">${tags.length} tags, ${m.youtubeTagChars(
         tags
       )} of 500 characters</p>${tagList(tags)}<p>${a(m.freeTagLink(p.query), "Generate fresh tags free", "smb-btn smb-btn--pri")}</p></section>` +
+      (moreTags.length
+        ? `<section class="ftg-result"><h2 class="policy-title">More tags to swap in</h2><p class="policy-muted">These didn't fit in the 500 characters above. Swap one in for a tag that doesn't describe your beat.</p>${tagList(
+            moreTags
+          )}</section>`
+        : "") +
       (searches.length
         ? `<section class="ftg-result"><h2 class="policy-title">What buyers search on YouTube</h2><p class="smb-mono smb-t3 text-xs">From YouTube search suggestions, checked ${esc(
             p.searchedOn

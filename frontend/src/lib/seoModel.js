@@ -970,91 +970,114 @@ export const tagSetLink = (slug) => {
 // suggestions on the date below, cleaned of video ids, producer names and song titles.
 // "{year}" stands for the current year. "results" is YouTube's own count of videos for
 // "<name> type beat" where we had it (the API stops counting at 1,000,000).
+// "tags" is the ready-made tag set for the page, researched by hand from producer guides,
+// sample-loop titles, album and credit pages: album eras, pairings, producers, sound words and
+// spellings, best first. The page shows what fits in 500 characters and offers the rest as swaps.
 // Refresh these by hand every few months; the live page also loads this week's searches.
 export const SEARCH_DATA_CHECKED = "2026-12-01";
 export const SEARCH_DATA = {
   drake: {
     searches: ["drake type beat", "drake type beat {year}", "drake type beat free for profit", "drake type beat hard", "drake type beat rnb", "drake type beat sample", "free drake type beat", "free drake type beat no tags"],
+    tags: ["drake type beat", "free drake type beat", "drake type beat {year}", "drake type beat free for profit", "drake iceman type beat", "drake rnb type beat", "drake sample type beat", "drake x 21 savage type beat", "drake x future type beat", "drake x partynextdoor type beat", "drake piano type beat", "drake beat switch type beat", "40 type beat", "boi1da type beat", "drake jersey club type beat", "drake uk drill type beat", "drake x central cee type beat", "drake dancehall type beat", "drake for all the dogs type beat", "drake her loss type beat", "drake take care type beat", "drake views type beat", "drake nothing was the same type beat", "drake honestly nevermind type beat", "drake x travis scott type beat", "drizzy type beat", "southside type beat", "tay keith type beat"],
     insight: "Drake buyers lean R&B: \"rnb\" and \"sample\" are among the top words they add, next to \"hard\" for his rap side. Free searches also ask for beats with \"no tags\", meaning no producer tag in the audio.",
   },
   "travis-scott": {
     searches: ["travis scott type beat", "travis scott type beat free for profit", "travis scott type beat free", "travis scott type beat {year}", "travis scott type beat hard", "free travis scott type beat beat switch", "free travis scott type beat astroworld", "free travis scott type beat no tags"],
+    tags: ["travis scott type beat", "free travis scott type beat", "travis scott type beat {year}", "travis scott type beat free for profit", "travis scott utopia type beat", "travis scott astroworld type beat", "travis scott beat switch type beat", "travis scott x don toliver type beat", "travis scott psychedelic type beat", "travis scott rodeo type beat", "travis scott jackboys 2 type beat", "mike dean type beat", "travis scott x playboi carti type beat", "travis scott ambient type beat", "travis scott dark type beat", "travis scott guitar type beat", "travis scott birds in the trap type beat", "metro boomin x travis scott type beat", "travis scott x future type beat", "travis scott x drake type beat", "travis scott x kanye west type beat", "wondagurl type beat", "travis scott rage type beat", "cactus jack type beat", "la flame type beat", "travis scot type beat"],
     insight: "Buyers name albums like Astroworld and ask for a beat switch, which fits his songs that change halfway. The titles that rank often pair him with Don Toliver or Drake.",
     results: 1000000,
   },
   future: {
     searches: ["future type beat", "future type beat {year}", "future type beat melodic", "future type beat free for profit", "free future type beat", "free future type beat money"],
+    tags: ["future type beat", "free future type beat", "future type beat {year}", "future type beat free for profit", "future melodic type beat", "future the real me type beat", "future x metro boomin type beat", "future we dont trust you type beat", "future dark type beat", "future ds2 type beat", "future x young thug type beat", "future x lil uzi vert type beat", "future x drake type beat", "future x 21 savage type beat", "southside type beat", "wheezy type beat", "zaytoven type beat", "atl jacob type beat", "future hndrxx type beat", "future i never liked you type beat", "future dirty sprite 2 type beat", "future atlanta trap type beat", "future piano type beat", "future guitar type beat", "future toxic type beat", "pluto type beat"],
     insight: "\"Melodic\" is the word buyers add most. The titles that rank often pair Future with Metro Boomin or Drake, then add \"trap type beat\" or \"hard rap beat\" after the name.",
     results: 1000000,
   },
   "ken-carson": {
     searches: ["ken carson type beat", "ken carson type beat free for profit", "ken carson type beat melodic", "ken carson type beat beat switch", "ken carson type beat {year}", "ken carson type beat sample", "free melodic ken carson type beat", "free ken carson trap type beat"],
+    tags: ["ken carson type beat", "free ken carson type beat", "ken carson type beat {year}", "ken carson type beat free for profit", "ken carson xperiment type beat", "ken carson melodic type beat", "ken carson beat switch type beat", "ken carson rage type beat", "ken carson x destroy lonely type beat", "ken carson x playboi carti type beat", "f1lthy type beat", "outtatown type beat", "opium type beat", "ken carson a great chaos type beat", "ken carson more chaos type beat", "ken carson distorted type beat", "ken carson dark rage type beat", "ken carson x 2hollis type beat", "ken carson x lil uzi vert type beat", "ken carson x yeat type beat", "ken carson project x type beat", "ken carson synth type beat", "ken carson hyperpop type beat", "ken carson experimental type beat", "ken carson x homixide gang type beat", "ken carsen type beat"],
     insight: "Buyers want melodic and beat switch versions, and his album name Xperiment shows up too. Many of the titles that rank are written in lower case, like \"[free] ken carson type beat\", which fits the scene.",
     results: 447021,
   },
   "playboi-carti": {
     searches: ["playboi carti type beat", "playboi carti type beat {year}", "playboi carti type beat free for profit", "playboi carti type beat hard", "free playboi carti type beat", "free playboi carti type beat hard"],
+    tags: ["playboi carti type beat", "free playboi carti type beat", "playboi carti type beat {year}", "playboi carti type beat free for profit", "playboi carti hard type beat", "playboi carti music type beat", "playboi carti rage type beat", "playboi carti whole lotta red type beat", "playboi carti x ken carson type beat", "playboi carti vamp type beat", "f1lthy type beat", "pierre bourne type beat", "ojivolta type beat", "playboi carti baby voice type beat", "playboi carti die lit type beat", "playboi carti x travis scott type beat", "playboi carti x destroy lonely type beat", "playboi carti x lil uzi vert type beat", "playboi carti x kanye west type beat", "playboi carti x the weeknd type beat", "playboi carti x future type beat", "playboi carti opium type beat", "playboi carti bouncy type beat", "playboi carti self titled type beat", "carti type beat", "playboy carti type beat", "wlr type beat"],
     insight: "\"Hard\" is the mood buyers add most. Rage searches also name him directly (\"rage type beat playboi carti\"), so a Carti beat can carry rage tags too.",
   },
   "lil-uzi-vert": {
     searches: ["lil uzi vert type beat", "lil uzi vert type beat {year}", "lil uzi vert type beat free for profit", "lil uzi vert type beat hard", "lil uzi vert type beat melodic", "lil uzi vert type beat sample", "free lil uzi vert type beat melodic", "free lil uzi type beats"],
+    tags: ["lil uzi vert type beat", "free lil uzi vert type beat", "lil uzi vert type beat {year}", "lil uzi vert type beat free for profit", "lil uzi type beat", "lil uzi vert melodic type beat", "lil uzi vert hard type beat", "lil uzi vert rage type beat", "lil uzi vert eternal atake type beat", "eternal atake 2 type beat", "lil uzi vert pink tape type beat", "luv is rage 2 type beat", "lil uzi vert jersey club type beat", "lil uzi vert x playboi carti type beat", "pluto x baby pluto type beat", "lil uzi vert synth type beat", "lil uzi vert bouncy type beat", "lil uzi vert happy type beat", "lil uzi vert space type beat", "old lil uzi vert type beat", "maaly raw type beat", "tm88 type beat", "lil uzi vert x yeat type beat", "lil uzi vert x lil baby type beat", "lil uzi vert x metro boomin type beat", "lil uzi vert rock type beat", "lil uzi vert emo rap type beat", "uzi type beat"],
     insight: "Buyers split between \"hard\" and \"melodic\", and some still search 2016 and 2018 for his early sound. \"Lil Uzi\" without \"Vert\" is a real search, so tag both spellings.",
   },
   yeat: {
     searches: ["yeat type beat", "yeat type beat free for profit", "yeat type beat {year}", "yeat type beat hard", "yeat type beat tiktok", "free yeat type beat", "free yeat type beat hard"],
+    tags: ["yeat type beat", "free yeat type beat", "yeat type beat {year}", "yeat type beat free for profit", "yeat hard type beat", "yeat tiktok type beat", "yeat rage type beat", "yeat bells type beat", "bnyx type beat", "yeat x bnyx type beat", "yeat adl type beat", "yeat 2093 type beat", "yeat lyfestyle type beat", "yeat x ken carson type beat", "yeat x playboi carti type beat", "yeat dangerous summer type beat", "yeat afterlyfe type beat", "yeat 2 alive type beat", "yeat up 2 me type beat", "yeat dark type beat", "yeat synth type beat", "yeat distorted 808 type beat", "yeat electronic type beat", "yeat x destroy lonely type beat", "yeat x lil uzi vert type beat", "yeat x young thug type beat", "yeat x don toliver type beat", "yeet type beat"],
     insight: "\"TikTok\" is one of the top words buyers add, so short, catchy loops do well. Rage searches name Yeat as well.",
   },
   gunna: {
     searches: ["gunna type beat", "gunna type beat {year}", "gunna type beat free for profit", "gunna type beat hard", "gunna type beat melodic", "gunna type beat classic", "free gunna type beat"],
+    tags: ["gunna type beat", "free gunna type beat", "gunna type beat {year}", "gunna type beat free for profit", "gunna guitar type beat", "gunna melodic type beat", "gunna classic type beat", "turbo type beat", "gunna x turbo type beat", "gunna x wheezy type beat", "gunna x young thug type beat", "gunna x lil baby type beat", "gunna the last wun type beat", "drip harder type beat", "gunna one of wun type beat", "gunna a gift and a curse type beat", "gunna ds4ever type beat", "gunna wunna type beat", "gunna drip season type beat", "gunna acoustic guitar type beat", "gunna flute type beat", "gunna smooth type beat", "gunna bouncy type beat", "gunna afrobeat type beat", "gunna x wizkid type beat", "gunna x burna boy type beat", "gunna x future type beat", "gunna x offset type beat", "ysl type beat", "wheezy type beat", "guna type beat"],
     insight: "Next to \"hard\" and \"melodic\", buyers ask for \"classic\" Gunna, which means his earlier smooth guitar and flute sound.",
   },
   "lil-baby": {
     searches: ["lil baby type beat", "lil baby type beat {year}", "lil baby type beat hard", "lil baby type beat free for profit", "lil baby type beat sample", "lil baby type beat melodic", "free lil baby type beat hard"],
+    tags: ["lil baby type beat", "free lil baby type beat", "lil baby type beat {year}", "lil baby type beat free for profit", "lil baby hard type beat", "lil baby sample type beat", "lil baby melodic type beat", "lil baby piano type beat", "lil baby pain type beat", "lil baby emotional type beat", "lil baby the leaks type beat", "lil baby wham type beat", "lil baby x gunna type beat", "lil baby x lil durk type beat", "voice of the heroes type beat", "quay global type beat", "lil baby guitar type beat", "lil baby dark type beat", "lil baby motivational type beat", "lil baby my turn type beat", "lil baby its only me type beat", "lil baby harder than ever type beat", "drip harder type beat", "lil baby x 42 dugg type beat", "lil baby x rylo rodriguez type beat", "lil baby x future type beat", "lil baby x young thug type beat", "lil baby x drake type beat", "lil baby x 21 savage type beat", "turbo type beat"],
     insight: "Buyers mostly add \"hard\", \"sample\" and \"melodic\". Searches for 2023 and 2024 still show up, so his older sound still sells.",
   },
   "21-savage": {
     searches: ["21 savage type beat", "21 savage type beat {year}", "21 savage type beat hard", "21 savage type beat sample", "free 21 savage type beat", "free drake x 21 savage type beat", "free 21 savage sample type beat"],
+    tags: ["21 savage type beat", "free 21 savage type beat", "21 savage type beat {year}", "21 savage type beat free for profit", "21 savage x metro boomin type beat", "21 savage x drake type beat", "21 savage sample type beat", "21 savage hard type beat", "21 savage dark type beat", "savage mode 2 type beat", "21 savage what happened to the streets type beat", "21 savage american dream type beat", "her loss type beat", "metro boomin type beat", "21 savage piano type beat", "21 savage bells type beat", "21 savage sinister type beat", "21 savage minimal type beat", "savage mode type beat", "without warning type beat", "21 savage x offset type beat", "21 savage x future type beat", "21 savage x lil baby type beat", "21 savage x young nudy type beat", "21 savage x lil durk type beat", "southside type beat", "zaytoven type beat", "tay keith type beat", "21savage type beat"],
     insight: "Drake x 21 Savage is one of the pairings buyers search most, from their joint album. \"Sample\" and \"hard\" are the top moods.",
   },
   "nba-youngboy": {
     searches: ["nba youngboy type beat", "nba youngboy type beat {year}", "nba youngboy type beat melodic", "nba youngboy type beat pain", "nba youngboy type beat hard", "nba youngboy type beat guitar", "nba youngboy type beat sad", "free nba youngboy type beat aggressive"],
+    tags: ["nba youngboy type beat", "free nba youngboy type beat", "nba youngboy type beat {year}", "nba youngboy type beat free for profit", "nba youngboy pain type beat", "nba youngboy melodic type beat", "nba youngboy sad type beat", "nba youngboy guitar type beat", "nba youngboy piano type beat", "nba youngboy aggressive type beat", "nba young boy type beat", "yb type beat", "nba youngboy x rod wave type beat", "nba youngboy slime cry type beat", "nba youngboy masa type beat", "nba youngboy x quando rondo type beat", "nba youngboy x kevin gates type beat", "nba youngboy x boosie type beat", "nba youngboy emotional type beat", "nba youngboy x lil tjay type beat", "nba youngboy x polo g type beat", "nba youngboy x juice wrld type beat", "nba youngboy richest opp type beat", "nba youngboy last slimeto type beat", "nba youngboy 38 baby type beat", "nba youngboy ai youngboy type beat", "nba youngboy decided 2 type beat", "baton rouge type beat", "youngboy never broke again type beat"],
     insight: "YoungBoy buyers search by feeling more than most: \"pain\", \"sad\", \"melodic\" and \"aggressive\" all show up, plus \"guitar\".",
   },
   "juice-wrld": {
     searches: ["juice wrld type beat", "juice wrld type beat hard", "juice wrld type beat free", "juice wrld type beat free for profit", "juice wrld type beat sad", "juice wrld type beat {year}", "free juice wrld type beat guitar", "free juice wrld type beat melodic"],
+    tags: ["juice wrld type beat", "free juice wrld type beat", "juice wrld type beat {year}", "juice wrld type beat free for profit", "juice wrld sad type beat", "juice wrld guitar type beat", "juice wrld melodic type beat", "juice wrld hard type beat", "juice world type beat", "juice wrld emo type beat", "nick mira type beat", "nick mira x juice wrld type beat", "juice wrld pop punk type beat", "juice wrld x lil peep type beat", "juice wrld x xxxtentacion type beat", "juice wrld x the kid laroi type beat", "juice wrld emo trap type beat", "juice wrld rock type beat", "juice wrld freestyle type beat", "juice wrld love type beat", "juice wrld x future type beat", "juice wrld x iann dior type beat", "juice wrld x trippie redd type beat", "juice wrld goodbye and good riddance type beat", "juice wrld death race for love type beat", "juice wrld legends never die type beat", "juice wrld fighting demons type beat", "juice wrld the party never ends type beat", "999 type beat"],
     insight: "\"Sad\", \"guitar\" and \"melodic\" are the top words buyers add. The titles that rank stack genres after the name, like \"Melodic Type Beat | Guitar Type Beat\".",
     results: 1000000,
   },
   "pop-smoke": {
     searches: ["pop smoke type beat", "pop smoke type beat {year}", "pop smoke type beat drill", "pop smoke type beat free for profit", "pop smoke type beat melodic", "pop smoke type beat sample", "pop smoke type beat love", "free pop smoke fivio foreign type beat"],
+    tags: ["pop smoke type beat", "free pop smoke type beat", "pop smoke type beat {year}", "pop smoke type beat free for profit", "pop smoke drill type beat", "pop smoke x fivio foreign type beat", "pop smoke choir type beat", "pop smoke melodic type beat", "pop smoke love type beat", "pop smoke sample type beat", "brooklyn drill type beat", "808melo type beat", "808melo x pop smoke type beat", "axl beats type beat", "pop smoke dark type beat", "pop smoke woo type beat", "pop smoke meet the woo type beat", "pop smoke meet the woo 2 type beat", "pop smoke shoot for the stars type beat", "pop smoke faith type beat", "pop smoke x sheff g type beat", "pop smoke x 22gz type beat", "pop smoke x lil tjay type beat", "pop smoke x 50 cent type beat", "pop smoke x sleepy hallow type beat", "pop smoke x central cee type beat", "pop smoke uk drill type beat", "fivio foreign type beat", "ny drill type beat", "popsmoke type beat"],
     insight: "Buyers add \"drill\" to his name more than anything else, and pair him with Fivio Foreign. \"Love\", for his softer side, is a top search too.",
   },
   "central-cee": {
     searches: ["central cee type beat", "central cee type beat drill", "central cee type beat {year}", "central cee type beat melodic", "central cee type beat free for profit", "central cee type beat sample", "central cee type beat hard", "free central cee type beat melodic drill"],
+    tags: ["central cee type beat", "free central cee type beat", "central cee type beat {year}", "central cee type beat free for profit", "central cee melodic drill type beat", "central cee sample drill type beat", "central cee guitar drill type beat", "central cee uk drill type beat", "central cee x dave type beat", "central cee all roads lead home type beat", "central cee cant rush greatness type beat", "central cee sad drill type beat", "central cee love drill type beat", "central c type beat", "cench type beat", "central cee x lil baby type beat", "central cee x 21 savage type beat", "central cee x headie one type beat", "central cee x drake type beat", "central cee x pop smoke type beat", "central cee x fivio foreign type beat", "central cee x j hus type beat", "central cee x skepta type beat", "central cee x ice spice type beat", "central cee 23 type beat", "central cee wild west type beat", "london drill type beat", "central see type beat"],
     insight: "\"Drill\", \"melodic\" and \"sample\" lead. Free searches ask for melodic drill and sample drill, the flipped R&B and pop samples he's known for.",
   },
   "j-cole": {
     searches: ["j cole type beat", "j cole type beat {year}", "j cole type beat free for profit", "j cole type beat hard", "j cole type beat sample", "j cole type beat instrumental", "j cole type instrumental", "free j cole type beat boom bap"],
+    tags: ["j cole type beat", "free j cole type beat", "j cole type beat {year}", "j cole type beat free for profit", "j cole type instrumental", "j cole soul sample type beat", "j cole boom bap type beat", "j cole the fall off type beat", "j cole jazz type beat", "j cole piano type beat", "j cole x kendrick lamar type beat", "j cole x drake type beat", "j cole storytelling type beat", "j cole the off season type beat", "j cole 2014 forest hills drive type beat", "t minus type beat", "boi1da type beat", "the alchemist type beat", "j cole kod type beat", "j cole born sinner type beat", "j cole 4 your eyez only type beat", "j cole might delete later type beat", "j cole x 21 savage type beat", "j cole x lil baby type beat", "j cole x future type beat", "j cole x bas type beat", "dreamville type beat", "j cole lofi type beat", "j cole chill type beat", "j cole old school type beat", "jcole type beat"],
     insight: "Buyers ask for \"sample\" and \"boom bap\", and many type \"j cole type instrumental\" instead of \"beat\", so put \"instrumental\" in your tags too.",
   },
   "kendrick-lamar": {
     searches: ["kendrick lamar type beat", "kendrick lamar type beat {year}", "kendrick lamar type beat free for profit", "kendrick lamar type beat hard", "kendrick lamar type beat beat switch", "kendrick lamar type beat gnx", "kendrick lamar type beat jazz", "free kendrick lamar type beat x baby keem"],
+    tags: ["kendrick lamar type beat", "free kendrick lamar type beat", "kendrick lamar type beat {year}", "kendrick lamar type beat free for profit", "kendrick lamar gnx type beat", "kendrick lamar x baby keem type beat", "kendrick lamar beat switch type beat", "kendrick lamar jazz type beat", "kendrick lamar west coast type beat", "kendrick type beat", "mustard type beat", "mustard x kendrick lamar type beat", "kendrick lamar mr morale type beat", "kendrick lamar damn type beat", "kendrick lamar tpab type beat", "kendrick lamar to pimp a butterfly type beat", "kendrick lamar gkmc type beat", "kendrick lamar x sza type beat", "kendrick lamar x j cole type beat", "kendrick lamar x schoolboy q type beat", "sounwave type beat", "hit boy type beat", "kendrick lamar horns type beat", "kendrick lamar boom bap type beat", "kendrick lamar soulful type beat", "kendrick lamar dark type beat", "kendrick lamar diss type beat", "kendrick lamar section 80 type beat", "tde type beat", "kdot type beat"],
     insight: "His album GNX shows up in searches, along with \"beat switch\" and \"jazz\". Kendrick x Baby Keem is a pairing buyers search.",
   },
   trap: {
     searches: ["trap type beat", "trap type beat {year}", "trap type beat free for profit", "free trap type beat", "free trap type beat instrumental", "free trap type beat no copyright"],
+    tags: ["trap type beat", "free trap type beat", "trap type beat {year}", "trap type beat free for profit", "atlanta trap type beat", "dark trap type beat", "melodic trap type beat", "metro boomin type beat", "future x metro boomin type beat", "21 savage x metro boomin type beat", "southside type beat", "808 mafia type beat", "wheezy type beat", "zaytoven type beat", "tay keith type beat", "lex luger type beat", "memphis trap type beat", "piano trap type beat", "trap type beat with bells", "trap type beat hard 808", "trap type beat with hook", "future type beat", "21 savage type beat", "young thug type beat", "lil baby type beat", "gunna type beat", "travis scott type beat", "gucci mane type beat", "young dolph type beat", "migos type beat", "plugg type beat"],
     insight: "Plain trap searches lean on \"free\", \"free for profit\" and \"no copyright\". The word is so broad that an artist name in your title does more for a trap beat than the genre alone.",
   },
   drill: {
     searches: ["drill type beat", "drill type beat sample", "drill type beat nyc", "drill type beat chicago", "drill type beat uk", "drill type beat {year}", "drill type beat fast", "free drill type beat with hook"],
+    tags: ["drill type beat", "free drill type beat", "drill type beat {year}", "drill type beat free for profit", "uk drill type beat", "ny drill type beat", "chicago drill type beat", "sample drill type beat", "brooklyn drill type beat", "jersey drill type beat", "bronx drill type beat", "melodic drill type beat", "drill type beat sliding 808", "drill type beat with hook", "pop smoke type beat", "central cee type beat", "kay flock type beat", "sheff g type beat", "ice spice type beat", "b lovee type beat", "headie one type beat", "digga d type beat", "chief keef type beat", "king von type beat", "onefour type beat", "808melo type beat", "axl beats type beat", "m1onthebeat type beat", "cash cobain type beat", "young chop type beat", "sexy drill type beat", "soul drill type beat", "dark drill type beat"],
     insight: "Drill buyers say which city they want: NYC, Chicago or UK. \"Sample\" is the top word they add, and some want a beat \"with hook\".",
   },
   rage: {
     searches: ["rage type beat", "rage type beat free for profit", "rage type beat hard", "rage type beat ken carson", "rage type beat playboi carti", "rage type beat yeat", "rage type beat trippie redd", "free melodic rage type beat"],
+    tags: ["rage type beat", "free rage type beat", "rage type beat {year}", "rage type beat free for profit", "rage type beat ken carson", "rage type beat playboi carti", "rage type beat yeat", "rage type beat trippie redd", "melodic rage type beat", "hard rage type beat", "opium type beat", "f1lthy type beat", "pierre bourne type beat", "ken carson x destroy lonely type beat", "playboi carti x ken carson type beat", "yeat x ken carson type beat", "destroy lonely type beat", "ambient rage type beat", "dark rage type beat", "underground rage type beat", "rage type beat synth", "rage type beat distorted 808", "yeat type beat bells", "osamason type beat", "nettspend type beat", "homixide gang type beat", "sofaygo type beat", "lancey foux type beat", "lil uzi vert rage type beat", "jerk type beat"],
     insight: "Rage searches name artists directly: Ken Carson, Playboi Carti, Yeat and Trippie Redd. Moods like melodic, dark and ambient show up after them.",
   },
   "boom-bap": {
     searches: ["boom bap type beat", "boom bap type beat free for profit", "boom bap type beat 90s", "boom bap type beat jazz", "boom bap type beat old school", "boom bap type beat hard", "boom bap type beat sample", "free boom bap type beat with hook"],
+    tags: ["boom bap type beat", "free boom bap type beat", "boom bap type beat {year}", "boom bap type beat free for profit", "90s boom bap type beat", "old school boom bap type beat", "jazzy boom bap type beat", "boom bap type beat 90 bpm", "east coast boom bap type beat", "ny boom bap type beat", "dj premier type beat", "pete rock type beat", "j dilla type beat", "madlib type beat", "the alchemist type beat", "griselda type beat", "westside gunn type beat", "conway the machine type beat", "benny the butcher type beat", "joey badass type beat", "j cole boom bap type beat", "nas type beat", "mf doom type beat", "wu tang type beat", "mobb deep type beat", "gang starr type beat", "big l type beat", "boom bap type beat with hook", "boom bap type beat with scratches", "sample boom bap type beat", "dark boom bap type beat", "lofi boom bap type beat", "underground boom bap type beat"],
     insight: "Buyers want the 90s, old school sound, often with jazz or samples. \"90 bpm\" is a real search, so a BPM in your title helps.",
   },
 };
@@ -1121,12 +1144,18 @@ const fitTags = (candidates) => {
   return out;
 };
 
-// A starting tag set for a type beat page, built from the artist's name, spellings,
-// styles and close artists. The live generator goes further with today's search data.
+// Hand-picked tags for an indexed tag set ("tags" in SEARCH_DATA), with the year filled in.
+const curatedTags = (slug, year) => ((SEARCH_DATA[slug] && SEARCH_DATA[slug].tags) || []).map((t) => withYear(t, year));
+
+// A starting tag set for a type beat page. Indexed sets use their researched tags; every
+// other set is built from the artist's name, spellings, styles and close artists. The live
+// generator goes further with today's search data.
 export const tagsFor = (slug, year) => {
   const set = TAG_SETS[slug];
   if (!set) return [];
   const n = set.name.toLowerCase();
+  const curated = curatedTags(slug, year);
+  if (curated.length) return fitTags([`${n} type beat`, ...curated]);
   const rel = (set.related || []).map((r) => (ARTISTS[r] ? ARTISTS[r].name.toLowerCase() : "")).filter(Boolean);
   // What buyers actually search comes first; "no tags" and "no copyright" describe the audio,
   // not the beat, so they stay out of the tag box.
@@ -1169,6 +1198,18 @@ export const tagsFor = (slug, year) => {
     `${n} type beat free for profit`,
     `melodic ${n} type beat`,
   ]);
+};
+
+// Researched tags that didn't fit in the 500-character set: swaps for a beat that leans
+// another way. Empty for sets without researched tags.
+export const moreTagsFor = (slug, year) => {
+  const used = new Set(tagsFor(slug, year));
+  const out = [];
+  curatedTags(slug, year).forEach((raw) => {
+    const t = raw.toLowerCase().replace(/\s+/g, " ").trim();
+    if (t && !used.has(t) && !out.includes(t)) out.push(t);
+  });
+  return out;
 };
 
 export const tagSetPage = (slug) => {
