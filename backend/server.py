@@ -973,6 +973,32 @@ def _resolve_gif_mux_fps(user_render_fps: int) -> int:
     return max(2, min(int(user_render_fps), GIF_TRANSCODE_MAX_FPS))
 
 
+# Frame rates the free uploader offers for a GIF ("up to 15 fps"); 15 is the default.
+FREE_UPLOADER_GIF_FPS_CHOICES = (10, 15)
+FREE_UPLOADER_GIF_FPS_DEFAULT = 15
+
+
+def _parse_free_uploader_gif_fps(raw: Any) -> int:
+    """The GIF frame rate picked on the free uploader. Anything else falls back to the default."""
+    try:
+        value = int(float(str(raw).strip()))
+    except (TypeError, ValueError):
+        return FREE_UPLOADER_GIF_FPS_DEFAULT
+    return value if value in FREE_UPLOADER_GIF_FPS_CHOICES else FREE_UPLOADER_GIF_FPS_DEFAULT
+
+
+def _gif_target_fps(payload: dict[str, Any], user_render_fps: int) -> int:
+    """The fps a GIF should play at. The free uploader sends gif_fps (its render fps is the 2 fps
+    still default, which would cut a GIF to 2 frames a second); Upload Studio uses its render fps."""
+    gif_fps = payload.get("gif_fps")
+    if gif_fps is not None:
+        try:
+            return max(2, min(int(gif_fps), GIF_TRANSCODE_MAX_FPS))
+        except (TypeError, ValueError):
+            pass
+    return int(user_render_fps)
+
+
 def _gif_cache_signature(*, source_sha256: str, cache_fps: int, max_height: int) -> str:
     return f"v{GIF_CACHE_VERSION}:{source_sha256}:{cache_fps}:{max_height}"
 
@@ -1044,10 +1070,13 @@ def _resolve_gif_transcode_settings(
     heavy = (
         file_size >= GIF_TRANSCODE_HEAVY_BYTES_THRESHOLD
         or nb_frames >= GIF_TRANSCODE_HEAVY_FRAME_THRESHOLD
-        or max(int(meta.get("width") or 0), int(meta.get("height") or 0)) > 960
     )
-    if heavy:
+    wide = max(int(meta.get("width") or 0), int(meta.get("height") or 0)) > 960
+    if heavy or wide:
         max_height = min(max_height, 480)
+    if heavy:
+        # Long or very large GIFs: fewer frames keeps the one-time conversion inside its timeout.
+        # A wide GIF only gets the smaller frame; its frame count is what costs time, not its size.
         cache_fps = min(cache_fps, 10)
     return {"cache_fps": cache_fps, "max_height": max_height, "nb_frames": nb_frames, "file_size": file_size}
 
@@ -4121,7 +4150,7 @@ async def _render_youtube_video(
                     visual_source_path, gif_mux_fps = await _get_or_create_gif_mp4_cache(
                         image_upload,
                         image_path,
-                        user_render_fps=user_render_fps,
+                        user_render_fps=_gif_target_fps(payload, user_render_fps),
                         on_gif_encode_progress=gif_progress_cb,
                     )
                     if job_id:
@@ -4516,6 +4545,7 @@ async def _build_youtube_upload_job_payload(
     tags: list[str] | None = None,
     free_uploader: bool = False,
     tag_set: str | None = None,
+    gif_fps: Any = None,
 ) -> dict[str, Any]:
     """Validate an upload request and build the job payload.
 
@@ -4674,7 +4704,12 @@ async def _build_youtube_upload_job_payload(
     free_fields: dict[str, Any] = {}
     if free_uploader:
         safe_tag_set = str(tag_set or "").strip()[:80] if isinstance(tag_set, str) else ""
-        free_fields = {"free_uploader": True, "tag_set": safe_tag_set or None}
+        free_fields = {
+            "free_uploader": True,
+            "tag_set": safe_tag_set or None,
+            # Only matters when the visual is a GIF; stills still encode as before.
+            "gif_fps": _parse_free_uploader_gif_fps(gif_fps),
+        }
 
     return {
         "title": safe_title,
@@ -12169,6 +12204,7 @@ async def free_upload_to_youtube(
     privacy_status: str = Form("public"),
     audio_file_id: str = Form(""),
     image_file_id: str = Form(""),
+    gif_fps: Optional[str] = Form(None),
     current_user: dict = Depends(get_current_user),
 ):
     """Queue a free upload: audio + image/GIF to the producer's channel, no credits needed."""
@@ -12227,6 +12263,7 @@ async def free_upload_to_youtube(
             tags=tag_list,
             free_uploader=True,
             tag_set=tag_set,
+            gif_fps=gif_fps,
         )
 
         now = datetime.now(timezone.utc)

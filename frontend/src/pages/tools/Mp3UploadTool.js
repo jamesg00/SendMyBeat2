@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import axios from "axios";
 import { toast } from "sonner";
-import { ExternalLink, ImageIcon, Music, Search, Upload, X, Youtube } from "lucide-react";
+import { ExternalLink, ImageIcon, Music, Pause, Play, Search, Upload, X, Youtube } from "lucide-react";
 import { API } from "@/App";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +39,12 @@ const PRIVACY = [
   ["private", "tools.privacyPrivate"],
 ];
 const KIND_LABELS = { artist: "tools.kindArtist", style: "tools.kindStyle" };
+// GIF frame rates the server takes (FREE_UPLOADER_GIF_FPS_CHOICES); 15 is the default.
+const GIF_FPS = [
+  ["15", "tools.gifFps15"],
+  ["10", "tools.gifFps10"],
+];
+const WATERMARK_TEXT = "Upload your beats online: https://sendmybeat.com";
 
 // Every tag set, artists first, for the searchable picker.
 const TAG_SET_OPTIONS = [
@@ -74,6 +80,127 @@ const useObjectUrl = (file) => {
     return () => URL.revokeObjectURL(next);
   }, [file]);
   return url;
+};
+
+const clockTime = (seconds) => {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+// ---- the video preview: the picture in the 16:9 frame the server renders (fit inside, black
+// behind it), the watermark where the server draws it, and the beat playing under it.
+
+const VideoPreview = ({ imageUrl, audioUrl, isGif, watermark }) => {
+  const { t } = useI18n();
+  const frameRef = useRef(null);
+  const audioRef = useRef(null);
+  const [width, setWidth] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return undefined;
+    const measure = () => setWidth(frame.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
+
+  // A new beat starts from the top, paused.
+  useEffect(() => {
+    setPlaying(false);
+    setTime(0);
+    setDuration(0);
+  }, [audioUrl]);
+
+  const toggle = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) audio.play().catch(() => setPlaying(false));
+    else audio.pause();
+  };
+
+  // The server's watermark on a 1920x1080 free upload is 20px text on a 1280-wide frame scaled
+  // up, with 8px padding, 20px from the corner (services/watermark.py), so scale by width / 1280.
+  const k = width / 1280;
+  const fontSize = 20 * k;
+  const pad = 8 * k;
+  const inset = 20 * k - pad;
+
+  return (
+    <div className="mup-video">
+      <div className="mup-video-frame" ref={frameRef}>
+        {imageUrl ? <img src={imageUrl} alt={t("tools.imageAlt")} /> : <span className="mup-video-empty">{t("tools.previewEmpty")}</span>}
+        {watermark && width > 0 ? (
+          <div
+            className="upload-watermark-marquee mup-video-wm"
+            aria-hidden="true"
+            style={{
+              left: inset,
+              top: inset,
+              width: Math.min(fontSize * 28.7 + pad * 2, width - inset * 2),
+              padding: pad,
+              fontSize,
+              "--wm-gap": `${60 * k}px`,
+            }}
+          >
+            <div className="upload-watermark-track">
+              <span className="upload-watermark-text">{WATERMARK_TEXT}</span>
+              <span className="upload-watermark-text">{WATERMARK_TEXT}</span>
+            </div>
+          </div>
+        ) : null}
+        {audioUrl ? (
+          <button
+            id="mup-preview-play"
+            type="button"
+            className="mup-video-play"
+            onClick={toggle}
+            aria-label={playing ? t("tools.previewPause") : t("tools.previewPlay")}
+          >
+            {playing ? <Pause className="h-5 w-5" aria-hidden="true" /> : <Play className="h-5 w-5" aria-hidden="true" />}
+          </button>
+        ) : null}
+      </div>
+      {audioUrl ? (
+        <div className="mup-video-bar">
+          <span className="smb-mono smb-t3 text-xs">{clockTime(time)}</span>
+          <input
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={0.1}
+            value={Math.min(time, duration || 0)}
+            onChange={(e) => {
+              const next = Number(e.target.value);
+              if (audioRef.current) audioRef.current.currentTime = next;
+              setTime(next);
+            }}
+            aria-label={t("tools.previewLabel")}
+            disabled={!duration}
+          />
+          <span className="smb-mono smb-t3 text-xs">{clockTime(duration)}</span>
+          <audio
+            ref={audioRef}
+            src={audioUrl}
+            preload="metadata"
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onEnded={() => setPlaying(false)}
+            onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+            onLoadedMetadata={(e) => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
+          />
+        </div>
+      ) : null}
+      <p className="ftl-hint">
+        {audioUrl ? (imageUrl ? (isGif ? t("tools.gifLoops") : t("tools.frame169")) : "") : t("tools.previewNoAudio")}
+      </p>
+    </div>
+  );
 };
 
 // ---- signed out: what it does, and the way in
@@ -267,6 +394,7 @@ const UploadForm = ({ status, refreshStatus }) => {
   const [tagInput, setTagInput] = useState("");
   const [description, setDescription] = useState("");
   const [privacy, setPrivacy] = useState("public");
+  const [gifFps, setGifFps] = useState("15");
   const [submitting, setSubmitting] = useState(false);
   const [job, setJob] = useState(null);
   const [leftToday, setLeftToday] = useState(status.left_today);
@@ -276,6 +404,8 @@ const UploadForm = ({ status, refreshStatus }) => {
   const imageUrl = useObjectUrl(imageFile);
 
   useEffect(() => setLeftToday(status.left_today), [status.left_today]);
+
+  const isGif = Boolean(imageFile && (String(imageFile.type).toLowerCase() === "image/gif" || hasExtension(imageFile.name, [".gif"])));
 
   const tagChars = tagListChars(tags);
   const tagsOver = tagChars > YOUTUBE_TAG_LIMIT;
@@ -384,6 +514,7 @@ const UploadForm = ({ status, refreshStatus }) => {
     form.append("privacy_status", privacy);
     form.append("audio_file_id", audioFileId);
     form.append("image_file_id", imageFileId);
+    if (isGif) form.append("gif_fps", gifFps);
     track("upload_started", { source: "free_uploader" });
     try {
       const response = await axios.post(`${API}/free-upload/youtube`, form);
@@ -445,8 +576,6 @@ const UploadForm = ({ status, refreshStatus }) => {
     if (imageInput.current) imageInput.current.value = "";
     refreshStatus();
   };
-
-  const isGif = imageFile && (String(imageFile.type).toLowerCase() === "image/gif" || hasExtension(imageFile.name, [".gif"]));
 
   if (job && (active || job.status === "succeeded" || job.status === "failed" || job.status === "cancelled")) {
     const progress = Math.max(0, Math.min(100, Number(job.progress) || 0));
@@ -555,7 +684,6 @@ const UploadForm = ({ status, refreshStatus }) => {
             disabled={audioProgress !== null}
             onChange={(e) => pickAudio(e.target.files?.[0])}
           />
-          {audioUrl ? <audio className="mup-audio" src={audioUrl} controls preload="metadata" /> : null}
         </Field>
 
         <Field id="mup-image" label={t("tools.imageLabel")}>
@@ -581,13 +709,28 @@ const UploadForm = ({ status, refreshStatus }) => {
             disabled={imageProgress !== null}
             onChange={(e) => pickImage(e.target.files?.[0])}
           />
-          {imageUrl ? (
-            <figure className="mup-preview">
-              <img src={imageUrl} alt={t("tools.imageAlt")} />
-              <figcaption className="ftl-hint">{isGif ? t("tools.gifLoops") : t("tools.frame169")}</figcaption>
-            </figure>
-          ) : null}
         </Field>
+
+        {audioUrl || imageUrl ? (
+          <Field id="mup-preview-play" label={t("tools.previewLabel")} wide>
+            <VideoPreview imageUrl={imageUrl} audioUrl={audioUrl} isGif={isGif} watermark={Boolean(status.watermark)} />
+          </Field>
+        ) : null}
+
+        {isGif ? (
+          <Field id="mup-gif-fps" label={t("tools.gifFpsLabel")} hint={t("tools.gifFpsHint")}>
+            <Select value={gifFps} onValueChange={setGifFps}>
+              <SelectTrigger id="mup-gif-fps" className="mup-select">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {GIF_FPS.map(([value, label]) => (
+                  <SelectItem key={value} value={value}>{t(label)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        ) : null}
 
         <Field id="mup-title" label={t("tools.titleLabel")} wide hint={t("tools.charsOfLimit", { count: charLength(title), limit: YOUTUBE_TITLE_LIMIT })}>
           <Input
