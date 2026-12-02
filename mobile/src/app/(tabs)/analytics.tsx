@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Polyline, Stop, Text as SvgText } from 'react-native-svg';
 
 import * as api from '@/api/endpoints';
-import type { ChannelAnalytics, ChannelVideo, VideoReview } from '@/api/endpoints';
+import type { ChannelAnalytics, ChannelVideo, InsightTip, VideoReview } from '@/api/endpoints';
 import { Button, EdgeCard, JobProgress, Screen, SectionLabel, TopLight } from '@/components/ui';
 import { gradAt } from '@/components/ultra';
 import { useT } from '@/i18n';
@@ -13,6 +13,16 @@ import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 const list = (x: unknown) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string' && s.trim() !== '') : []);
+// A list's tips with what each means and an example. New reports carry them under insights.explained;
+// older reports only have the headline strings, which still show on their own.
+const tips = (insights: ChannelAnalytics['insights'] | undefined, key: string): InsightTip[] => {
+  const explained = insights?.explained?.[key];
+  if (Array.isArray(explained)) {
+    const ok = explained.filter((x): x is InsightTip => !!x && typeof x.point === 'string' && x.point.trim() !== '');
+    if (ok.length) return ok;
+  }
+  return list(insights?.[key]).map((point) => ({ point }));
+};
 const pct = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v))}%`;
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric' }) : '');
 
@@ -83,7 +93,7 @@ function Analytics() {
   const current = uploads[sel];
   const health = typeof data?.insights?.channel_health_score === 'string' ? data.insights.channel_health_score : '';
   const patterns = data?.insights?.title_patterns;
-  const fixes = [...list(data?.insights?.critical_issues), ...list(data?.insights?.immediate_actions)];
+  const fixes = [...tips(data?.insights, 'critical_issues'), ...tips(data?.insights, 'immediate_actions')];
 
   return (
     <Screen
@@ -163,7 +173,7 @@ function Analytics() {
           ) : null}
 
           <Bullets title={t('analytics.fixNext')} color={C.danger} items={fixes} numbered />
-          <Bullets title={t('analytics.workingWell')} color={C.acc} items={list(data.insights?.what_works)} />
+          <Bullets title={t('analytics.workingWell')} color={C.acc} items={tips(data.insights, 'what_works')} />
         </>
       ) : job ? null : (
         <EdgeCard glow>
@@ -368,16 +378,27 @@ function UploadRow({ upload, avg, open, last, onPress }: { upload: Upload; avg: 
   );
 }
 
-function Bullets({ title, color, items, numbered }: { title: string; color: string; items: string[]; numbered?: boolean }) {
+function Bullets({ title, color, items, numbered }: { title: string; color: string; items: InsightTip[]; numbered?: boolean }) {
   const s = useStyles();
+  const t = useT();
   if (items.length === 0) return null;
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 14 }}>
       <SectionLabel>{title}</SectionLabel>
       {items.slice(0, 6).map((item, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
           {numbered ? <Text style={[s.mono, { color, width: 16 }]}>{i + 1}</Text> : <View style={[s.bar, { backgroundColor: color }]} />}
-          <Text style={s.item}>{item}</Text>
+          {/* The tip, what it means for this channel, and an example. */}
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={s.tipPoint}>{item.point}</Text>
+            {item.detail ? <Text style={s.item}>{item.detail}</Text> : null}
+            {item.example ? (
+              <View style={s.example}>
+                <Text style={s.exampleLabel}>{t('analytics.example')}</Text>
+                <Text style={s.exampleText}>{item.example}</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
       ))}
     </View>
@@ -424,4 +445,8 @@ const useStyles = makeStyles((C) => ({
   error: { color: C.danger, fontSize: 13, ...font() },
   bar: { width: 3, borderRadius: 2 },
   item: { flex: 1, color: C.t2, fontSize: 14, lineHeight: 20, ...font() },
+  tipPoint: { color: C.text, fontSize: 14.5, lineHeight: 20, ...font('600') },
+  example: { marginTop: 4, paddingVertical: 8, paddingHorizontal: 10, borderLeftWidth: 2, borderLeftColor: C.acc, borderRadius: R.ctl, backgroundColor: C.card, gap: 2 },
+  exampleLabel: { color: C.t3, fontSize: 10.5, letterSpacing: 0.8, textTransform: 'uppercase', fontFamily: F.mono },
+  exampleText: { color: C.t2, fontSize: 13, lineHeight: 18, ...font() },
 }));

@@ -46,7 +46,8 @@ const analytics = {
   titlesWin: "Titles that win",
   titlesLose: "Titles that lose",
   latestUploads: "Latest {count} uploads",
-  clickForReview: "click one for its review"
+  clickForReview: "click one for its review",
+  example: "Example"
 };
 
 export default analytics;

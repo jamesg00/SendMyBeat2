@@ -45,7 +45,8 @@ const analytics = {
   titlesWin: "잘되는 제목",
   titlesLose: "안되는 제목",
   latestUploads: "최근 업로드 {count}개",
-  clickForReview: "눌러서 리뷰 보기"
+  clickForReview: "눌러서 리뷰 보기",
+  example: "예시"
 };
 
 export default analytics;

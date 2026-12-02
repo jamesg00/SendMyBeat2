@@ -45,7 +45,8 @@ const analytics = {
   titlesWin: "伸びるタイトル",
   titlesLose: "伸びないタイトル",
   latestUploads: "直近{count}本のアップロード",
-  clickForReview: "クリックでレビューを表示"
+  clickForReview: "クリックでレビューを表示",
+  example: "例"
 };
 
 export default analytics;

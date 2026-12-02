@@ -49,6 +49,7 @@ from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 from zoneinfo import ZoneInfo
 try:
     from backend.storage import media_storage
+    from backend.services.channel_insights import explain_insights
     from backend.services.background_jobs import BackgroundJobService
     from backend.services.spotlight_service import SpotlightService
     from backend.services import tag_metrics as tag_metrics_service  # noqa: F401
@@ -81,6 +82,7 @@ try:
     )
 except ImportError:
     from storage import media_storage
+    from services.channel_insights import explain_insights
     from services.background_jobs import BackgroundJobService
     from services.spotlight_service import SpotlightService
     from services import tag_metrics as tag_metrics_service
@@ -5161,7 +5163,7 @@ async def _build_channel_analytics_job_payload(current_user: dict) -> dict[str, 
     cache_key = _build_ai_cache_key(
         namespace="channel_analytics",
         user_id=current_user["id"],
-        payload={"kind": "youtube_channel_overview_v2"},
+        payload={"kind": "youtube_channel_overview_v3"},
     )
 
     return {
@@ -5249,27 +5251,33 @@ LATEST UPLOADS:
 
 Compare titles of the uploads above average with those below it: artist names used, "type beat" wording, year, mood words, length, formatting.
 
-Respond with ONLY valid JSON, no markdown, in this exact shape. Keep every string under 20 words.
+Respond with ONLY valid JSON, no markdown, in this exact shape.
+
+Every tip in the lists below is an object with three parts, written for a producer who is new to YouTube:
+- "point": the tip itself in under 8 words.
+- "detail": one or two plain sentences (under 40 words) on what it means and why it matters for THIS channel. Name the uploads or view counts above that show it, for example "your 3 titles with FREE averaged 210 views, the rest 60". Explain any jargon (SEO, CTR, search terms) in plain words.
+- "example": a concrete example (under 25 words): a rewritten title from the list above, an exact wording to use, or the exact steps.
+
 {{
   "channel_health_score": "X/100 - one short reason",
   "title_patterns": {{
-    "winning": "What the best performing titles have in common",
-    "losing": "What the weakest titles have in common"
+    "winning": "What the best performing titles have in common, under 20 words",
+    "losing": "What the weakest titles have in common, under 20 words"
   }},
   "video_reviews": [
     {{"index": 1, "verdict": "strong or weak", "reason": "Why this title did or did not get views", "fix": "What to change, empty if strong", "better_title": "A rewritten title, empty if strong"}}
   ],
-  "what_works": ["Strength 1", "Strength 2"],
-  "critical_issues": ["Problem 1", "Problem 2"],
-  "immediate_actions": ["Action 1", "Action 2", "Action 3"],
-  "seo_optimization": ["Title tip", "Tag tip"],
-  "content_strategy": ["Next upload idea", "Upload frequency"],
-  "discoverability_tactics": ["Tactic 1", "Tactic 2"],
+  "what_works": [{{"point": "...", "detail": "...", "example": "..."}}, {{"point": "...", "detail": "...", "example": "..."}}],
+  "critical_issues": [{{"point": "...", "detail": "...", "example": "..."}}, {{"point": "...", "detail": "...", "example": "..."}}],
+  "immediate_actions": [{{"point": "...", "detail": "...", "example": "..."}}, {{"point": "...", "detail": "...", "example": "..."}}, {{"point": "...", "detail": "...", "example": "..."}}],
+  "seo_optimization": [{{"point": "Title tip", "detail": "...", "example": "..."}}, {{"point": "Tag tip", "detail": "...", "example": "..."}}],
+  "content_strategy": [{{"point": "Next upload idea", "detail": "...", "example": "..."}}, {{"point": "Upload frequency", "detail": "...", "example": "..."}}],
+  "discoverability_tactics": [{{"point": "...", "detail": "...", "example": "..."}}, {{"point": "...", "detail": "...", "example": "..."}}],
   "growth_roadmap": "Two sentences: the next milestone and what to track weekly.",
-  "internet_money_lessons": ["Lesson 1"]
+  "internet_money_lessons": [{{"point": "A lesson from successful producers", "detail": "...", "example": "..."}}]
 }}
 
-Include one video_reviews entry per upload listed, using its number as index. Be specific to these titles, not generic.
+Keep video_reviews strings under 20 words. Include one video_reviews entry per upload listed, using its number as index. Be specific to these titles, not generic.
 """
 
     await _update_upload_job(job["id"], progress=55, message="Generating AI channel insights...")
@@ -5336,6 +5344,9 @@ Include one video_reviews entry per upload listed, using its number as index. Be
                 "Please try again"
             ]
         }
+
+    # Headlines stay plain strings for older app builds; the explanations go under "explained".
+    insights = explain_insights(insights)
 
     await consume_credit(user_id)
     result = YouTubeAnalyticsResponse(
