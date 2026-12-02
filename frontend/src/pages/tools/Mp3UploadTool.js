@@ -13,7 +13,7 @@ import { getAuthToken, setReturnTo, takeReturnTo } from "@/lib/auth";
 import { ARTISTS, FREE_TAG_PAGE, STYLES, TAG_HUB_PATH, TAG_SETS, tagSetLink, tagsFor } from "@/lib/seoModel";
 import { TAG_MAX_LENGTH, YOUTUBE_TAG_LIMIT, YOUTUBE_TITLE_LIMIT, charLength, parseTags, tagListChars } from "@/lib/seoTools";
 import { t as tNow, useI18n } from "@/lib/i18n";
-import { Field, richText } from "@/pages/tools/toolKit";
+import { Field, fillExampleOnTab, richText } from "@/pages/tools/toolKit";
 
 // The free MP3 to YouTube uploader (TOOL_PAGES "upload" in lib/seoModel.js): an audio file
 // plus a still image or animated GIF becomes a video on the producer's own channel. No
@@ -815,12 +815,13 @@ const UploadForm = ({ status, refreshStatus }) => {
           id="mup-description"
           label={t("tools.descriptionLabel")}
           wide
-          hint={t("tools.descHint", { count: descLength, limit: DESCRIPTION_LIMIT })}
+          hint={`${t("tools.descHint", { count: descLength, limit: DESCRIPTION_LIMIT })}${description.trim() ? "" : ` ${t("tools.tabFillsExample")}`}`}
         >
           <Textarea
             id="mup-description"
             value={description}
             onChange={(e) => setDescription(noAngles(e.target.value))}
+            onKeyDown={fillExampleOnTab((example) => setDescription(noAngles(example)))}
             placeholder={t("tools.descPlaceholder")}
             rows={6}
           />

@@ -15,6 +15,21 @@ export const copyText = async (text, done) => {
   }
 };
 
+// Tab in an empty box fills in its grey example text, so it can be edited instead of typed out.
+// Shift+Tab, a box that already has text, or one without an example still moves focus as usual.
+export const fillExampleOnTab = (onFill) => (event) => {
+  if (event.key !== "Tab" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+  const box = event.currentTarget;
+  const example = box.placeholder || "";
+  if (box.value.trim() || !example) return;
+  event.preventDefault();
+  onFill(example);
+  // Put the cursor at the end once the new text is in.
+  window.requestAnimationFrame(() => {
+    box.setSelectionRange(example.length, example.length);
+  });
+};
+
 // A translated line with elements in it: richText(t("tools.haveAccount"), { link: <Link .../> })
 // puts each element where its "{name}" sits, so word order stays right in every language.
 export const richText = (text, parts) =>

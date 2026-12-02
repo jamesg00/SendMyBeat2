@@ -209,6 +209,7 @@ const tools = {
   youtubeCountsCommas: "YouTube कॉमा भी गिनता है, और स्पेस वाले हर टैग के लिए दो कोट मार्क।",
   descriptionLabel: "डिस्क्रिप्शन",
   descHint: "{limit} में से {count} कैरेक्टर। YouTube में < या > नहीं चलते, इसलिए हटा दिए जाते हैं।",
+  tabFillsExample: "उदाहरण से शुरू करने के लिए Tab दबाएँ।",
   descPlaceholder: "खरीदने / डाउनलोड का लिंक\nBPM और की\nकॉन्टैक्ट\n#typebeat",
   whoCanSee: "कौन देख सकता है",
   starting: "शुरू हो रहा है...",

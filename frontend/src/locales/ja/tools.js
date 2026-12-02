@@ -209,6 +209,7 @@ const tools = {
   youtubeCountsCommas: "YouTubeはカンマも数え、スペースを含むタグには引用符2つ分を加えます。",
   descriptionLabel: "概要欄",
   descHint: "{count}/{limit}文字。YouTubeでは < と > が使えないので除外します。",
+  tabFillsExample: "Tabキーを押すと例文から始められます。",
   descPlaceholder: "購入 / ダウンロードリンク\nBPMとキー\n連絡先\n#typebeat",
   whoCanSee: "公開設定",
   starting: "開始中...",

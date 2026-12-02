@@ -209,6 +209,7 @@ const tools = {
   youtubeCountsCommas: "YouTube는 쉼표도 세고, 띄어쓰기가 있는 태그는 따옴표 2개를 더 세요.",
   descriptionLabel: "설명",
   descHint: "{count}/{limit}자. YouTube는 < 나 >를 허용하지 않아서 빼요.",
+  tabFillsExample: "Tab을 누르면 예시로 시작해요.",
   descPlaceholder: "구매 / 다운로드 링크\nBPM과 키\n연락처\n#typebeat",
   whoCanSee: "공개 범위",
   starting: "시작하는 중...",

@@ -214,6 +214,7 @@ const tools = {
   youtubeCountsCommas: "YouTube counts commas, and two quote marks for every tag with a space in it.",
   descriptionLabel: "Description",
   descHint: "{count} of {limit} characters. YouTube doesn't allow < or >, so they're left out.",
+  tabFillsExample: "Press Tab to start from the example.",
   descPlaceholder: "Purchase / download link\nBPM and key\nContact\n#typebeat",
   whoCanSee: "Who can see it",
   starting: "Starting...",
