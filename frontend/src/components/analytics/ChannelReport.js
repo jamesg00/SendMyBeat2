@@ -35,6 +35,30 @@ const PLAYBOOK = [
   ["internet_money_lessons", "analytics.playbookPros"],
 ];
 
+// A tip as { point, detail, example }. New reports explain each tip under insights.explained;
+// older reports only have the headline strings, which still show on their own.
+const tipsOf = (insights, key) => {
+  const explained = insights.explained?.[key];
+  if (Array.isArray(explained) && explained.length) return explained;
+  return (insights[key] || []).map((point) => ({ point, detail: "", example: "" }));
+};
+
+const Tip = ({ tip }) => {
+  const { t } = useI18n();
+  return (
+    <span className="an-tip">
+      <span className="an-tip-point">{tip.point}</span>
+      {tip.detail ? <span className="an-tip-detail">{tip.detail}</span> : null}
+      {tip.example ? (
+        <span className="an-tip-example">
+          <span className="smb-mono">{t("analytics.example")}</span>
+          {tip.example}
+        </span>
+      ) : null}
+    </span>
+  );
+};
+
 const Stat = ({ label, value, hint }) => (
   <div className="an-stat">
     <span className="smb-eyebrow">{label}</span>
@@ -56,7 +80,9 @@ const ChannelReport = ({ data }) => {
   const tabs = PLAYBOOK.filter(([key]) => (insights[key] || []).length > 0);
   const [tab, setTab] = useState(null);
   const activeTab = tabs.find(([key]) => key === tab) ? tab : tabs[0]?.[0];
-  const actions = insights.immediate_actions || [];
+  const actions = tipsOf(insights, "immediate_actions");
+  const works = tipsOf(insights, "what_works");
+  const issues = tipsOf(insights, "critical_issues");
   const [done, setDone] = useState(() => new Set());
   const toggle = (i) =>
     setDone((prev) => {
@@ -111,7 +137,9 @@ const ChannelReport = ({ data }) => {
                   <button type="button" role="checkbox" aria-checked={done.has(i)} className={done.has(i) ? "is-done" : ""} onClick={() => toggle(i)}>
                     <span className="pro-check">{done.has(i) ? <Check className="h-3 w-3" /> : null}</span>
                     <span className="smb-mono smb-t3">{String(i + 1).padStart(2, "0")}</span>
-                    <span className="an-action-text">{action}</span>
+                    <span className="an-action-text">
+                      <Tip tip={action} />
+                    </span>
                   </button>
                 </li>
               ))}
@@ -121,7 +149,7 @@ const ChannelReport = ({ data }) => {
       ) : null}
 
       {/* What works, what doesn't */}
-      {(insights.what_works || []).length || (insights.critical_issues || []).length ? (
+      {works.length || issues.length ? (
         <div className="smb-grid2">
           <section className="smb-card">
             <div className="smb-card-head">
@@ -129,10 +157,10 @@ const ChannelReport = ({ data }) => {
               <span className="smb-pill smb-pill--ok">{t("analytics.keepDoing")}</span>
             </div>
             <ul className="an-list an-list--ok">
-              {(insights.what_works || []).map((point, i) => (
+              {works.map((tip, i) => (
                 <li key={i}>
                   <Check aria-hidden="true" />
-                  {point}
+                  <Tip tip={tip} />
                 </li>
               ))}
             </ul>
@@ -143,10 +171,10 @@ const ChannelReport = ({ data }) => {
               <span className="smb-pill smb-pill--bad">{t("analytics.fix")}</span>
             </div>
             <ul className="an-list an-list--bad">
-              {(insights.critical_issues || []).map((issue, i) => (
+              {issues.map((tip, i) => (
                 <li key={i}>
                   <CircleAlert aria-hidden="true" />
-                  {issue}
+                  <Tip tip={tip} />
                 </li>
               ))}
             </ul>
@@ -168,10 +196,10 @@ const ChannelReport = ({ data }) => {
             </div>
           </div>
           <ol className="an-playbook" key={activeTab}>
-            {(insights[activeTab] || []).map((tip, i) => (
+            {tipsOf(insights, activeTab).map((tip, i) => (
               <li key={i}>
                 <span className="smb-mono smb-t3">{String(i + 1).padStart(2, "0")}</span>
-                {tip}
+                <Tip tip={tip} />
               </li>
             ))}
           </ol>

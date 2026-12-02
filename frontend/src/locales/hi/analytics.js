@@ -45,7 +45,8 @@ const analytics = {
   titlesWin: "चलने वाले टाइटल",
   titlesLose: "न चलने वाले टाइटल",
   latestUploads: "पिछले {count} अपलोड",
-  clickForReview: "रिव्यू के लिए किसी पर क्लिक करें"
+  clickForReview: "रिव्यू के लिए किसी पर क्लिक करें",
+  example: "उदाहरण"
 };
 
 export default analytics;

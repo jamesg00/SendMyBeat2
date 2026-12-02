@@ -39,6 +39,7 @@ const analytics: Namespace = {
     betterTitle: "Better title",
     copied: "Copied",
     copy: "Copy",
+    example: "Example",
   },
   es: {
     title: "Analytics",
@@ -77,6 +78,7 @@ const analytics: Namespace = {
     betterTitle: "Mejor título",
     copied: "Copiado",
     copy: "Copiar",
+    example: "Ejemplo",
   },
   pt: {
     title: "Analytics",
@@ -115,6 +117,7 @@ const analytics: Namespace = {
     betterTitle: "Título melhor",
     copied: "Copiado",
     copy: "Copiar",
+    example: "Exemplo",
   },
   fr: {
     title: "Analytics",
@@ -153,6 +156,7 @@ const analytics: Namespace = {
     betterTitle: "Meilleur titre",
     copied: "Copié",
     copy: "Copier",
+    example: "Exemple",
   },
   de: {
     title: "Analytics",
@@ -191,6 +195,7 @@ const analytics: Namespace = {
     betterTitle: "Besserer Titel",
     copied: "Kopiert",
     copy: "Kopieren",
+    example: "Beispiel",
   },
   hi: {
     title: "एनालिटिक्स",
@@ -229,6 +234,7 @@ const analytics: Namespace = {
     betterTitle: "बेहतर टाइटल",
     copied: "कॉपी हो गया",
     copy: "कॉपी",
+    example: "उदाहरण",
   },
   ko: {
     title: "분석",
@@ -267,6 +273,7 @@ const analytics: Namespace = {
     betterTitle: "더 나은 제목",
     copied: "복사됨",
     copy: "복사",
+    example: "예시",
   },
   ja: {
     title: "アナリティクス",
@@ -305,6 +312,7 @@ const analytics: Namespace = {
     betterTitle: "より良いタイトル",
     copied: "コピーしました",
     copy: "コピー",
+    example: "例",
   },
 };
 

@@ -81,6 +81,9 @@ export type ChannelVideo = {
 };
 /** One AI review per recent upload; index 1 is the newest upload. */
 export type VideoReview = { index: number; verdict?: string; reason?: string; fix?: string; better_title?: string };
+/** One analytics tip: a short headline, what it means for this channel, and an example. */
+export type InsightTip = { point: string; detail?: string; example?: string };
+
 export type ChannelAnalytics = {
   channel_name: string;
   subscriber_count: number;
@@ -95,6 +98,8 @@ export type ChannelAnalytics = {
     what_works?: string[];
     critical_issues?: string[];
     immediate_actions?: string[];
+    /** Each tip with what it means for this channel and an example, keyed by the list name above. */
+    explained?: Record<string, InsightTip[] | undefined>;
     [key: string]: unknown;
   };
 };

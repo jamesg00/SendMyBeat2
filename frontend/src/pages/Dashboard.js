@@ -181,6 +181,23 @@ const normalizeAnalyticsText = (value) => {
     .trim();
 };
 
+const normalizeExplainedTips = (raw) => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  Object.entries(raw).forEach(([section, items]) => {
+    const tips = toSafeArray(items)
+      .filter((item) => item && typeof item === "object")
+      .map((item) => ({
+        point: normalizeAnalyticsText(item.point),
+        detail: normalizeAnalyticsText(item.detail),
+        example: normalizeAnalyticsText(item.example),
+      }))
+      .filter((tip) => tip.point);
+    if (tips.length) out[section] = tips;
+  });
+  return out;
+};
+
 const normalizeAnalyticsData = (raw) => {
   if (!raw || typeof raw !== "object") return null;
   const insights = raw.insights && typeof raw.insights === "object" ? raw.insights : {};
@@ -211,6 +228,8 @@ const normalizeAnalyticsData = (raw) => {
       content_strategy: toSafeArray(insights.content_strategy).map(normalizeAnalyticsText).filter(Boolean),
       discoverability_tactics: toSafeArray(insights.discoverability_tactics).map(normalizeAnalyticsText).filter(Boolean),
       internet_money_lessons: toSafeArray(insights.internet_money_lessons).map(normalizeAnalyticsText).filter(Boolean),
+      // Each tip with what it means for this channel and an example, keyed by the list above.
+      explained: normalizeExplainedTips(insights.explained),
     },
   };
 };

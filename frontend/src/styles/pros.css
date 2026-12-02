@@ -285,10 +285,19 @@ label.up-step:hover, .up-step.is-active { border-color: var(--c-t3); background:
 .an-next { border-color: var(--c-accline) !important; }
 .an-goal { margin: 0; font-family: var(--font-display); font-size: 20px; line-height: 1.3; letter-spacing: -0.02em; }
 .an-actions { list-style: none; margin: 0; padding: 0; display: grid; }
-.an-actions button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 22px 24px 1fr; gap: 12px; align-items: center; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--c-line-soft); font-size: 15px; cursor: pointer; }
+.an-actions button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 22px 24px 1fr; gap: 12px; align-items: start; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--c-line-soft); font-size: 15px; cursor: pointer; }
 .an-actions button.is-done .pro-check { background: var(--c-acc); border-color: var(--c-acc); }
-.an-actions button.is-done .an-action-text { color: var(--c-t3); text-decoration: line-through; }
-.an-actions button:hover .an-action-text { color: var(--c-acc); }
+.an-actions button { padding: 13px 0; }
+.an-actions button > .pro-check, .an-actions button > .smb-mono { margin-top: 1px; }
+.an-actions button.is-done .an-tip-point { color: var(--c-t3); text-decoration: line-through; }
+.an-actions button.is-done .an-tip-detail, .an-actions button.is-done .an-tip-example { display: none; }
+.an-actions button:hover .an-tip-point { color: var(--c-acc); }
+/* One tip: the headline, what it means for this channel, and an example. */
+.an-tip { display: grid; gap: 4px; min-width: 0; }
+.an-tip-point { font-weight: 600; color: var(--c-text); }
+.an-tip-detail { color: var(--c-t2); font-size: 13.5px; line-height: 1.5; font-weight: 400; }
+.an-tip-example { display: block; margin-top: 4px; padding: 7px 10px; border-left: 2px solid var(--c-accline); border-radius: 0 8px 8px 0; background: var(--c-card2, rgba(255, 255, 255, 0.03)); color: var(--c-t2); font-size: 13px; line-height: 1.45; font-weight: 400; overflow-wrap: anywhere; }
+.an-tip-example .smb-mono { display: block; margin-bottom: 2px; color: var(--c-t3); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; }
 .an-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .an-list li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; padding: 11px 0; border-top: 1px solid var(--c-line-soft); font-size: 14.5px; line-height: 1.45; }
 .an-list li:first-child { border-top: 0; }

@@ -45,7 +45,8 @@ const analytics = {
   titlesWin: "Títulos que ganan",
   titlesLose: "Títulos que pierden",
   latestUploads: "Últimas {count} subidas",
-  clickForReview: "toca una para ver su reseña"
+  clickForReview: "toca una para ver su reseña",
+  example: "Ejemplo"
 };
 
 export default analytics;
