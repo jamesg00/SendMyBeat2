@@ -209,6 +209,7 @@ const tools = {
   youtubeCountsCommas: "O YouTube conta as vírgulas, e duas aspas pra cada tag com espaço.",
   descriptionLabel: "Descrição",
   descHint: "{count} de {limit} caracteres. O YouTube não aceita < nem >, então eles ficam de fora.",
+  tabFillsExample: "Aperte Tab para começar pelo exemplo.",
   descPlaceholder: "Link de compra / download\nBPM e tom\nContato\n#typebeat",
   whoCanSee: "Quem pode ver",
   starting: "Iniciando...",

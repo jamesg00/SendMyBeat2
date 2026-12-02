@@ -209,6 +209,7 @@ const tools = {
   youtubeCountsCommas: "YouTube zählt Kommas mit, und zwei Anführungszeichen für jeden Tag mit Leerzeichen.",
   descriptionLabel: "Beschreibung",
   descHint: "{count} von {limit} Zeichen. YouTube erlaubt kein < oder >, deshalb werden sie weggelassen.",
+  tabFillsExample: "Drück Tab, um mit dem Beispiel zu starten.",
   descPlaceholder: "Kauf- / Download-Link\nBPM und Tonart\nKontakt\n#typebeat",
   whoCanSee: "Wer es sehen kann",
   starting: "Wird gestartet...",

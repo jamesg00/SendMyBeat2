@@ -209,6 +209,7 @@ const tools = {
   youtubeCountsCommas: "YouTube cuenta las comas, y dos comillas por cada tag que tenga un espacio.",
   descriptionLabel: "Descripción",
   descHint: "{count} de {limit} caracteres. YouTube no permite < ni >, así que se quitan.",
+  tabFillsExample: "Pulsa Tab para empezar desde el ejemplo.",
   descPlaceholder: "Link de compra / descarga\nBPM y tonalidad\nContacto\n#typebeat",
   whoCanSee: "Quién puede verlo",
   starting: "Iniciando...",

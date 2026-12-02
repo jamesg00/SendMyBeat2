@@ -209,6 +209,7 @@ const tools = {
   youtubeCountsCommas: "YouTube compte les virgules, et deux guillemets pour chaque tag qui contient un espace.",
   descriptionLabel: "Description",
   descHint: "{count} sur {limit} caractères. YouTube n'autorise pas < ou >, donc ils sont retirés.",
+  tabFillsExample: "Appuie sur Tab pour partir de l'exemple.",
   descPlaceholder: "Lien d'achat / téléchargement\nBPM et tonalité\nContact\n#typebeat",
   whoCanSee: "Qui peut la voir",
   starting: "Lancement...",
