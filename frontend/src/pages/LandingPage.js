@@ -502,10 +502,16 @@ function Pricing({ onStart }) {
       </div>
       <div className="lp-plans">
         {PLANS.map((plan) => (
-          <div key={plan.id} className={`lp-plan ${plan.id === pick ? "is-pick" : ""}`} onMouseMove={followPointer}>
+          <div key={plan.id} className={`lp-plan ${plan.id === pick ? "is-pick" : "is-dim"}`} aria-current={plan.id === pick ? "true" : undefined} onMouseMove={followPointer}>
+            {plan.id === pick ? (
+              <div className="lp-plan-ribbon">
+                <Check aria-hidden="true" />
+                {t("landing.fitsYou")}
+              </div>
+            ) : null}
             <div className="lp-plan-head">
               <b>{plan.name}</b>
-              {plan.id === pick ? <span className="smb-pill smb-pill--ok">{t("landing.fitsYou")}</span> : plan.id === "trial" ? <span className="smb-pill">{t("landing.startHere")}</span> : null}
+              {plan.id === "trial" ? <span className="smb-pill">{t("landing.startHere")}</span> : null}
             </div>
             <p className="lp-plan-price">
               {plan.price}
@@ -519,7 +525,7 @@ function Pricing({ onStart }) {
                 </li>
               ))}
             </ul>
-            <Button onClick={onStart} className={`smb-btn smb-btn--full ${plan.id === pick || plan.id === "trial" ? "smb-btn--pri" : "smb-btn--sec"}`}>
+            <Button onClick={onStart} variant={plan.id === pick ? "default" : "outline"} className={`smb-btn smb-btn--full ${plan.id === pick ? "smb-btn--pri" : "smb-btn--sec"}`}>
               {plan.id === "trial" ? t("landing.startFree") : t("landing.startWithPlan", { plan: plan.name })}
             </Button>
           </div>
