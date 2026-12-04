@@ -41,7 +41,17 @@ export async function openAnimatedGif(src) {
       decoder.close();
       return null;
     }
-    return new GifFrames(decoder, frameCount, (await firstFrame(decoder)));
+
+    const first = await firstFrame(decoder);
+    const durationsUs = [frameDurationUs(first)];
+    // Build one full duration cycle once, so seeking by time is O(1) frame decode instead of
+    // O(number of skipped frames) on long, high-fps renders.
+    for (let i = 1; i < frameCount; i += 1) {
+      const { image } = await decoder.decode({ frameIndex: i });
+      durationsUs.push(frameDurationUs(image));
+      image.close();
+    }
+    return new GifFrames(decoder, frameCount, first, durationsUs);
   } catch (error) {
     console.warn("Couldn't read the GIF's frames; it will be a still.", error);
     try {
@@ -80,7 +90,7 @@ const frameDurationUs = (image) => {
 };
 
 class GifFrames {
-  constructor(decoder, frameCount, first) {
+  constructor(decoder, frameCount, first, durationsUs) {
     this.decoder = decoder;
     this.frameCount = frameCount;
     this.width = first.displayWidth;
@@ -90,8 +100,15 @@ class GifFrames {
     this.canvas.height = this.height;
     this.ctx = this.canvas.getContext("2d");
     this.index = 0;
-    this.startUs = 0; // when the current frame starts, in the video's time
-    this.endUs = 0;
+    this.durationsUs = Array.isArray(durationsUs) ? durationsUs.slice(0, frameCount) : [];
+    if (this.durationsUs.length !== frameCount) this.durationsUs = new Array(frameCount).fill(DEFAULT_FRAME_US);
+    this.endsUs = new Array(frameCount);
+    let total = 0;
+    for (let i = 0; i < frameCount; i += 1) {
+      total += this.durationsUs[i];
+      this.endsUs[i] = total;
+    }
+    this.totalUs = Math.max(DEFAULT_FRAME_US, total);
     this.busy = null;
     this.show(first);
   }
@@ -99,32 +116,22 @@ class GifFrames {
   show(image) {
     this.ctx.clearRect(0, 0, this.width, this.height);
     this.ctx.drawImage(image, 0, 0, this.width, this.height);
-    this.endUs = this.startUs + frameDurationUs(image);
     image.close();
-  }
-
-  async step() {
-    const next = (this.index + 1) % this.frameCount;
-    const { image } = await this.decoder.decode({ frameIndex: next });
-    this.index = next;
-    this.startUs = this.endUs;
-    this.show(image);
-  }
-
-  async rewind() {
-    const { image } = await this.decoder.decode({ frameIndex: 0 });
-    this.index = 0;
-    this.startUs = 0;
-    this.show(image);
   }
 
   /** Moves to the frame showing at t seconds. Calls made while one is running wait for it. */
   frameAt(t) {
     const run = async () => {
-      const us = Math.max(0, t) * 1_000_000;
-      if (us < this.startUs) await this.rewind();
-      // The video only moves forward, so this is one or two decodes per new GIF frame.
-      while (us >= this.endUs) await this.step();
+      const rawUs = Math.max(0, t) * 1_000_000;
+      const us = this.totalUs > 0 ? rawUs % this.totalUs : rawUs;
+      let next = 0;
+      while (next < this.endsUs.length && us >= this.endsUs[next]) next += 1;
+      if (next >= this.frameCount) next = this.frameCount - 1;
+      if (next !== this.index) {
+        const { image } = await this.decoder.decode({ frameIndex: next });
+        this.index = next;
+        this.show(image);
+      }
       return this.index;
     };
     this.busy = (this.busy || Promise.resolve()).then(run, run);
