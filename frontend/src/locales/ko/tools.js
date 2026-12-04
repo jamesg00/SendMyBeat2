@@ -247,7 +247,9 @@ const tools = {
   demandScoreTitle: "수요 점수 0~100. 검색 횟수가 아니에요.",
   vsLastWeek: "지난주 대비 {change}",
   demandScoreAria: "수요 점수 {score}/100",
-  tagsButton: "태그"
+  tagsButton: "태그",
+  backToDrop: "드롭으로 돌아가기",
+  back: "뒤로"
 };
 
 export default tools;

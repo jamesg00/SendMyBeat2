@@ -7,6 +7,7 @@ import { richText } from "@/pages/tools/toolKit";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
 import "@/components/seo/TrendingArtists.css";
+import BackToDrop from "@/components/seo/BackToDrop";
 
 const YEAR = new Date().getFullYear();
 const SKELETON_ROWS = [92, 84, 77, 70, 64, 58];
@@ -120,6 +121,7 @@ const TrendingTypeBeats = () => {
   return (
     <div className="policy-shell">
       <div className="policy-wrap container mx-auto px-4 py-6 md:px-6 md:py-10">
+        <BackToDrop />
         <article className="policy-card ftg p-5 sm:p-8 md:p-10">
           <p className="smb-eyebrow">Refreshed twice a day</p>
           <h1 className="policy-title ftg-h1">{page.h1}</h1>

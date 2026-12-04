@@ -247,7 +247,9 @@ const tools = {
   demandScoreTitle: "डिमांड स्कोर, 0 से 100। यह सर्च की गिनती नहीं है।",
   vsLastWeek: "पिछले हफ्ते से {change}",
   demandScoreAria: "डिमांड स्कोर 100 में से {score}",
-  tagsButton: "टैग्स"
+  tagsButton: "टैग्स",
+  backToDrop: "ड्रॉप पर वापस जाओ",
+  back: "पीछे"
 };
 
 export default tools;

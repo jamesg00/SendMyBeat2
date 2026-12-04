@@ -11,6 +11,7 @@ import Mp3UploadTool from "@/pages/tools/Mp3UploadTool";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
 import "@/pages/tools/ToolPages.css";
+import BackToDrop from "@/components/seo/BackToDrop";
 
 const YEAR = new Date().getFullYear();
 
@@ -76,6 +77,7 @@ const ToolPage = () => {
   return (
     <div className="policy-shell">
       <div className="policy-wrap container mx-auto px-4 py-6 md:px-6 md:py-10">
+        <BackToDrop />
         <article className="policy-card ftg p-5 sm:p-8 md:p-10">
           <p className="smb-eyebrow">{page.eyebrow}</p>
           <h1 className="policy-title ftg-h1">{withYear(page.h1, YEAR)}</h1>
