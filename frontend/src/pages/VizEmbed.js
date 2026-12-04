@@ -4,6 +4,7 @@ import { DEFAULT_VISUALIZER_SETTINGS, VISUALIZER_PRESETS, VISUALIZER_STYLES } fr
 import { OfflineAnalyser, decodeBeat } from "@/lib/offlineAnalysis";
 import { buildVisualizerOptions, designSizeFor, outputDimsFor } from "@/lib/visualizerOptions";
 import { canExportOffline, exportVisualizerVideo } from "@/lib/visualizerExport";
+import { openAnimatedGif } from "@/lib/gifFrames";
 import { prepareWatermark } from "@/lib/watermark";
 import { buildBeatTrack } from "@/lib/viz2/track";
 
@@ -83,16 +84,19 @@ const num = (v, fallback) => (Number.isFinite(Number(v)) ? Number(v) : fallback)
  * (in half-frames from the centre), rotated and flipped.
  */
 function paintBackdrop(ctx, w, h, cover, look, opacity = 1) {
-  const ready = cover && cover.complete && cover.naturalWidth;
+  // cover is the artwork <img>, or the current frame of an animated GIF (a canvas) while rendering.
+  const cw = cover ? cover.naturalWidth || cover.width || 0 : 0;
+  const ch = cover ? cover.naturalHeight || cover.height || 0 : 0;
+  const ready = cover && (cover.complete !== false) && cw > 0;
   if (look.background === "blurred" && ready) {
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, w, h);
-    const s = Math.max(w / cover.naturalWidth, h / cover.naturalHeight) * 1.08;
+    const s = Math.max(w / cw, h / ch) * 1.08;
     ctx.save();
     ctx.globalAlpha = 0.72;
     // 18px at 1080p, like the website, scaled to this canvas.
     ctx.filter = `blur(${Math.max(1, Math.round((18 * Math.min(w, h)) / 1080))}px)`;
-    ctx.drawImage(cover, (w - cover.naturalWidth * s) / 2, (h - cover.naturalHeight * s) / 2, cover.naturalWidth * s, cover.naturalHeight * s);
+    ctx.drawImage(cover, (w - cw * s) / 2, (h - ch * s) / 2, cw * s, ch * s);
     ctx.restore();
     ctx.filter = "none";
   } else {
@@ -100,9 +104,9 @@ function paintBackdrop(ctx, w, h, cover, look, opacity = 1) {
     ctx.fillRect(0, 0, w, h);
   }
   if (!ready) return;
-  const fit = Math.min(w / cover.naturalWidth, h / cover.naturalHeight);
-  const artW = cover.naturalWidth * fit * look.scaleX;
-  const artH = cover.naturalHeight * fit * look.scaleY;
+  const fit = Math.min(w / cw, h / ch);
+  const artW = cw * fit * look.scaleX;
+  const artH = ch * fit * look.scaleY;
   ctx.save();
   ctx.globalAlpha = opacity;
   ctx.translate(w / 2 + look.posX * w * 0.5, h / 2 + look.posY * h * 0.5);
@@ -246,19 +250,27 @@ export default function VizEmbed() {
       send({ type: "progress", stage, value });
     };
     const watermark = wantWatermark === true ? await prepareWatermark(API, size[0], size[1]) : null;
-    const result = await exportVisualizerVideo({
-      analyser: st.analysis.clone(),
-      beatTrack: st.track,
-      options: buildVisualizerOptions(st.settings, { imagePreviewUrl: st.cover?.src || "", centerVisualizerImageUrl: st.logo || st.cover?.src || "" }),
-      size,
-      designSize: designSizeFor(st.look.aspect),
-      fps: exportFps,
-      duration: st.analysis.duration,
-      drawBackdrop: (ctx, w, h) => paintBackdrop(ctx, w, h, st.cover, st.look, st.settings.backgroundOpacity ?? 1),
-      watermark,
-      onProgress: (v) => progress("rendering", v),
-      signal: abort.signal,
-    });
+    // An animated GIF cover is drawn frame by frame (a plain <img> would come out as one still).
+    const gif = st.cover?.src ? await openAnimatedGif(st.cover.src) : null;
+    let result;
+    try {
+      result = await exportVisualizerVideo({
+        analyser: st.analysis.clone(),
+        beatTrack: st.track,
+        options: buildVisualizerOptions(st.settings, { imagePreviewUrl: st.cover?.src || "", centerVisualizerImageUrl: st.logo || st.cover?.src || "" }),
+        size,
+        designSize: designSizeFor(st.look.aspect),
+        fps: exportFps,
+        duration: st.analysis.duration,
+        drawBackdrop: (ctx, w, h) => paintBackdrop(ctx, w, h, gif ? gif.canvas : st.cover, st.look, st.settings.backgroundOpacity ?? 1),
+        backdropFrames: gif,
+        watermark,
+        onProgress: (v) => progress("rendering", v),
+        signal: abort.signal,
+      });
+    } finally {
+      gif?.close();
+    }
     progress("uploading", 0);
     const form = new FormData();
     form.append("file", new File([result.blob], "visualizer.mp4", { type: "video/mp4" }));

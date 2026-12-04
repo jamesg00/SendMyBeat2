@@ -22,6 +22,7 @@ const studio = {
   errArtworkType: "Tipo de portada no compatible. Usa JPG, PNG, WEBP o GIF.",
   errConnectBeforeArtwork: "Conecta tu cuenta de YouTube antes de subir la portada.",
   gifReady: "GIF listo: la animación se optimiza hasta 15 fps para procesar más rápido (usa 2 fps para subir lo más rápido posible).",
+  gifStillInBrowser: "Este navegador no puede animar un GIF debajo de un visualizador, así que quedará fijo. Usa Chrome o Edge, o apaga el visualizador para que el GIF se mueva.",
   imageReady: "¡Imagen lista!",
   errUploadImage: "No se pudo subir la imagen",
   centerImageReady: "Imagen central lista.",

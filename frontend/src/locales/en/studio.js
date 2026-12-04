@@ -22,6 +22,7 @@ const studio = {
   errArtworkType: "Unsupported artwork type. Use JPG, PNG, WEBP, or GIF.",
   errConnectBeforeArtwork: "Connect your YouTube account before uploading artwork.",
   gifReady: "GIF ready — animation is optimized up to 15 fps for faster processing (use 2 fps for quickest uploads).",
+  gifStillInBrowser: "This browser can't animate a GIF under a visualizer, so it will be a still. Use Chrome or Edge, or turn the visualizer off to keep the GIF moving.",
   imageReady: "Image ready!",
   errUploadImage: "Failed to upload image",
   centerImageReady: "Center image ready.",

@@ -22,6 +22,7 @@ import { getMediaAspectRatio, getPreviewImageTransform } from "@/lib/mediaLayout
 import FreeTransform, { SCALE_MAX, SCALE_MIN } from "@/components/upload-studio/FreeTransform";
 import { OfflineAnalyser, decodeBeat } from "@/lib/offlineAnalysis";
 import { canExportOffline, exportVisualizerVideo } from "@/lib/visualizerExport";
+import { canDecodeGifFrames, openAnimatedGif } from "@/lib/gifFrames";
 import { prepareWatermark } from "@/lib/watermark";
 import { uploadVisualizer, visualizerBitrate } from "@/lib/visualizerUpload";
 import { buildBeatTrack } from "@/lib/viz2/track";
@@ -1240,6 +1241,15 @@ const UploadStudio = ({
   //     rate and size, in sync for the full length, works in a background tab).
   //  2. Fallback for browsers without a video encoder: record the canvas in real time, full length.
   const bakeVisualizerToVideo = async (signal) => {
+    const opened = []; // decoders to close however the render ends
+    try {
+      return await renderVisualizerVideo(signal, opened);
+    } finally {
+      opened.forEach((item) => item.close());
+    }
+  };
+
+  const renderVisualizerVideo = async (signal, opened) => {
     const audioEl = audioPlayerRef.current;
     if (!audioEl || !imagePreviewUrl) return null;
 
@@ -1260,34 +1270,43 @@ const UploadStudio = ({
       });
     } catch { return null; }
 
+    // An animated GIF is drawn frame by frame, stepped by the video's own clock. Before this,
+    // the artwork was a single <img> drawn once, so a GIF under a visualizer came out still.
+    const gif = await openAnimatedGif(imagePreviewUrl);
+    if (gif) opened.push(gif);
+    if (isAnimatedVisual && !gif && !canDecodeGifFrames()) toast.info(t("studio.gifStillInBrowser"), { duration: 12000 });
+    const art = gif ? gif.canvas : coverImg;
+    const artNaturalW = gif ? gif.width : coverImg.naturalWidth;
+    const artNaturalH = gif ? gif.height : coverImg.naturalHeight;
+
     // Everything behind the visualizer: background, then the artwork with its transform.
     const paintBackdrop = (ctx, w, h) => {
       if (backgroundColor === "blurred") {
         ctx.fillStyle = "#000000";
         ctx.fillRect(0, 0, w, h);
-        const coverScale = Math.max(w / coverImg.naturalWidth, h / coverImg.naturalHeight) * 1.08;
-        const bgW = coverImg.naturalWidth * coverScale;
-        const bgH = coverImg.naturalHeight * coverScale;
+        const coverScale = Math.max(w / artNaturalW, h / artNaturalH) * 1.08;
+        const bgW = artNaturalW * coverScale;
+        const bgH = artNaturalH * coverScale;
         ctx.save();
         ctx.globalAlpha = 0.72;
         ctx.filter = "blur(18px)";
-        ctx.drawImage(coverImg, (w - bgW) / 2, (h - bgH) / 2, bgW, bgH);
+        ctx.drawImage(art, (w - bgW) / 2, (h - bgH) / 2, bgW, bgH);
         ctx.restore();
         ctx.filter = "none";
       } else {
         ctx.fillStyle = backgroundColor === "white" ? "#ffffff" : "#000000";
         ctx.fillRect(0, 0, w, h);
       }
-      const fit = Math.min(w / coverImg.naturalWidth, h / coverImg.naturalHeight);
-      const artW = coverImg.naturalWidth * fit * imageScaleX;
-      const artH = coverImg.naturalHeight * fit * imageScaleY;
+      const fit = Math.min(w / artNaturalW, h / artNaturalH);
+      const artW = artNaturalW * fit * imageScaleX;
+      const artH = artNaturalH * fit * imageScaleY;
       ctx.save();
       ctx.globalAlpha = visualizerSettings.backgroundOpacity ?? 1;
       // Centre of the artwork, offset from the frame centre in half-frames (same as the editor).
       ctx.translate(w / 2 + imagePosX * w * 0.5, h / 2 + imagePosY * h * 0.5);
       if (Math.abs(imageRotation) > 0.01) ctx.rotate(imageRotation * Math.PI / 180);
       ctx.scale(imageFlipH ? -1 : 1, imageFlipV ? -1 : 1);
-      ctx.drawImage(coverImg, -artW / 2, -artH / 2, artW, artH);
+      ctx.drawImage(art, -artW / 2, -artH / 2, artW, artH);
       ctx.restore();
       ctx.globalAlpha = 1;
     };
@@ -1334,6 +1353,7 @@ const UploadStudio = ({
             fps,
             duration: source.duration,
             drawBackdrop: paintBackdrop,
+            backdropFrames: gif,
             watermark,
             onProgress: setVizBakeProgress,
             signal,
@@ -1402,7 +1422,13 @@ const UploadStudio = ({
     composite.height = targetH;
     const ctx = composite.getContext("2d");
 
+    let gifStepping = false;
     const drawFrame = () => {
+      // Real time here: the GIF follows the beat's clock (its current frame is drawn meanwhile).
+      if (gif && !gifStepping) {
+        gifStepping = true;
+        gif.frameAt(audioEl.currentTime).catch(() => {}).finally(() => { gifStepping = false; });
+      }
       paintBackdrop(ctx, targetW, targetH);
       // Draw baking visualizer — explicit size ensures correct compositing at any DPR
       ctx.drawImage(bakingCanvas, 0, 0, targetW, targetH);
