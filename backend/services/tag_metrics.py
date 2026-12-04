@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from statistics import median
 from typing import Any, Callable
 
-from . import tag_outcomes, youtube_quota
+from . import tag_mix, tag_outcomes, youtube_quota
 
 logger = logging.getLogger(__name__)
 
@@ -60,9 +60,22 @@ def youtube_tags_char_count(tags: list[str]) -> int:
 
 # Rough share of the 500 characters each kind of tag should get, so a list isn't all one kind.
 TAG_BUCKET_SHARE = {"core": 0.40, "crossover": 0.25, "sound": 0.20, "long_tail": 0.15}
+# The same for the kinds a tag run is balanced on (see tag_mix.tag_kind).
+TAG_KIND_SHARE = {"core": 0.32, "artist": 0.14, "crossover": 0.24, "song": 0.10, "sound": 0.20}
 # Always keep this many of the best-scoring tags, whatever their kind.
 TAG_SET_ANCHORS = 1
 _FILLER_TOKENS = {"type", "beat", "beats", "instrumental", "x"}
+# "type beat" tags: the first few go in freely; after that they may make up at most this share
+# of the list, and never more than TYPE_BEAT_MAX in all (misspellings included). Past three or
+# four, another "<artist> ... type beat" adds little that YouTube doesn't already match.
+TYPE_BEAT_FREE = int(os.environ.get("TAG_TYPE_BEAT_FREE", "3"))
+TYPE_BEAT_SHARE = float(os.environ.get("TAG_TYPE_BEAT_SHARE", "0.45"))
+TYPE_BEAT_MAX = int(os.environ.get("TAG_TYPE_BEAT_MAX", "9"))
+# Song or album titles with "type beat" ("hotline bling type beat"): a few, not half the list.
+SONG_TAG_MAX = int(os.environ.get("TAG_SONG_MAX", "3"))
+# Type beat tags that don't name the artist (close artists, songs, sounds). The artist's own type
+# beat tags ("free drake type beat", "drake x future type beat") come first in the type beat slots.
+OTHER_TYPE_BEAT_MAX = int(os.environ.get("TAG_OTHER_TYPE_BEAT_MAX", "3"))
 
 
 def tag_bucket(tag: str, artist_name: str = "") -> str:
@@ -89,8 +102,8 @@ def _content_tokens(tag: str) -> set[str]:
 
 
 # A few tags spell the artist the way people mistype them; those searches still find the video.
-MISSPELLING_SLOTS_MIN = 2
-MISSPELLING_SLOTS_MAX = 4
+MISSPELLING_SLOTS_MIN = 1
+MISSPELLING_SLOTS_MAX = 2
 # Autocomplete demand a misspelling needs before it earns a slot (a real, if smaller, search).
 MISSPELLING_MIN_DEMAND = 20.0
 
@@ -134,21 +147,36 @@ def misspelling_tags(artist_name: str, limit: int = 6) -> list[str]:
     return [f"{variant} type beat" for variant in artist_misspellings(artist_name, limit)]
 
 
+_OVERLAP_SKIP = {"x", "type", "beat", "beats"}
+
+
+def _overlap_tokens(tag: str) -> set[str]:
+    """The words that say what a tag is about. "type beat" is in half the list, so it doesn't
+    count toward two tags repeating each other."""
+    return {token for token in normalize_tag_key(tag).split() if token not in _OVERLAP_SKIP}
+
+
 def select_tag_set(
     entries: list[dict[str, Any]],
     *,
     artist_name: str = "",
     limit: int = YOUTUBE_TAGS_CHAR_LIMIT,
     misspellings: list[dict[str, Any]] | None = None,
+    anchor: str | None = None,
 ) -> list[str]:
-    """Choose the set of tags that best fills YouTube's character limit.
+    """Choose the set of tags that best fills YouTube's character limit without repeating itself.
 
-    The best tag always goes in. After that each pick weighs a tag's score (squared, so quality
-    leads), how much new it adds (word overlap with tags already chosen), whether its kind already
-    has its share of the space, and its length (mildly, so more good tags fit). Returned best first.
+    The best tag (or `anchor`, the exact search, when it's in the pool) always goes in first.
+    After that each pick weighs a tag's score (squared, so quality leads), how much new it adds
+    (word overlap with tags already chosen), whether its kind (tag_mix.tag_kind: the artist's
+    type beat tags, the artist's name and instrumentals, pairings and close artists, songs, the
+    sound) already has its share of the space, and its length (mildly, so more good tags fit).
+    "type beat" tags are capped (TYPE_BEAT_*), and so are song-title tags (SONG_TAG_MAX).
 
-    `misspellings` (entries like the others, best first) get 2 to 4 slots of their own: up to four
-    go in where they fit, and if fewer than two fit, the weakest regular tags make room for two.
+    `misspellings` (entries like the others, best first) get up to MISSPELLING_SLOTS_MAX slots.
+    Entries may carry a `source`, which helps tell a song title from a producer or close artist.
+
+    Returned with the anchor first, "<artist> type beat" next, then best first, misspellings last.
     """
     misspelling_entries: list[dict[str, Any]] = []
     misspelling_keys: set[str] = set()
@@ -157,64 +185,111 @@ def select_tag_set(
         key = normalize_tag_key(tag)
         if tag and key not in misspelling_keys:
             misspelling_keys.add(key)
-            misspelling_entries.append({"tag": tag, "score": float(entry.get("score") or 0), "bucket": "core"})
+            misspelling_entries.append({"tag": tag, "score": float(entry.get("score") or 0), "kind": "core"})
     misspelling_entries = misspelling_entries[:MISSPELLING_SLOTS_MAX]
 
     pool: list[dict[str, Any]] = []
     seen: set[str] = set(misspelling_keys)
+    artist_key = normalize_tag_key(artist_name)
     for entry in entries:
         tag = str(entry.get("tag") or "").strip()
         key = normalize_tag_key(tag)
         if tag and key not in seen:
             seen.add(key)
-            pool.append({"tag": tag, "score": float(entry.get("score") or 0), "bucket": tag_bucket(tag, artist_name)})
+            kind = tag_mix.tag_kind(tag, artist_name, str(entry.get("source") or ""))
+            pool.append({
+                "tag": tag,
+                "score": float(entry.get("score") or 0),
+                "kind": kind,
+                "type_beat": tag_mix.is_type_beat(tag),
+                "names_artist": bool(artist_key) and f" {artist_key} " in f" {key} ",
+            })
     pool.sort(key=lambda item: -item["score"])
 
     picked: list[dict[str, Any]] = []
     used = 0
-    bucket_chars = {bucket: 0 for bucket in TAG_BUCKET_SHARE}
+    kind_chars = {kind: 0 for kind in TAG_KIND_SHARE}
+    type_beat_max = max(1, TYPE_BEAT_MAX - len(misspelling_entries))
 
     def take(item: dict[str, Any]) -> None:
         nonlocal used
         cost = _tag_cost(item["tag"], first=not picked)
         picked.append(item)
         used += cost
-        bucket_chars[item["bucket"]] += cost
+        kind_chars[item["kind"]] += cost
         pool.remove(item)
 
-    for item in list(pool[:TAG_SET_ANCHORS]):
+    def type_beat_count() -> int:
+        return sum(1 for item in picked if item["type_beat"])
+
+    def allowed(item: dict[str, Any], relaxed: bool) -> bool:
+        if item["kind"] == "song" and sum(1 for p in picked if p["kind"] == "song") >= SONG_TAG_MAX:
+            return False
+        if not item["type_beat"]:
+            return True
+        count = type_beat_count()
+        if count >= type_beat_max:
+            return False
+        if not item["names_artist"] and sum(1 for p in picked if p["type_beat"] and not p["names_artist"]) >= OTHER_TYPE_BEAT_MAX:
+            return False
+        if count < TYPE_BEAT_FREE or relaxed:
+            return True
+        return (count + 1) <= TYPE_BEAT_SHARE * (len(picked) + 1)
+
+    anchor_key = normalize_tag_key(anchor) if anchor else ""
+    first = next((item for item in pool if anchor_key and normalize_tag_key(item["tag"]) == anchor_key), None)
+    for item in [first] if first else list(pool[:TAG_SET_ANCHORS]):
         if used + _tag_cost(item["tag"], first=not picked) <= limit:
             take(item)
+    # "<artist> type beat" is the most searched form, so it goes in even when the exact search
+    # ("dark ken carson type beat") went first and shares most of its words.
+    plain_key = f"{artist_key} type beat" if artist_key else ""
+    plain = next((item for item in pool if plain_key and normalize_tag_key(item["tag"]) == plain_key), None)
+    if plain and used + _tag_cost(plain["tag"], first=not picked) <= limit:
+        take(plain)
 
-    while pool:
-        best, best_value = None, 0.0
-        for item in pool:
-            cost = _tag_cost(item["tag"], first=not picked)
-            if used + cost > limit:
-                continue
-            over_share = bucket_chars[item["bucket"]] / limit - TAG_BUCKET_SHARE[item["bucket"]]
-            bucket_factor = 1.0 if over_share <= 0 else max(0.4, 1 - 2 * over_share)
-            tokens = _content_tokens(item["tag"])
-            overlap = max(
-                (len(tokens & _content_tokens(other["tag"])) / len(tokens | _content_tokens(other["tag"])) for other in picked),
-                default=0.0,
-            ) if tokens else 0.0
-            value = item["score"] ** 2 * bucket_factor * (1 - 0.5 * overlap) / cost ** 0.35
-            if value > best_value:
-                best, best_value = item, value
-        if best is None:
-            break
-        take(best)
+    def fill(relaxed: bool) -> None:
+        while pool:
+            best, best_value = None, 0.0
+            for item in pool:
+                cost = _tag_cost(item["tag"], first=not picked)
+                if used + cost > limit or not allowed(item, relaxed):
+                    continue
+                over_share = kind_chars[item["kind"]] / limit - TAG_KIND_SHARE[item["kind"]]
+                kind_factor = 1.0 if over_share <= 0 else max(0.4, 1 - 2 * over_share)
+                tokens = _overlap_tokens(item["tag"])
+                overlap = max(
+                    (len(tokens & _overlap_tokens(other["tag"])) / len(tokens | _overlap_tokens(other["tag"])) for other in picked),
+                    default=0.0,
+                ) if tokens else 0.0
+                value = item["score"] ** 2 * kind_factor * (1 - 0.6 * overlap) / cost ** 0.35
+                if value > best_value:
+                    best, best_value = item, value
+            if best is None:
+                return
+            take(best)
+
+    fill(relaxed=False)
+    if used < 0.8 * limit:
+        # Few other kinds of tag left to choose from (an artist nobody has written about yet):
+        # let a few more type beat tags in, still within TYPE_BEAT_MAX, rather than leave the
+        # space empty.
+        fill(relaxed=True)
 
     if misspelling_entries:
         _fit_misspellings(picked, misspelling_entries, limit)
 
-    picked.sort(key=lambda item: -item["score"])
+    def order(item: dict[str, Any]) -> tuple:
+        lead = 0 if (first is not None and item is first) else 1 if (plain is not None and item is plain) else 2
+        return (lead, 1 if item.get("misspelling") else 0, -item["score"])
+
+    picked.sort(key=order)
     return [item["tag"] for item in picked]
 
 
 def _fit_misspellings(picked: list[dict[str, Any]], misspellings: list[dict[str, Any]], limit: int) -> None:
-    """Add up to four misspellings where they fit; drop the weakest regular tags to fit two."""
+    """Add misspellings where they fit, up to MISSPELLING_SLOTS_MAX; drop the weakest regular
+    tags (never the first one) to fit MISSPELLING_SLOTS_MIN."""
     want_min = min(MISSPELLING_SLOTS_MIN, len(misspellings))
 
     def fits(item: dict[str, Any]) -> bool:
@@ -225,16 +300,15 @@ def _fit_misspellings(picked: list[dict[str, Any]], misspellings: list[dict[str,
         if added >= MISSPELLING_SLOTS_MAX:
             break
         if fits(item):
-            picked.append({**item, "misspelling": True})
+            picked.append({**item, "misspelling": True, "type_beat": True})
             added += 1
-    # Too full for two: make room by dropping the weakest regular tags, never the anchor.
     remaining = [item for item in misspellings if not any(p["tag"] == item["tag"] for p in picked)]
     while added < want_min and remaining:
         regular = [p for p in picked[TAG_SET_ANCHORS:] if not p.get("misspelling")]
         if not regular:
             break
         if fits(remaining[0]):
-            picked.append({**remaining.pop(0), "misspelling": True})
+            picked.append({**remaining.pop(0), "misspelling": True, "type_beat": True})
             added += 1
             continue
         picked.remove(min(regular, key=lambda p: p["score"]))
@@ -808,21 +882,15 @@ def filter_scored_tags_by_threshold(
     return tags, passed, relaxed
 
 
-def build_artist_nest_candidates(artist_name: str, type_beat_titles: list[str]) -> list[str]:
-    """High-intent artist nest queries beyond isolated song seeds."""
+def build_artist_nest_candidates(artist_name: str, type_beat_titles: list[str] | None = None) -> list[str]:
+    """The artist's main search phrases. Raw search titles used to be added here too, which put
+    whole video titles ("[FREE] Drake Type Beat 2026 - \"Gone\"") into tag lists; the cleaned
+    candidates from those titles come in through _extract_typebeat_title_candidate instead."""
     artist = re.sub(r"\s+", " ", str(artist_name or "").strip())
     if not artist:
         return []
-    candidates = [
+    return [
         f"{artist} type beat",
-        f"{artist} type beat instrumental",
-        f"{artist} x type beat",
         f"free {artist} type beat",
+        f"{artist} instrumental",
     ]
-    for title in type_beat_titles or []:
-        clean = re.sub(r"\s+", " ", str(title or "").strip())
-        if not clean or "type beat" not in clean.lower():
-            continue
-        if clean.lower() not in {c.lower() for c in candidates}:
-            candidates.append(clean)
-    return candidates[:24]

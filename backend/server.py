@@ -53,6 +53,7 @@ try:
     from backend.services.background_jobs import BackgroundJobService
     from backend.services.spotlight_service import SpotlightService
     from backend.services import tag_metrics as tag_metrics_service  # noqa: F401
+    from backend.services import tag_mix as tag_mix_service  # noqa: F401
     from backend.services import tag_autocomplete as tag_autocomplete_service  # noqa: F401
     from backend.services import tag_outcomes as tag_outcomes_service  # noqa: F401
     from backend.services import tag_titles as tag_titles_service  # noqa: F401
@@ -88,6 +89,7 @@ except ImportError:
     from services.background_jobs import BackgroundJobService
     from services.spotlight_service import SpotlightService
     from services import tag_metrics as tag_metrics_service
+    from services import tag_mix as tag_mix_service
     from services import tag_autocomplete as tag_autocomplete_service
     from services import tag_outcomes as tag_outcomes_service
     from services import tag_titles as tag_titles_service
@@ -7858,21 +7860,30 @@ def _tag_exact_key(tag: str) -> str:
     return key
 
 
+_SEMANTIC_DROP_WORDS = {
+    "prod", "producer", "download", "copyright", "no", "official", "audio", "video", "lyrics",
+}
+_SEMANTIC_SAME_WORDS = {"beats": "beat", "instrumentals": "instrumental", "style": "type"}
+
+
 def _tag_semantic_key(tag: str) -> str:
+    """Tags that are the same search said another way: word order, a plural, another year.
+    "drake type beat 2026" = "drake type beat 2025" and "free drake type beat" = "drake type
+    beat free", but "drake type beat", "free drake type beat" and "drake instrumental" stay
+    apart: they're different searches. (This used to drop type/beat/free/instrumental and the
+    year, so every one of the artist's variants collapsed into one tag.)"""
     key = _tag_exact_key(tag)
     if not key:
         return ""
-
-    semantic_tokens: list[str] = []
+    tokens = []
     for token in key.split():
         if re.fullmatch(r"20\d{2}", token):
+            token = "{year}"
+        token = _SEMANTIC_SAME_WORDS.get(token, token)
+        if token in _SEMANTIC_DROP_WORDS:
             continue
-        if token in _TAG_NOISE_WORDS:
-            continue
-        semantic_tokens.append(token)
-
-    semantic = " ".join(semantic_tokens).strip()
-    return semantic or key
+        tokens.append(token)
+    return " ".join(sorted(set(tokens))) or key
 
 
 def _is_low_intent_tag(tag: str) -> bool:
@@ -7955,19 +7966,22 @@ def _score_tag_candidate(
     artist_key = _tag_exact_key(artist_name)
     query_tokens = {token for token in query_key.split() if token}
 
+    # "type beat" is not worth points of its own: it used to add about 18, so every list filled
+    # up with "<anything> type beat". A tag earns relevance by naming the artist, matching the
+    # query, or matching the beat's sound and lane (beat_tokens: the query's words plus the
+    # artist's styles and close artists when the site knows them).
+    content_words = [word for word in words if word not in _TAG_NOISE_WORDS]
     relevance = 40
     if artist_key and artist_key in exact:
         relevance += 20
-    overlap = len(query_tokens.intersection(words))
-    relevance += min(18, overlap * 5)
-    if "type beat" in exact:
-        relevance += 10
+    overlap = len(query_tokens.intersection(content_words))
+    relevance += min(18, overlap * 6)
+    lane_matches = sum(1 for word in content_words if word in beat_tokens and word not in query_tokens)
+    relevance += min(16, lane_matches * 8)
 
-    intent = 36
-    if "type beat" in exact:
-        intent += 18
-    if "instrumental" in exact:
-        intent += 7
+    intent = 46
+    if words and words[-1] in {"beat", "beats", "instrumental"}:
+        intent += 6
     if len(words) >= 3:
         intent += 4
 
@@ -7979,11 +7993,11 @@ def _score_tag_candidate(
     if any(token in beat_tokens for token in words):
         specificity += 10
 
-    clarity = 70
-    if re.search(r"\btype beat\b", exact):
-        clarity += 10
+    clarity = 76
     if re.search(r"\b[a-z0-9]+ x [a-z0-9]+\b", exact):
         clarity += 4
+    if re.search(r"\btype beat\b.*\btype beat\b", exact):
+        clarity -= 20
     if re.search(r"\s{2,}", tag):
         clarity -= 10
 
@@ -7993,9 +8007,10 @@ def _score_tag_candidate(
     generic_penalty = 0
     if _is_low_intent_tag(tag):
         generic_penalty += 18
-    if any(token in _GENERIC_BEAT_MODIFIERS for token in words) and "type beat" not in exact:
+    off_lane = [token for token in words if token in _GENERIC_BEAT_MODIFIERS and token not in beat_tokens]
+    if off_lane and not (artist_key and artist_key in exact):
         generic_penalty += 8
-    if len(words) == 1:
+    if len(words) == 1 and exact != artist_key and exact not in beat_tokens:
         generic_penalty += 10
 
     source_bonus = {
@@ -8008,6 +8023,11 @@ def _score_tag_candidate(
         "soundcloud_tracks": 5,
         "custom": 4,
         "artist_nest": 7,
+        "curated": 10,
+        "artist_core": 7,
+        "artist_plain": 6,
+        "related": 5,
+        "style": 5,
         "llm": 2,
     }.get(source, 1)
 
@@ -8021,7 +8041,9 @@ def _score_tag_candidate(
         - feedback_penalty
         - generic_penalty
     )
-    score = max(1, min(100, round(raw_score / 2.1)))
+    # Centered so a well-fitting tag lands around 85-95 and a loose one well below. (raw / 2.1 put
+    # almost every tag at the 100 cap, so relevance told tags apart only through penalties.)
+    score = max(1, min(100, round((raw_score - 60) / 2.2)))
 
     if removed_count > kept_count and removed_count > 0:
         reason = "Previously removed by the user, so this tag is deprioritized."
@@ -8106,8 +8128,13 @@ def _is_generic_artist_modifier_tag(tag: str, artist_name: str, seed_tokens: set
         return False
 
     protected_tokens = {"type", "x", "and"}
-    modifier_tokens = [token for token in tokens if token in _GENERIC_BEAT_MODIFIERS and token not in protected_tokens]
-    if not modifier_tokens:
+    modifier_tokens = [
+        token for token in tokens
+        if token in _GENERIC_BEAT_MODIFIERS and token not in protected_tokens and token not in seed_tokens
+    ]
+    # One sound word is a real search ("ken carson rage type beat", "drake dark type beat");
+    # stacked ones are filler ("drake dark emotional hard type beat").
+    if len(modifier_tokens) < 2:
         return False
 
     # Drop artist + generic modifier + beat style patterns.
@@ -8277,7 +8304,10 @@ def _fetch_youtube_track_seeds_no_api(artist_name: str) -> list[str]:
 def _extract_typebeat_title_candidate(title: str, query: str) -> str:
     clean = html.unescape((title or "").replace("\\u0026", "&"))
     clean = re.sub(r"\[[^\]]*\]|\([^\)]*\)", " ", clean)
-    clean = re.split(r"\||•|prod by|producer:", clean, maxsplit=1, flags=re.IGNORECASE)[0]
+    clean = re.split(r"\||•|prod\.? by|producer:", clean, maxsplit=1, flags=re.IGNORECASE)[0]
+    # 'Drake Type Beat - "Gone"': what follows the dash or sits in quotes is the producer's own
+    # name for the beat, which nobody searches.
+    clean = re.split(r"\s[-–—]\s|[\"“”]", clean, maxsplit=1)[0]
     clean = re.sub(r"\b(official|audio|video|lyrics|free for profit|free)\b", " ", clean, flags=re.IGNORECASE)
     clean = re.sub(r"\b20\d{2}\b", " ", clean)
     clean = re.sub(r"\s+", " ", clean).strip(" -_,")
@@ -8339,6 +8369,7 @@ def _build_tag_generation_prompt(
     target_count: int,
     candidate_tags_text: str,
     artist_context: dict[str, Any],
+    profile: dict[str, Any] | None = None,
 ) -> str:
     channel_info = (
         f"Their YouTube channel appears to be '{artist_context.get('channel_title')}'."
@@ -8348,7 +8379,7 @@ def _build_tag_generation_prompt(
     top_videos = "\n".join(artist_context.get("top_video_titles") or []) or "No trusted video titles found."
     type_beat_results = "\n".join(artist_context.get("type_beat_search_results") or []) or "No trusted type beat search results found."
     underground_note = ""
-    if artist_context.get("is_likely_underground"):
+    if artist_context.get("is_likely_underground") and not profile:
         underground_note = f"""
 IMPORTANT: "{artist_name}" appears to be underground, emerging, or sparsely documented.
 - Do NOT default to mainstream artists with similar names.
@@ -8356,21 +8387,30 @@ IMPORTANT: "{artist_name}" appears to be underground, emerging, or sparsely docu
 - If search context is limited, stay anchored to the exact artist string "{artist_name}" and the niche signals below.
 - Prefer real niche search intent over generic broad genre filler.
 """
+    profile_note = ""
+    if profile:
+        profile_note = f"""
+WHAT WE KNOW ABOUT THIS {"STYLE" if profile.get("kind") == "style" else "ARTIST"} (checked by hand):
+- Styles: {", ".join(profile.get("styles") or []) or "n/a"}
+- Close artists buyers pair them with: {", ".join(profile.get("related") or []) or "n/a"}
+- Spellings people use: {", ".join(profile.get("aliases") or []) or "none"}
+- Sound words in this query: {", ".join(profile.get("descriptors") or []) or "none"}
+"""
+    type_beat_cap = tag_metrics_service.TYPE_BEAT_MAX
 
     return f"""You are an expert YouTube SEO specialist for beat producers.
 
 Create ONE refined YouTube tag set for: "{request_query}".
 
-GOAL:
-- Maximize discoverability for beat producers.
-- Keep tags tightly relevant and high-intent.
-- Return exactly {target_count} tags (or as close as possible, min 50).
+HOW YOUTUBE USES TAGS (keep this in mind):
+- Tags play a small role next to the title and description; they help most with spellings and
+  close variations. A short, varied, relevant list beats 50 near-identical "... type beat" tags.
+- YouTube allows 500 characters in total. Repeating "type beat" on every tag wastes them.
 
 ARTIST GROUNDING:
 Artist name: {artist_name}
 {channel_info}
-{underground_note}
-
+{underground_note}{profile_note}
 REAL SEARCH CONTEXT:
 Most trusted video/title signals:
 {top_videos}
@@ -8378,32 +8418,28 @@ Most trusted video/title signals:
 What appears for "{artist_name} type beat":
 {type_beat_results}
 
-Pre-qualified high-intent candidates (YouTube search demand scored; use these as your primary pool):
+Pre-qualified candidates (scored on YouTube search demand; prefer these):
 {candidate_tags_text}
 
-STRICT RULES:
-1) NO generic/filler tags like "chill beat", "vibe", "music", "instrumental music".
-2) NO redundant near-duplicates. Do NOT output multiple wording swaps for the same base keyword.
-3) Focus on search intent: exact artist type-beat terms, adjacent niche artists, specific subgenre/mood/tempo, era/project/song influence.
-4) Keep most tags short and practical (2-5 words), but allow a few long-tail queries.
-5) Every tag must be useful for THIS exact query context.
-6) If candidates are provided, use only the strongest ones (do not include all).
-7) Avoid low-value producer-only terms unless directly relevant: "free download", "no copyright", "fl studio", "logic pro", "ableton".
-8) Use the trusted context above to avoid mistaken artist-name swaps. Example: if the artist is underground, do not substitute a bigger mainstream artist with a similar name.
-9) If song/project/title signals are provided, include at least 10 tags directly based on those signals.
-10) Do NOT invent song names, collaborators, or projects that are not strongly implied by the trusted context.
-11) Score relevance: for EVERY pre-qualified candidate and every tag you return, give 0-100 for how well it fits THIS beat and artist
-    (100 = exactly what a listener searching for this beat types; 50 = loosely related; 0 = wrong artist, wrong sound or filler).
-    Judge fit only, not popularity; search demand is measured separately.
-12) Return STRICT JSON only in this schema:
-{{"tags":["tag1","tag2","tag3"],"relevance":{{"tag1":92,"tag2":75,"some rejected candidate":20}}}}
+RETURN about {target_count} tags in this mix:
+- "{artist_name} type beat" first, then 3-5 strong variants of it ("free ...", the year, an album or era, a pairing like "{artist_name} x <close artist> type beat").
+- The artist WITHOUT "type beat": "{artist_name}", "{artist_name} instrumental", "{artist_name} beat".
+- 3-6 close artists in the same lane: their bare names or "<name> instrumental", at most two as "<name> type beat".
+- 4-6 sound tags WITHOUT the word "type": genre, mood and subgenre, like "dark trap beat", "rnb instrumental", "melodic rap beat".
+- At most 3 song or album names with "type beat", only ones from the trusted context above.
 
-Required diversity mix (approximate):
-- 20-24 core artist/search intent tags
-- 10-14 adjacent artist crossover tags
-- 10-14 subgenre/mood/tempo tags
-- 8-12 era/project/song influence tags
-- 4-8 long-tail discovery tags
+STRICT RULES:
+1) At most {type_beat_cap} of the tags you return may contain "type beat". Most tags should NOT.
+2) NO generic filler like "music", "vibe", "instrumental music", "chill beat".
+3) NO near-duplicates or word-order swaps of the same tag.
+4) Keep most tags 1-4 words. Never paste a video title, a producer's beat name, brackets or quotes.
+5) Do NOT invent song names, collaborators or projects that the context doesn't support. If the artist is ambiguous, stay on the exact artist string.
+6) Skip "free download", "no copyright", "fl studio", "logic pro", "ableton".
+7) Score relevance: for EVERY pre-qualified candidate and every tag you return, give 0-100 for how well it fits THIS beat and artist
+   (100 = exactly what a listener searching for this beat types; 50 = loosely related; 0 = wrong artist, wrong sound or filler).
+   Judge fit only, not popularity; search demand is measured separately.
+8) Return STRICT JSON only in this schema:
+{{"tags":["tag1","tag2","tag3"],"relevance":{{"tag1":92,"tag2":75,"some rejected candidate":20}}}}
 """
 
 
@@ -8506,9 +8542,22 @@ def _parse_llm_json_tags(response_text: str) -> list[str]:
 
 # Relevance (0-100) a tag needs to fill out a short list without proven search demand.
 TAG_TOP_UP_MIN_RELEVANCE = 60
+# Points a tag the model picked gets when the final set is chosen.
+LLM_PICK_SELECTION_BONUS = 4
+# The artist page's strongest researched tags (tag_mix.researched_rank) get this lead when the set is chosen.
+RESEARCHED_TAG_SELECTION_BONUS = 3
 
 
 @api_router.post("/tags/generate")
+def _tag_anchor(query: str, artist_name: str) -> str:
+    """The tag that goes first: the search itself ("dark ken carson type beat") when it is a type
+    beat search for this artist, else "<artist> type beat"."""
+    exact = tag_mix_service.normalize(query)
+    if exact.endswith("type beat") and f" {artist_name} " in f" {exact} ":
+        return exact
+    return f"{artist_name} type beat"
+
+
 async def generate_tags(request: TagGenerationRequest, current_user: dict = Depends(get_current_user)):
     if not current_user.get("_execute_inline"):
         await _guard_heavy_feature(current_user=current_user, feature_key="tag_generation", job_type="tag_generation")
@@ -8553,8 +8602,9 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
         }
         kept_tag_counts, removed_tag_counts = _build_tag_feedback_maps(prior_generations)
         
-        # Extract artist name from query (e.g., "drake type beat" -> "drake")
-        artist_name = _normalize_artist_query(request.query)
+        # Extract artist name from query (e.g., "drake type beat" -> "drake"). Sound words around a
+        # known artist ("dark drake type beat") describe the beat, not the artist.
+        artist_name, tag_profile = tag_mix_service.resolve_artist(_normalize_artist_query(request.query))
         
         # Search YouTube for artist context with exact-name grounding
         youtube_type_beat_tags: list[str] = []
@@ -8659,7 +8709,8 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
         source_status["spotify"] = "spotify_ok" if spotify_type_beat_tags else "spotify_missing_or_failed"
         source_status["soundcloud"] = "soundcloud_ok" if soundcloud_type_beat_tags else "soundcloud_missing_or_failed"
 
-        source_seed_tokens: set[str] = set()
+        source_seed_tokens: set[str] = set(tag_mix_service.curated_tokens(tag_profile))
+        source_seed_tokens.update(tag_mix_service.lane_tokens(tag_profile, request.query, artist_name))
         for seed in [*youtube_type_beat_tags, *spotify_type_beat_tags, *soundcloud_type_beat_tags]:
             for token in _tag_exact_key(seed).split():
                 if token in _TAG_NOISE_WORDS or len(token) <= 2:
@@ -8680,19 +8731,27 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             for token in _tag_exact_key(request.query).split()
             if token and token not in _TAG_NOISE_WORDS
         }
+        beat_tokens.update(tag_mix_service.lane_tokens(tag_profile, request.query, artist_name))
         min_publish_score = tag_metrics_service.TAG_MIN_PUBLISH_SCORE
         max_publish_tags = tag_metrics_service.TAG_MAX_PUBLISH_COUNT
 
-        target_count = min(64, max_publish_tags)
+        # About what fits in 500 characters, with some to spare: asking for 50+ invited filler.
+        target_count = 30
         custom_input_tags = [tag.strip() for tag in (request.custom_tags or []) if tag and tag.strip()]
         candidate_pool: list[str] = []
         candidate_source_map: dict[str, str] = {}
+        # Beyond "<song> type beat": the artist's researched tags, name, instrumentals, styles and
+        # close artists (services/tag_mix.py).
+        mix_candidates = tag_mix_service.build_mix_candidates(artist_name, request.query, profile=tag_profile)
+        source_status["artist_profile"] = (tag_profile or {}).get("slug") or "unknown"
+        researched_rank = tag_mix_service.researched_rank(tag_profile)
 
         for source_name, tags in [
-            ("youtube", youtube_type_beat_tags[:28]),
-            ("spotify", spotify_type_beat_tags[:18]),
-            ("soundcloud", soundcloud_type_beat_tags[:18]),
             ("custom", custom_input_tags[:40]),
+            *[(source, [tag]) for tag, source in mix_candidates],
+            ("youtube", youtube_type_beat_tags[:12]),
+            ("spotify", spotify_type_beat_tags[:8]),
+            ("soundcloud", soundcloud_type_beat_tags[:8]),
         ]:
             for tag in tags:
                 candidate_pool.append(tag)
@@ -8709,7 +8768,7 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             if key and key not in candidate_source_map:
                 candidate_source_map[key] = "artist_nest"
 
-        unique_candidate_pool = _append_unique_tags([], candidate_pool, max_tags=120)
+        unique_candidate_pool = _append_unique_tags([], candidate_pool, max_tags=140)
         tags_with_sources = [
             (tag, candidate_source_map.get(_tag_exact_key(tag), "candidate"))
             for tag in unique_candidate_pool
@@ -8790,12 +8849,13 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             target_count=target_count,
             candidate_tags_text=candidate_tags_text,
             artist_context=artist_context,
+            profile=tag_profile,
         )
 
         response = await llm_chat(
             system_message=(
                 "You are an expert YouTube SEO specialist for beat producers. "
-                "Only refine from the pre-qualified high-intent candidate pool. Return strict JSON."
+                "Build a varied, relevant tag set, mostly from the pre-qualified candidates. Return strict JSON."
             ),
             user_message=prompt,
             provider=llm_provider,
@@ -8944,13 +9004,14 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             try_push_tag(tag, matched_source, accepted_reason, max_tags=max_publish_tags)
 
         llm_selected_count = len(final_tags)
+        llm_picked_keys = {_tag_exact_key(tag) for tag in final_tags}
 
-        if len(final_tags) < tag_metrics_service.TAG_MIN_PACK_SIZE:
-            for tag in qualified_tags:
-                source = candidate_source_map.get(_tag_exact_key(tag), "qualified_seed")
-                try_push_tag(tag, source, "qualified_seed_fallback", max_tags=max_publish_tags)
-                if len(final_tags) >= tag_metrics_service.TAG_MIN_PACK_SIZE:
-                    break
+        # The model's picks lead, but the final set is chosen from them plus every other
+        # candidate that still clears the publish score once the model's relevance is blended in.
+        # Otherwise a reply of 30 "... type beat" tags left nothing else to balance the list with.
+        for tag in qualified_tags:
+            source = candidate_source_map.get(_tag_exact_key(tag), "qualified_seed")
+            try_push_tag(tag, source, "qualified_seed_fallback", max_tags=max_publish_tags)
 
         # Still short (e.g. an underground artist few people search yet): top up with the most
         # relevant remaining tags. They score lower, so they rank after the proven ones.
@@ -8981,9 +9042,19 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
         for entry in misspelling_entries:
             scored_by_key[_tag_exact_key(entry.get("tag", ""))] = entry
         final_tags = tag_metrics_service.select_tag_set(
-            [{"tag": tag, "score": (scored_by_key.get(_tag_exact_key(tag)) or {}).get("score") or 0} for tag in final_tags],
+            [
+                {
+                    "tag": tag,
+                    "score": ((scored_by_key.get(_tag_exact_key(tag)) or {}).get("score") or 0)
+                    + (LLM_PICK_SELECTION_BONUS if _tag_exact_key(tag) in llm_picked_keys else 0)
+                    + (RESEARCHED_TAG_SELECTION_BONUS if researched_rank.get(tag_mix_service.normalize(tag), 99) < tag_mix_service.RESEARCHED_TOP else 0),
+                    "source": candidate_source_map.get(_tag_exact_key(tag), "llm"),
+                }
+                for tag in final_tags
+            ],
             artist_name=artist_name,
             misspellings=misspelling_entries,
+            anchor=_tag_anchor(request.query, artist_name),
         )
         kept_keys = {_tag_exact_key(tag) for tag in final_tags}
         selected_tags_debug = [entry for entry in selected_tags_debug if _tag_exact_key(entry.get("tag", "")) in kept_keys]
