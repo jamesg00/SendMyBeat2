@@ -1,17 +1,8 @@
-// Every namespace in this language.
-import common from "./common";
-import landing from "./landing";
-import auth from "./auth";
-import shell from "./shell";
-import plans from "./plans";
-import dashboard from "./dashboard";
-import workflow from "./workflow";
-import analytics from "./analytics";
-import settings from "./settings";
-import studio from "./studio";
-import spotlight from "./spotlight";
-import tools from "./tools";
+// Every namespace in this language: first.js (ships with the page) plus rest.js (loads on demand).
+// Tests and tools that need the whole English dictionary import this file.
+import first from "./first";
+import rest from "./rest";
 
-const dictionary = { common, landing, auth, shell, plans, dashboard, workflow, analytics, settings, studio, spotlight, tools };
+const dictionary = { ...first, ...rest };
 
 export default dictionary;

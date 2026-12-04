@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import "@/App.css";
 import "@/styles/console.css";
 import "@/styles/pros.css";
@@ -8,31 +8,22 @@ import "@/styles/ultra-sections.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import axios from "axios";
 import LandingPage from "@/pages/LandingPage";
-import Dashboard from "@/pages/Dashboard";
-import AdminCosts from "@/pages/AdminCosts";
-import AdminUsers from "@/pages/AdminUsers";
-import AdminInbox from "@/pages/AdminInbox";
-import AdminSecurity from "@/pages/AdminSecurity";
-import AdminUnderground from "@/pages/AdminUnderground";
-import AdminBeatOfWeek from "@/pages/AdminBeatOfWeek";
-import UndergroundProfile from "@/pages/UndergroundProfile";
-import ProducerSpotlight from "@/pages/ProducerSpotlight";
-import ProPage from "@/pages/ProPage";
-import ProPlanPage from "@/pages/ProPlanPage";
-import YouTubeCallback from "@/pages/YouTubeCallback";
-import ResetPassword from "@/pages/ResetPassword";
-import PrivacyPolicy from "@/pages/PrivacyPolicy";
-import TermsAndConditions from "@/pages/TermsAndConditions";
-import About from "@/pages/About";
-import FreeTagGenerator from "@/pages/FreeTagGenerator";
-import TypeBeatSeoPage from "@/pages/TypeBeatSeoPage";
-import TagSetPage from "@/pages/TagSetPage";
-import BlogIndex from "@/pages/BlogIndex";
-import TrendingTypeBeats from "@/pages/TrendingTypeBeats";
+// Every page's CSS stays in the first stylesheet, in the order it had before pages were split
+// into their own chunks: the prerendered SEO pages are styled before any script runs, and the
+// cascade is unchanged. Only the JavaScript loads per page.
+import "@/components/seo/TrendingArtists.css";
+import "@/styles/tour.css";
+import "@/components/onboarding/ProducerNameStep.css";
+import "@/components/profile/profileEditor.css";
+import "@/styles/underground.css";
+import "@/styles/beat-of-week.css";
+import "@/pages/PolicyPages.css";
+import "@/components/seo/FreeTagTool.css";
+import "@/pages/FreeTagGenerator.css";
+import "@/pages/tools/ToolPages.css";
+import lazyPage from "@/lib/lazyPage";
 import { SEO_PATHS } from "@/lib/seoPages";
-import ToolPage from "@/pages/tools/ToolPage";
 import { BLOG, TOOL_PATHS, TRENDING_PAGE } from "@/lib/seoModel";
-import VizEmbed from "@/pages/VizEmbed";
 import Footer from "@/components/Footer";
 import RouteMeta from "@/lib/RouteMeta";
 import { Toaster } from "@/components/ui/sonner";
@@ -41,6 +32,31 @@ import { ThemeProvider } from "@/lib/ThemeContext";
 import { LanguageProvider, t } from "@/lib/i18n";
 import { clearAuthToken, getAuthToken } from "@/lib/auth";
 import { identify } from "@/lib/analytics";
+
+// Every page but the landing page loads on first visit (see lib/lazyPage.js).
+const Dashboard = lazyPage(() => import("@/pages/Dashboard"));
+const AdminCosts = lazyPage(() => import("@/pages/AdminCosts"));
+const AdminUsers = lazyPage(() => import("@/pages/AdminUsers"));
+const AdminInbox = lazyPage(() => import("@/pages/AdminInbox"));
+const AdminSecurity = lazyPage(() => import("@/pages/AdminSecurity"));
+const AdminUnderground = lazyPage(() => import("@/pages/AdminUnderground"));
+const AdminBeatOfWeek = lazyPage(() => import("@/pages/AdminBeatOfWeek"));
+const UndergroundProfile = lazyPage(() => import("@/pages/UndergroundProfile"));
+const ProducerSpotlight = lazyPage(() => import("@/pages/ProducerSpotlight"));
+const ProPage = lazyPage(() => import("@/pages/ProPage"));
+const ProPlanPage = lazyPage(() => import("@/pages/ProPlanPage"));
+const YouTubeCallback = lazyPage(() => import("@/pages/YouTubeCallback"));
+const ResetPassword = lazyPage(() => import("@/pages/ResetPassword"));
+const PrivacyPolicy = lazyPage(() => import("@/pages/PrivacyPolicy"));
+const TermsAndConditions = lazyPage(() => import("@/pages/TermsAndConditions"));
+const About = lazyPage(() => import("@/pages/About"));
+const FreeTagGenerator = lazyPage(() => import("@/pages/FreeTagGenerator"));
+const TypeBeatSeoPage = lazyPage(() => import("@/pages/TypeBeatSeoPage"));
+const TagSetPage = lazyPage(() => import("@/pages/TagSetPage"));
+const BlogIndex = lazyPage(() => import("@/pages/BlogIndex"));
+const TrendingTypeBeats = lazyPage(() => import("@/pages/TrendingTypeBeats"));
+const ToolPage = lazyPage(() => import("@/pages/tools/ToolPage"));
+const VizEmbed = lazyPage(() => import("@/pages/VizEmbed"));
 
 const BACKEND_URL =
   process.env.REACT_APP_BACKEND_URL || process.env.REACT_APP_API_BASE_URL;
@@ -88,6 +104,16 @@ const DEV_BYPASS =
   process.env.REACT_APP_DEV_BYPASS === "true" &&
   (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
 
+// The loading screen while signing in is checked or a page's code is still on its way.
+function AppBoot() {
+  return (
+    <div className="app-boot" role="status" aria-label={t("shell.loading")}>
+      <span className="app-boot-mark">SENDMYBEAT</span>
+      <span className="app-boot-bar"><i /></span>
+    </div>
+  );
+}
+
 function MainApp() {
   const [isAuthenticated, setIsAuthenticated] = useState(DEV_BYPASS);
   const [isAdmin, setIsAdmin] = useState(DEV_BYPASS);
@@ -101,6 +127,7 @@ function MainApp() {
     const checkAuth = async () => {
       const token = getAuthToken();
       if (token) {
+        Dashboard.preload(); // signed in: fetch the Dashboard while the account is checked
         try {
           const me = await axios.get(`${API}/auth/me`);
           identify(me?.data);
@@ -154,10 +181,7 @@ function MainApp() {
     if (!isAuthenticated) return <Navigate to="/" replace />;
     if (!adminChecked) {
       return (
-        <div className="app-boot" role="status" aria-label={t("shell.loading")}>
-          <span className="app-boot-mark">SENDMYBEAT</span>
-          <span className="app-boot-bar"><i /></span>
-        </div>
+        <AppBoot />
       );
     }
     return isAdmin ? page : <Navigate to="/dashboard" replace />;
@@ -165,10 +189,7 @@ function MainApp() {
 
   if (loading) {
     return (
-      <div className="app-boot" role="status" aria-label={t("shell.loading")}>
-        <span className="app-boot-mark">SENDMYBEAT</span>
-        <span className="app-boot-bar"><i /></span>
-      </div>
+      <AppBoot />
     );
   }
 
@@ -180,6 +201,7 @@ function MainApp() {
         <BrowserRouter>
         <RouteMeta />
         <div className="flex-grow">
+          <Suspense fallback={<AppBoot />}>
           <Routes>
             <Route
               path="/"
@@ -187,7 +209,7 @@ function MainApp() {
                 isAuthenticated ? (
                   <Navigate to="/dashboard" replace />
                 ) : (
-                  <LandingPage setIsAuthenticated={setIsAuthenticated} />
+                  <LandingPage setIsAuthenticated={setIsAuthenticated} onAuthOpen={Dashboard.preload} />
                 )
               }
             />
@@ -257,6 +279,7 @@ function MainApp() {
               <Route key={path} path={path} element={<ToolPage />} />
             ))}
           </Routes>
+          </Suspense>
         </div>
           <Footer />
         </BrowserRouter>
@@ -270,7 +293,13 @@ function App() {
   // Every page, the sign-in check's loading screen included, reads the chosen language.
   return (
     <LanguageProvider>
-      {window.location.pathname.startsWith("/viz-embed") ? <VizEmbed /> : <MainApp />}
+      {window.location.pathname.startsWith("/viz-embed") ? (
+        <Suspense fallback={null}>
+          <VizEmbed />
+        </Suspense>
+      ) : (
+        <MainApp />
+      )}
     </LanguageProvider>
   );
 }

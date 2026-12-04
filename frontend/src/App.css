@@ -1806,3 +1806,7 @@ button span,
   padding: 0.2rem 0.6rem;
   max-width: 8.5rem;
 }
+/* The code span only shows where a page asks for it (see LandingPage.css). */
+.smb-lang-picker .smb-lang-code {
+  display: none;
+}

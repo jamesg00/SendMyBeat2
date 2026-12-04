@@ -514,12 +514,45 @@
 .lp-nav-actions .lp-lang { color: var(--c-t2); }
 .lp-nav-actions .lp-lang:hover { color: var(--c-text); }
 .lp-nav-actions .lp-lang select { height: 32px; border-color: var(--c-line); background: var(--c-card); }
+/* Phones: the picker shrinks to a small globe + "EN" pill so the logo, Log in and Get started
+   all fit on one line. The real select sits invisibly on top, so a tap opens the phone's list. */
 @media (max-width: 640px) {
-  .lp-nav-actions .lp-lang select { max-width: 6rem; }
+  .lp-nav { gap: 10px; }
+  .lp-nav .lp-wordmark { --smb-logo-h: clamp(10px, 3vw, 14px); }
+  .lp-nav-actions { gap: 8px; }
+  .lp-nav-actions .lp-lang {
+    height: 32px;
+    padding: 0 9px;
+    gap: 5px;
+    border: 1px solid var(--c-line);
+    border-radius: 999px;
+    background: var(--c-card);
+    font: 600 12px var(--font-mono);
+    letter-spacing: 0.04em;
+  }
+  .lp-nav-actions .lp-lang .smb-lang-icon { width: 14px; height: 14px; }
+  .lp-nav-actions .lp-lang .smb-lang-code { display: inline; line-height: 1; }
+  .lp-nav-actions .lp-lang select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    font-size: 16px; /* under 16px, iPhones zoom the page when the list opens */
+  }
+  .lp-nav-actions .lp-lang:focus-within { outline: 2px solid var(--c-acc); outline-offset: 2px; }
+  .lp-nav-actions .smb-btn--sm { padding: 0 12px; }
 }
-@media (max-width: 420px) {
+@media (max-width: 400px) {
+  .lp-nav { gap: 8px; padding: 0 12px; }
+  .lp-nav-actions { gap: 6px; }
   .lp-nav-actions .lp-lang .smb-lang-icon { display: none; }
-  .lp-nav-actions .lp-lang select { max-width: 4.75rem; padding: 0.2rem 0.45rem; }
+  .lp-nav-actions .lp-lang { padding: 0 8px; }
+  .lp-nav-actions .smb-btn--sm { padding: 0 10px; font-size: 13px; }
+  .lp-login { font-size: 13.5px; }
 }
 
 /* ---------- pricing: the plan that fits is unmistakable ----------

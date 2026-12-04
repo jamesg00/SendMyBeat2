@@ -292,10 +292,14 @@ export default function RenderPreview() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (playing) tRef.current = START + ((tRef.current - START + dt) % (LENGTH - START));
-      if (visibleRef.current && size.w) draw(ctx, size.w, size.h, mode, tRef.current, imgRef.current, stateRef.current);
-      if (now - lastPos > 250) {
-        lastPos = now;
-        setPos(tRef.current);
+      // Off screen (or the hidden copy for the other screen size): no drawing and no re-render
+      // of the player, so a phone isn't busy with a preview nobody can see.
+      if (visibleRef.current && size.w) {
+        draw(ctx, size.w, size.h, mode, tRef.current, imgRef.current, stateRef.current);
+        if (now - lastPos > 250) {
+          lastPos = now;
+          setPos(tRef.current);
+        }
       }
       if (playing) raf = requestAnimationFrame(tick);
     };
