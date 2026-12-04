@@ -69,9 +69,12 @@ def test_filter_keeps_strict_when_enough_tags():
 
 
 def test_build_artist_nest_candidates():
-    out = build_artist_nest_candidates("drake", ["drake x future type beat"])
-    assert "drake type beat" in [t.lower() for t in out]
-    assert any("future" in t.lower() for t in out)
+    out = build_artist_nest_candidates("drake", ['[FREE] Drake Type Beat 2026 - "Gone" (prod. someone)'])
+    assert "drake type beat" in out
+    assert "drake instrumental" in out
+    # Whole video titles never become tags, and neither does the half-finished "drake x type beat".
+    assert not any("gone" in t.lower() or "[" in t for t in out)
+    assert "drake x type beat" not in out
 
 
 def test_fetch_tag_youtube_metrics_aggregates_views():
