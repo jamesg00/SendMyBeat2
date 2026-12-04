@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import { Trophy, Star, TrendingUp, User, Globe, Youtube, Crown, BadgeCheck, Shield, Flame, Eye, BarChart3, Gem } from "lucide-react";
+import { Trophy, Star, TrendingUp, User, Globe, Youtube, Crown, BadgeCheck, Shield, Flame, Eye, BarChart3, Gem, Award } from "lucide-react";
 import { getAuthToken } from "@/lib/auth";
 import AppShell from "@/components/AppShell";
 import SpotlightParticles from "@/components/SpotlightParticles";
@@ -18,6 +18,7 @@ import { useI18n } from "@/lib/i18n";
 import { undergroundPath } from "@/lib/underground";
 import SpotlightCard, { playableBeatUrl, spotlightRoleLabel } from "@/components/profile/SpotlightCard";
 import SpotlightProfileEditor from "@/components/profile/SpotlightProfileEditor";
+import BeatOfWeek, { beatOfWeekVideo } from "@/components/spotlight/BeatOfWeek";
 import { DEFAULT_AVATAR_URL } from "@/components/profile/avatarChoices";
 import {
   SOCIAL_PLATFORMS,
@@ -639,6 +640,27 @@ export default function ProducerSpotlight() {
           </div>
         )}
       </div>
+
+      {/* Beat of the Week: the admin's pick, above everything else. Admins also see it when it's empty, with a Set button. */}
+      {(beatOfWeekVideo(spotlightData?.beat_of_week) || isAdmin) && (
+        <section aria-labelledby="sp-bow-title">
+          <div className="usx-sec-head flex items-center gap-2 mb-4">
+            <Award className="h-5 w-5 bow-gold" aria-hidden="true" />
+            <h2 id="sp-bow-title" className="text-2xl font-bold">{t("spotlight.beatOfWeek")}</h2>
+            {isAdmin && (
+              <Button onClick={() => navigate("/admin/beat-of-week")} className="smb-btn smb-btn--sec smb-btn--sm ml-auto">
+                {spotlightData?.beat_of_week ? "Change" : "Set Beat of the Week"}
+              </Button>
+            )}
+          </div>
+          {beatOfWeekVideo(spotlightData?.beat_of_week) ? (
+            <BeatOfWeek feature={spotlightData.beat_of_week} onOpenProducer={openProducerStats} />
+          ) : (
+            // Admin only (visitors don't see an empty section), so this stays English.
+            <p className="smb-t2">No Beat of the Week right now, so visitors don't see this section. Pick a producer and their YouTube video and it shows here for everyone.</p>
+          )}
+        </section>
+      )}
 
       {/* Underground: producers we found and verified, always first whatever the tab */}
       {/* Hidden from visitors until the admin adds someone; the admin always sees it, with an Add button. */}

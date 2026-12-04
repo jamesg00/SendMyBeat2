@@ -408,7 +408,15 @@ const spotlight = {
   stepsTickThemselves: "업로드 단계는 SendMyBeat 업로드로 자동 체크돼요.",
   pickAtLeastOne: "전략을 하나 이상 고르세요.",
   starting: "시작하는 중…",
-  startMy14Days: "14일 시작하기"
+  startMy14Days: "14일 시작하기",
+  beatOfWeek: "이번 주의 비트",
+  beatOfWeekBy: "{name}의 이번 주의 비트",
+  playBeatOfWeek: "이번 주의 비트 재생",
+  beatOfWeekProducedBy: "프로듀서",
+  beatOfWeekShoutout: "{name}님께 박수를! SendMyBeat 팀이 이 비트를 이번 주의 비트로 특별히 선정했어요.",
+  playBeat: "비트 재생",
+  watchOnYouTube: "YouTube에서 보기",
+  seeTheirProfile: "프로필 보기"
 };
 
 export default spotlight;

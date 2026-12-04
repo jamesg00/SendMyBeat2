@@ -408,7 +408,15 @@ const spotlight = {
   stepsTickThemselves: "अपलोड वाले स्टेप आपके SendMyBeat अपलोड से अपने आप टिक हो जाते हैं।",
   pickAtLeastOne: "कम से कम एक चाल चुनें।",
   starting: "शुरू हो रहा है…",
-  startMy14Days: "मेरे 14 दिन शुरू करें"
+  startMy14Days: "मेरे 14 दिन शुरू करें",
+  beatOfWeek: "इस हफ़्ते की बीट",
+  beatOfWeekBy: "{name} की इस हफ़्ते की बीट",
+  playBeatOfWeek: "इस हफ़्ते की बीट चलाएँ",
+  beatOfWeekProducedBy: "प्रोड्यूसर",
+  beatOfWeekShoutout: "{name} को शाबाशी! SendMyBeat टीम ने इस बीट को ख़ास तौर पर इस हफ़्ते की बीट के रूप में चुना है।",
+  playBeat: "बीट चलाएँ",
+  watchOnYouTube: "YouTube पर देखें",
+  seeTheirProfile: "उनकी प्रोफ़ाइल देखें"
 };
 
 export default spotlight;

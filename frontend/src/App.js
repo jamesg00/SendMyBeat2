@@ -14,6 +14,7 @@ import AdminUsers from "@/pages/AdminUsers";
 import AdminInbox from "@/pages/AdminInbox";
 import AdminSecurity from "@/pages/AdminSecurity";
 import AdminUnderground from "@/pages/AdminUnderground";
+import AdminBeatOfWeek from "@/pages/AdminBeatOfWeek";
 import UndergroundProfile from "@/pages/UndergroundProfile";
 import ProducerSpotlight from "@/pages/ProducerSpotlight";
 import ProPage from "@/pages/ProPage";
@@ -214,6 +215,10 @@ function MainApp() {
             <Route
               path="/admin/underground"
               element={adminRoute(<AdminUnderground />)}
+            />
+            <Route
+              path="/admin/beat-of-week"
+              element={adminRoute(<AdminBeatOfWeek />)}
             />
             <Route
               path="/dashboard"

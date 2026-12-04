@@ -155,6 +155,8 @@ class SpotlightResponse(BaseModel):
     new_producers: List[ProducerProfile]
     all_producers: List[ProducerProfile] = []
     underground_producers: List[ProducerProfile] = []
+    # The admin's pick: one producer's YouTube video, shown at the top of Spotlight.
+    beat_of_week: Optional[dict] = None
 
 
 UNDERGROUND_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -246,3 +248,23 @@ class UndergroundClaimRequest(BaseModel):
 class UndergroundClaimReview(BaseModel):
     action: str  # approve | reject
     note: Optional[str] = Field(default=None, max_length=500)
+
+
+class BeatOfWeekRequest(BaseModel):
+    """The admin picks a SendMyBeat producer and one of their YouTube videos."""
+    user_id: str = Field(min_length=1, max_length=64)
+    youtube_url: str = Field(max_length=500)
+    title: Optional[str] = Field(default=None, max_length=200)
+    note: Optional[str] = Field(default=None, max_length=600)
+    send_email: bool = True
+
+    @field_validator("youtube_url")
+    @classmethod
+    def _youtube_url(cls, v):
+        try:
+            from backend.services.beat_of_week import youtube_video_id
+        except ImportError:
+            from services.beat_of_week import youtube_video_id
+        if not youtube_video_id(v):
+            raise ValueError("Paste a YouTube video link, like youtube.com/watch?v=… or youtu.be/….")
+        return v.strip()
