@@ -163,3 +163,8 @@ def test_researched_searches_come_first():
     _, profile = tag_mix.resolve_artist("drake")
     tags = tag_mix.researched_tags(profile, 2026)
     assert tags[0] == "drake type beat" and "drake type beat 2026" in tags[:3]
+
+
+def test_the_tag_route_runs_generate_tags():
+    routes = {route.path: route.endpoint for route in server.api_router.routes if hasattr(route, "endpoint")}
+    assert routes["/api/tags/generate"] is server.generate_tags

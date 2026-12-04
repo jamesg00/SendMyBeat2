@@ -8548,7 +8548,6 @@ LLM_PICK_SELECTION_BONUS = 4
 RESEARCHED_TAG_SELECTION_BONUS = 3
 
 
-@api_router.post("/tags/generate")
 def _tag_anchor(query: str, artist_name: str) -> str:
     """The tag that goes first: the search itself ("dark ken carson type beat") when it is a type
     beat search for this artist, else "<artist> type beat"."""
@@ -8558,6 +8557,7 @@ def _tag_anchor(query: str, artist_name: str) -> str:
     return f"{artist_name} type beat"
 
 
+@api_router.post("/tags/generate")
 async def generate_tags(request: TagGenerationRequest, current_user: dict = Depends(get_current_user)):
     if not current_user.get("_execute_inline"):
         await _guard_heavy_feature(current_user=current_user, feature_key="tag_generation", job_type="tag_generation")
