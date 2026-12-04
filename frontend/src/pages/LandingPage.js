@@ -537,7 +537,7 @@ function Pricing({ onStart }) {
 
 // ---- the page
 
-const LandingPage = ({ setIsAuthenticated }) => {
+const LandingPage = ({ setIsAuthenticated, onAuthOpen }) => {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [authMode, setAuthMode] = useState("login");
   const [username, setUsername] = useState("");
@@ -573,6 +573,7 @@ const LandingPage = ({ setIsAuthenticated }) => {
   const pageRef = useReveal();
 
   const openAuth = (mode) => {
+    onAuthOpen?.(); // start fetching the Dashboard while they sign in
     setAuthMode(mode);
     setResetSent("");
     setIsLoginOpen(true);
