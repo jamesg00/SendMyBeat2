@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { BLOG, GUIDES, TOOL_PAGES, blogPostList, postDate, withYear } from "@/lib/seoModel";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
+import BackToDrop from "@/components/seo/BackToDrop";
 
 const YEAR = new Date().getFullYear();
 
@@ -10,6 +11,7 @@ const YEAR = new Date().getFullYear();
 const BlogIndex = () => (
   <div className="policy-shell">
     <div className="policy-wrap container mx-auto px-4 py-6 md:px-6 md:py-10">
+      <BackToDrop />
       <article className="policy-card ftg p-5 sm:p-8 md:p-10">
         <p className="smb-eyebrow">SendMyBeat blog</p>
         <h1 className="policy-title ftg-h1">{BLOG.h1}</h1>

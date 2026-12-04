@@ -247,7 +247,9 @@ const tools = {
   demandScoreTitle: "需要スコア（0〜100）。検索回数ではありません。",
   vsLastWeek: "先週比 {change}",
   demandScoreAria: "需要スコア {score}/100",
-  tagsButton: "タグ"
+  tagsButton: "タグ",
+  backToDrop: "ドロップに戻る",
+  back: "戻る"
 };
 
 export default tools;

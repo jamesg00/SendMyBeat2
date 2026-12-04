@@ -408,7 +408,15 @@ const spotlight = {
   stepsTickThemselves: "アップロードのステップはSendMyBeatでのアップロードで自動チェックされます。",
   pickAtLeastOne: "戦略を1つ以上選んでください。",
   starting: "開始中…",
-  startMy14Days: "14日間を始める"
+  startMy14Days: "14日間を始める",
+  beatOfWeek: "今週のビート",
+  beatOfWeekBy: "{name}の今週のビート",
+  playBeatOfWeek: "今週のビートを再生",
+  beatOfWeekProducedBy: "プロデュース",
+  beatOfWeekShoutout: "{name}さんにシャウトアウト！SendMyBeatチームがこのビートを今週のビートとして特別に選びました。",
+  playBeat: "ビートを再生",
+  watchOnYouTube: "YouTubeで見る",
+  seeTheirProfile: "プロフィールを見る"
 };
 
 export default spotlight;

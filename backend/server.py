@@ -68,10 +68,12 @@ try:
     from backend.services import watchdog as watchdog_service  # noqa: F401
     from backend.services import rewards as rewards_service  # noqa: F401
     from backend.services import underground as underground_service  # noqa: F401
+    from backend.services import beat_of_week as beat_of_week_service
     from backend.models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
         SpotlightResponse,
+        BeatOfWeekRequest,
         UndergroundClaimRequest,
         UndergroundClaimReview,
         UndergroundProfileCreate,
@@ -101,10 +103,12 @@ except ImportError:
     from services import watchdog as watchdog_service
     from services import rewards as rewards_service
     from services import underground as underground_service  # noqa: F401
+    from services import beat_of_week as beat_of_week_service
     from models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
         SpotlightResponse,
+        BeatOfWeekRequest,
         UndergroundClaimRequest,
         UndergroundClaimReview,
         UndergroundProfileCreate,
@@ -6089,9 +6093,12 @@ def _normalize_tag_list(raw_tags: list[str] | None, limit: int = 40) -> list[str
     return cleaned
 
 
-def _send_email_notification(to_email: str, subject: str, message: str) -> bool:
+def _send_email_notification(to_email: str, subject: str, message: str, html_body: Optional[str] = None) -> bool:
     if not SENDGRID_API_KEY or not SENDGRID_FROM_EMAIL or not to_email:
         return False
+    content = [{"type": "text/plain", "value": message}]
+    if html_body:
+        content.append({"type": "text/html", "value": html_body})
     try:
         resp = requests.post(
             "https://api.sendgrid.com/v3/mail/send",
@@ -6101,9 +6108,9 @@ def _send_email_notification(to_email: str, subject: str, message: str) -> bool:
             },
             json={
                 "personalizations": [{"to": [{"email": to_email}]}],
-                "from": {"email": SENDGRID_FROM_EMAIL},
+                "from": {"email": SENDGRID_FROM_EMAIL, "name": "SendMyBeat"},
                 "subject": subject,
-                "content": [{"type": "text/plain", "value": message}],
+                "content": content,
             },
             timeout=12,
         )
@@ -6112,8 +6119,9 @@ def _send_email_notification(to_email: str, subject: str, message: str) -> bool:
         return False
 
 
-def _send_smtp_email(to_email: str, subject: str, message: str) -> bool:
-    """Send a plain-text email through the configured SMTP server. Blocking; call via asyncio.to_thread."""
+def _send_smtp_email(to_email: str, subject: str, message: str, html_body: Optional[str] = None) -> bool:
+    """Send an email (plain text, plus an HTML version when given) through the configured SMTP
+    server. Blocking; call via asyncio.to_thread."""
     if not SMTP_HOST or not SMTP_FROM or not to_email:
         return False
     import smtplib
@@ -6126,6 +6134,8 @@ def _send_smtp_email(to_email: str, subject: str, message: str) -> bool:
     msg["From"] = formataddr(("SendMyBeat", SMTP_FROM))
     msg["To"] = to_email
     msg.set_content(message)
+    if html_body:
+        msg.add_alternative(html_body, subtype="html")
     try:
         context = ssl.create_default_context()
         if SMTP_PORT == 465:
@@ -6149,11 +6159,11 @@ def _email_sending_configured() -> bool:
     return bool((SMTP_HOST and SMTP_FROM) or (SENDGRID_API_KEY and SENDGRID_FROM_EMAIL))
 
 
-async def _send_account_email(to_email: str, subject: str, message: str) -> bool:
+async def _send_account_email(to_email: str, subject: str, message: str, html_body: Optional[str] = None) -> bool:
     """SMTP first (free), then SendGrid if that's set up instead."""
-    if SMTP_HOST and await asyncio.to_thread(_send_smtp_email, to_email, subject, message):
+    if SMTP_HOST and await asyncio.to_thread(_send_smtp_email, to_email, subject, message, html_body):
         return True
-    return await asyncio.to_thread(_send_email_notification, to_email, subject, message)
+    return await asyncio.to_thread(_send_email_notification, to_email, subject, message, html_body)
 
 
 def _password_reset_token_hash(token: str) -> str:
@@ -10508,6 +10518,10 @@ async def get_producer_spotlight(response: Response):
         result.underground_producers = await _underground_cards()
     except Exception as exc:
         logging.warning(f"Underground list failed: {exc}")
+    try:
+        result.beat_of_week = await _current_beat_of_week()
+    except Exception as exc:
+        logging.warning(f"Beat of the Week failed: {exc}")
     return result
 
 
@@ -12778,6 +12792,180 @@ def _admin_reward_fields(user_doc: dict) -> dict:
         "reward_ends_at": reward["ends_at"] if reward else None,
         "pays": _resolve_subscription_plan(user_doc) != "free",
     }
+
+
+# Beat of the Week: the admin picks one producer and one of their YouTube videos. Spotlight shows it
+# at the top with a shout-out, and the producer gets a congrats email.
+
+BEAT_OF_WEEK_CACHE_SECONDS = 30
+_beat_of_week_cache: dict[str, Any] = {"at": 0.0, "value": None, "loaded": False}
+
+
+def _invalidate_beat_of_week_cache() -> None:
+    _beat_of_week_cache["loaded"] = False
+
+
+async def _beat_of_week_producer(user_id: str) -> Optional[dict]:
+    """The producer's live name and picture, or None when their account is gone."""
+    user = await db.users.find_one({"id": user_id, "deleted": {"$ne": True}}, {"_id": 0, "id": 1, "username": 1})
+    if not user:
+        return None
+    profile = await db.producer_profiles.find_one(
+        {"user_id": user_id}, {"_id": 0, "username": 1, "avatar_url": 1, "social_links": 1, "top_beat": 1, "top_beat_url": 1}
+    ) or {}
+    return {
+        "user_id": user_id,
+        "username": profile.get("username") or user.get("username") or "producer",
+        "avatar_url": _normalize_spotlight_avatar_url(profile.get("avatar_url")) or None,
+        "social_links": profile.get("social_links") or {},
+        "top_beat_url": (profile.get("top_beat") or {}).get("url") or profile.get("top_beat_url") or "",
+    }
+
+
+async def _current_beat_of_week() -> Optional[dict]:
+    now = time.monotonic()
+    if _beat_of_week_cache["loaded"] and now - _beat_of_week_cache["at"] < BEAT_OF_WEEK_CACHE_SECONDS:
+        return _beat_of_week_cache["value"]
+    doc = await db[beat_of_week_service.COLLECTION].find_one(
+        {"ended_at": None}, {"_id": 0}, sort=[("created_at", -1)]
+    )
+    value = None
+    if doc:
+        producer = await _beat_of_week_producer(doc.get("user_id") or "")
+        if producer:
+            value = beat_of_week_service.public_view(doc, producer)
+    _beat_of_week_cache.update({"at": now, "value": value, "loaded": True})
+    return value
+
+
+async def _beat_of_week_recipient(user_id: str) -> Optional[str]:
+    """Where the congrats email goes: the account email, else the Google email they connected."""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "email": 1})
+    email = ((user or {}).get("email") or "").strip()
+    if not email:
+        connection = await db.youtube_connections.find_one({"user_id": user_id}, {"_id": 0, "google_email": 1})
+        email = ((connection or {}).get("google_email") or "").strip()
+    return email if "@" in email else None
+
+
+async def _beat_of_week_email(request: BeatOfWeekRequest) -> tuple[dict, dict]:
+    producer = await _beat_of_week_producer(request.user_id)
+    if not producer:
+        raise HTTPException(status_code=404, detail="That producer's account doesn't exist anymore.")
+    email = beat_of_week_service.congrats_email(
+        username=producer["username"],
+        video_id=beat_of_week_service.youtube_video_id(request.youtube_url),
+        title=beat_of_week_service.clean_text(request.title, beat_of_week_service.TITLE_MAX),
+        note=beat_of_week_service.clean_text(request.note, beat_of_week_service.NOTE_MAX),
+        site_url=FRONTEND_URL,
+    )
+    return producer, email
+
+
+@api_router.get("/beat-of-week")
+async def get_beat_of_week():
+    return {"beat_of_week": await _current_beat_of_week()}
+
+
+@api_router.get("/admin/beat-of-week")
+async def admin_get_beat_of_week(current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    docs = await db[beat_of_week_service.COLLECTION].find({}, {"_id": 0}).sort("created_at", -1).to_list(12)
+    current = next((d for d in docs if not d.get("ended_at")), None)
+    return {
+        "current": beat_of_week_service.admin_view(current) if current else None,
+        "history": [beat_of_week_service.admin_view(d) for d in docs],
+        "email_configured": _email_sending_configured(),
+    }
+
+
+@api_router.get("/admin/beat-of-week/producers")
+async def admin_beat_of_week_producers(search: str = "", current_user: dict = Depends(get_current_user)):
+    """Producers to pick from: SendMyBeat accounts whose name matches, with their YouTube links."""
+    _require_admin(current_user)
+    text = (search or "").strip()[:60]
+    query: dict[str, Any] = {"deleted": {"$ne": True}}
+    if text:
+        query["username"] = {"$regex": re.escape(text), "$options": "i"}
+    users = await db.users.find(query, {"_id": 0, "id": 1, "username": 1, "email": 1}).sort("created_at", -1).to_list(12)
+    ids = [u["id"] for u in users if u.get("id")]
+    profiles = {
+        p["user_id"]: p
+        for p in await db.producer_profiles.find(
+            {"user_id": {"$in": ids}},
+            {"_id": 0, "user_id": 1, "username": 1, "avatar_url": 1, "social_links": 1, "top_beat": 1, "top_beat_url": 1},
+        ).to_list(len(ids) or 1)
+    }
+    out = []
+    for user in users:
+        profile = profiles.get(user["id"]) or {}
+        top_beat = (profile.get("top_beat") or {}).get("url") or profile.get("top_beat_url") or ""
+        recipient = await _beat_of_week_recipient(user["id"])
+        out.append({
+            "user_id": user["id"],
+            "username": profile.get("username") or user.get("username") or "producer",
+            "avatar_url": _normalize_spotlight_avatar_url(profile.get("avatar_url")) or None,
+            "youtube_channel": (profile.get("social_links") or {}).get("youtube") or None,
+            # Their top beat, when it's a YouTube video, so the admin can use it with one tap.
+            "top_beat_youtube": top_beat if beat_of_week_service.youtube_video_id(top_beat) else None,
+            "email": beat_of_week_service.mask_email(recipient),
+        })
+    return {"producers": out}
+
+
+@api_router.post("/admin/beat-of-week/preview")
+async def admin_preview_beat_of_week(request: BeatOfWeekRequest, current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    _, email = await _beat_of_week_email(request)
+    recipient = await _beat_of_week_recipient(request.user_id)
+    return {"subject": email["subject"], "html": email["html"], "to": beat_of_week_service.mask_email(recipient)}
+
+
+@api_router.post("/admin/beat-of-week")
+async def admin_set_beat_of_week(request: BeatOfWeekRequest, current_user: dict = Depends(get_current_user)):
+    """Make this the Beat of the Week (the one before it ends) and, if asked, email the producer."""
+    _require_admin(current_user)
+    producer, email = await _beat_of_week_email(request)
+    now = datetime.now(timezone.utc)
+    collection = db[beat_of_week_service.COLLECTION]
+    await collection.update_many({"ended_at": None}, {"$set": {"ended_at": now}})
+    doc = {
+        "id": uuid.uuid4().hex,
+        "user_id": request.user_id,
+        "username": producer["username"],
+        "video_id": beat_of_week_service.youtube_video_id(request.youtube_url),
+        "title": beat_of_week_service.clean_text(request.title, beat_of_week_service.TITLE_MAX),
+        "note": beat_of_week_service.clean_text(request.note, beat_of_week_service.NOTE_MAX),
+        "created_by": current_user["id"],
+        "created_at": now,
+        "ended_at": None,
+        "email_status": "skipped",
+        "email_to": None,
+    }
+    if request.send_email:
+        recipient = await _beat_of_week_recipient(request.user_id)
+        if not recipient:
+            doc["email_status"] = "no_email"
+        elif not _email_sending_configured():
+            doc["email_status"] = "not_configured"
+        else:
+            sent = await _send_account_email(recipient, email["subject"], email["text"], email["html"])
+            doc["email_status"] = "sent" if sent else "failed"
+            doc["email_to"] = beat_of_week_service.mask_email(recipient)
+    await collection.insert_one(dict(doc))
+    _invalidate_beat_of_week_cache()
+    return {"feature": beat_of_week_service.admin_view(doc), "email_status": doc["email_status"]}
+
+
+@api_router.delete("/admin/beat-of-week")
+async def admin_end_beat_of_week(current_user: dict = Depends(get_current_user)):
+    """Take the current Beat of the Week off Spotlight."""
+    _require_admin(current_user)
+    result = await db[beat_of_week_service.COLLECTION].update_many(
+        {"ended_at": None}, {"$set": {"ended_at": datetime.now(timezone.utc)}}
+    )
+    _invalidate_beat_of_week_cache()
+    return {"ended": result.modified_count}
 
 
 @api_router.get("/admin/users")

@@ -6,6 +6,7 @@ import { getAuthToken } from "@/lib/auth";
 import { BLOG, FREE_TAG_PAGE, GUIDES, STYLES, TAG_HUB_PATH, TAG_SETS, TOOL_PAGES, TRENDING_PAGE, tagSetLink, withYear } from "@/lib/seoModel";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
+import BackToDrop from "@/components/seo/BackToDrop";
 
 const YEAR = new Date().getFullYear();
 
@@ -16,6 +17,7 @@ const FreeTagGenerator = () => {
   return (
     <div className="policy-shell">
       <div className="policy-wrap container mx-auto px-4 py-6 md:px-6 md:py-10">
+        <BackToDrop />
         <div className="policy-card ftg p-5 sm:p-8 md:p-10">
           <p className="smb-eyebrow">Free tool, no account</p>
           <h1 className="policy-title ftg-h1">{FREE_TAG_PAGE.h1}</h1>

@@ -247,7 +247,9 @@ const tools = {
   demandScoreTitle: "Nota de demanda, de 0 a 100. Não é número de buscas.",
   vsLastWeek: "{change} vs semana passada",
   demandScoreAria: "Nota de demanda {score} de 100",
-  tagsButton: "Tags"
+  tagsButton: "Tags",
+  backToDrop: "Voltar ao Drop",
+  back: "Voltar"
 };
 
 export default tools;

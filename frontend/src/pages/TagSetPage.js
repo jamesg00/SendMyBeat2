@@ -10,6 +10,7 @@ import { t as tNow, useI18n } from "@/lib/i18n";
 import { richText } from "@/pages/tools/toolKit";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
+import BackToDrop from "@/components/seo/BackToDrop";
 
 const YEAR = new Date().getFullYear();
 const SKELETON_WIDTHS = [148, 196, 124, 172, 210, 136];
@@ -107,6 +108,7 @@ const TagSetPage = () => {
     return (
       <div className="policy-shell">
         <div className="policy-wrap container mx-auto px-4 py-6 md:px-6 md:py-10">
+          <BackToDrop />
           <div className="policy-card ftg p-5 sm:p-8 md:p-10">
             <h1 className="policy-title ftg-h1">{t("tools.noTagSetTitle")}</h1>
             <p className="policy-muted ftg-lede">
@@ -129,6 +131,7 @@ const TagSetPage = () => {
   return (
     <div className="policy-shell">
       <div className="policy-wrap container mx-auto px-4 py-6 md:px-6 md:py-10">
+        <BackToDrop />
         <article className="policy-card ftg p-5 sm:p-8 md:p-10">
           <p className="smb-eyebrow">
             <Link to={TAG_HUB_PATH}>Type beat tags</Link> / {page.name}

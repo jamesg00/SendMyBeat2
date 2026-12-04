@@ -408,7 +408,15 @@ const spotlight = {
   stepsTickThemselves: "Upload steps tick themselves off from your SendMyBeat uploads.",
   pickAtLeastOne: "Pick at least one move.",
   starting: "Starting…",
-  startMy14Days: "Start my 14 days"
+  startMy14Days: "Start my 14 days",
+  beatOfWeek: "Beat of the Week",
+  beatOfWeekBy: "Beat of the Week by {name}",
+  playBeatOfWeek: "Play the Beat of the Week",
+  beatOfWeekProducedBy: "Produced by",
+  beatOfWeekShoutout: "Shout out to {name}! The SendMyBeat team picked this beat specifically to feature as Beat of the Week.",
+  playBeat: "Play beat",
+  watchOnYouTube: "Watch on YouTube",
+  seeTheirProfile: "See their profile"
 };
 
 export default spotlight;
