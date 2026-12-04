@@ -69,7 +69,7 @@ class TestEmail(unittest.TestCase):
             self.assertIn(f"https://www.youtube.com/watch?v={VID}", part)
             self.assertIn("Crazy bounce on this one", part)
         self.assertIn("https://www.sendmybeat.com/icon-512.png", mail["html"])
-        self.assertIn(f"https://i.ytimg.com/vi/{VID}/hqdefault.jpg", mail["html"])
+        self.assertIn(f"https://i.ytimg.com/vi/{VID}/mqdefault.jpg", mail["html"])
 
     def test_email_escapes_names(self):
         mail = bow.congrats_email(username="<script>x</script>", video_id=VID, title='a"b<i>')

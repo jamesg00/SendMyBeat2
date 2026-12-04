@@ -65,6 +65,11 @@ def thumbnail_url(video_id: str) -> str:
     return f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
 
 
+def wide_thumbnail_url(video_id: str) -> str:
+    """16:9 with no black bars, for the email, where the image can't be cropped."""
+    return f"https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"
+
+
 def clean_text(value: Optional[str], limit: int) -> str:
     return " ".join((value or "").split())[:limit]
 
@@ -127,7 +132,7 @@ def congrats_email(
     beat = clean_text(title, TITLE_MAX)
     note = clean_text(note, NOTE_MAX)
     video = watch_url(video_id)
-    thumb = thumbnail_url(video_id)
+    thumb = wide_thumbnail_url(video_id)
     spotlight = f"{site}/spotlight"
     logo = f"{site}/icon-512.png"
     beat_phrase = f'your beat "{beat}"' if beat else "your beat"
