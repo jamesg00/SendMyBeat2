@@ -22,6 +22,7 @@ const studio = {
   errArtworkType: "Tipo de capa não suportado. Use JPG, PNG, WEBP ou GIF.",
   errConnectBeforeArtwork: "Conecte sua conta do YouTube antes de enviar a capa.",
   gifReady: "GIF pronto: a animação é otimizada até 15 fps pra processar mais rápido (use 2 fps pro upload mais rápido).",
+  gifStillInBrowser: "Este navegador não consegue animar um GIF embaixo de um visualizador, então ele vai ficar parado. Use Chrome ou Edge, ou desligue o visualizador pro GIF se mexer.",
   imageReady: "Imagem pronta!",
   errUploadImage: "Falha ao enviar a imagem",
   centerImageReady: "Imagem central pronta.",

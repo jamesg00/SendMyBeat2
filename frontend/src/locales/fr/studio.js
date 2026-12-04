@@ -22,6 +22,7 @@ const studio = {
   errArtworkType: "Format de cover non pris en charge. Utilise JPG, PNG, WEBP ou GIF.",
   errConnectBeforeArtwork: "Connecte ton compte YouTube avant d'envoyer la cover.",
   gifReady: "GIF prêt : l'animation est optimisée jusqu'à 15 fps pour un traitement plus rapide (2 fps pour l'upload le plus rapide).",
+  gifStillInBrowser: "Ce navigateur ne peut pas animer un GIF sous un visualiseur, il sera donc fixe. Utilise Chrome ou Edge, ou désactive le visualiseur pour garder le GIF animé.",
   imageReady: "Image prête !",
   errUploadImage: "Échec de l'envoi de l'image",
   centerImageReady: "Image centrale prête.",

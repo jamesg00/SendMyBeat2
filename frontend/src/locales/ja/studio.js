@@ -22,6 +22,7 @@ const studio = {
   errArtworkType: "このアートワーク形式は非対応です。JPG、PNG、WEBP、GIFを使ってください。",
   errConnectBeforeArtwork: "アートワークをアップロードする前にYouTubeアカウントを接続してください。",
   gifReady: "GIFの準備OK — 処理を速くするためアニメは15fpsに最適化されます（最速でアップロードするなら2fpsを選んでください）。",
+  gifStillInBrowser: "このブラウザではビジュアライザーの下でGIFを動かせないため、静止画になります。ChromeかEdgeを使うか、ビジュアライザーをオフにするとGIFが動きます。",
   imageReady: "画像の準備OK！",
   errUploadImage: "画像をアップロードできませんでした",
   centerImageReady: "中央画像の準備OK。",

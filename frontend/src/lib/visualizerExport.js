@@ -53,14 +53,17 @@ async function pickEncoderConfig(width, height, fps, bitrate) {
  * @param {number} job.fps            30 or 60
  * @param {number} job.duration       seconds of video to produce
  * @param {(ctx: CanvasRenderingContext2D, w: number, h: number) => void} job.drawBackdrop
- *        draws everything behind the visualizer (background + artwork); called once
+ *        draws everything behind the visualizer (background + artwork); called once, or again
+ *        each time the animated artwork (backdropFrames) moves to a new frame
+ * @param {{ frameAt: (t: number) => Promise<number> } | null} [job.backdropFrames]  an animated
+ *        GIF (openAnimatedGif): stepped to each video frame's time; drawBackdrop draws its current frame
  * @param {{ spec: object, strip: HTMLImageElement } | null} [job.watermark]  from prepareWatermark; drawn
  *        on top of every frame so the server can copy the video instead of re-encoding it
  * @param {(fraction: number) => void} [job.onProgress]
  * @param {AbortSignal} [job.signal]
  * @returns {Promise<{ blob: Blob, frames: number, fps: number, width: number, height: number, codec: string, seconds: number, watermarked: boolean }>}
  */
-export async function exportVisualizerVideo({ analyser, beatTrack, options, size, designSize, fps, duration, drawBackdrop, watermark, onProgress, signal }) {
+export async function exportVisualizerVideo({ analyser, beatTrack, options, size, designSize, fps, duration, drawBackdrop, backdropFrames, watermark, onProgress, signal }) {
   if (!canExportOffline()) throw new Error("This browser can't encode video.");
   const [width, height] = size;
   const totalFrames = Math.max(1, Math.ceil(duration * fps));
@@ -72,11 +75,16 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
   const picked = await pickEncoderConfig(width, height, fps, bitrate);
   if (!picked) throw new Error("No video encoder is available for this size.");
 
-  // Static layer: drawn once, reused for every frame.
+  // The layer behind the visualizer: drawn once and reused for every frame. With an animated GIF
+  // it is drawn again whenever the GIF moves to its next frame (a GIF changes far less often
+  // than the video's frame rate, so most video frames still reuse it).
   const backdrop = document.createElement("canvas");
   backdrop.width = width;
   backdrop.height = height;
-  drawBackdrop(backdrop.getContext("2d"), width, height);
+  const backdropCtx = backdrop.getContext("2d");
+  let backdropFrame = -1;
+  if (backdropFrames) backdropFrame = await backdropFrames.frameAt(0);
+  drawBackdrop(backdropCtx, width, height);
 
   // The visualizer draws into its own canvas at the exact output size.
   const vizCanvas = document.createElement("canvas");
@@ -114,6 +122,15 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
     for (let frame = 0; frame < totalFrames; frame += 1) {
       if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError");
       if (encodeError) throw encodeError;
+
+      if (backdropFrames) {
+        const gifFrame = await backdropFrames.frameAt(frame / fps);
+        if (gifFrame !== backdropFrame) {
+          backdropFrame = gifFrame;
+          backdropCtx.clearRect(0, 0, width, height);
+          drawBackdrop(backdropCtx, width, height);
+        }
+      }
 
       for (let s = 0; s < stepsPerFrame; s += 1) {
         viz.renderFrame(1 / SIM_HZ);

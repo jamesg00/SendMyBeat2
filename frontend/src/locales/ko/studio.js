@@ -22,6 +22,7 @@ const studio = {
   errArtworkType: "지원하지 않는 아트워크 형식이에요. JPG, PNG, WEBP, GIF를 사용해 주세요.",
   errConnectBeforeArtwork: "아트워크를 업로드하기 전에 YouTube 계정을 연결해 주세요.",
   gifReady: "GIF 준비 완료 — 빠른 처리를 위해 애니메이션은 15fps로 최적화돼요 (가장 빠른 업로드는 2fps를 선택하세요).",
+  gifStillInBrowser: "이 브라우저에서는 비주얼라이저 아래의 GIF를 움직일 수 없어서 정지 이미지가 돼요. Chrome이나 Edge를 쓰거나, 비주얼라이저를 끄면 GIF가 움직여요.",
   imageReady: "이미지 준비 완료!",
   errUploadImage: "이미지 업로드 실패",
   centerImageReady: "가운데 이미지 준비 완료.",
