@@ -22,7 +22,7 @@ import { getMediaAspectRatio, getPreviewImageTransform } from "@/lib/mediaLayout
 import FreeTransform, { SCALE_MAX, SCALE_MIN } from "@/components/upload-studio/FreeTransform";
 import { OfflineAnalyser, decodeBeat } from "@/lib/offlineAnalysis";
 import { canExportOffline, exportVisualizerVideo } from "@/lib/visualizerExport";
-import { canDecodeGifFrames, openAnimatedGif } from "@/lib/gifFrames";
+import { canDecodeGifFrames, isGifFile, openAnimatedGif } from "@/lib/gifFrames";
 import { prepareWatermark } from "@/lib/watermark";
 import { uploadVisualizer, visualizerBitrate } from "@/lib/visualizerUpload";
 import { buildBeatTrack } from "@/lib/viz2/track";
@@ -1272,7 +1272,9 @@ const UploadStudio = ({
 
     // An animated GIF is drawn frame by frame, stepped by the video's own clock. Before this,
     // the artwork was a single <img> drawn once, so a GIF under a visualizer came out still.
-    const gif = await openAnimatedGif(imagePreviewUrl);
+    // Prefer the original uploaded file when it's a GIF; fetching preview URLs can lose access
+    // on some hosts, which makes GIF decode fall back to a still frame.
+    const gif = await openAnimatedGif(isGifFile(imageFile) ? imageFile : imagePreviewUrl);
     if (gif) opened.push(gif);
     if (isAnimatedVisual && !gif && !canDecodeGifFrames()) toast.info(t("studio.gifStillInBrowser"), { duration: 12000 });
     const art = gif ? gif.canvas : coverImg;
