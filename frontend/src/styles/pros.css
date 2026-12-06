@@ -432,6 +432,28 @@ html[data-palette="light"] .sp-rainbow-text::after, html[data-palette="paper"] .
 
 /* ---- Admin pages */
 .adm { display: grid; gap: 18px; }
+.adm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.adm-head .smb-h2 { margin: 0 0 4px; }
+.adm-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.adm-trend { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.adm-trend-day { display: grid; gap: 4px; padding: 10px; border-radius: 12px; border: 1px solid var(--c-line-soft); background: var(--c-card2); min-width: 0; }
+.adm-trend-day b { font-family: var(--font-display); font-size: 20px; font-weight: 600; }
+.adm-tips { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.adm-tips li { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--c-line); background: var(--c-card2); font-size: 13.5px; line-height: 1.45; color: var(--c-t2); }
+.adm-quality { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.adm-quality-row { display: grid; gap: 4px; padding: 12px; border-radius: 12px; border: 1px solid var(--c-line); background: var(--c-card2); }
+.adm-quality-row b { font-family: var(--font-display); font-size: 24px; font-weight: 600; }
+.adm-quality-row.is-good b { color: var(--c-acc); }
+.adm-quality-row.is-fair b { color: var(--c-warn, #f5b84d); }
+.adm-quality-row.is-bad b { color: var(--c-danger); }
+.adm-rating-list { display: grid; gap: 10px; }
+.adm-rating-item { display: grid; gap: 4px; padding: 12px; border-radius: 12px; border: 1px solid var(--c-line-soft); background: var(--c-card2); }
+.adm-rating-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.adm-rating-query { margin: 0; font-size: 14px; font-weight: 600; color: var(--c-text); overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .adm-split, .adm-quality { grid-template-columns: 1fr; }
+  .adm-trend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .adm-error { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; border-color: color-mix(in srgb, var(--c-danger) 45%, transparent) !important; color: var(--c-danger); }
 .adm-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .adm-tiles--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }

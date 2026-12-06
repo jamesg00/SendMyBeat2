@@ -36,6 +36,7 @@ import { identify } from "@/lib/analytics";
 // Every page but the landing page loads on first visit (see lib/lazyPage.js).
 const Dashboard = lazyPage(() => import("@/pages/Dashboard"));
 const AdminCosts = lazyPage(() => import("@/pages/AdminCosts"));
+const AdminGrowth = lazyPage(() => import("@/pages/AdminGrowth"));
 const AdminUsers = lazyPage(() => import("@/pages/AdminUsers"));
 const AdminInbox = lazyPage(() => import("@/pages/AdminInbox"));
 const AdminSecurity = lazyPage(() => import("@/pages/AdminSecurity"));
@@ -221,6 +222,10 @@ function MainApp() {
             <Route
               path="/admin/costs"
               element={adminRoute(<AdminCosts />)}
+            />
+            <Route
+              path="/admin/growth"
+              element={adminRoute(<AdminGrowth />)}
             />
             <Route
               path="/admin/users"

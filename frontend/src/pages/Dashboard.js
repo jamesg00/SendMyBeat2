@@ -285,6 +285,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
   const [tagHistory, setTagHistory] = useState([]);
   const [selectedTagHistoryIds, setSelectedTagHistoryIds] = useState([]);
   const [activeTagHistoryId, setActiveTagHistoryId] = useState(null);
+  const [ratingTags, setRatingTags] = useState(false);
   const [activeTab, setActiveTab] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get("tab");
     return ["workflow", "analytics", "settings"].includes(requested) ? requested : "workflow";
@@ -1054,6 +1055,21 @@ const Dashboard = ({ setIsAuthenticated }) => {
     }
   };
 
+  const handleRateTagQuality = async (rating) => {
+    if (!activeTagHistoryId || ratingTags) return;
+    setRatingTags(true);
+    try {
+      const response = await axios.post(`${API}/tags/history/${activeTagHistoryId}/quality`, { rating });
+      upsertTagHistoryItem(response.data);
+      track("tag_quality_rated", { rating });
+      toast.success(t("workflow.tagQualityThanks"));
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || t("workflow.tagQualityFailed"));
+    } finally {
+      setRatingTags(false);
+    }
+  };
+
   const handleRemoveGeneratedTag = async (tagIndex) => {
     const removedTag = generatedTags[tagIndex];
     const nextTags = generatedTags.filter((_, i) => i !== tagIndex);
@@ -1342,6 +1358,9 @@ const Dashboard = ({ setIsAuthenticated }) => {
                   tagDebug?.source_counts?.min_publish_score
                   ?? tagDebug?.tag_metrics?.effective_min_score
                   ?? 58,
+                qualityRating: tagHistory.find((entry) => entry.id === activeTagHistoryId)?.quality_rating || null,
+                ratingTags,
+                handleRateTagQuality,
               }}
               descriptionsSectionProps={{
                 descriptions,
