@@ -1086,31 +1086,62 @@ button.adm-btn-danger.adm-btn-danger:hover { background: color-mix(in srgb, var(
   .us-job-collapse { transition: none; }
 }
 
-/* Studio job progress reuses .up-job / .smb-meter / .smb-bar; these only lock the layout. */
+/* Studio job progress: tight card. Height follows content (local bake stays small). */
 .us-job-progress {
-  /* Same height across queued → encode → upload so Details never jumps. */
-  min-height: 196px;
   box-sizing: border-box;
   align-content: start;
+  gap: 10px;
+  padding: 12px;
 }
+.us-job-progress.is-compact { gap: 8px; padding: 10px 12px; }
 .us-job-progress .us-cancel-btn { flex: none; white-space: nowrap !important; }
+.us-job-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+}
+.us-job-copy { min-width: 0; display: grid; gap: 2px; }
+.us-job-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text);
+  line-height: 1.3;
+}
 .us-job-stage {
   margin: 0;
   min-width: 0;
-  min-height: 2.6em;
-  line-height: 1.3;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--c-t2);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.us-job-sub { min-height: 1.2em; }
+.us-job-meter {
+  display: grid;
+  grid-template-columns: 3.6ch minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.us-job-pct {
+  font: 600 14px/1 var(--font-mono);
+  color: var(--c-acc);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.us-job-meta {
+  font-size: 12px;
+  color: var(--c-t3);
+  font-variant-numeric: tabular-nums;
+}
+.us-job-sub { min-height: 0; }
 .us-job-encode {
   display: grid;
   gap: 6px;
-  min-height: 34px;
 }
-.us-job-encode.is-idle { visibility: hidden; }
 .us-job-pipe {
   list-style: none;
   margin: 0;
@@ -1119,8 +1150,9 @@ button.adm-btn-danger.adm-btn-danger:hover { background: color-mix(in srgb, var(
   flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
-  min-height: 1.2em;
   overflow: hidden;
+  font-size: 12px;
+  color: var(--c-t3);
 }
 .us-job-pipe li {
   flex: none;
@@ -1157,7 +1189,7 @@ button.adm-btn-danger.adm-btn-danger:hover { background: color-mix(in srgb, var(
 :where(fieldset.us-lock) { margin: 0; padding: 0; border: 0; min-width: 0; }
 fieldset.us-lock:disabled { cursor: not-allowed; }
 fieldset.us-lock:disabled > * { opacity: 0.5; pointer-events: none; }
-.us-lock-note { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--c-accline); background: var(--c-accsoft); color: var(--c-text); font-size: 12.5px; line-height: 1.45; }
+.us-lock-note { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--c-accline); background: var(--c-accsoft); color: var(--c-text); font-size: 12px; line-height: 1.4; }
 .us-lock-note.is-sent { border-color: var(--c-line); background: var(--c-card2); }
 .us-lock-status { font: 500 11px var(--font-mono); color: var(--c-t3); }
 .us-lock-status.is-error { color: var(--c-danger); }

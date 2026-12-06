@@ -1902,13 +1902,21 @@ const UploadStudio = ({
   const jobProgressTitle = activeUploadJob
     ? t("studio.uploadJobProgress")
     : vizBakeStatus === "rendering"
-      ? t("studio.renderingVisualizer", { percent: bakeProgressPct })
+      ? t("studio.renderingVisualizerTitle")
       : vizBakeStatus === "recording"
-        ? t("studio.recordingVisualizer", { percent: bakeProgressPct })
+        ? t("studio.recordingVisualizerTitle")
         : vizBakeStatus === "uploading"
-          ? t("studio.uploadingVideo", { percent: bakeProgressPct })
+          ? t("studio.uploadingVideoTitle")
           : t("studio.uploading");
-  const jobProgressStage = activeUploadJob ? uploadJobStage : t("studio.lockedNote");
+  const jobProgressStage = activeUploadJob
+    ? uploadJobStage
+    : vizBakeStatus === "rendering"
+      ? t("studio.bakeRenderStage")
+      : vizBakeStatus === "recording"
+        ? t("studio.bakeRecordStage")
+        : vizBakeStatus === "uploading"
+          ? t("studio.bakeUploadStage")
+          : "";
   const jobProgressValue = activeUploadJob
     ? uploadJobProgress
     : vizBakeStatus
@@ -1925,9 +1933,10 @@ const UploadStudio = ({
             stageText={jobProgressStage}
             progress={jobProgressValue}
             encodeProgress={hasEncodeProgress ? uploadJobEncodeProgress : null}
-            showEncode={Boolean(hasEncodeProgress && isEncodingStage)}
-            elapsed={uploadJobElapsed}
-            stageKey={activeUploadJob ? uploadJobStageKey : "queued"}
+            showEncode={Boolean(activeUploadJob && hasEncodeProgress && isEncodingStage)}
+            showPipe={Boolean(activeUploadJob)}
+            elapsed={activeUploadJob ? uploadJobElapsed : null}
+            stageKey={activeUploadJob ? uploadJobStageKey : ""}
             onCancel={cancelUpload}
             cancelling={Boolean(cancellingUpload || activeUploadJob?.cancel_requested)}
             cancelLabel={t("studio.cancelUpload")}

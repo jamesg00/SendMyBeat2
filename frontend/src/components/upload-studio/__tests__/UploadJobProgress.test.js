@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import UploadJobProgress from "../UploadJobProgress";
 
-test("keeps reserved encode/meta rows while stage text changes", () => {
+test("keeps encode/meta rows while stage text changes", () => {
   const { rerender, container } = render(
     <UploadJobProgress
       title="Upload Job Progress"
@@ -16,10 +16,11 @@ test("keeps reserved encode/meta rows while stage text changes", () => {
 
   expect(container.querySelector(".up-job.us-job-progress")).toBeInTheDocument();
   expect(container.querySelector(".us-job-stage")).toHaveTextContent("Queued — waiting for a worker");
-  expect(container.querySelector(".us-job-encode")).toHaveClass("is-idle");
-  expect(container.querySelector(".us-job-sub").children).toHaveLength(2);
+  expect(container.querySelector(".us-job-encode")).not.toBeInTheDocument();
+  expect(container.querySelector(".us-job-pipe")).toBeInTheDocument();
   expect(screen.getByText("Queued")).toHaveClass("is-active");
   expect(container.querySelector(".smb-bar-fill--acc")).toBeInTheDocument();
+  expect(container.querySelector(".us-job-pct")).toHaveTextContent("12%");
 
   rerender(
     <UploadJobProgress
@@ -34,7 +35,7 @@ test("keeps reserved encode/meta rows while stage text changes", () => {
     />,
   );
 
-  expect(container.querySelector(".us-job-encode")).not.toHaveClass("is-idle");
+  expect(container.querySelector(".us-job-encode")).toBeInTheDocument();
   expect(container.querySelector(".us-job-sub").children).toHaveLength(2);
   expect(screen.getByText("Encode")).toHaveClass("is-active");
   expect(screen.getByText("Running 1m 12s")).toBeInTheDocument();
@@ -55,13 +56,31 @@ test("cancel button stays clickable and does not submit twice while cancelling",
   expect(screen.getByRole("button", { name: "Cancelling…" })).toBeDisabled();
 });
 
+test("local bake stays compact without the server pipe", () => {
+  const { container } = render(
+    <UploadJobProgress
+      title="Rendering visualizer"
+      stageText="Building frames on this device…"
+      progress={8}
+      showPipe={false}
+      onCancel={() => {}}
+    />,
+  );
+  expect(container.querySelector(".us-job-progress")).toHaveClass("is-compact");
+  expect(container.querySelector(".us-job-pipe")).not.toBeInTheDocument();
+  expect(container.querySelector(".us-job-encode")).not.toBeInTheDocument();
+  expect(container.querySelector(".us-job-title")).toHaveTextContent("Rendering visualizer");
+  expect(container.querySelector(".us-job-stage")).toHaveTextContent("Building frames on this device…");
+  expect(container.querySelector(".us-job-pct")).toHaveTextContent("8%");
+  expect(container.querySelector(".us-job-title")).not.toHaveTextContent("%");
+});
+
 test("uses existing Create meter classes for the site look", () => {
   const { container } = render(
     <UploadJobProgress title="Upload Job Progress" stageText="Queued" progress={20} stageKey="queued" />,
   );
   expect(container.querySelector(".up-job.us-job-progress")).toBeInTheDocument();
-  expect(container.querySelector(".smb-meter-row")).toBeInTheDocument();
   expect(container.querySelector(".smb-bar")).toBeInTheDocument();
   expect(container.querySelector(".smb-bar-fill--acc")).toBeInTheDocument();
-  expect(container.querySelector(".smb-meter-value")).toHaveTextContent("20%");
+  expect(container.querySelector(".us-job-pct")).toHaveTextContent("20%");
 });
