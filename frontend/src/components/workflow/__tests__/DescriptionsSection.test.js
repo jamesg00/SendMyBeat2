@@ -129,4 +129,28 @@ describe("DescriptionsSection", () => {
     expect(screen.getByText("Free For Profit")).toBeInTheDocument();
     expect(screen.getByText("7 words")).toBeInTheDocument();
   });
+
+  test("start-from picker lists Your saved under the templates", () => {
+    render(
+      <DescriptionsSection
+        {...baseProps}
+        mode="editor"
+        descriptions={[
+          { id: "desc-1", title: "My Night Pack Blurb", content: "Lease link + tags for the pack." },
+        ]}
+        descriptionTemplates={[
+          { id: "1", name: "Basic Type Beat", blurb: "SEO-first template", content: "a" },
+          { id: "2", name: "Beat Sales", blurb: "Selling-focused template", content: "b" },
+          { id: "3", name: "SEO Discovery", blurb: "Discovery template", content: "c" },
+          { id: "4", name: "Free for Profit", blurb: "Rules template", content: "d" },
+          { id: "5", name: "Channel Conversion", blurb: "Conversion template", content: "e" },
+        ]}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /start from/i }));
+    expect(screen.getByText("Your saved")).toBeInTheDocument();
+    expect(screen.getAllByText("My Night Pack Blurb").length).toBeGreaterThan(0);
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+  });
 });
