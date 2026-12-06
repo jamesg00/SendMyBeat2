@@ -56,7 +56,10 @@ export type ScoredTag = {
   /** `record`: how videos uploaded with this tag did against their channels' normal (once enough exist). */
   signals?: { demand: TagLevel; competition: TagLevel; record?: 'proven' | 'weak'; record_videos?: number };
 };
-export type TagRun = { id: string; query: string; tags: string[]; scored_tags?: ScoredTag[]; created_at?: string };
+/** template_slug is set on runs made from a ready-made template (see applyTagTemplate). */
+export type TagRun = { id: string; query: string; tags: string[]; scored_tags?: ScoredTag[]; created_at?: string; template_slug?: string | null };
+/** A ready-made tag set for one artist or style, the same researched tags as the website's /type-beat-tags pages. */
+export type TagTemplate = { slug: string; name: string; kind: 'artist' | 'style'; researched: boolean; tags: string[] };
 export type Description = { id: string; title: string; content: string; is_ai_generated?: boolean };
 export type YouTubeStatus = {
   connected: boolean;
@@ -187,6 +190,13 @@ export const createTip = (body: { amount_cents: number; success_url: string; can
 export const billingPortal = (returnUrl: string) =>
   api<{ url: string }>(`/subscription/portal?${new URLSearchParams({ return_url: returnUrl }).toString()}`, { method: 'POST' });
 export const tagHistory = () => api<TagRun[]>('/tags/history');
+/** Every template, researched sets first, with the year already filled into the tags. */
+export const tagTemplates = () => api<{ year: number; templates: TagTemplate[] }>('/tags/templates');
+// Copies a template into the producer's history so it can be chosen by id like any run.
+// The server returns the same run on repeat calls. Not named use*: it isn't a React hook,
+// and the React Compiler would treat a use* call inside a press handler as one.
+export const applyTagTemplate = (slug: string) =>
+  api<TagRun & { template_slug?: string }>(`/tags/templates/${encodeURIComponent(slug)}`, { method: 'POST' });
 export const deleteTagRun = (id: string) => api<unknown>(`/tags/history/${id}`, { method: 'DELETE' });
 export type TitleIdea = { title: string; keywords: string[]; coverage: number; length: number; score?: number };
 /** Video titles built from a run's best keywords (no credit used). */

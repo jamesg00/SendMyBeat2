@@ -368,7 +368,24 @@ const studio = {
   detailsSaveFailed: "Não deu pra salvar suas mudanças. Edita de novo pra tentar outra vez.",
   detailsAlreadySent: "O vídeo já está indo pro YouTube, então o título, a descrição e as tags não podem mais mudar.",
   lockedToast: "Isso fica bloqueado enquanto seu vídeo renderiza. Você ainda pode mudar o título, a descrição e as tags.",
-  filesLockedHint: "O beat e a capa ficam bloqueados enquanto seu vídeo renderiza."
+  filesLockedHint: "O beat e a capa ficam bloqueados enquanto seu vídeo renderiza.",
+  tagSetsMine: "Meus conjuntos de tags",
+  tagSetsTemplates: "Modelos",
+  templateBadge: "Modelo",
+  searchTemplates: "Pesquise artistas e estilos",
+  templatesMatchTitle: "Combinam com seu título",
+  templatesAll: "Todos os modelos",
+  templateKindArtist: "Artista",
+  templateKindStyle: "Estilo",
+  templatesLoading: "Carregando modelos…",
+  errTemplatesLoad: "Não foi possível carregar os modelos.",
+  templatesRetry: "Tentar de novo",
+  templatesNoMatch: "Nenhum modelo corresponde a \"{query}\".",
+  tagSetsEmpty: "Você ainda não tem conjuntos de tags. Comece com um modelo ou gere tags no gerador de tags.",
+  tagSetsBrowseTemplates: "Ver modelos",
+  errTemplateAdd: "Não foi possível adicionar o modelo de {name}. Tente de novo.",
+  templatesYear: "Tags pesquisadas para {year}",
+  templateAdding: "Adicionando…"
 };
 
 export default studio;

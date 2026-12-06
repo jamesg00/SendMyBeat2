@@ -368,7 +368,24 @@ const studio = {
   detailsSaveFailed: "変更を保存できませんでした。もう一度編集すると再試行します。",
   detailsAlreadySent: "動画はすでにYouTubeに送信中のため、タイトル、説明文、タグは変更できません。",
   lockedToast: "動画のレンダリング中はロックされています。タイトル、説明文、タグは変更できます。",
-  filesLockedHint: "動画のレンダリング中は、ビートとアートワークはロックされています。"
+  filesLockedHint: "動画のレンダリング中は、ビートとアートワークはロックされています。",
+  tagSetsMine: "マイタグセット",
+  tagSetsTemplates: "テンプレート",
+  templateBadge: "テンプレート",
+  searchTemplates: "アーティストやスタイルを検索",
+  templatesMatchTitle: "タイトルに一致",
+  templatesAll: "すべてのテンプレート",
+  templateKindArtist: "アーティスト",
+  templateKindStyle: "スタイル",
+  templatesLoading: "テンプレートを読み込み中…",
+  errTemplatesLoad: "テンプレートを読み込めませんでした。",
+  templatesRetry: "もう一度試す",
+  templatesNoMatch: "「{query}」に一致するテンプレートはありません。",
+  tagSetsEmpty: "タグセットはまだありません。テンプレートから始めるか、タグジェネレーターでタグを作成してください。",
+  tagSetsBrowseTemplates: "テンプレートを見る",
+  errTemplateAdd: "{name} のテンプレートを追加できませんでした。もう一度お試しください。",
+  templatesYear: "{year}年向けに調査したタグ",
+  templateAdding: "追加中…"
 };
 
 export default studio;

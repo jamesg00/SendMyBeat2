@@ -90,8 +90,9 @@ const UploadStudio = ({
   youtubeName,
   youtubeEmail,
   descriptions,
-  tagHistory,
+  tagHistory: tagHistoryProp,
   API,
+  onTagRunAdded,
   onUpgrade,
   onDisconnectYouTube,
   onConnectYouTube
@@ -146,6 +147,19 @@ const UploadStudio = ({
   const [showBeatMetaDialog, setShowBeatMetaDialog] = useState(false);
   const [beatMetaPromptShown, setBeatMetaPromptShown] = useState(false);
   const [selectedTagsId, setSelectedTagsId] = useState("");
+  // Tag runs copied from a template in this session. The dashboard also gets them through
+  // onTagRunAdded; keeping them here too means the pick works even before its list refreshes.
+  const [addedTagRuns, setAddedTagRuns] = useState([]);
+  const tagHistory = (() => {
+    const base = tagHistoryProp || [];
+    const extra = addedTagRuns.filter((run) => !base.some((entry) => entry.id === run.id));
+    return extra.length ? [...extra, ...base] : base;
+  })();
+  const handleTagRunAdded = (run) => {
+    if (!run?.id) return;
+    setAddedTagRuns((prev) => [run, ...prev.filter((entry) => entry.id !== run.id)]);
+    onTagRunAdded?.(run);
+  };
   const [privacyStatus, setPrivacyStatus] = useState("public");
 
   // Publishing extras: schedule, artist playlist, custom thumbnail, language.
@@ -1956,6 +1970,8 @@ const UploadStudio = ({
           tagHistory={tagHistory}
           selectedTagsId={selectedTagsId}
           setSelectedTagsId={whenDetailsOpen(setSelectedTagsId)}
+          onTagRunAdded={handleTagRunAdded}
+          api={API}
           uploadDescriptionText={uploadDescriptionText}
           setUploadDescriptionText={whenDetailsOpen(setUploadDescriptionText)}
           privacyStatus={privacyStatus}

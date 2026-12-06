@@ -1397,6 +1397,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
                 descriptions,
                 tagHistory,
                 API,
+                onTagRunAdded: upsertTagHistoryItem,
                 onUpgrade: () => setShowUpgradeModal(true),
                 onDisconnectYouTube: disconnectYouTube,
                 onConnectYouTube: connectYouTube,

@@ -368,7 +368,24 @@ const studio = {
   detailsSaveFailed: "No se pudieron guardar tus cambios. Vuelve a editar para intentarlo otra vez.",
   detailsAlreadySent: "El video ya se está subiendo a YouTube, así que el título, la descripción y los tags ya no se pueden cambiar.",
   lockedToast: "Eso está bloqueado mientras se renderiza tu video. Aún puedes cambiar el título, la descripción y los tags.",
-  filesLockedHint: "El beat y la portada están bloqueados mientras se renderiza tu video."
+  filesLockedHint: "El beat y la portada están bloqueados mientras se renderiza tu video.",
+  tagSetsMine: "Mis sets de tags",
+  tagSetsTemplates: "Plantillas",
+  templateBadge: "Plantilla",
+  searchTemplates: "Busca artistas y estilos",
+  templatesMatchTitle: "Coinciden con tu título",
+  templatesAll: "Todas las plantillas",
+  templateKindArtist: "Artista",
+  templateKindStyle: "Estilo",
+  templatesLoading: "Cargando plantillas…",
+  errTemplatesLoad: "No se pudieron cargar las plantillas.",
+  templatesRetry: "Reintentar",
+  templatesNoMatch: "Ninguna plantilla coincide con \"{query}\".",
+  tagSetsEmpty: "Aún no tienes sets de tags. Empieza con una plantilla o genera tags en el generador de tags.",
+  tagSetsBrowseTemplates: "Ver plantillas",
+  errTemplateAdd: "No se pudo añadir la plantilla de {name}. Inténtalo de nuevo.",
+  templatesYear: "Tags investigados para {year}",
+  templateAdding: "Añadiendo…"
 };
 
 export default studio;

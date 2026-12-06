@@ -368,7 +368,24 @@ const studio = {
   detailsSaveFailed: "आपके बदलाव सेव नहीं हो पाए। फिर से कोशिश करने के लिए दोबारा एडिट करें।",
   detailsAlreadySent: "वीडियो पहले से YouTube पर जा रहा है, इसलिए टाइटल, डिस्क्रिप्शन और टैग अब नहीं बदल सकते।",
   lockedToast: "वीडियो रेंडर होने तक यह लॉक है। आप टाइटल, डिस्क्रिप्शन और टैग अभी भी बदल सकते हैं।",
-  filesLockedHint: "वीडियो रेंडर होने तक बीट और आर्टवर्क लॉक हैं।"
+  filesLockedHint: "वीडियो रेंडर होने तक बीट और आर्टवर्क लॉक हैं।",
+  tagSetsMine: "मेरे टैग सेट",
+  tagSetsTemplates: "टेम्पलेट",
+  templateBadge: "टेम्पलेट",
+  searchTemplates: "आर्टिस्ट और स्टाइल खोजें",
+  templatesMatchTitle: "आपके टाइटल से मेल खाते हैं",
+  templatesAll: "सभी टेम्पलेट",
+  templateKindArtist: "आर्टिस्ट",
+  templateKindStyle: "स्टाइल",
+  templatesLoading: "टेम्पलेट लोड हो रहे हैं…",
+  errTemplatesLoad: "टेम्पलेट लोड नहीं हो सके।",
+  templatesRetry: "फिर से कोशिश करें",
+  templatesNoMatch: "\"{query}\" से कोई टेम्पलेट मेल नहीं खाता।",
+  tagSetsEmpty: "अभी कोई टैग सेट नहीं है। किसी टेम्पलेट से शुरू करें या टैग जनरेटर में टैग बनाएं।",
+  tagSetsBrowseTemplates: "टेम्पलेट देखें",
+  errTemplateAdd: "{name} टेम्पलेट नहीं जोड़ा जा सका। फिर से कोशिश करें।",
+  templatesYear: "{year} के लिए रिसर्च किए गए टैग",
+  templateAdding: "जोड़ा जा रहा है…"
 };
 
 export default studio;

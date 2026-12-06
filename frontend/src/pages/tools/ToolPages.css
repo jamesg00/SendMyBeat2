@@ -206,6 +206,9 @@
 }
 .mup-quick button:hover { color: var(--c-text); border-color: var(--c-accline); }
 .mup-quick button.is-on { color: var(--c-text); border-color: var(--c-accline); background: var(--c-accsoft); }
+.mup-picked button { display: inline-flex; align-items: center; gap: 6px; }
+.mup-options button span:first-child { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.mup-options button.is-on { background: var(--c-accsoft); color: var(--c-text); }
 
 /* Editable tag chips. */
 .mup-chips li { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; }

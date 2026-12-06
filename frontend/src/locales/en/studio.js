@@ -368,7 +368,24 @@ const studio = {
   detailsSaveFailed: "Couldn't save your changes. Edit again to retry.",
   detailsAlreadySent: "The video is already going to YouTube, so the title, description and tags can't change now.",
   lockedToast: "That's locked while your video renders. You can still change the title, description and tags.",
-  filesLockedHint: "The beat and artwork are locked while your video renders."
+  filesLockedHint: "The beat and artwork are locked while your video renders.",
+  tagSetsMine: "My tag sets",
+  tagSetsTemplates: "Templates",
+  templateBadge: "Template",
+  searchTemplates: "Search artists and styles",
+  templatesMatchTitle: "Matches your title",
+  templatesAll: "All templates",
+  templateKindArtist: "Artist",
+  templateKindStyle: "Style",
+  templatesLoading: "Loading templates…",
+  errTemplatesLoad: "Couldn't load the templates.",
+  templatesRetry: "Try again",
+  templatesNoMatch: "No templates match \"{query}\".",
+  tagSetsEmpty: "No tag sets yet. Start from a template, or generate tags in the tag generator.",
+  tagSetsBrowseTemplates: "Browse templates",
+  errTemplateAdd: "Couldn't add the {name} template. Try again.",
+  templatesYear: "Researched tags for {year}",
+  templateAdding: "Adding…"
 };
 
 export default studio;

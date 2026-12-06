@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import axios from "axios";
 import { toast } from "sonner";
-import { ExternalLink, ImageIcon, Music, Pause, Play, Search, Upload, X, Youtube } from "lucide-react";
+import { Check, ExternalLink, ImageIcon, Music, Pause, Play, Search, Upload, X, Youtube } from "lucide-react";
 import { API } from "@/App";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { ARTISTS, FREE_TAG_PAGE, STYLES, TAG_HUB_PATH, TAG_SETS, tagSetLink, tag
 import { TAG_MAX_LENGTH, YOUTUBE_TAG_LIMIT, YOUTUBE_TITLE_LIMIT, charLength, parseTags, tagListChars } from "@/lib/seoTools";
 import { t as tNow, useI18n } from "@/lib/i18n";
 import { Field, fillExampleOnTab, richText } from "@/pages/tools/toolKit";
+import { MAX_TAG_SETS, mixTagSets } from "@/pages/tools/tagMix";
 
 // The free MP3 to YouTube uploader (TOOL_PAGES "upload" in lib/seoModel.js): an audio file
 // plus a still image or animated GIF becomes a video on the producer's own channel. No
@@ -291,9 +292,9 @@ const ConnectYouTube = ({ returnPath }) => {
   );
 };
 
-// ---- the tag set picker: search 150 artists and 21 styles
+// ---- the tag set picker: search 150 artists and 21 styles, tap to tag (up to 3)
 
-const TagSetPicker = ({ value, onPick }) => {
+const TagSetPicker = ({ value = [], onToggle }) => {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -314,8 +315,9 @@ const TagSetPicker = ({ value, onPick }) => {
     return () => document.removeEventListener("pointerdown", close);
   }, []);
 
+  const picked = new Set(value);
   const pick = (slug) => {
-    onPick(slug);
+    onToggle(slug);
     setQuery("");
     setOpen(false);
   };
@@ -352,9 +354,12 @@ const TagSetPicker = ({ value, onPick }) => {
         <ul id="mup-tagset-list" className="mup-options" role="listbox">
           {matches.length ? (
             matches.map((o) => (
-              <li key={o.slug} role="option" aria-selected={o.slug === value}>
-                <button type="button" onClick={() => pick(o.slug)}>
-                  <span>{o.name}</span>
+              <li key={o.slug} role="option" aria-selected={picked.has(o.slug)}>
+                <button type="button" className={picked.has(o.slug) ? "is-on" : ""} onClick={() => pick(o.slug)}>
+                  <span>
+                    {picked.has(o.slug) ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                    {o.name}
+                  </span>
                   <span className="smb-mono smb-t3">{KIND_LABELS[o.kind] ? t(KIND_LABELS[o.kind]) : o.kind}</span>
                 </button>
               </li>
@@ -364,10 +369,27 @@ const TagSetPicker = ({ value, onPick }) => {
           )}
         </ul>
       ) : null}
+      {value.length ? (
+        <p className="mup-quick mup-picked" aria-live="polite">
+          <span className="smb-t3">{t("tools.taggedSets")}</span>
+          {value.map((slug) => (
+            <button
+              key={slug}
+              type="button"
+              className="is-on"
+              onClick={() => onToggle(slug)}
+              aria-label={t("tools.removeSetAria", { name: TAG_SETS[slug].name })}
+            >
+              {TAG_SETS[slug].name}
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          ))}
+        </p>
+      ) : null}
       <p className="mup-quick">
         <span className="smb-t3">{t("tools.popular")}</span>
         {FREE_TAG_PAGE.featured.map((slug) => (
-          <button key={slug} type="button" className={slug === value ? "is-on" : ""} onClick={() => pick(slug)}>
+          <button key={slug} type="button" className={picked.has(slug) ? "is-on" : ""} aria-pressed={picked.has(slug)} onClick={() => pick(slug)}>
             {TAG_SETS[slug].name}
           </button>
         ))}
@@ -388,7 +410,9 @@ const UploadForm = ({ status, refreshStatus }) => {
   const [imageProgress, setImageProgress] = useState(null);
   const [title, setTitle] = useState("");
   const [autoTitle, setAutoTitle] = useState("");
-  const [tagSet, setTagSet] = useState("");
+  const [tagSets, setTagSets] = useState([]);
+  // Lowercased set tags the producer took out, so mixing in another artist doesn't bring them back.
+  const [removedSetTags, setRemovedSetTags] = useState(() => new Set());
   const [tags, setTags] = useState([]);
   const [tagInput, setTagInput] = useState("");
   const [description, setDescription] = useState("");
@@ -478,9 +502,17 @@ const UploadForm = ({ status, refreshStatus }) => {
     }
   };
 
-  const pickTagSet = (slug) => {
-    setTagSet(slug);
-    setTags(tagsFor(slug, YEAR));
+  // Tap an artist or style to tag it, tap again to take it out. Tags the producer typed stay.
+  const toggleTagSet = (slug) => {
+    const next = tagSets.includes(slug) ? tagSets.filter((s) => s !== slug) : [...tagSets, slug];
+    if (next.length > MAX_TAG_SETS) {
+      toast.error(t("tools.maxSets", { count: MAX_TAG_SETS }));
+      return;
+    }
+    const fromSets = new Set(tagSets.flatMap((s) => tagsFor(s, YEAR)).map((tag) => tag.toLowerCase()));
+    const extras = tags.filter((tag) => !fromSets.has(tag.toLowerCase()));
+    setTagSets(next);
+    setTags(mixTagSets(next, extras, removedSetTags));
   };
 
   const addTags = (text) => {
@@ -500,7 +532,12 @@ const UploadForm = ({ status, refreshStatus }) => {
     setTagInput("");
   };
 
-  const removeTag = (tag) => setTags((current) => current.filter((t) => t !== tag));
+  const removeTag = (tag) => {
+    setTags((current) => current.filter((t) => t !== tag));
+    if (tagSets.some((s) => tagsFor(s, YEAR).some((x) => x.toLowerCase() === tag.toLowerCase()))) {
+      setRemovedSetTags((current) => new Set([...current, tag.toLowerCase()]));
+    }
+  };
 
   const submit = async (event) => {
     event.preventDefault();
@@ -510,7 +547,7 @@ const UploadForm = ({ status, refreshStatus }) => {
     form.append("title", title.trim());
     form.append("description", description);
     form.append("tags", JSON.stringify(tags));
-    if (tagSet) form.append("tag_set", tagSet);
+    if (tagSets.length) form.append("tag_set", tagSets.join(",").slice(0, 80));
     form.append("privacy_status", privacy);
     form.append("audio_file_id", audioFileId);
     form.append("image_file_id", imageFileId);
@@ -764,14 +801,23 @@ const UploadForm = ({ status, refreshStatus }) => {
         </Field>
 
         <Field id="mup-tagset" label={t("tools.tagsFromSet")} wide>
-          <TagSetPicker value={tagSet} onPick={pickTagSet} />
+          <TagSetPicker value={tagSets} onToggle={toggleTagSet} />
         </Field>
 
         <div className="ftl-field ftl-field--wide">
-          {tagSet ? (
+          {tagSets.length ? (
             <p className="ftl-hint">
-              {richText(t("tools.fromTagSet"), {
-                link: <Link to={tagSetLink(tagSet)}>{t("tools.tagSetLinkText", { name: TAG_SETS[tagSet].name })}</Link>,
+              {richText(t("tools.fromTagSet", { count: MAX_TAG_SETS }), {
+                link: (
+                  <>
+                    {tagSets.map((slug, i) => (
+                      <span key={slug}>
+                        {i ? ", " : ""}
+                        <Link to={tagSetLink(slug)}>{t("tools.tagSetLinkText", { name: TAG_SETS[slug].name })}</Link>
+                      </span>
+                    ))}
+                  </>
+                ),
               })}
             </p>
           ) : (

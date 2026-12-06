@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { Eye, EyeOff, Globe, Link2, Tags, Type, Wand2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import StudioSection, { StudioSeg } from "@/components/upload-studio/StudioSection";
 import TitleHelper from "@/components/workflow/TitleHelper";
 import PublishOptions from "@/components/upload-studio/PublishOptions";
+import TagSetPicker from "@/components/upload-studio/TagSetPicker";
 import { useI18n } from "@/lib/i18n";
 
 // Details: what YouTube shows for the video. Title, description template, tags and privacy.
@@ -24,6 +25,8 @@ const MetadataEditor = ({
   tagHistory,
   selectedTagsId,
   setSelectedTagsId,
+  onTagRunAdded,
+  api = "",
   uploadDescriptionText,
   setUploadDescriptionText,
   privacyStatus,
@@ -36,6 +39,7 @@ const MetadataEditor = ({
   notice = null,
 }) => {
   const { t } = useI18n();
+  const tagsLabelId = useId();
   const [tagsPreviewOpen, setTagsPreviewOpen] = useState(false);
   const [showDescription, setShowDescription] = useState(false);
   const [building, setBuilding] = useState(false);
@@ -96,19 +100,19 @@ const MetadataEditor = ({
           </Select>
         </div>
         <div className="us-field">
-          <span className="us-label">{t("studio.tags")}</span>
-          <Select value={selectedTagsId} onValueChange={setSelectedTagsId} disabled={detailsLocked}>
-            <SelectTrigger className="us-input">
-              <SelectValue placeholder={t("studio.pickTagRun")} />
-            </SelectTrigger>
-            <SelectContent>
-              {tagHistory.map((entry) => (
-                <SelectItem key={entry.id} value={entry.id}>
-                  {formatTagHistoryLabel(entry.query)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <span className="us-label" id={tagsLabelId}>{t("studio.tags")}</span>
+          <TagSetPicker
+            labelId={tagsLabelId}
+            tagHistory={tagHistory}
+            selectedTagsId={selectedTagsId}
+            onSelect={setSelectedTagsId}
+            onTagRunAdded={onTagRunAdded}
+            api={api}
+            uploadTitle={uploadTitle}
+            beatName={beatName}
+            disabled={detailsLocked}
+            formatLabel={formatTagHistoryLabel}
+          />
         </div>
       </div>
 
@@ -183,7 +187,10 @@ const MetadataEditor = ({
       <Dialog open={tagsPreviewOpen} onOpenChange={setTagsPreviewOpen}>
         <DialogContent className="max-w-lg bg-[var(--card-bg)] border border-[var(--border-color)]">
           <DialogHeader>
-            <DialogTitle>{formatTagHistoryLabel(selectedTagEntry?.query)}</DialogTitle>
+            <DialogTitle className="us-tagpick-title">
+              {formatTagHistoryLabel(selectedTagEntry?.query)}
+              {selectedTagEntry?.template_slug ? <span className="us-tagpick-badge">{t("studio.templateBadge")}</span> : null}
+            </DialogTitle>
             <DialogDescription>{t("studio.tagsGoOnUpload", { count: selectedTagList.length })}</DialogDescription>
           </DialogHeader>
           <div className="us-tag-list">

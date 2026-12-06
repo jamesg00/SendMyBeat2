@@ -282,3 +282,50 @@ def curated_tokens(profile: dict[str, Any] | None) -> set[str]:
     for tag in (profile or {}).get("curated_tags") or []:
         tokens.update(word for word in normalize(tag.replace("{year}", "")).split() if word not in _FILLER)
     return tokens
+
+
+def _template_entry(slug: str, item: dict[str, Any], kind: str, year: int) -> dict[str, Any] | None:
+    tags: list[str] = []
+    for raw in item.get("template_tags") or []:
+        tag = str(raw).replace("{year}", str(year)).strip()
+        if tag and tag not in tags:
+            tags.append(tag)
+    if not tags:
+        return None
+    return {
+        "slug": slug,
+        "name": item.get("name") or slug,
+        "kind": kind,
+        # Sets with hand-researched tags (the indexed tag set pages) are the strongest templates.
+        "researched": bool(item.get("curated_tags")),
+        "tags": tags,
+    }
+
+
+def tag_templates(year: int | None = None) -> list[dict[str, Any]]:
+    """The ready-made tag sets from the tag set pages, for picking in Upload Studio.
+
+    One per artist and style, with the year filled in. Researched sets come first, then the
+    other artists, then the other styles, each in the site's own order.
+    """
+    year = year or current_year()
+    entries: list[dict[str, Any]] = []
+    for kind_key, kind in (("artists", "artist"), ("styles", "style")):
+        for slug, item in _knowledge()[kind_key].items():
+            entry = _template_entry(slug, item, kind, year)
+            if entry:
+                entries.append(entry)
+    order = {"artist": 0, "style": 1}
+    return sorted(entries, key=lambda e: (not e["researched"], order[e["kind"]]))
+
+
+def tag_template(slug: str, year: int | None = None) -> dict[str, Any] | None:
+    """One template by slug, or None when the site has no such artist or style."""
+    key = str(slug or "").strip().lower()
+    knowledge = _knowledge()
+    year = year or current_year()
+    if key in knowledge["artists"]:
+        return _template_entry(key, knowledge["artists"][key], "artist", year)
+    if key in knowledge["styles"]:
+        return _template_entry(key, knowledge["styles"][key], "style", year)
+    return None
