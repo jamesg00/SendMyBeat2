@@ -112,6 +112,7 @@ const spotlight = {
   badgeFeatured: "Featured",
   badgeTrending: "Trending",
   badgeNew: "New",
+  badgeBeatOfWeek: "Beat of the Week",
   tierLower: "{tier} tier",
   spotlightScore: "Spotlight score",
   noBio: "No bio yet.",

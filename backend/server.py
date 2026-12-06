@@ -10415,6 +10415,7 @@ def _attach_growth_to_profile(profile: ProducerProfile, growth_by_user: dict[str
     current_streak = int(growth.get("current_streak") or 0)
     longest_streak = int(growth.get("longest_streak") or 0)
     total_days_completed = int(growth.get("total_days_completed") or 0)
+    # Featured / Beat of the Week hosts get a meaningful tier bump so they sit higher on cards.
     spotlight_score = min(
         999,
         int(profile.views or 0) // 200
@@ -10422,7 +10423,7 @@ def _attach_growth_to_profile(profile: ProducerProfile, growth_by_user: dict[str
         + (current_streak * 5)
         + (longest_streak * 2)
         + (total_days_completed * 3)
-        + (60 if profile.featured else 0)
+        + (120 if profile.featured else 0)
         + (40 if profile.verification_status == "approved" else 0)
     )
     if spotlight_score >= 550:

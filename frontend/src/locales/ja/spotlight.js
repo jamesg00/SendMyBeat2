@@ -110,6 +110,7 @@ const spotlight = {
   badgeFeatured: "注目",
   badgeTrending: "トレンド",
   badgeNew: "新着",
+  badgeBeatOfWeek: "今週のビート",
   tierLower: "{tier}ティア",
   spotlightScore: "Spotlightスコア",
   noBio: "自己紹介はまだありません。",

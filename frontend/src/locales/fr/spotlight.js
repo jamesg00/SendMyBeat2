@@ -110,6 +110,7 @@ const spotlight = {
   badgeFeatured: "À la une",
   badgeTrending: "Tendance",
   badgeNew: "Nouveau",
+  badgeBeatOfWeek: "Beat de la semaine",
   tierLower: "niveau {tier}",
   spotlightScore: "Score Spotlight",
   noBio: "Pas encore de bio.",

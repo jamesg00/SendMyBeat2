@@ -131,3 +131,20 @@ def test_hearts_and_follows_raise_spotlight_rank():
     plain = spotlight_trending_score(base, growth)
     assert spotlight_trending_score({**base, 'app_likes': 3}, growth) == plain + 12
     assert spotlight_trending_score({**base, 'followers': 2}, growth) == plain + 12
+
+
+def test_beat_of_week_and_featured_boost_spotlight_rank():
+    from services.spotlight_service import BEAT_OF_WEEK_TRENDING_BONUS, FEATURED_TRENDING_BONUS
+
+    base = {'user_id': 'u1', 'likes': 10, 'views': 100}
+    growth = {'current_streak': 2, 'total_days_completed': 5}
+    plain = spotlight_trending_score(base, growth)
+    assert spotlight_trending_score({**base, 'featured': True}, growth) == plain + FEATURED_TRENDING_BONUS
+    assert (
+        spotlight_trending_score(base, growth, beat_of_week_user_id='u1')
+        == plain + BEAT_OF_WEEK_TRENDING_BONUS
+    )
+    assert (
+        spotlight_trending_score({**base, 'featured': True}, growth, beat_of_week_user_id='u1')
+        == plain + FEATURED_TRENDING_BONUS + BEAT_OF_WEEK_TRENDING_BONUS
+    )

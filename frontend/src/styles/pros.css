@@ -286,24 +286,88 @@
   text-align: left;
   transition: transform 0.25s var(--ease), border-color 0.25s var(--ease), background-color 0.25s var(--ease);
 }
+/* Circle-first shelf tile: avatar is the hero, copy stays short for desktop density. */
 .sp-card--shelf {
   flex: none;
-  width: min(220px, 72vw);
+  width: min(148px, 42vw);
   scroll-snap-align: start;
-  padding: 14px;
-  border: 1px solid transparent;
-  border-radius: 16px;
-  /* Console mint→blue edge, weighted toward blue so it doesn’t read as a green outline. */
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--c-sheen) 80%, transparent), transparent 90px),
-    linear-gradient(var(--c-card), var(--c-card)) padding-box,
-    linear-gradient(135deg, var(--u-b), color-mix(in srgb, var(--u-b) 55%, var(--u-a)), var(--u-b)) border-box;
+  padding: 12px 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
 }
 .sp-card--shelf:hover,
 .sp-card--shelf:focus-visible {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
-.sp-card--featured {
+.sp-card--shelf .sp-card-avatar-wrap {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(135deg, var(--u-b), color-mix(in srgb, var(--u-b) 50%, var(--u-a)), var(--u-b));
+  box-shadow: 0 10px 28px -18px var(--u-shadow-b);
+}
+.sp-card--shelf.sp-card--featured .sp-card-avatar-wrap {
+  --u-edge: conic-gradient(
+    from var(--u-ang),
+    var(--u-b),
+    var(--u-a),
+    var(--u-b),
+    color-mix(in srgb, var(--c-text) 8%, transparent) 42%,
+    color-mix(in srgb, var(--c-text) 8%, transparent) 58%,
+    var(--u-b)
+  );
+  background: var(--u-edge);
+  animation: u-spin 7s linear infinite;
+}
+.sp-card--shelf .sp-card-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid var(--c-card);
+  justify-self: center;
+}
+.sp-card--shelf .sp-card-main {
+  width: 100%;
+  gap: 6px;
+  justify-items: center;
+}
+.sp-card--shelf .sp-card-identity { width: 100%; }
+.sp-card--shelf .sp-card-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+.sp-card--shelf .sp-card-name {
+  font-size: 13.5px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sp-card--shelf .sp-card-meta {
+  margin: 2px 0 0;
+  font-size: 10.5px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sp-card--shelf .sp-card-foot {
+  justify-content: center;
+  gap: 4px 8px;
+  font-size: 11px;
+}
+.sp-card--shelf .sp-card-beat { margin-left: 0; font-size: 11.5px; }
+.sp-card--featured:not(.sp-card--shelf) {
   --u-edge: conic-gradient(
     from var(--u-ang),
     var(--u-b),
@@ -320,6 +384,7 @@
   animation: u-spin 7s linear infinite;
   box-shadow: 0 24px 60px -34px var(--u-shadow-b);
 }
+.sp-card--block .sp-card-avatar-wrap { display: contents; }
 .sp-card-avatar {
   flex: none;
   width: 72px;
@@ -399,8 +464,8 @@
 
 @media (max-width: 560px) {
   .sp-directory { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
-  .sp-card--shelf { width: min(200px, 78vw); }
-  .sp-card-avatar { width: 64px; height: 64px; }
+  .sp-card--shelf { width: min(132px, 40vw); }
+  .sp-card--shelf .sp-card-avatar-wrap { width: 88px; height: 88px; }
 }
 /* Notices and the button sit under the copy and stats, across the whole hero. */
 .sp-hero > .smb-notice, .sp-hero > p { grid-column: 1 / -1; width: 100%; max-width: none; margin: 0; }

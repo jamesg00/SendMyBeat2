@@ -471,14 +471,17 @@ export default function ProducerSpotlight() {
     );
   }
 
+  const beatOfWeekUserId = spotlightData?.beat_of_week?.user_id || null;
+
   // Shelf tile for curated rails (Featured / Trending / New / …).
   const ProducerCard = ({ producer, badge }) => {
     const id = producer.user_id || producer.id;
     const active = beatPlayer.id === id;
+    const shelfBadge = beatOfWeekUserId && id === beatOfWeekUserId ? "bow" : badge;
     return (
       <SpotlightCard
         producer={producer}
-        badge={badge}
+        badge={shelfBadge}
         layout="shelf"
         onOpen={openProducerStats}
         beatActive={active}

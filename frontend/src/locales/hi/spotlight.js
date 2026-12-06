@@ -110,6 +110,7 @@ const spotlight = {
   badgeFeatured: "फ़ीचर्ड",
   badgeTrending: "ट्रेंडिंग",
   badgeNew: "नया",
+  badgeBeatOfWeek: "सप्ताह का बीट",
   tierLower: "{tier} टियर",
   spotlightScore: "Spotlight स्कोर",
   noBio: "अभी कोई बायो नहीं।",
