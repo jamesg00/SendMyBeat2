@@ -120,6 +120,8 @@
   background: #000;
 }
 .mup-video-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* Animated GIFs must stay under the watermark marquee (same stacking as still covers). */
+.mup-video-frame img { position: relative; z-index: 1; }
 .mup-video-empty {
   position: absolute;
   inset: 0;

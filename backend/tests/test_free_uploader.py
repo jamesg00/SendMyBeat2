@@ -2,9 +2,13 @@
 import asyncio
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -24,9 +28,12 @@ from fastapi import HTTPException  # noqa: E402
 
 from backend import server  # noqa: E402
 from backend.services import free_uploader  # noqa: E402
+from backend.services import watermark as watermark_service  # noqa: E402
 
 NOON_PT = datetime(2026, 11, 25, 20, 0, tzinfo=timezone.utc)
 DAY = free_uploader.quota_day(NOON_PT)
+FFMPEG = shutil.which("ffmpeg") or ""
+FONT_OK = Path(watermark_service.WATERMARK_FONT_FILE).exists()
 
 
 class _FakeCounts:
@@ -243,12 +250,19 @@ class TestFreePayload(unittest.IsolatedAsyncioTestCase):
     async def test_gif_is_accepted(self):
         payload, _ = await self._build(_image("img1.gif"))
         self.assertTrue(payload["free_uploader"])
+        self.assertFalse(payload["remove_watermark"])
 
     async def test_gif_fps_defaults_to_15_and_takes_only_offered_values(self):
         for raw, expected in ((None, 15), ("15", 15), ("10", 10), ("30", 15), ("2", 15), ("abc", 15)):
             with self.subTest(raw=raw):
                 payload, _ = await self._build(_image("img1.gif"), gif_fps=raw)
                 self.assertEqual(payload["gif_fps"], expected)
+
+    async def test_free_gif_keeps_watermark_even_when_caller_asks_to_remove_it(self):
+        # The free endpoint always sends remove_watermark=False, but free_uploader=True
+        # must also win if a paid-plan flag is ever passed through by mistake.
+        payload, _ = await self._build(_image("cover.gif"), plan="free", remove_watermark=True)
+        self.assertFalse(payload["remove_watermark"])
 
 
     async def test_video_visuals_are_rejected(self):
@@ -285,6 +299,120 @@ class TestFreePayload(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(HTTPException) as ctx:
                 await server._build_youtube_upload_job_payload(**{**regular, "description_override": ""})
             self.assertEqual(ctx.exception.status_code, 400)
+
+
+def _free_render_payload(**overrides):
+    """Minimal free-uploader artwork payload for `_build_render_filter`."""
+    payload = {
+        "target_w": 1280,
+        "target_h": 720,
+        "image_scale_x": 1.0,
+        "image_scale_y": 1.0,
+        "image_pos_x": 0.0,
+        "image_pos_y": 0.0,
+        "image_rotation": 0.0,
+        "background_color": "black",
+        "remove_watermark": False,
+        "mux_fps": 15,
+        "free_uploader": True,
+        "gif_fps": 15,
+        "source_image_w": 640,
+        "source_image_h": 360,
+    }
+    payload.update(overrides)
+    return payload
+
+
+class TestFreeUploaderWatermarkFilter(unittest.TestCase):
+    def test_still_and_gif_filters_both_draw_a_still_watermark(self):
+        still = server._build_render_filter(_free_render_payload(mux_fps=2))
+        gif = server._build_render_filter(_free_render_payload(mux_fps=15, gif_fps=15))
+        for label, filt in (("still", still), ("gif", gif)):
+            with self.subTest(label=label):
+                self.assertIn("drawtext=", filt)
+                self.assertIn("sendmybeat.com", filt)
+                self.assertIn("[vout]", filt)
+                self.assertIn("overlay=", filt)
+                # Free uploader: box stays, text does not scroll.
+                self.assertNotIn("mod(t*", filt)
+                self.assertEqual(filt.count("drawtext="), 1)
+
+    def test_paid_filter_skips_the_watermark(self):
+        filt = server._build_render_filter(_free_render_payload(remove_watermark=True, mux_fps=15))
+        self.assertNotIn("drawtext=", filt)
+        self.assertIn("[vout]", filt)
+
+    def test_free_uploader_does_not_raise_fps_for_a_still_watermark(self):
+        still = _free_render_payload(mux_fps=2, remove_watermark=False)
+        self.assertFalse(server._apply_watermark_scroll_fps(still))
+        self.assertEqual(still["mux_fps"], 2)
+
+        gif = _free_render_payload(mux_fps=15, gif_fps=15, remove_watermark=False)
+        self.assertFalse(server._apply_watermark_scroll_fps(gif))
+        self.assertEqual(gif["mux_fps"], 15)
+
+    def test_upload_studio_watermark_still_scrolls(self):
+        studio = _free_render_payload(free_uploader=False, mux_fps=30)
+        filt = server._build_render_filter(studio)
+        self.assertIn("mod(t*", filt)
+        self.assertGreaterEqual(filt.count("drawtext="), 2)
+
+
+@unittest.skipUnless(FFMPEG and FONT_OK, "ffmpeg and DejaVu Bold are required for the GIF watermark smoke")
+class TestFreeGifWatermarkSmoke(unittest.TestCase):
+    """End-to-end-ish: loop a GIF like the free uploader, draw the server watermark, verify it."""
+
+    W, H, FPS, SECONDS = 640, 360, 15, 2.0
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        from PIL import Image
+
+        frames = [Image.new("RGB", (320, 180), c) for c in ((220, 40, 40), (40, 180, 80), (40, 80, 220))]
+        self.gif = self.root / "cover.gif"
+        frames[0].save(self.gif, save_all=True, append_images=frames[1:], duration=100, loop=0)
+
+    def test_looped_gif_output_carries_the_sendmybeat_watermark(self):
+        out = self.root / "free-gif-watermarked.mp4"
+        payload = _free_render_payload(
+            target_w=self.W,
+            target_h=self.H,
+            mux_fps=self.FPS,
+            gif_fps=self.FPS,
+            source_image_w=320,
+            source_image_h=180,
+            remove_watermark=False,
+        )
+        filt = server._build_render_filter(payload)
+        cmd = [
+            FFMPEG, "-nostdin", "-y", "-loglevel", "error",
+            "-stream_loop", "-1", "-i", str(self.gif),
+            "-f", "lavfi", "-i", f"anullsrc=r=44100:cl=stereo",
+            "-filter_complex", filt,
+            "-map", "[vout]", "-map", "1:a:0",
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-shortest",
+            "-t", str(self.SECONDS), "-r", str(self.FPS),
+            str(out),
+        ]
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+        self.assertTrue(out.exists() and out.stat().st_size > 1000)
+
+        # verify_baked_watermark is tuned for browser-baked strips (frame-index scroll).
+        # Server free uploads use time-based drawtext, so we only require the dark box +
+        # bright text to be present in the watermark region.
+        geometry = watermark_service.watermark_geometry(self.W, self.H)
+        _ok, info = watermark_service.verify_baked_watermark(
+            out, geometry, fps=self.FPS, duration_seconds=self.SECONDS, ffmpeg_bin=FFMPEG,
+        )
+        samples = info.get("samples") or []
+        self.assertTrue(samples, info)
+        box_hits = [s.get("box_hit", 0) for s in samples]
+        text_hits = [s.get("text_hit", 0) for s in samples]
+        self.assertGreater(max(box_hits), 0.9, info)  # dark watermark box is on the GIF frames
+        self.assertGreater(max(text_hits), 0.4, info)  # still white text is visible
 
 
 class TestGifFrameRate(unittest.TestCase):

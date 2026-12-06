@@ -125,8 +125,8 @@ const VideoPreview = ({ imageUrl, audioUrl, isGif, watermark }) => {
     else audio.pause();
   };
 
-  // The server's watermark on a 1920x1080 free upload is 20px text on a 1280-wide frame scaled
-  // up, with 8px padding, 20px from the corner (services/watermark.py), so scale by width / 1280.
+  // Free MP3→YouTube: same dark box as Upload Studio, but the text stays still (no marquee).
+  // Geometry matches services/watermark.py (20px text on a 1280-wide frame, 8px pad, 20px inset).
   const k = width / 1280;
   const fontSize = 20 * k;
   const pad = 8 * k;
@@ -138,7 +138,7 @@ const VideoPreview = ({ imageUrl, audioUrl, isGif, watermark }) => {
         {imageUrl ? <img src={imageUrl} alt={t("tools.imageAlt")} /> : <span className="mup-video-empty">{t("tools.previewEmpty")}</span>}
         {watermark && width > 0 ? (
           <div
-            className="upload-watermark-marquee mup-video-wm"
+            className="upload-watermark-marquee upload-watermark-marquee--still mup-video-wm"
             aria-hidden="true"
             style={{
               left: inset,
@@ -146,11 +146,9 @@ const VideoPreview = ({ imageUrl, audioUrl, isGif, watermark }) => {
               width: Math.min(fontSize * 28.7 + pad * 2, width - inset * 2),
               padding: pad,
               fontSize,
-              "--wm-gap": `${60 * k}px`,
             }}
           >
             <div className="upload-watermark-track">
-              <span className="upload-watermark-text">{WATERMARK_TEXT}</span>
               <span className="upload-watermark-text">{WATERMARK_TEXT}</span>
             </div>
           </div>
@@ -665,7 +663,7 @@ const UploadForm = ({ status, refreshStatus }) => {
           {t("tools.uploadsLeftOfLimit", { left: Math.max(0, Number(leftToday) || 0), limit: status.daily_limit })}
         </span>
         <span className="ftl-hint">
-          {status.watermark ? t("tools.watermarkNote") : t("tools.noWatermark")}
+          {status.watermark !== false ? t("tools.watermarkNote") : t("tools.noWatermark")}
         </span>
       </div>
       {status.slots_full ? (
@@ -729,7 +727,13 @@ const UploadForm = ({ status, refreshStatus }) => {
 
         {audioUrl || imageUrl ? (
           <Field id="mup-preview-play" label={t("tools.previewLabel")} wide>
-            <VideoPreview imageUrl={imageUrl} audioUrl={audioUrl} isGif={isGif} watermark={Boolean(status.watermark)} />
+            <VideoPreview
+              imageUrl={imageUrl}
+              audioUrl={audioUrl}
+              isGif={isGif}
+              // Free plan keeps the watermark on stills and GIFs; only paid plans set watermark=false.
+              watermark={status.watermark !== false}
+            />
           </Field>
         ) : null}
 

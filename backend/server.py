@@ -3848,8 +3848,8 @@ def _escape_ffmpeg_text(value: str) -> str:
 
 YOUTUBE_WATERMARK_TEXT = watermark_service.WATERMARK_TEXT
 YOUTUBE_WATERMARK_FONT_FILE = watermark_service.WATERMARK_FONT_FILE
-# The watermark line scrolls inside its box, so watermarked still covers encode at least
-# this many fps (instead of 2) to keep the scroll smooth.
+# Upload Studio's scrolling watermark needs enough frames/sec so the line doesn't look steppy.
+# The free MP3→YouTube watermark is still (no scroll), so it skips this bump.
 YOUTUBE_WATERMARK_SCROLL_FPS = max(2, min(60, int(os.environ.get("YOUTUBE_WATERMARK_SCROLL_FPS", "15") or "15")))
 
 
@@ -3859,6 +3859,11 @@ def _youtube_watermark_geometry(target_w: int, target_h: int) -> dict[str, Any]:
     )
 
 
+def _watermark_scrolls(payload: dict[str, Any] | None = None) -> bool:
+    """Upload Studio scrolls the watermark line; the free MP3→YouTube tool keeps it still."""
+    return not bool((payload or {}).get("free_uploader"))
+
+
 def _build_youtube_watermark_graph(
     *,
     input_label: str,
@@ -3866,32 +3871,38 @@ def _build_youtube_watermark_graph(
     target_w: int,
     target_h: int,
     fps: int,
+    scroll: bool = True,
 ) -> str:
-    """The watermark from the first Upload Studio: bold white "Upload your beats online:
-    https://sendmybeat.com" in a dark box at the top left. The box stays put and the line
-    scrolls on a loop inside it (clipped to the box). Same geometry and scroll as the copy the
-    browser draws into visualizer videos (services/watermark.py)."""
+    """Bold white "Upload your beats online: https://sendmybeat.com" in a dark box at the top left.
+
+    Upload Studio scrolls the line inside the box (same geometry as the browser bake).
+    The free MP3→YouTube tool keeps the box but leaves the text still.
+    """
     geometry = _youtube_watermark_geometry(target_w, target_h)
     box = geometry["box"]
     pad = int(geometry["pad"])
     text = _escape_ffmpeg_text(YOUTUBE_WATERMARK_TEXT)
     font = f"fontfile={YOUTUBE_WATERMARK_FONT_FILE}:" if Path(YOUTUBE_WATERMARK_FONT_FILE).exists() else ""
     font_size = int(geometry["font_size"])
-    speed = int(geometry["speed"])
-    period = int(geometry["period"])
-    scroll_x = f"{pad}-mod(t*{speed},{period})"
-    copy_a = f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x='{scroll_x}':y={pad}"
-    copy_b = f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x='{scroll_x}+{period}':y={pad}"
+    if scroll:
+        speed = int(geometry["speed"])
+        period = int(geometry["period"])
+        scroll_x = f"{pad}-mod(t*{speed},{period})"
+        draw = (
+            f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x='{scroll_x}':y={pad},"
+            f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x='{scroll_x}+{period}':y={pad}"
+        )
+    else:
+        draw = f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x={pad}:y={pad}"
     return (
-        f"color=c=black@{watermark_service.WATERMARK_BOX_OPACITY}:s={box['w']}x{box['h']}:r={fps},format=rgba,{copy_a},{copy_b}[wmbox];"
+        f"color=c=black@{watermark_service.WATERMARK_BOX_OPACITY}:s={box['w']}x{box['h']}:r={fps},format=rgba,{draw}[wmbox];"
         f"[{input_label}][wmbox]overlay=x={box['x']}:y={box['y']}:shortest=1[{output_label}]"
     )
 
 
 def _apply_watermark_scroll_fps(render_payload: dict[str, Any]) -> bool:
-    """Raise the encode fps for watermarked renders so the scrolling line moves smoothly.
-    Returns True if the fps was raised."""
-    if render_payload.get("remove_watermark"):
+    """Raise encode fps for scrolling watermarks. Still free-uploader watermarks skip this."""
+    if render_payload.get("remove_watermark") or not _watermark_scrolls(render_payload):
         return False
     if _resolve_ffmpeg_mux_fps(render_payload) >= YOUTUBE_WATERMARK_SCROLL_FPS:
         return False
@@ -3949,7 +3960,7 @@ def _build_render_filter(payload: dict[str, Any]) -> str:
         # The video already contains the complete frame; only the watermark changes pixels.
         return _build_youtube_watermark_graph(
             input_label="0:v", output_label="vout", target_w=target_w,
-            target_h=target_h, fps=render_fps,
+            target_h=target_h, fps=render_fps, scroll=_watermark_scrolls(payload),
         )
     scale_x = float(payload["image_scale_x"])
     scale_y = float(payload["image_scale_y"])
@@ -4021,6 +4032,7 @@ def _build_render_filter(payload: dict[str, Any]) -> str:
             target_w=target_w,
             target_h=target_h,
             fps=render_fps,
+            scroll=_watermark_scrolls(payload),
         )
     else:
         filter_chain += f";[{composite_label}]null[vout]"

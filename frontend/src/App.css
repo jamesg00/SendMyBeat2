@@ -1186,8 +1186,8 @@ h1, h2, h3, h4, h5, h6 {
   --slider-accent: var(--c-warn);
 }
 
-/* Upload preview watermark: the server's dark box at the top left, with the line scrolling
-   on a loop inside it. Size and place are set inline to match the render. */
+/* Upload preview watermark: dark box at the top left. Upload Studio scrolls the line;
+   the free MP3→YouTube tool uses .upload-watermark-marquee--still (box stays, text does not move). */
 .upload-watermark-marquee {
   position: absolute;
   overflow: hidden;
@@ -1209,6 +1209,17 @@ h1, h2, h3, h4, h5, h6 {
   font-family: "DejaVu Sans", Verdana, sans-serif;
   font-weight: 700;
   color: #ffffff;
+}
+
+.upload-watermark-marquee--still .upload-watermark-track {
+  display: block;
+  animation: none;
+}
+.upload-watermark-marquee--still .upload-watermark-text {
+  padding-right: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 @keyframes uploadWatermarkScroll {
