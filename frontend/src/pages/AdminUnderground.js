@@ -315,13 +315,18 @@ function ProfileEditor({ profile, onSaved }) {
 
             <section className="pe-sec">
               <div className="pe-sec-head">
-                <h3 className="pe-sec-title">Beats</h3>
-                <p className="pe-help">Links to YouTube, SoundCloud, BeatStars and so on. Up to {SAMPLES_MAX} samples.</p>
+                <h3 className="pe-sec-title">Beats <span className="smb-badge smb-badge--sm">Optional</span></h3>
+                <p className="pe-help">
+                  Skip this for industry producers with no public uploads — name, bio, photo and socials are enough.
+                  Add links only when you have a YouTube / SoundCloud / BeatStars cut to feature.
+                </p>
               </div>
               <div className="pe-field">
                 <label className="pe-label" htmlFor="ug-beat">Top beat link</label>
-                <Input id="ug-beat" inputMode="url" autoComplete="off" value={form.top_beat_url} onChange={(e) => set({ top_beat_url: e.target.value })} placeholder="youtube.com/watch?v=…" />
-                {normalizeLink(form.top_beat_url).error ? <p className="pe-help pe-help--bad">{normalizeLink(form.top_beat_url).error}</p> : null}
+                <Input id="ug-beat" inputMode="url" autoComplete="off" value={form.top_beat_url} onChange={(e) => set({ top_beat_url: e.target.value })} placeholder="optional · youtube.com/watch?v=…" />
+                {normalizeLink(form.top_beat_url).error ? <p className="pe-help pe-help--bad">{normalizeLink(form.top_beat_url).error}</p> : (
+                  <p className="pe-help">Opens from their name on the public page when set.</p>
+                )}
               </div>
               <div className="ug-samples">
                 {form.samples.map((sample, index) => (

@@ -114,4 +114,19 @@ describe("admin form", () => {
     expect(preview).toMatchObject({ underground: true, verification_status: "approved", username: "Producer name" });
     expect(preview.social_links.youtube).toBe("https://www.youtube.com/@me");
   });
+
+  it("allows industry producers with no top beat or samples", () => {
+    const { payload, error } = buildProfilePayload({
+      ...formFromAdminProfile(null),
+      username: "ok",
+      bio: "Charlotte producer",
+      top_beat_url: "",
+      samples: [],
+      social_links: { ...formFromAdminProfile(null).social_links, instagram: "@ok" },
+    });
+    expect(error).toBeUndefined();
+    expect(payload.top_beat_url).toBe("");
+    expect(payload.samples).toEqual([]);
+    expect(payload.social_links.instagram).toMatch(/instagram\.com/);
+  });
 });

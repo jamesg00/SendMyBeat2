@@ -88,8 +88,15 @@ export default function SpotlightCard({ producer, badge, preview = false, onOpen
 
       <div className="sp-card-foot">
         {underground ? (
-          // Found producers have no streak or likes here yet: show what we have of their beats.
-          <span><b>{sampleCount}</b> {sampleCount === 1 ? t("spotlight.beatOne") : t("spotlight.beatOther")}</span>
+          // Industry picks may have no public uploads — don't show a hollow "0 beats".
+          sampleCount > 0 || hasBeat ? (
+            <span>
+              <b>{Math.max(sampleCount, hasBeat ? 1 : 0)}</b>{" "}
+              {Math.max(sampleCount, hasBeat ? 1 : 0) === 1 ? t("spotlight.beatOne") : t("spotlight.beatOther")}
+            </span>
+          ) : (
+            <span className="sp-card-foot-note">{t("spotlight.industryPick")}</span>
+          )
         ) : (
           <>
             <span><b>{producer.current_streak || 0}</b> {t("spotlight.dayStreak")}</span>
@@ -117,7 +124,9 @@ export default function SpotlightCard({ producer, badge, preview = false, onOpen
               : beatActive ? <Pause className="h-3.5 w-3.5" /> : <Music className="h-3.5 w-3.5" />}
             {beatActive ? (beatLoading ? t("spotlight.loading") : t("spotlight.playing")) : t("spotlight.topBeat")}
           </button>
-        )) : null}
+        )) : underground ? (
+          <span className="sp-card-beat sp-card-beat--quiet">{t("spotlight.viewProfile")}</span>
+        ) : null}
       </div>
     </article>
   );

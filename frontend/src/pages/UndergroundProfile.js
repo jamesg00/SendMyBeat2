@@ -8,7 +8,7 @@ import SpotlightParticles from "@/components/SpotlightParticles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { BadgeCheck, ExternalLink, Gem, Link2, Music } from "lucide-react";
+import { ArrowLeft, BadgeCheck, ExternalLink, Gem, Link2, Music } from "lucide-react";
 import { toast } from "sonner";
 import { getAuthToken } from "@/lib/auth";
 import { t as translateNow, useI18n } from "@/lib/i18n";
@@ -227,18 +227,45 @@ export default function UndergroundProfile() {
   };
 
   const topBeatUrl = (profile?.top_beat?.url || profile?.top_beat_url || "").trim();
+  const hasTopBeat = /^https:\/\//i.test(topBeatUrl);
   const samples = (profile?.samples || []).filter((s) => /^https:\/\//i.test(String(s?.url || "")));
   const links = profileLinks(profile?.social_links);
 
+  const goSpotlight = () => navigate("/spotlight");
+
+  const nameHeading = profile ? (
+    <h1 className="ug-name">
+      {hasTopBeat ? (
+        <a
+          className="ug-name-link"
+          href={topBeatUrl}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          data-testid="ug-top-beat-name"
+          title={profile.top_beat?.title || t("spotlight.topBeat")}
+        >
+          {profile.username}
+        </a>
+      ) : (
+        profile.username
+      )}
+      <BadgeCheck className="h-6 w-6" aria-label={t("spotlight.verified")} />
+    </h1>
+  ) : null;
+
   const body = (
     <div className="ug-page">
+      <Button type="button" variant="ghost" className="smb-btn smb-btn--ghost smb-btn--sm ug-back" onClick={goSpotlight} data-testid="ug-back-spotlight">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        {t("spotlight.backToSpotlight")}
+      </Button>
       {loading ? (
         <section className="smb-card"><p className="smb-t3 text-sm">{t("spotlight.loading")}</p></section>
       ) : error || !profile ? (
         <section className="smb-card">
           <h1 className="smb-card-title">{error || t("spotlight.producerNotFound")}</h1>
           <p className="smb-t2">{t("spotlight.takenDown")}</p>
-          <div><Button className="smb-btn smb-btn--pri" onClick={() => navigate("/spotlight")}>{t("spotlight.openSpotlight")}</Button></div>
+          <div><Button className="smb-btn smb-btn--pri" onClick={goSpotlight}>{t("spotlight.openSpotlight")}</Button></div>
         </section>
       ) : (
         <>
@@ -249,10 +276,12 @@ export default function UndergroundProfile() {
                 <img src={profile.avatar_url || DEFAULT_AVATAR_URL} alt="" className="ug-avatar" />
                 <div className="ug-titles">
                   <span className="smb-eyebrow"><Gem className="h-3.5 w-3.5" aria-hidden="true" /> {t("spotlight.undergroundVerifiedBy")}</span>
-                  <h1 className="ug-name">
-                    {profile.username}
-                    <BadgeCheck className="h-6 w-6" aria-label={t("spotlight.verified")} />
-                  </h1>
+                  {nameHeading}
+                  {hasTopBeat ? (
+                    <p className="ug-name-hint">{t("spotlight.nameOpensTopBeat")}</p>
+                  ) : (
+                    <p className="ug-name-hint">{t("spotlight.industryPickHint")}</p>
+                  )}
                 </div>
                 <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={copyLink}>
                   <Link2 className="h-4 w-4" aria-hidden="true" /> {t("spotlight.copyLink")}
@@ -276,19 +305,10 @@ export default function UndergroundProfile() {
             </div>
           </article>
 
-          {topBeatUrl || samples.length ? (
+          {samples.length ? (
             <section className="smb-card">
               <h2 className="smb-card-title">{t("spotlight.beats")}</h2>
               <ul className="ug-beats">
-                {topBeatUrl && /^https:\/\//i.test(topBeatUrl) ? (
-                  <li>
-                    <a className="ug-beat" href={topBeatUrl} target="_blank" rel="noopener noreferrer nofollow">
-                      <Music className="h-4 w-4 flex-none" aria-hidden="true" />
-                      <span>{profile.top_beat?.title || t("spotlight.topBeat")}</span>
-                      <small>{t("spotlight.topBeat")}</small>
-                    </a>
-                  </li>
-                ) : null}
                 {samples.map((sample, index) => (
                   <li key={`${sample.url}-${index}`}>
                     <a className="ug-beat" href={sample.url} target="_blank" rel="noopener noreferrer nofollow">
