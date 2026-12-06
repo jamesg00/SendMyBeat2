@@ -5,11 +5,11 @@ html[data-palette="light"] .bow-gold, html[data-palette="paper"] .bow-gold { col
 .bow-card {
   position: relative;
   display: grid;
-  /* Compact player + copy — not a full-bleed desktop video. */
-  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
-  gap: 18px;
-  max-width: 860px;
-  padding: 14px;
+  /* Compact player + copy — sized for 100% desktop zoom under the Spotlight hero. */
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  gap: 14px;
+  max-width: 720px;
+  padding: 12px;
   border: 1px solid rgba(243, 207, 107, 0.45);
   border-radius: var(--r-card);
   background:
@@ -22,7 +22,7 @@ html[data-palette="light"] .bow-gold, html[data-palette="paper"] .bow-gold { col
 .bow-player {
   position: relative;
   width: 100%;
-  max-width: 360px;
+  max-width: 280px;
   aspect-ratio: 16 / 9;
   border-radius: calc(var(--r-card) - 4px);
   overflow: hidden;
@@ -60,35 +60,35 @@ html[data-palette="light"] .bow-gold, html[data-palette="paper"] .bow-gold { col
 .bow-poster:hover img, .bow-poster:focus-visible img { transform: scale(1.03); opacity: 1; }
 .bow-play {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%;
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
   background: rgba(10, 10, 16, 0.72); color: #fff;
   box-shadow: inset 0 0 0 2px rgba(243, 207, 107, 0.85), 0 8px 30px rgba(0, 0, 0, 0.45);
   transition: transform 0.25s var(--ease), background-color 0.25s var(--ease);
 }
-.bow-play svg { margin-left: 4px; }
+.bow-play svg { margin-left: 3px; width: 22px; height: 22px; }
 .bow-poster:hover .bow-play, .bow-poster:focus-visible .bow-play { transform: translate(-50%, -50%) scale(1.08); background: rgba(10, 10, 16, 0.85); }
 
-.bow-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; align-self: center; }
+.bow-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; align-self: center; }
 .bow-eyebrow {
   display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 0;
-  padding: 4px 10px; border-radius: 999px;
-  font: 600 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 999px;
+  font: 600 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase;
   color: #f3cf6b; background: rgba(243, 207, 107, 0.1); box-shadow: inset 0 0 0 1px rgba(243, 207, 107, 0.5);
 }
 html[data-palette="light"] .bow-eyebrow, html[data-palette="paper"] .bow-eyebrow { color: #8a6410; background: rgba(243, 190, 70, 0.16); }
-.bow-title { margin: 0; font: 700 20px/1.25 var(--font-display); color: var(--c-text); overflow-wrap: anywhere; }
+.bow-title { margin: 0; font: 700 18px/1.2 var(--font-display); color: var(--c-text); overflow-wrap: anywhere; }
 .bow-producer {
-  display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent;
+  display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent;
   text-align: left; color: var(--c-text); cursor: pointer; min-width: 0;
 }
 .bow-producer:disabled { cursor: default; }
 .bow-producer:hover:not(:disabled) .bow-name { text-decoration: underline; }
-.bow-avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--c-card2); border: 2px solid rgba(243, 207, 107, 0.7); }
-.bow-by { display: block; font: 11px var(--font-mono); color: var(--c-t3); }
-.bow-name { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bow-shout { margin: 0; font-size: 14px; line-height: 1.5; color: var(--c-t2); }
-.bow-note { margin: 0; padding: 8px 12px; border-left: 3px solid rgba(243, 207, 107, 0.7); border-radius: 4px; background: var(--c-card2); font-size: 14px; line-height: 1.5; color: var(--c-text); font-style: italic; overflow-wrap: anywhere; }
-.bow-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bow-avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--c-card2); border: 2px solid rgba(243, 207, 107, 0.7); }
+.bow-by { display: block; font: 10px var(--font-mono); color: var(--c-t3); }
+.bow-name { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bow-shout { margin: 0; font-size: 13px; line-height: 1.4; color: var(--c-t2); }
+.bow-note { margin: 0; padding: 6px 10px; border-left: 3px solid rgba(243, 207, 107, 0.7); border-radius: 4px; background: var(--c-card2); font-size: 13px; line-height: 1.4; color: var(--c-text); font-style: italic; overflow-wrap: anywhere; }
+.bow-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .bow-actions .smb-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 
 @media (max-width: 900px) {
