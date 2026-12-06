@@ -687,11 +687,11 @@ html:not(.dark) [role="tab"][data-state="active"] {
   align-content: start;
   min-width: 0;
 }
-/* Spotlight already titles itself in the hero — keep the main column tighter at 100% zoom. */
+/* Spotlight titles itself in the hero — slightly tighter main padding, but never clip the CTA. */
 .smb-main:has(.sp-page) {
-  padding: 16px 28px 36px;
-  gap: 12px;
-  overflow-x: clip;
+  padding: 20px 28px 40px;
+  gap: 16px;
+  min-width: 0;
 }
 .smb-main-head {
   display: flex;
@@ -1380,7 +1380,8 @@ html:not(.dark) [role="tab"][data-state="active"] {
 
 .spotlight-hero {
   position: relative;
-  overflow: hidden;
+  /* Do not clip Edit My Profile / rainbow glow — ambient wash is clipped on the glow node. */
+  overflow: visible;
   isolation: isolate;
 }
 .spotlight-hero-glow {
@@ -1398,7 +1399,7 @@ html:not(.dark) [role="tab"][data-state="active"] {
 }
 .spotlight-hero-title {
   font-family: var(--font-display);
-  font-size: clamp(26px, 3.2vw, 34px);
+  font-size: clamp(30px, 4vw, 42px);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.05;
@@ -1422,8 +1423,8 @@ html:not(.dark) [role="tab"][data-state="active"] {
   z-index: 1;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 18px max(16px, env(safe-area-inset-left, 0px)) 40px;
-  overflow-x: clip;
+  padding: 24px max(16px, env(safe-area-inset-left, 0px)) 48px;
+  min-width: 0;
 }
 .producer-card { cursor: pointer; transition: transform 0.25s var(--ease), border-color 0.3s var(--ease) !important; }
 .producer-card:hover { transform: translateY(-2px); }
