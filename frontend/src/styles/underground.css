@@ -75,11 +75,6 @@
   outline: none;
 }
 .ug-name-link:focus-visible { box-shadow: 0 0 0 2px var(--c-card), 0 0 0 4px var(--c-accline); }
-.ug-name-hint {
-  margin: 0;
-  font: 11px/1.3 var(--font-mono);
-  color: var(--c-t3);
-}
 .ug-bio {
   margin: 0;
   padding: 12px 14px;

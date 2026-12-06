@@ -277,11 +277,6 @@ export default function UndergroundProfile() {
                 <div className="ug-titles">
                   <span className="smb-eyebrow"><Gem className="h-3.5 w-3.5" aria-hidden="true" /> {t("spotlight.undergroundVerifiedBy")}</span>
                   {nameHeading}
-                  {hasTopBeat ? (
-                    <p className="ug-name-hint">{t("spotlight.nameOpensTopBeat")}</p>
-                  ) : (
-                    <p className="ug-name-hint">{t("spotlight.industryPickHint")}</p>
-                  )}
                 </div>
                 <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={copyLink}>
                   <Link2 className="h-4 w-4" aria-hidden="true" /> {t("spotlight.copyLink")}
