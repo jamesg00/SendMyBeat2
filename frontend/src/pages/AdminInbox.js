@@ -156,6 +156,7 @@ function FeedbackList({ kind, onChanged }) {
               <span className={`smb-pill ${STATUS_PILL[item.status] || ""}`}>{STATUS_LABEL[item.status] || item.status}</span>
             </div>
             <p className="adm-inbox-message">{item.message}</p>
+            {item.source === "launch_week" && <span className="smb-pill">Free Plus week feedback</span>}
             <div className="adm-inbox-foot">
               <span className="smb-mono smb-t3 text-xs">
                 {formatDate(item.created_at)}

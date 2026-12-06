@@ -2,6 +2,18 @@
 // guided tour and the boot loader. English is the source.
 // "Drop" and "Spotlight" are feature names and stay as they are in most languages.
 const shell = {
+  feedbackTitle: "How has your free Plus week been?",
+  feedbackIntro: "Help make SendMyBeat better. Answer any of these questions — honest feedback is welcome.",
+  feedback_worked: "What worked well?",
+  feedback_improve: "What could be better? What would bring you back?",
+  feedback_broken: "What broke or needs fixing?",
+  feedbackThanks: "Thanks for your feedback!",
+  feedbackSaved: "Your response is in our inbox. You can also send feedback anytime from Settings.",
+  feedbackSend: "Send feedback",
+  feedbackSaving: "Saving…",
+  feedbackSkip: "No thanks",
+  feedbackDone: "Done",
+  feedbackError: "Couldn't save that. Please try again.",
   loading: "Loading",
   mainAria: "Main",
   dashboardAria: "SendMyBeat dashboard",

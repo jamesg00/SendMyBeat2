@@ -21,6 +21,97 @@ with patch('motor.motor_asyncio.AsyncIOMotorClient'):
 
 from fastapi import HTTPException
 from pydantic import ValidationError
+from datetime import datetime, timezone
+
+
+@pytest.mark.asyncio
+async def test_launch_feedback_http_auth_and_validation():
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+
+    app = FastAPI()
+    app.include_router(server.api_router)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+        for method, path in [('GET', '/api/feedback/launch-week'),
+                             ('POST', '/api/feedback/launch-week'),
+                             ('POST', '/api/feedback/launch-week/dismiss')]:
+            response = await client.request(method, path)
+            assert response.status_code in (401, 403)
+
+        app.dependency_overrides[server.get_current_user] = lambda: {'id': 'http-survey'}
+        db = MagicMock()
+        db.users.find_one = AsyncMock(return_value={'launch_week_granted_at': '2020-01-01'})
+        db.feedback.find_one = AsyncMock(return_value=None)
+        db.feedback.update_one = AsyncMock()
+        with patch.object(server, 'db', db):
+            assert (await client.get('/api/feedback/launch-week')).json() == {'eligible': True}
+            assert (await client.post('/api/feedback/launch-week', json={'worked': 'x' * 1001})).status_code == 422
+            assert (await client.post('/api/feedback/launch-week', json={'worked': '     '})).status_code == 422
+            response = await client.post('/api/feedback/launch-week', json={'worked': 'Easy uploads'})
+            assert response.status_code == 200 and response.json()['ok']
+            db.feedback.find_one.return_value = {'_id': 'launch-week:http-survey'}
+            assert (await client.get('/api/feedback/launch-week')).json() == {'eligible': False}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('user,submitted,eligible', [
+    ({}, False, False),
+    ({'launch_week_granted_at': 'invalid'}, False, False),
+    ({'launch_week_granted_at': datetime.now(timezone.utc).isoformat()}, False, False),
+    ({'launch_week_granted_at': '2020-01-01T00:00:00+00:00'}, False, True),
+    ({'launch_week_granted_at': '2020-01-01T00:00:00+00:00'}, True, False),
+    ({'launch_week_granted_at': '2020-01-01T00:00:00+00:00', 'launch_feedback_dismissed': True}, False, False),
+    ({'reward_plus_kind': 'streak'}, False, False),
+])
+async def test_launch_feedback_targeting(user, submitted, eligible):
+    db = MagicMock()
+    db.users.find_one = AsyncMock(return_value=user)
+    db.feedback.find_one = AsyncMock(return_value={'_id': 'launch-week:u1'} if submitted else None)
+    with patch.object(server, 'db', db):
+        assert await server.launch_feedback_status({'id': 'u1'}) == {'eligible': eligible}
+    db.users.find_one.assert_awaited_once_with({'id': 'u1'})
+
+
+@pytest.mark.asyncio
+async def test_launch_feedback_authorization_validation_and_retry_safety():
+    db = MagicMock()
+    db.users.find_one = AsyncMock(return_value={})
+    db.feedback.update_one = AsyncMock()
+    req = server.LaunchFeedbackRequest(improve='  More useful tags  ')
+    with patch.object(server, 'db', db):
+        with pytest.raises(HTTPException) as err:
+            await server.send_launch_feedback(req, {'id': 'survey-user'})
+        assert err.value.status_code == 403
+        db.users.find_one.return_value = {'launch_week_granted_at': '2020-01-01', 'username': 'producer'}
+        with pytest.raises(HTTPException) as err:
+            await server.send_launch_feedback(server.LaunchFeedbackRequest(worked='     '), {'id': 'survey-user'})
+        assert err.value.status_code == 422
+        server._action_rate_limit_buckets.pop('feedback:survey-user', None)
+        first = await server.send_launch_feedback(req, {'id': 'survey-user'})
+        second = await server.send_launch_feedback(req, {'id': 'survey-user'})
+        assert first == second
+    args, kwargs = db.feedback.update_one.await_args
+    assert args[0] == {'_id': 'launch-week:survey-user'} and kwargs['upsert'] is True
+    saved = args[1]['$setOnInsert']
+    assert saved['source'] == 'launch_week' and saved['kind'] == 'idea'
+    assert saved['answers']['improve'] == 'More useful tags'
+    assert saved['user_id'] == 'survey-user'
+    with pytest.raises(ValidationError):
+        server.LaunchFeedbackRequest(broken='x' * 1001)
+
+
+@pytest.mark.asyncio
+async def test_launch_feedback_bug_and_persistent_dismissal():
+    db = MagicMock()
+    db.users.find_one = AsyncMock(return_value={'launch_week_granted_at': '2020-01-01'})
+    db.users.update_one = AsyncMock()
+    db.feedback.update_one = AsyncMock()
+    server._action_rate_limit_buckets.pop('feedback:survey-bug', None)
+    with patch.object(server, 'db', db):
+        await server.send_launch_feedback(server.LaunchFeedbackRequest(broken='Upload failed'), {'id': 'survey-bug'})
+        assert db.feedback.update_one.await_args.args[1]['$setOnInsert']['kind'] == 'bug'
+        await server.dismiss_launch_feedback({'id': 'survey-bug'})
+    db.users.update_one.assert_awaited_once_with({'id': 'survey-bug'}, {'$set': {'launch_feedback_dismissed': True}})
 
 
 @pytest.mark.asyncio
