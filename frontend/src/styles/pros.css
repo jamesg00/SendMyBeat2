@@ -150,36 +150,54 @@
 @media (max-width: 520px) { .wf-run-status { display: none; } }
 
 /* ---- Spotlight */
-.sp-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 20px 32px; padding: 24px; text-align: left; }
-.sp-hero-copy { display: grid; gap: 6px; min-width: 0; }
+/* Dense desktop stack so hero + BoW + a shelf fit at 100% zoom (no browser zoom-out). */
+.sp-page {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.sp-sec-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  color: var(--c-text);
+}
+.sp-sec-lead { margin: 0 0 8px; font-size: 13px; }
+.sp-page .usx-sec-head { min-height: 0; }
+.sp-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 24px; padding: 14px 16px; text-align: left; }
+.sp-hero-copy { display: grid; gap: 4px; min-width: 0; }
 .sp-hero .spotlight-hero-title { margin: 0; }
-.sp-hero-stats { display: grid; grid-template-columns: repeat(4, auto); gap: 6px 26px; }
-.sp-hero-stats > div { display: grid; gap: 2px; }
-.sp-hero-stats b { font-family: var(--font-display); font-size: 26px; line-height: 1; }
-.sp-hero-stats span { font: 11.5px var(--font-mono); color: var(--c-t3); white-space: nowrap; }
+.sp-hero-stats { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 18px; }
+.sp-hero-stats > div { display: grid; gap: 1px; }
+.sp-hero-stats b { font-family: var(--font-display); font-size: 20px; line-height: 1; }
+.sp-hero-stats span { font: 11px var(--font-mono); color: var(--c-t3); white-space: nowrap; }
 .sp-hero-cta { grid-column: 1 / -1; justify-self: start; }
 /* Curated shelves: contained slider — edge fades + arrows so tiles never look cut off.
-   Desktop trail cuts ~3 extra circle tiles so 100% zoom keeps breathing room;
-   Streaks / Trending / Underground / New all share this. */
+   Desktop trail fades ~2.5 tiles so 100% zoom keeps breathing room without eating the rail. */
 .sp-shelf-wrap {
-  --sp-tile: 148px;
-  --sp-gap: 14px;
-  /* Soft fade covering ~3 producer tiles past the last fully visible one. */
-  --sp-trail: calc((var(--sp-tile) + var(--sp-gap)) * 3 + 24px);
-  --sp-trail-start: 56px;
+  --sp-tile: 118px;
+  --sp-gap: 10px;
+  --sp-trail: calc((var(--sp-tile) + var(--sp-gap)) * 2.5 + 18px);
+  --sp-trail-start: 48px;
   position: relative;
   margin: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 .sp-shelf {
   display: flex;
   gap: var(--sp-gap);
   margin: 0;
   /* End pad matches the trail so scroll-end still has space. */
-  padding: 8px var(--sp-trail) 16px 8px;
+  padding: 4px var(--sp-trail) 10px 4px;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
-  scroll-padding-inline: 12px var(--sp-trail);
+  scroll-padding-inline: 10px var(--sp-trail);
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }
@@ -222,16 +240,16 @@
 button.sp-shelf-nav {
   box-sizing: border-box !important;
   position: absolute;
-  top: 40px;
+  top: 30px;
   z-index: 3;
   display: inline-grid !important;
   place-items: center;
-  width: 36px !important;
-  height: 36px !important;
-  min-width: 36px !important;
-  min-height: 36px !important;
-  max-width: 36px !important;
-  max-height: 36px !important;
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  max-width: 32px !important;
+  max-height: 32px !important;
   aspect-ratio: 1 / 1;
   padding: 0 !important;
   margin: 0 !important;
@@ -410,28 +428,28 @@ button.sp-shelf-nav.sp-shelf-nav--next { right: 2px; }
 /* Circle-first shelf tile: avatar is the hero, copy stays short for desktop density. */
 .sp-card--shelf {
   flex: none;
-  width: min(148px, 42vw);
+  width: min(118px, 40vw);
   scroll-snap-align: start;
-  padding: 12px 10px 14px;
+  padding: 6px 4px 8px;
   border: 0;
   border-radius: 0;
   background: transparent;
   justify-items: center;
   text-align: center;
-  gap: 10px;
+  gap: 6px;
 }
 .sp-card--shelf:hover,
 .sp-card--shelf:focus-visible {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
 }
 .sp-card--shelf .sp-card-avatar-wrap {
   position: relative;
-  width: 104px;
-  height: 104px;
+  width: 84px;
+  height: 84px;
   border-radius: 50%;
-  padding: 3px;
+  padding: 2px;
   background: linear-gradient(135deg, var(--u-b), color-mix(in srgb, var(--u-b) 50%, var(--u-a)), var(--u-b));
-  box-shadow: 0 10px 28px -18px var(--u-shadow-b);
+  box-shadow: 0 8px 22px -16px var(--u-shadow-b);
 }
 .sp-card--shelf.sp-card--featured .sp-card-avatar-wrap {
   --u-edge: conic-gradient(
@@ -467,16 +485,16 @@ button.sp-shelf-nav.sp-shelf-nav--next { right: 2px; }
   min-width: 0;
 }
 .sp-card--shelf .sp-card-name {
-  font-size: 13.5px;
+  font-size: 12.5px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 .sp-card--shelf .sp-card-meta {
-  margin: 2px 0 0;
-  font-size: 10.5px;
-  line-height: 1.3;
+  margin: 1px 0 0;
+  font-size: 10px;
+  line-height: 1.25;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -484,10 +502,10 @@ button.sp-shelf-nav.sp-shelf-nav--next { right: 2px; }
 }
 .sp-card--shelf .sp-card-foot {
   justify-content: center;
-  gap: 4px 8px;
-  font-size: 11px;
+  gap: 2px 6px;
+  font-size: 10.5px;
 }
-.sp-card--shelf .sp-card-beat { margin-left: 0; font-size: 11.5px; }
+.sp-card--shelf .sp-card-beat { margin-left: 0; font-size: 10.5px; }
 .sp-card--featured:not(.sp-card--shelf) {
   --u-edge: conic-gradient(
     from var(--u-ang),
@@ -584,9 +602,12 @@ button.sp-shelf-nav.sp-shelf-nav--next { right: 2px; }
 }
 
 @media (max-width: 560px) {
+  .sp-page { gap: 20px; }
   .sp-directory { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
-  .sp-card--shelf { width: min(132px, 40vw); }
-  .sp-card--shelf .sp-card-avatar-wrap { width: 88px; height: 88px; }
+  .sp-card--shelf { width: min(132px, 40vw); padding: 8px 6px 10px; gap: 8px; }
+  .sp-card--shelf .sp-card-avatar-wrap { width: 88px; height: 88px; padding: 3px; }
+  .sp-card--shelf .sp-card-name { font-size: 13px; }
+  .sp-sec-title { font-size: 1.2rem; }
 }
 /* Notices and the button sit under the copy and stats, across the whole hero. */
 .sp-hero > .smb-notice, .sp-hero > p { grid-column: 1 / -1; width: 100%; max-width: none; margin: 0; }

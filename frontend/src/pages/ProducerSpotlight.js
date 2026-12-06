@@ -528,7 +528,7 @@ export default function ProducerSpotlight() {
   };
 
   const pageBody = (
-      <div className="space-y-8 text-[var(--text-primary)]">
+      <div className="sp-page text-[var(--text-primary)]">
       {/* Hero Section */}
       <div className="dashboard-card spotlight-hero sp-hero">
         <span className="spotlight-hero-glow" aria-hidden="true" />
@@ -666,9 +666,9 @@ export default function ProducerSpotlight() {
       {/* Beat of the Week: the admin's pick, above everything else. Admins also see it when it's empty, with a Set button. */}
       {(beatOfWeekVideo(spotlightData?.beat_of_week) || isAdmin) && (
         <section aria-labelledby="sp-bow-title">
-          <div className="usx-sec-head flex items-center gap-2 mb-4">
+          <div className="usx-sec-head flex items-center gap-2">
             <Award className="h-5 w-5 bow-gold" aria-hidden="true" />
-            <h2 id="sp-bow-title" className="text-2xl font-bold">{t("spotlight.beatOfWeek")}</h2>
+            <h2 id="sp-bow-title" className="sp-sec-title">{t("spotlight.beatOfWeek")}</h2>
             {isAdmin && (
               <Button onClick={() => navigate("/admin/beat-of-week")} className="smb-btn smb-btn--sec smb-btn--sm ml-auto">
                 {spotlightData?.beat_of_week ? "Change" : "Set Beat of the Week"}
@@ -688,9 +688,9 @@ export default function ProducerSpotlight() {
       {/* Hidden from visitors until the admin adds someone; the admin always sees it, with an Add button. */}
       {(undergroundProducers.length > 0 || isAdmin) && (
         <section aria-labelledby="sp-underground-title">
-          <div className="usx-sec-head flex items-center gap-2 mb-2">
+          <div className="usx-sec-head flex items-center gap-2">
             <Gem className="h-5 w-5" aria-hidden="true" />
-            <h2 id="sp-underground-title" className="text-2xl font-bold">{t("spotlight.underground")}</h2>
+            <h2 id="sp-underground-title" className="sp-sec-title">{t("spotlight.underground")}</h2>
             {isAdmin && (
               <Button onClick={() => navigate("/admin/underground")} className="smb-btn smb-btn--sec smb-btn--sm ml-auto">
                 Add producer
@@ -699,7 +699,7 @@ export default function ProducerSpotlight() {
           </div>
           {undergroundProducers.length > 0 ? (
             <>
-              <p className="smb-t2 mb-4">{t("spotlight.undergroundLead")}</p>
+              <p className="smb-t2 sp-sec-lead">{t("spotlight.undergroundLead")}</p>
               <SpotlightShelf>
                 {undergroundProducers.map((p) => (
                   <ProducerCard key={p.underground_id || p.user_id} producer={p} />
@@ -734,9 +734,9 @@ export default function ProducerSpotlight() {
       {/* Featured Producers — curated tabs only; Network stays a clean browse list. */}
       {spotlightData?.featured_producers.length > 0 && activeView !== "network" && activeView !== "pros" && (
         <section>
-          <div className="usx-sec-head flex items-center gap-2 mb-4">
+          <div className="usx-sec-head flex items-center gap-2">
             <Trophy className="h-5 w-5" />
-            <h2 className="text-2xl font-bold">{t("spotlight.featuredProducers")}</h2>
+            <h2 className="sp-sec-title">{t("spotlight.featuredProducers")}</h2>
           </div>
           <SpotlightShelf className="usx-featured">
             {spotlightData.featured_producers.map((p) => (
@@ -760,9 +760,9 @@ export default function ProducerSpotlight() {
 
       {activeView === "trending" && (
         <section>
-          <div className="usx-sec-head flex items-center gap-2 mb-4">
+          <div className="usx-sec-head flex items-center gap-2">
             <TrendingUp className="h-6 w-6 text-blue-500" />
-            <h2 className="text-2xl font-bold">{t("spotlight.trendingNow")}</h2>
+            <h2 className="sp-sec-title">{t("spotlight.trendingNow")}</h2>
           </div>
           {spotlightData?.trending_producers.length > 0 ? (
             <SpotlightShelf>
@@ -780,9 +780,9 @@ export default function ProducerSpotlight() {
 
       {activeView === "new" && (
         <section>
-          <div className="usx-sec-head flex items-center gap-2 mb-4">
+          <div className="usx-sec-head flex items-center gap-2">
             <Sparkles className="h-6 w-6 text-purple-500" />
-            <h2 className="text-2xl font-bold">{t("spotlight.newUsers")}</h2>
+            <h2 className="sp-sec-title">{t("spotlight.newUsers")}</h2>
           </div>
           <SpotlightShelf>
             {(spotlightData?.new_producers || []).map((p) => (
@@ -794,9 +794,9 @@ export default function ProducerSpotlight() {
 
       {activeView === "streaks" && (
         <section>
-          <div className="usx-sec-head flex items-center gap-2 mb-4">
+          <div className="usx-sec-head flex items-center gap-2">
             <Flame className="h-6 w-6 text-orange-500" />
-            <h2 className="text-2xl font-bold">{t("spotlight.streakLeaders")}</h2>
+            <h2 className="sp-sec-title">{t("spotlight.streakLeaders")}</h2>
           </div>
           <SpotlightShelf>
             {streakLeaders.map((p) => (
@@ -810,7 +810,7 @@ export default function ProducerSpotlight() {
         <section className="sp-net">
           <div className="usx-sec-head flex items-center gap-2">
             <Globe className="h-5 w-5" />
-            <h2 className="text-2xl font-bold">{t("spotlight.producerNetwork")}</h2>
+            <h2 className="sp-sec-title">{t("spotlight.producerNetwork")}</h2>
           </div>
           <div className="sp-net-tools">
             <input
@@ -1002,8 +1002,6 @@ export default function ProducerSpotlight() {
         <AppShell
           active="spotlight"
           onSelect={handleShellSelect}
-          title={t("spotlight.spotlight")}
-          crumb={t("spotlight.crumb")}
           username={myProfile?.username}
           onAdmin={(path) => navigate(path)}
         >
