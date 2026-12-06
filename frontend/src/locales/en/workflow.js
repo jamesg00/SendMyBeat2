@@ -44,6 +44,8 @@ const workflow = {
   generatedTags: "Generated Tags",
   generatedTagsCount: "Generated Tags ({count})",
   highIntentOnly: "High-intent tags only (YouTube search score ≥ {min}). Green ≥ 60.",
+  tagsNew: "New",
+  tagsNewHint: "Fresh tags from your last generate — copy what you need, then upload.",
   expand: "Expand",
   collapse: "Collapse",
   refine: "Refine",

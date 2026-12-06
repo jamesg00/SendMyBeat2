@@ -67,7 +67,56 @@ test("signed-in results can rate a tag run good fair or bad", () => {
   expect(handleRateTagQuality).toHaveBeenCalledWith("good");
 });
 
+test("hides Good Fair Bad after a rating is saved", () => {
+  render(<TagsSection {...baseProps} handleRateTagQuality={jest.fn()} qualityRating="fair" />);
+  expect(screen.queryByTestId("tag-quality-rating")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("tag-quality-good")).not.toBeInTheDocument();
+});
+
 test("hides rating control without an active saved run", () => {
   render(<TagsSection {...baseProps} activeTagHistoryId={null} handleRateTagQuality={jest.fn()} />);
   expect(screen.queryByTestId("tag-quality-rating")).not.toBeInTheDocument();
+});
+
+test("opens generated tags and shows New after a generate finishes", () => {
+  const onFreshTagRunSeen = jest.fn();
+  const { rerender } = render(
+    <TagsSection
+      {...baseProps}
+      loadingTags
+      generatedTags={[]}
+      activeTagHistoryId={null}
+      freshTagRunId={null}
+      onFreshTagRunSeen={onFreshTagRunSeen}
+    />
+  );
+
+  rerender(
+    <TagsSection
+      {...baseProps}
+      loadingTags={false}
+      generatedTags={["drake type beat", "dark type beat"]}
+      activeTagHistoryId="run-1"
+      freshTagRunId="run-1"
+      onFreshTagRunSeen={onFreshTagRunSeen}
+    />
+  );
+
+  expect(screen.getByTestId("tags-new-indicator")).toHaveTextContent("New");
+  expect(screen.getByTestId("generated-tags-section")).toHaveAttribute("data-fresh", "true");
+  expect(screen.getByTestId("tags-list")).toBeInTheDocument();
+  expect(screen.getByTestId("tags-results-toggle")).toHaveAttribute("aria-expanded", "true");
+});
+
+test("marks a fresh recent run in the editor list", () => {
+  render(
+    <TagsSection
+      {...baseProps}
+      mode="editor"
+      showInlineOutput={false}
+      tagHistory={[{ id: "run-1", query: "drake", tags: ["a", "b"] }]}
+      freshTagRunId="run-1"
+    />
+  );
+  expect(screen.getByTestId("tag-run-new-indicator")).toHaveTextContent("New");
 });
