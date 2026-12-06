@@ -186,7 +186,7 @@ CONTACT_EMAIL = (
 TEXTBELT_API_KEY = os.environ.get('TEXTBELT_API_KEY')
 REMINDER_SERIALIZER = URLSafeSerializer(REMINDER_SECRET)
 MAX_AUDIO_UPLOAD_BYTES = 200 * 1024 * 1024
-MAX_IMAGE_UPLOAD_BYTES = 12 * 1024 * 1024
+MAX_IMAGE_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_VIDEO_VISUAL_BYTES = 200 * 1024 * 1024  # baked visualizer WebM/MP4 loops
 AUTH_RATE_LIMIT_WINDOW_SECONDS = 300
 AUTH_RATE_LIMIT_ATTEMPTS = 10
@@ -10092,7 +10092,7 @@ async def upload_image(file: UploadFile = File(...), current_user: dict = Depend
         if not image_bytes:
             raise HTTPException(status_code=400, detail="Empty image file.")
         if len(image_bytes) > effective_max:
-            size_label = "200MB" if file_ext in video_visual_extensions else "12MB"
+            size_label = "200MB" if file_ext in video_visual_extensions else f"{MAX_IMAGE_UPLOAD_BYTES // (1024 * 1024)}MB"
             raise HTTPException(status_code=400, detail=f"File is too large. Max size is {size_label}.")
         detected_ext = _sniff_visual_format(image_bytes[:8192])
         if not detected_ext:
@@ -12157,7 +12157,10 @@ async def check_thumbnail(
             if not image_bytes:
                 raise HTTPException(status_code=400, detail="No image provided for thumbnail check.")
             if len(image_bytes) > MAX_IMAGE_UPLOAD_BYTES:
-                raise HTTPException(status_code=400, detail="Image is too large. Max size is 12MB.")
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Image is too large. Max size is {MAX_IMAGE_UPLOAD_BYTES // (1024 * 1024)}MB.",
+                )
             image_bytes_b64 = base64.b64encode(image_bytes).decode("utf-8")
             image_mime = file.content_type or image_mime
         elif safe_image_file_id:
