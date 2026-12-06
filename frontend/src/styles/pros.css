@@ -158,21 +158,28 @@
 .sp-hero-stats b { font-family: var(--font-display); font-size: 26px; line-height: 1; }
 .sp-hero-stats span { font: 11.5px var(--font-mono); color: var(--c-t3); white-space: nowrap; }
 .sp-hero-cta { grid-column: 1 / -1; justify-self: start; }
-/* Curated shelves: contained slider — edge fades + arrows so tiles never look cut off. */
+/* Curated shelves: contained slider — edge fades + arrows so tiles never look cut off.
+   Desktop trail cuts ~3 extra circle tiles so 100% zoom keeps breathing room;
+   Streaks / Trending / Underground / New all share this. */
 .sp-shelf-wrap {
+  --sp-tile: 148px;
+  --sp-gap: 14px;
+  /* Soft fade covering ~3 producer tiles past the last fully visible one. */
+  --sp-trail: calc((var(--sp-tile) + var(--sp-gap)) * 3 + 24px);
+  --sp-trail-start: 56px;
   position: relative;
   margin: 0;
 }
 .sp-shelf {
   display: flex;
-  gap: 14px;
+  gap: var(--sp-gap);
   margin: 0;
-  /* Extra end pad so the last circle never kisses the page edge. */
-  padding: 8px 48px 16px 8px;
+  /* End pad matches the trail so scroll-end still has space. */
+  padding: 8px var(--sp-trail) 16px 8px;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
-  scroll-padding-inline: 12px 48px;
+  scroll-padding-inline: 12px var(--sp-trail);
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }
@@ -183,16 +190,28 @@
   height: 1px;
 }
 .sp-shelf-wrap.has-next .sp-shelf {
-  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 72px), transparent 100%);
-  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 72px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - var(--sp-trail)), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - var(--sp-trail)), transparent 100%);
 }
 .sp-shelf-wrap.has-prev .sp-shelf {
-  mask-image: linear-gradient(to left, #000 0%, #000 calc(100% - 72px), transparent 100%);
-  -webkit-mask-image: linear-gradient(to left, #000 0%, #000 calc(100% - 72px), transparent 100%);
+  mask-image: linear-gradient(to left, #000 0%, #000 calc(100% - var(--sp-trail-start)), transparent 100%);
+  -webkit-mask-image: linear-gradient(to left, #000 0%, #000 calc(100% - var(--sp-trail-start)), transparent 100%);
 }
 .sp-shelf-wrap.has-prev.has-next .sp-shelf {
-  mask-image: linear-gradient(to right, transparent 0%, #000 64px, #000 calc(100% - 72px), transparent 100%);
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 64px, #000 calc(100% - 72px), transparent 100%);
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 var(--sp-trail-start),
+    #000 calc(100% - var(--sp-trail)),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 var(--sp-trail-start),
+    #000 calc(100% - var(--sp-trail)),
+    transparent 100%
+  );
 }
 .sp-shelf::-webkit-scrollbar { height: 6px; }
 .sp-shelf::-webkit-scrollbar-thumb {
@@ -245,25 +264,19 @@ button.sp-shelf-nav.sp-shelf-nav--prev { left: 2px; }
 button.sp-shelf-nav.sp-shelf-nav--next { right: 2px; }
 @media (max-width: 560px) {
   /* Room for swipe + a clear round control without eating the rail. */
+  .sp-shelf-wrap {
+    --sp-tile: 132px;
+    --sp-gap: 12px;
+    --sp-trail: 52px;
+    --sp-trail-start: 48px;
+  }
   .sp-shelf {
-    gap: 12px;
-    padding: 6px 36px 14px 6px;
-    scroll-padding-inline: 10px 36px;
+    gap: var(--sp-gap);
+    padding: 6px var(--sp-trail) 14px 6px;
+    scroll-padding-inline: 10px var(--sp-trail);
     scrollbar-width: none;
   }
   .sp-shelf::-webkit-scrollbar { display: none; }
-  .sp-shelf-wrap.has-next .sp-shelf {
-    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 52px), transparent 100%);
-    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 52px), transparent 100%);
-  }
-  .sp-shelf-wrap.has-prev .sp-shelf {
-    mask-image: linear-gradient(to left, #000 0%, #000 calc(100% - 52px), transparent 100%);
-    -webkit-mask-image: linear-gradient(to left, #000 0%, #000 calc(100% - 52px), transparent 100%);
-  }
-  .sp-shelf-wrap.has-prev.has-next .sp-shelf {
-    mask-image: linear-gradient(to right, transparent 0%, #000 48px, #000 calc(100% - 52px), transparent 100%);
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 48px, #000 calc(100% - 52px), transparent 100%);
-  }
   /* 44px tap target, still a perfect circle; sit on the avatar midline. */
   button.sp-shelf-nav {
     top: 40px;
