@@ -670,7 +670,7 @@ export default function ProducerSpotlight() {
             <Award className="h-5 w-5 bow-gold" aria-hidden="true" />
             <h2 id="sp-bow-title" className="sp-sec-title">{t("spotlight.beatOfWeek")}</h2>
             {isAdmin && (
-              <Button onClick={() => navigate("/admin/beat-of-week")} className="smb-btn smb-btn--sec smb-btn--sm ml-auto">
+              <Button onClick={() => navigate("/admin/beat-of-week")} className="smb-btn smb-btn--sec smb-btn--sm">
                 {spotlightData?.beat_of_week ? "Change" : "Set Beat of the Week"}
               </Button>
             )}
@@ -692,7 +692,7 @@ export default function ProducerSpotlight() {
             <Gem className="h-5 w-5" aria-hidden="true" />
             <h2 id="sp-underground-title" className="sp-sec-title">{t("spotlight.underground")}</h2>
             {isAdmin && (
-              <Button onClick={() => navigate("/admin/underground")} className="smb-btn smb-btn--sec smb-btn--sm ml-auto">
+              <Button onClick={() => navigate("/admin/underground")} className="smb-btn smb-btn--sec smb-btn--sm">
                 Add producer
               </Button>
             )}
