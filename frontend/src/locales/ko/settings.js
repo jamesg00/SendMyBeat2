@@ -121,6 +121,7 @@ const settings = {
   account: "계정",
   mySpotlight: "내 Spotlight 프로필",
   about: "소개",
+  contact: "문의",
   privacyPolicy: "개인정보 처리방침",
   terms: "이용약관",
   logOut: "로그아웃"

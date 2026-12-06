@@ -20,6 +20,7 @@ const shell = {
   footerTypeBeatTags: "타입 비트 태그",
   footerBlog: "블로그",
   footerAbout: "소개",
+  footerContact: "문의",
   footerPrivacy: "개인정보",
   footerTerms: "약관",
   tourSkipAria: "둘러보기 건너뛰기",

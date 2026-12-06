@@ -51,6 +51,7 @@ const ResetPassword = lazyPage(() => import("@/pages/ResetPassword"));
 const PrivacyPolicy = lazyPage(() => import("@/pages/PrivacyPolicy"));
 const TermsAndConditions = lazyPage(() => import("@/pages/TermsAndConditions"));
 const About = lazyPage(() => import("@/pages/About"));
+const Contact = lazyPage(() => import("@/pages/Contact"));
 const FreeTagGenerator = lazyPage(() => import("@/pages/FreeTagGenerator"));
 const TypeBeatSeoPage = lazyPage(() => import("@/pages/TypeBeatSeoPage"));
 const TagSetPage = lazyPage(() => import("@/pages/TagSetPage"));
@@ -267,6 +268,7 @@ function MainApp() {
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsAndConditions />} />
             <Route path="/about" element={<About />} />
+            <Route path="/contact" element={<Contact />} />
             <Route path="/free-tag-generator" element={<FreeTagGenerator />} />
             {/* Old comparison pages, removed Dec 2026: send old links to the free tag generator. */}
             <Route path="/rapidtags-alternative" element={<Navigate to="/free-tag-generator" replace />} />

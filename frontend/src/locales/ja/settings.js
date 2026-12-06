@@ -121,6 +121,7 @@ const settings = {
   account: "アカウント",
   mySpotlight: "Spotlightプロフィール",
   about: "SendMyBeatについて",
+  contact: "お問い合わせ",
   privacyPolicy: "プライバシーポリシー",
   terms: "利用規約",
   logOut: "ログアウト"

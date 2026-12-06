@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
   ArrowLeft, Hand, Wrench, Database, Settings2, Lock, Network, Megaphone, Share2,
@@ -31,7 +31,7 @@ const PrivacyPolicy = () => {
             Privacy Policy
           </h1>
           <p className="policy-muted mb-6 text-center text-xs sm:mb-8 sm:text-sm">
-            Last Updated: November 26, 2026
+            Last Updated: December 6, 2026
           </p>
 
           <div className="policy-copy space-y-6 text-sm sm:space-y-8 sm:text-base">
@@ -185,7 +185,9 @@ const PrivacyPolicy = () => {
 
             <PolicySection icon={Mail} title="15. Contact Us">
               <p>
-                Questions or data requests? Send us a message through the feedback form on your SendMyBeat profile page, or "Report a bug or idea" in the app.
+                Questions or data requests? Use our{" "}
+                <Link to="/contact" className="policy-link">Contact</Link> page (same business email we use for Beat of
+                the Week notices), the feedback form on your SendMyBeat profile page, or "Report a bug or idea" in the app.
               </p>
             </PolicySection>
 

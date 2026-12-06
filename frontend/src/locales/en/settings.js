@@ -122,6 +122,7 @@ const settings = {
   account: "Account",
   mySpotlight: "My Spotlight profile",
   about: "About",
+  contact: "Contact",
   privacyPolicy: "Privacy policy",
   terms: "Terms",
   logOut: "Log out"

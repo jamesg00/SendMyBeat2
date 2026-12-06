@@ -34,6 +34,7 @@ const shell = {
   footerTypeBeatTags: "Type beat tags",
   footerBlog: "Blog",
   footerAbout: "About",
+  footerContact: "Contact",
   footerPrivacy: "Privacy",
   footerTerms: "Terms",
   tourSkipAria: "Skip the tour",
