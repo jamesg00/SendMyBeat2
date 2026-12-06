@@ -244,15 +244,44 @@ button.sp-shelf-nav:focus-visible {
 button.sp-shelf-nav.sp-shelf-nav--prev { left: 2px; }
 button.sp-shelf-nav.sp-shelf-nav--next { right: 2px; }
 @media (max-width: 560px) {
-  button.sp-shelf-nav {
-    width: 32px !important;
-    height: 32px !important;
-    min-width: 32px !important;
-    min-height: 32px !important;
-    max-width: 32px !important;
-    max-height: 32px !important;
+  /* Room for swipe + a clear round control without eating the rail. */
+  .sp-shelf {
+    gap: 12px;
+    padding: 6px 36px 14px 6px;
+    scroll-padding-inline: 10px 36px;
+    scrollbar-width: none;
   }
-  button.sp-shelf-nav svg { width: 16px !important; height: 16px !important; }
+  .sp-shelf::-webkit-scrollbar { display: none; }
+  .sp-shelf-wrap.has-next .sp-shelf {
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 52px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 52px), transparent 100%);
+  }
+  .sp-shelf-wrap.has-prev .sp-shelf {
+    mask-image: linear-gradient(to left, #000 0%, #000 calc(100% - 52px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to left, #000 0%, #000 calc(100% - 52px), transparent 100%);
+  }
+  .sp-shelf-wrap.has-prev.has-next .sp-shelf {
+    mask-image: linear-gradient(to right, transparent 0%, #000 48px, #000 calc(100% - 52px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 48px, #000 calc(100% - 52px), transparent 100%);
+  }
+  /* 44px tap target, still a perfect circle; sit on the avatar midline. */
+  button.sp-shelf-nav {
+    top: 40px;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    max-width: 44px !important;
+    max-height: 44px !important;
+    border-width: 1.5px !important;
+    background: color-mix(in srgb, var(--c-card) 88%, #000 12%) !important;
+    box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.85);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button.sp-shelf-nav svg { width: 20px !important; height: 20px !important; }
+  button.sp-shelf-nav.sp-shelf-nav--prev { left: 0; }
+  button.sp-shelf-nav.sp-shelf-nav--next { right: 0; }
 }
 
 /* Network: full-width browse rows + search — readable at hundreds of members. */
