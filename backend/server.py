@@ -11785,6 +11785,60 @@ async def admin_review_underground_claim(
 
 # ============ Feedback: bug reports and feature ideas ============
 
+class LaunchFeedbackRequest(BaseModel):
+    worked: str = Field(default="", max_length=1000)
+    improve: str = Field(default="", max_length=1000)
+    broken: str = Field(default="", max_length=1000)
+
+
+async def _launch_feedback_user(current_user: dict) -> dict:
+    user = await db.users.find_one({"id": current_user["id"]})
+    if not user or not user.get("launch_week_granted_at"):
+        raise HTTPException(status_code=403, detail="This survey is for launch-week recipients.")
+    return user
+
+
+@api_router.get("/feedback/launch-week")
+async def launch_feedback_status(current_user: dict = Depends(get_current_user)):
+    user = await db.users.find_one({"id": current_user["id"]}) or {}
+    if not user.get("launch_week_granted_at") or user.get("launch_feedback_dismissed"):
+        return {"eligible": False}
+    granted = rewards_service._parse_time(user.get("launch_week_granted_at"))
+    # Give new signups a day to try the product before asking for an opinion.
+    if not granted or datetime.now(timezone.utc) - granted < timedelta(days=1):
+        return {"eligible": False}
+    sent = await db.feedback.find_one({"_id": f"launch-week:{current_user['id']}"}, {"_id": 1})
+    return {"eligible": not bool(sent)}
+
+
+@api_router.post("/feedback/launch-week/dismiss")
+async def dismiss_launch_feedback(current_user: dict = Depends(get_current_user)):
+    await _launch_feedback_user(current_user)
+    await db.users.update_one({"id": current_user["id"]}, {"$set": {"launch_feedback_dismissed": True}})
+    return {"ok": True}
+
+
+@api_router.post("/feedback/launch-week")
+async def send_launch_feedback(req: LaunchFeedbackRequest, current_user: dict = Depends(get_current_user)):
+    user = await _launch_feedback_user(current_user)
+    answers = {key: getattr(req, key).strip() for key in ("worked", "improve", "broken")}
+    if len("".join(answers.values())) < 5:
+        raise HTTPException(status_code=422, detail="Please share at least five characters of feedback.")
+    _enforce_action_rate_limit(f"feedback:{current_user['id']}", limit=10, window_seconds=3600,
+                               detail_message="Thanks, that's plenty for now. Try again in a bit.")
+    feedback_id = f"launch-week:{current_user['id']}"
+    labels = {"worked": "What worked well", "improve": "What could be better", "broken": "What broke or needs fixing"}
+    doc = {
+        "id": feedback_id, "user_id": current_user["id"], "username": user.get("username"),
+        "kind": "bug" if answers["broken"] else "idea", "source": "launch_week",
+        "answers": answers, "message": "\n\n".join(f"{labels[k]}:\n{v}" for k, v in answers.items() if v),
+        "screen": "Free Plus week feedback", "platform": "web", "status": "new", "created_at": _safe_iso_now(),
+    }
+    # Mongo's unique _id makes retries and submissions from multiple tabs idempotent.
+    await db.feedback.update_one({"_id": feedback_id}, {"$setOnInsert": doc}, upsert=True)
+    return {"ok": True, "id": feedback_id}
+
+
 class FeedbackRequest(BaseModel):
     kind: Literal["bug", "idea"]
     message: str = Field(min_length=5, max_length=4000)

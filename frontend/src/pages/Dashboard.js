@@ -28,6 +28,7 @@ import { clearAuthToken } from "@/lib/auth";
 import { identify, reset as resetAnalytics, track, trackOnce } from "@/lib/analytics";
 import { freeGenerationsUsed, paywallMessage } from "@/lib/utils";
 import ProductTour from "@/components/tour/ProductTour";
+import LaunchWeekFeedback from "@/components/LaunchWeekFeedback";
 import ProducerNameStep from "@/components/onboarding/ProducerNameStep";
 import { markTourSeen, shouldAutoStartTour } from "@/components/tour/tourStorage";
 import LanguagePicker from "@/components/LanguagePicker";
@@ -1539,6 +1540,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
       <ProducerNameStep open={Boolean(user?.needs_producer_name)} suggestedName={user?.username} onDone={(u) => setUser(u)} />
 
       <ProductTour open={tourOpen} onStep={handleTourStep} onClose={handleTourClose} />
+      {user?.id && <LaunchWeekFeedback key={user.id} API={API} userId={user.id}
+        paused={!subscriptionStatus || tourOpen || shouldAutoStartTour(user) || showUpgradeModal || Boolean(user.needs_producer_name) || progressActive} />}
 
       <UpgradeModal
         open={showUpgradeModal}

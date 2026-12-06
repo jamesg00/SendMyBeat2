@@ -981,9 +981,13 @@ html:not(.dark) [role="tab"][data-state="active"] {
 .smb-progress-cancel {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
+  flex: none;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  /* Override the site-wide !important padding that stretches icon buttons. */
+  padding: 0 !important;
+  border-radius: 8px;
   border: 1px solid var(--c-line);
   background: transparent;
   color: var(--c-t2);
