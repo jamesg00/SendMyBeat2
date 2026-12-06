@@ -542,7 +542,7 @@ export default function SpotlightProfileEditor({
           <div className="pe-aside-inner">
             <p className="pe-kicker">{t("spotlight.livePreview")}</p>
             <div className="pe-preview" role="group" aria-label={t("spotlight.cardAsItWillLook")}>
-              <SpotlightCard producer={preview} preview />
+              <SpotlightCard producer={preview} preview layout="card" />
             </div>
             {isAuthenticated ? <p className="pe-help pe-placement">{placementText}</p> : null}
 

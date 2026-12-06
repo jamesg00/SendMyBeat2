@@ -118,6 +118,7 @@ export default function ProducerSpotlight() {
   // /spotlight?edit=1 (from a claimed Underground page) opens your profile editor.
   const [isEditing, setIsEditing] = useState(() => isAuthenticated && new URLSearchParams(window.location.search).get("edit") === "1");
   const [allQuery, setAllQuery] = useState("");
+  const [networkQuery, setNetworkQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -438,7 +439,13 @@ export default function ProducerSpotlight() {
       .slice(0, 18),
     [allProducers]
   );
-  const visibleNetwork = useMemo(() => allProducers.slice(0, 16), [allProducers]);
+  // Network is searchable; keep the on-page list capped so 700 members stay snappy.
+  const networkMatches = useMemo(() => {
+    const q = networkQuery.trim().toLowerCase();
+    if (!q) return allProducers;
+    return allProducers.filter((p) => String(p.username || "").toLowerCase().includes(q));
+  }, [allProducers, networkQuery]);
+  const visibleNetwork = useMemo(() => networkMatches.slice(0, 80), [networkMatches]);
   const undergroundProducers = useMemo(() => spotlightData?.underground_producers || [], [spotlightData]);
   // Where you show up right now, and your own card with its live numbers for the editor's preview.
   const myPlacement = useMemo(() => spotlightPlacement(spotlightData, myProfile?.user_id), [spotlightData, myProfile?.user_id]);
@@ -464,7 +471,7 @@ export default function ProducerSpotlight() {
     );
   }
 
-  // One producer: who they are, what they make, and the numbers that rank them.
+  // Shelf tile for curated rails (Featured / Trending / New / …).
   const ProducerCard = ({ producer, badge }) => {
     const id = producer.user_id || producer.id;
     const active = beatPlayer.id === id;
@@ -472,6 +479,7 @@ export default function ProducerSpotlight() {
       <SpotlightCard
         producer={producer}
         badge={badge}
+        layout="shelf"
         onOpen={openProducerStats}
         beatActive={active}
         beatLoading={active && beatPlayer.state === "loading"}
@@ -480,25 +488,35 @@ export default function ProducerSpotlight() {
     );
   };
 
-  const MiniProducerCard = ({ producer }) => (
+  // Full-width browse row — names wrap cleanly, no cramped ellipsis chips.
+  const NetworkRow = ({ producer, closeAll = false }) => (
     <button
       type="button"
-      className="sp-mini"
+      className="sp-net-row"
       onClick={() => {
-        setShowAllOpen(false);
+        if (closeAll) setShowAllOpen(false);
         openProducerStats(producer);
       }}
     >
-      <img src={producer.avatar_url || DEFAULT_AVATAR_URL} alt="" className="sp-mini-avatar" loading="lazy" />
-      <span className="sp-mini-body">
-        <span className="sp-mini-name" title={producer.username}>{producer.username}</span>
-        <span className="sp-mini-meta">
-          <b>{producer.current_streak || 0}</b> {t("spotlight.miniStreak")} · <b>{producer.total_days_completed || 0}</b>{t("spotlight.miniDaysShort")}
+      <img src={producer.avatar_url || DEFAULT_AVATAR_URL} alt="" className="sp-net-avatar" loading="lazy" />
+      <span className="sp-net-main">
+        <span className="sp-net-name">{producer.username}</span>
+        <span className="sp-net-meta">
+          <span>{spotlightRoleLabel(producer.role_tag)}</span>
+          <span>
+            <b>{producer.current_streak || 0}</b> {t("spotlight.miniStreak")}
+          </span>
+          <span>
+            <b>{producer.total_days_completed || 0}</b>
+            {t("spotlight.miniDaysShort")}
+          </span>
         </span>
       </span>
-      <span className="sp-mini-tier">{producer.spotlight_tier || "Bronze"}</span>
+      <span className="sp-net-tier">{producer.spotlight_tier || "Bronze"}</span>
     </button>
   );
+
+  const MiniProducerCard = ({ producer }) => <NetworkRow producer={producer} closeAll />;
 
   const handleShellSelect = (id) => {
     if (id === "spotlight") return;
@@ -677,8 +695,8 @@ export default function ProducerSpotlight() {
           </div>
           {undergroundProducers.length > 0 ? (
             <>
-              <p className="smb-t2 mb-6">{t("spotlight.undergroundLead")}</p>
-              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+              <p className="smb-t2 mb-4">{t("spotlight.undergroundLead")}</p>
+              <div className="sp-shelf" role="list">
                 {undergroundProducers.map((p) => (
                   <ProducerCard key={p.underground_id || p.user_id} producer={p} />
                 ))}
@@ -709,15 +727,15 @@ export default function ProducerSpotlight() {
         </div>
       </section>
 
-      {/* Featured Producers */}
-      {spotlightData?.featured_producers.length > 0 && (
+      {/* Featured Producers — curated tabs only; Network stays a clean browse list. */}
+      {spotlightData?.featured_producers.length > 0 && activeView !== "network" && activeView !== "pros" && (
         <section>
-          <div className="usx-sec-head flex items-center gap-2 mb-6">
+          <div className="usx-sec-head flex items-center gap-2 mb-4">
             <Trophy className="h-5 w-5" />
             <h2 className="text-2xl font-bold">{t("spotlight.featuredProducers")}</h2>
           </div>
-          <div className="usx-featured grid grid-cols-1 xl:grid-cols-2 gap-4">
-            {spotlightData.featured_producers.map(p => (
+          <div className="sp-shelf usx-featured" role="list">
+            {spotlightData.featured_producers.map((p) => (
               <ProducerCard key={p.user_id} producer={p} badge="featured" />
             ))}
           </div>
@@ -738,32 +756,32 @@ export default function ProducerSpotlight() {
 
       {activeView === "trending" && (
         <section>
-          <div className="usx-sec-head flex items-center gap-2 mb-6">
+          <div className="usx-sec-head flex items-center gap-2 mb-4">
             <TrendingUp className="h-6 w-6 text-blue-500" />
             <h2 className="text-2xl font-bold">{t("spotlight.trendingNow")}</h2>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-            {spotlightData?.trending_producers.length > 0 ? (
-              spotlightData.trending_producers.map(p => (
+          {spotlightData?.trending_producers.length > 0 ? (
+            <div className="sp-shelf" role="list">
+              {spotlightData.trending_producers.map((p) => (
                 <ProducerCard key={p.user_id} producer={p} badge="trending" />
-              ))
-            ) : (
-              <p className="col-span-3 text-center text-muted-foreground py-10">
-                {t("spotlight.noTrending")}
-              </p>
-            )}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-center text-muted-foreground py-10">
+              {t("spotlight.noTrending")}
+            </p>
+          )}
         </section>
       )}
 
       {activeView === "new" && (
         <section>
-          <div className="usx-sec-head flex items-center gap-2 mb-6">
+          <div className="usx-sec-head flex items-center gap-2 mb-4">
             <Sparkles className="h-6 w-6 text-purple-500" />
             <h2 className="text-2xl font-bold">{t("spotlight.newUsers")}</h2>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-            {(spotlightData?.new_producers || []).map(p => (
+          <div className="sp-shelf" role="list">
+            {(spotlightData?.new_producers || []).map((p) => (
               <ProducerCard key={p.user_id} producer={p} badge="new" />
             ))}
           </div>
@@ -772,32 +790,54 @@ export default function ProducerSpotlight() {
 
       {activeView === "streaks" && (
         <section>
-          <div className="usx-sec-head flex items-center gap-2 mb-6">
+          <div className="usx-sec-head flex items-center gap-2 mb-4">
             <Flame className="h-6 w-6 text-orange-500" />
             <h2 className="text-2xl font-bold">{t("spotlight.streakLeaders")}</h2>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-            {streakLeaders.map((p, idx) => (
-              <ProducerCard key={`streak-${p.user_id}`} producer={{ ...p, featured: idx < 3 }} badge={idx < 3 ? "featured" : undefined} />
+          <div className="sp-shelf" role="list">
+            {streakLeaders.map((p) => (
+              <ProducerCard key={`streak-${p.user_id}`} producer={p} />
             ))}
           </div>
         </section>
       )}
 
       {activeView === "network" && (
-        <section>
-          <div className="flex items-center justify-between gap-2 mb-6">
-            <div className="usx-sec-head flex items-center gap-2">
-              <Globe className="h-5 w-5" />
-              <h2 className="text-2xl font-bold">{t("spotlight.producerNetwork")}</h2>
-            </div>
-            <Button variant="outline" onClick={() => setShowAllOpen(true)}>{t("spotlight.showAll")}</Button>
+        <section className="sp-net">
+          <div className="usx-sec-head flex items-center gap-2">
+            <Globe className="h-5 w-5" />
+            <h2 className="text-2xl font-bold">{t("spotlight.producerNetwork")}</h2>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="sp-net-tools">
+            <input
+              type="search"
+              value={networkQuery}
+              onChange={(e) => setNetworkQuery(e.target.value)}
+              placeholder={t("spotlight.searchProducers")}
+              aria-label={t("spotlight.searchProducers")}
+              className="sp-net-search"
+            />
+            <span className="sp-net-count">
+              {networkMatches.length}
+              {networkMatches.length !== allProducers.length ? ` / ${allProducers.length}` : ""}
+            </span>
+            <Button variant="outline" onClick={() => setShowAllOpen(true)}>
+              {t("spotlight.showAll")}
+            </Button>
+          </div>
+          <div className="sp-net-list" role="list">
             {visibleNetwork.map((p) => (
-              <ProducerCard key={`all-${p.user_id}`} producer={p} />
+              <NetworkRow key={`all-${p.user_id}`} producer={p} />
             ))}
+            {!visibleNetwork.length ? (
+              <p className="sp-net-empty">{t("spotlight.noProducerCalled", { query: networkQuery.trim() })}</p>
+            ) : null}
           </div>
+          {networkMatches.length > visibleNetwork.length ? (
+            <Button variant="outline" onClick={() => setShowAllOpen(true)} className="justify-self-start">
+              {t("spotlight.showAll")} ({networkMatches.length})
+            </Button>
+          ) : null}
         </section>
       )}
 

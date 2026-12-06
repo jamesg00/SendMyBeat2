@@ -399,7 +399,7 @@ function ProfileEditor({ profile, onSaved }) {
           <div className="pe-aside-inner">
             <p className="pe-kicker">Live preview</p>
             <div className="pe-preview" role="group" aria-label="The Spotlight card as it will look">
-              <SpotlightCard producer={preview} preview />
+              <SpotlightCard producer={preview} preview layout="card" />
             </div>
           </div>
         </aside>

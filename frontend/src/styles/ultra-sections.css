@@ -9,9 +9,6 @@
 .u-edge,
 .smb-opt.is-active,
 .producer-card--featured,
-.usx-featured > .sp-card--featured:first-child {
-  --u-edge: conic-gradient(from var(--u-ang), var(--u-a), var(--u-b), color-mix(in srgb, var(--c-text) 6%, transparent) 40%, color-mix(in srgb, var(--c-text) 6%, transparent) 60%, var(--u-a));
-}
 
 /* .u-edge on a card: the card rules in ultra.css come later and would paint over the edge. */
 .u-edge:is(.smb-card, .dashboard-card, .pro-card, .sp-card) {
@@ -205,27 +202,12 @@
     radial-gradient(closest-side at 70% 40%, var(--u-glow-b), transparent);
 }
 
-/* Producer cards: flat panels with the light along the top. */
-.sp-card {
+/* Editor preview keeps a soft top hairline; shelf borders live in pros.css (mint→blue). */
+.sp-card--block {
   border-radius: var(--u-r);
   background: var(--u-hair) top center / 100% 1px no-repeat, var(--c-card);
 }
-.sp-card-score { letter-spacing: -0.02em; }
-
-/* The first featured producer gets the traveling edge; the others keep the accent border. */
-.usx-featured > .sp-card--featured:first-child {
-  border-color: transparent;
-  background: linear-gradient(var(--c-card), var(--c-card)) padding-box, var(--u-edge) border-box;
-  box-shadow: 0 30px 80px -30px var(--u-shadow-b);
-  animation: u-spin 7s linear infinite;
-}
-.usx-featured > .sp-card--featured:first-child:hover { border-color: transparent; }
-/* With the Pro paywall on screen, that is the one edge; the featured card's border stands still. */
-.smb-main:has(.pro-paywall) .usx-featured > .sp-card--featured:first-child {
-  animation: none;
-  background: linear-gradient(var(--c-card), var(--c-card)) padding-box, var(--u-grad) border-box;
-  box-shadow: none;
-}
+.sp-card--shelf { border-radius: var(--u-r); }
 
 /* Section heads: the icon sits in a tile, in the accent, like the landing feature icons. */
 .usx-sec-head > svg {
@@ -286,7 +268,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .u-edge:is(.smb-card, .dashboard-card, .pro-card, .sp-card),
-  .usx-featured > .sp-card--featured:first-child,
   .app-boot::before { animation: none !important; }
 }
 
