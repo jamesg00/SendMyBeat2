@@ -431,8 +431,10 @@
 /* The headline says what SendMyBeat does, so it runs smaller than the old two-line hook. */
 .lp-h1 { font-size: clamp(34px, 4.8vw, 58px); line-height: 1.04; letter-spacing: -0.035em; }
 
-/* Log in and Get started stay on one line at any width. */
-.lp-nav-actions { flex-shrink: 0; }
+/* Nav actions stay on one line; on phones the logo can yield so longer locales
+   (e.g. Spanish "Iniciar sesión" + "Empezar") don't shove the CTA off-screen. */
+.lp-nav .lp-wordmark { flex: 0 1 auto; min-width: 0; }
+.lp-nav-actions { flex: 0 1 auto; min-width: 0; justify-content: flex-end; }
 .lp-nav-actions > * { white-space: nowrap; flex-shrink: 0; }
 
 /* Tag demo: one plain label, readable chips. */
@@ -490,12 +492,8 @@
 }
 
 @media (max-width: 640px) {
-  .lp-nav { gap: 12px; padding: 0 16px; }
-  .lp-nav-actions { gap: 10px; }
-}
-@media (max-width: 360px) {
-  .lp-nav-actions .smb-btn--sm { padding: 0 10px; font-size: 13px; }
-  .lp-login { font-size: 13.5px; }
+  .lp-nav { gap: 10px; padding: 0 14px; }
+  .lp-nav-actions { gap: 8px; }
 }
 
 /* Visualizer picker under the render. */
@@ -538,9 +536,12 @@
 /* Phones: the picker shrinks to a small globe + "EN" pill so the logo, Log in and Get started
    all fit on one line. The real select sits invisibly on top, so a tap opens the phone's list. */
 @media (max-width: 640px) {
-  .lp-nav { gap: 10px; }
-  .lp-nav .lp-wordmark { --smb-logo-h: clamp(10px, 3vw, 14px); }
-  .lp-nav-actions { gap: 8px; }
+  .lp-nav { gap: 8px; }
+  .lp-nav .lp-wordmark {
+    --smb-logo-h: clamp(10px, 3vw, 14px);
+    max-width: min(38vw, 132px);
+  }
+  .lp-nav-actions { gap: 6px; max-width: 100%; }
   .lp-nav-actions .lp-lang {
     height: 32px;
     padding: 0 9px;
@@ -565,15 +566,17 @@
     font-size: 16px; /* under 16px, iPhones zoom the page when the list opens */
   }
   .lp-nav-actions .lp-lang:focus-within { outline: 2px solid var(--c-acc); outline-offset: 2px; }
-  .lp-nav-actions .smb-btn--sm { padding: 0 12px; }
+  .lp-nav-actions .lp-login { padding: 6px 0; font-size: 13px; }
+  .lp-nav-actions .smb-btn--sm { padding: 0 11px; font-size: 13px; }
 }
-@media (max-width: 400px) {
-  .lp-nav { gap: 8px; padding: 0 12px; }
+/* Narrow phones + longer locales: keep language + Get started; Log in remains in the hero CTAs. */
+@media (max-width: 430px) {
+  .lp-nav { gap: 6px; padding: 0 12px; }
   .lp-nav-actions { gap: 6px; }
   .lp-nav-actions .lp-lang .smb-lang-icon { display: none; }
   .lp-nav-actions .lp-lang { padding: 0 8px; }
-  .lp-nav-actions .smb-btn--sm { padding: 0 10px; font-size: 13px; }
-  .lp-login { font-size: 13.5px; }
+  .lp-nav-actions .lp-login { display: none; }
+  .lp-nav-actions .smb-btn--sm { padding: 0 12px; }
 }
 
 /* ---------- pricing: the plan that fits is unmistakable ----------
