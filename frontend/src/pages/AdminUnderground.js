@@ -32,6 +32,7 @@ import {
   formFromAdminProfile,
   positionValue,
   previewFromForm,
+  slugInputFromValue,
   undergroundShareUrl,
 } from "@/lib/underground";
 import "@/components/profile/profileEditor.css";
@@ -200,10 +201,31 @@ function ProfileEditor({ profile, onSaved }) {
                   autoCapitalize="none"
                   spellCheck={false}
                   value={form.slug}
-                  onChange={(e) => set({ slug: e.target.value.toLowerCase() })}
+                  onChange={(e) => {
+                    const next = slugInputFromValue(e.target.value);
+                    const patch = { slug: next.slug };
+                    if (next.youtube && !String(form.social_links?.youtube || "").trim()) {
+                      patch.social_links = { ...form.social_links, youtube: next.youtube };
+                    }
+                    set(patch);
+                  }}
+                  onPaste={(e) => {
+                    const text = e.clipboardData?.getData("text") || "";
+                    if (!text.trim()) return;
+                    e.preventDefault();
+                    const next = slugInputFromValue(text);
+                    const patch = { slug: next.slug };
+                    if (next.youtube && !String(form.social_links?.youtube || "").trim()) {
+                      patch.social_links = { ...form.social_links, youtube: next.youtube };
+                    }
+                    set(patch);
+                  }}
                   placeholder="made from the name if empty"
                 />
-                <p className="pe-help">sendmybeat.com/underground/{form.slug.trim() || "…"} · a-z, 0-9 and dashes.</p>
+                <p className="pe-help">
+                  sendmybeat.com/underground/{form.slug.trim() || "…"} · short path only (a-z, 0-9, dashes, up to {SLUG_MAX}).
+                  Paste a YouTube channel URL here and we&apos;ll pull the handle; put full links in YouTube / Top beat.
+                </p>
               </div>
               <div className="pe-field">
                 <span className="pe-label">Photo</span>
