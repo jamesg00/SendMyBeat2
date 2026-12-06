@@ -665,7 +665,7 @@ const UploadForm = ({ status, refreshStatus }) => {
           {t("tools.uploadsLeftOfLimit", { left: Math.max(0, Number(leftToday) || 0), limit: status.daily_limit })}
         </span>
         <span className="ftl-hint">
-          {status.watermark ? t("tools.watermarkNote") : t("tools.noWatermark")}
+          {status.watermark !== false ? t("tools.watermarkNote") : t("tools.noWatermark")}
         </span>
       </div>
       {status.slots_full ? (
@@ -729,7 +729,13 @@ const UploadForm = ({ status, refreshStatus }) => {
 
         {audioUrl || imageUrl ? (
           <Field id="mup-preview-play" label={t("tools.previewLabel")} wide>
-            <VideoPreview imageUrl={imageUrl} audioUrl={audioUrl} isGif={isGif} watermark={Boolean(status.watermark)} />
+            <VideoPreview
+              imageUrl={imageUrl}
+              audioUrl={audioUrl}
+              isGif={isGif}
+              // Free plan keeps the watermark on stills and GIFs; only paid plans set watermark=false.
+              watermark={status.watermark !== false}
+            />
           </Field>
         ) : null}
 
