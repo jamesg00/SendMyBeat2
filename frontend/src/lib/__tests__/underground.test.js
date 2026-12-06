@@ -1,5 +1,6 @@
 import {
   CLAIM_SLUG_KEY,
+  SLUG_MAX,
   buildProfilePayload,
   claimProblem,
   formFromAdminProfile,
@@ -8,6 +9,8 @@ import {
   previewFromForm,
   profileLinks,
   setClaimSlug,
+  slugInputFromValue,
+  slugifyLinkName,
   takeClaimSlug,
   undergroundShareUrl,
 } from "@/lib/underground";
@@ -40,8 +43,19 @@ describe("public page helpers", () => {
   it("checks slugs and builds share links", () => {
     expect(isUndergroundSlug("a-b-1")).toBe(true);
     expect(isUndergroundSlug("A_b")).toBe(false);
+    expect(isUndergroundSlug("a".repeat(SLUG_MAX))).toBe(true);
+    expect(isUndergroundSlug("a".repeat(SLUG_MAX + 1))).toBe(false);
     expect(undergroundShareUrl({ share_path: "/underground/x" }, "https://sendmybeat.com")).toBe("https://sendmybeat.com/underground/x");
     expect(undergroundShareUrl({ underground_slug: "y" }, "https://a.b")).toBe("https://a.b/underground/y");
+  });
+
+  it("turns a pasted channel URL into a short link name", () => {
+    expect(slugifyLinkName("  Lil Ghost!! Beats ")).toBe("lil-ghost-beats");
+    const yt = slugInputFromValue("https://www.youtube.com/@longproducernamebeats");
+    expect(yt.slug).toBe("longproducernamebeats");
+    expect(yt.youtube).toMatch(/youtube\.com\/@longproducernamebeats/);
+    expect(slugInputFromValue("producer-with-a-much-longer-link-name-than-forty-chars-allowed-before").slug.length).toBeGreaterThan(40);
+    expect(slugInputFromValue("just-a-path").slug).toBe("just-a-path");
   });
 
   it("validates a claim", () => {
@@ -85,6 +99,8 @@ describe("admin form", () => {
     const base = formFromAdminProfile(null);
     expect(buildProfilePayload(base).error).toMatch(/name/);
     expect(buildProfilePayload({ ...base, username: "x", slug: "Bad Slug!" }).error).toMatch(/Link name/);
+    expect(buildProfilePayload({ ...base, username: "x", slug: "https://youtube.com/@x" }).error).toMatch(/short page path/);
+    expect(buildProfilePayload({ ...base, username: "x", slug: "a".repeat(SLUG_MAX) }).error).toBeUndefined();
     expect(buildProfilePayload({ ...base, username: "x", samples: [{ title: "t", url: "" }] }).error).toMatch(/Sample/);
     expect(buildProfilePayload({ ...base, username: "x", position: "1.5" }).error).toMatch(/whole number/);
   });

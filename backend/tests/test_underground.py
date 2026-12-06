@@ -16,7 +16,13 @@ os.environ.setdefault("DB_NAME", "test_db")
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from backend import server
-from backend.models_spotlight import UndergroundClaimRequest, UndergroundProfileCreate, UndergroundProfileUpdate, underground_slugify
+from backend.models_spotlight import (
+    UNDERGROUND_SLUG_MAX,
+    UndergroundClaimRequest,
+    UndergroundProfileCreate,
+    UndergroundProfileUpdate,
+    underground_slugify,
+)
 from backend.services import underground as ug
 
 
@@ -46,6 +52,12 @@ class TestUndergroundHelpers(unittest.TestCase):
     def test_slugify(self):
         self.assertEqual(underground_slugify("  Lil Ghost!! Beats "), "lil-ghost-beats")
         self.assertEqual(underground_slugify("***"), "")
+        long_name = "x" * (UNDERGROUND_SLUG_MAX + 20)
+        self.assertEqual(len(underground_slugify(long_name)), UNDERGROUND_SLUG_MAX)
+        body = UndergroundProfileUpdate(slug="a" * UNDERGROUND_SLUG_MAX)
+        self.assertEqual(body.slug, "a" * UNDERGROUND_SLUG_MAX)
+        with self.assertRaises(Exception):
+            UndergroundProfileUpdate(slug="a" * (UNDERGROUND_SLUG_MAX + 1))
 
     def test_unclaimed_card_is_verified_and_not_a_real_user(self):
         card = ug.card(_profile())

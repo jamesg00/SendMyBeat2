@@ -10,7 +10,8 @@ export const CLAIM_MESSAGE_MIN = 10;
 export const CLAIM_MESSAGE_MAX = 1000;
 export const SAMPLES_MAX = 6;
 export const NAME_MAX = 60;
-export const SLUG_MAX = 40;
+/** Page path under /underground/… — not a social URL. */
+export const SLUG_MAX = 80;
 
 // Links the admin form offers beyond the profile editor's five.
 export const EXTRA_LINKS = [
@@ -20,7 +21,53 @@ export const EXTRA_LINKS = [
 ];
 const LINK_KEYS = [...SOCIAL_PLATFORMS.map((p) => p.key), ...EXTRA_LINKS.map((p) => p.key)];
 
-export const isUndergroundSlug = (slug) => typeof slug === "string" && /^[a-z0-9-]{1,40}$/.test(slug);
+export const isUndergroundSlug = (slug) =>
+  typeof slug === "string" && new RegExp(`^[a-z0-9-]{1,${SLUG_MAX}}$`).test(slug);
+
+/** Turn free text into a short path slug (letters, digits, dashes). */
+export function slugifyLinkName(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, SLUG_MAX)
+    .replace(/-+$/g, "");
+}
+
+/**
+ * When the admin pastes into Link name: keep short path text as-is, or pull a
+ * handle out of a URL. YouTube channel URLs also return `youtube` so they can
+ * land in the YouTube field instead of the path.
+ */
+export function slugInputFromValue(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return { slug: "" };
+  const withScheme = /^(https?:\/\/)/i.test(text) ? text : text.startsWith("www.") ? `https://${text}` : text;
+  const looksLikeUrl = /^(https?:\/\/)/i.test(withScheme) || (/[./]/.test(text) && text.includes("/"));
+  if (!looksLikeUrl) {
+    return { slug: text.toLowerCase().slice(0, SLUG_MAX) };
+  }
+  let url;
+  try {
+    url = new URL(/^(https?:\/\/)/i.test(withScheme) ? withScheme : `https://${text}`);
+  } catch {
+    return { slug: slugifyLinkName(text), fromUrl: true };
+  }
+  const host = url.hostname.replace(/^www\./i, "").toLowerCase();
+  const parts = url.pathname.split("/").filter(Boolean);
+  let handle = "";
+  const isYoutube = host === "youtu.be" || host === "youtube.com" || host.endsWith(".youtube.com");
+  if (isYoutube) {
+    if (parts[0]?.startsWith("@")) handle = parts[0].slice(1);
+    else if (["channel", "c", "user"].includes(parts[0])) handle = parts[1] || "";
+    else if (parts[0] && parts[0] !== "watch" && parts[0] !== "shorts") handle = parts[0].replace(/^@/, "");
+  } else {
+    handle = (parts[parts.length - 1] || "").replace(/^@/, "") || host.split(".")[0];
+  }
+  const out = { slug: slugifyLinkName(handle || text), fromUrl: true };
+  if (isYoutube) out.youtube = url.href;
+  return out;
+}
 
 export const undergroundPath = (profile) =>
   profile?.share_path || `/underground/${profile?.underground_slug || profile?.slug || ""}`;
@@ -109,6 +156,9 @@ export function buildProfilePayload(form) {
   if (!username) return { error: "Add the producer's name." };
   if (username.length > NAME_MAX) return { error: `Keep the name under ${NAME_MAX} characters.` };
   const slug = String(form?.slug || "").trim().toLowerCase();
+  if (slug && (slug.includes("/") || slug.includes(".") || slug.includes(":"))) {
+    return { error: "Link name is the short page path (a-z, 0-9, dashes). Put full URLs in YouTube, Top beat, or Social." };
+  }
   if (slug && (slug.length > SLUG_MAX || !/^[a-z0-9-]+$/.test(slug))) {
     return { error: `Link name: use only a-z, 0-9 and dashes, up to ${SLUG_MAX} characters.` };
   }

@@ -160,13 +160,14 @@ class SpotlightResponse(BaseModel):
 
 
 UNDERGROUND_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+UNDERGROUND_SLUG_MAX = 80
 UNDERGROUND_MAX_SAMPLES = 6
 
 
 def underground_slugify(value: str) -> str:
-    """Lowercase letters, digits and single dashes, at most 40 characters."""
+    """Lowercase letters, digits and single dashes, at most UNDERGROUND_SLUG_MAX characters."""
     slug = re.sub(r"[^a-z0-9]+", "-", (value or "").lower()).strip("-")
-    return slug[:40].strip("-")
+    return slug[:UNDERGROUND_SLUG_MAX].strip("-")
 
 
 class UndergroundSample(BaseModel):
@@ -211,8 +212,11 @@ class UndergroundProfileUpdate(ProducerProfileUpdate):
         if v is None:
             return v
         v = v.strip().lower()
-        if v and (len(v) > 40 or not UNDERGROUND_SLUG_RE.match(v)):
-            raise ValueError("Link name can use letters, numbers and dashes (up to 40).")
+        if v and (len(v) > UNDERGROUND_SLUG_MAX or not UNDERGROUND_SLUG_RE.match(v)):
+            raise ValueError(
+                f"Link name can use letters, numbers and dashes (up to {UNDERGROUND_SLUG_MAX}). "
+                "Put full YouTube or social URLs in those fields, not here."
+            )
         return v
 
     @field_validator("samples")
