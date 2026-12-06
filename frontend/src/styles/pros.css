@@ -199,28 +199,60 @@
   background: color-mix(in srgb, var(--c-t3) 45%, transparent);
   border-radius: 999px;
 }
-.sp-shelf-nav {
+/* Beat global `button { padding: 0.5rem 1rem }` so these stay true circles. */
+button.sp-shelf-nav {
+  box-sizing: border-box !important;
   position: absolute;
-  top: 44px;
+  top: 40px;
   z-index: 3;
-  display: grid;
+  display: inline-grid !important;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid color-mix(in srgb, var(--u-b) 40%, var(--c-line));
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--c-card) 94%, #000 6%);
-  color: var(--c-text);
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  max-width: 36px !important;
+  max-height: 36px !important;
+  aspect-ratio: 1 / 1;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--u-b) 45%, var(--c-line)) !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--c-card) 96%, #000 4%) !important;
+  color: var(--c-text) !important;
   cursor: pointer;
-  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.7);
+  line-height: 0 !important;
+  flex: none !important;
+  box-shadow: 0 8px 22px -12px rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(10px);
+  appearance: none;
+  -webkit-appearance: none;
 }
-.sp-shelf-nav:hover { border-color: color-mix(in srgb, var(--u-b) 70%, var(--c-line)); color: var(--c-acc); }
-.sp-shelf-nav--prev { left: 0; }
-.sp-shelf-nav--next { right: 0; }
+button.sp-shelf-nav svg {
+  width: 18px !important;
+  height: 18px !important;
+  flex: none;
+  display: block;
+  margin: 0 !important;
+}
+button.sp-shelf-nav:hover,
+button.sp-shelf-nav:focus-visible {
+  border-color: color-mix(in srgb, var(--u-b) 75%, var(--c-line)) !important;
+  color: var(--c-acc) !important;
+  outline: none;
+}
+button.sp-shelf-nav.sp-shelf-nav--prev { left: 2px; }
+button.sp-shelf-nav.sp-shelf-nav--next { right: 2px; }
 @media (max-width: 560px) {
-  .sp-shelf-nav { width: 32px; height: 32px; }
+  button.sp-shelf-nav {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    max-width: 32px !important;
+    max-height: 32px !important;
+  }
+  button.sp-shelf-nav svg { width: 16px !important; height: 16px !important; }
 }
 
 /* Network: full-width browse rows + search — readable at hundreds of members. */
