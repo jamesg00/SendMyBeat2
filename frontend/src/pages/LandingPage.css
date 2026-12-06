@@ -536,10 +536,17 @@
 /* Phones: the picker shrinks to a small globe + "EN" pill so the logo, Log in and Get started
    all fit on one line. The real select sits invisibly on top, so a tap opens the phone's list. */
 @media (max-width: 640px) {
-  .lp-nav { gap: 8px; }
+  .lp-nav { gap: 8px; padding-right: max(14px, env(safe-area-inset-right, 0px)); }
   .lp-nav .lp-wordmark {
-    --smb-logo-h: clamp(10px, 3vw, 14px);
-    max-width: min(38vw, 132px);
+    --smb-logo-h: clamp(10px, 2.8vw, 13px);
+    max-width: min(34vw, 118px);
+    overflow: hidden;
+  }
+  /* BrandLogo sets max-width:none on the img; constrain it here so the CTA keeps room. */
+  .lp-nav .lp-wordmark .smb-logo-img {
+    max-width: 100% !important;
+    height: var(--smb-logo-h, 13px) !important;
+    width: auto !important;
   }
   .lp-nav-actions { gap: 6px; max-width: 100%; }
   .lp-nav-actions .lp-lang {
@@ -570,8 +577,8 @@
   .lp-nav-actions .smb-btn--sm { padding: 0 11px; font-size: 13px; }
 }
 /* Narrow phones + longer locales: keep language + Get started; Log in remains in the hero CTAs. */
-@media (max-width: 430px) {
-  .lp-nav { gap: 6px; padding: 0 12px; }
+@media (max-width: 480px) {
+  .lp-nav { gap: 6px; padding: 0 14px; padding-right: max(14px, env(safe-area-inset-right, 0px)); }
   .lp-nav-actions { gap: 6px; }
   .lp-nav-actions .lp-lang .smb-lang-icon { display: none; }
   .lp-nav-actions .lp-lang { padding: 0 8px; }
