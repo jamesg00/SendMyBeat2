@@ -194,7 +194,7 @@ const spotlight = {
   pasteLink: "Paste a link",
   uploadAudio: "Upload audio",
   beatLink: "Beat link",
-  beatLinkPlaceholder: "youtube.com/watch?v=… or a BeatStars / SoundCloud link",
+  beatLinkPlaceholder: "youtube.com/watch?v=… or a BeatStars / Traktrain / SoundCloud link",
   clearBeatLink: "Clear beat link",
   ytFound: "YouTube video found. It opens from your card.",
   linkOpensNewTab: "This page opens in a new tab from your card.",

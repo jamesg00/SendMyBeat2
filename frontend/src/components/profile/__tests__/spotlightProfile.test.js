@@ -55,6 +55,9 @@ describe("links", () => {
     expect(normalizeSocialLink("instagram", "@james.beats").url).toBe("https://www.instagram.com/james.beats");
     expect(normalizeSocialLink("tiktok", "jamesbeats").url).toBe("https://www.tiktok.com/@jamesbeats");
     expect(normalizeSocialLink("soundcloud", "soundcloud.com/me").url).toBe("https://soundcloud.com/me");
+    expect(normalizeSocialLink("traktrain", "@alx.made").url).toBe("https://traktrain.com/alx.made");
+    expect(normalizeSocialLink("traktrain", "producerok").url).toBe("https://traktrain.com/producerok");
+    expect(normalizeSocialLink("traktrain", "traktrain.com/alx.made").url).toBe("https://traktrain.com/alx.made");
   });
 
   it("warns, without refusing, when a link is for another site", () => {

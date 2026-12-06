@@ -9849,7 +9849,7 @@ async def create_description(desc_data: DescriptionCreate, current_user: dict = 
     
     return description
 
-STORE_LINK_KEYS = ("beatstars", "airbit", "store", "website", "linktree")
+STORE_LINK_KEYS = ("beatstars", "traktrain", "airbit", "store", "website", "linktree")
 
 
 def _display_artist(query: str) -> str:

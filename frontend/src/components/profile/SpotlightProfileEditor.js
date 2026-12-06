@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
-import { CheckCircle2, Circle, Cloud, ImagePlus, Link2, Loader2, Music, Plus, Star, Trash2, Upload, X, Youtube } from "lucide-react";
+import { AudioLines, CheckCircle2, Circle, Cloud, ImagePlus, Link2, Loader2, Music, Plus, Star, Trash2, Upload, X, Youtube } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -60,7 +60,14 @@ const AVATAR_TEXT = {
   Purple: "spotlight.colorPurple",
 };
 
-const PLATFORM_ICONS = { youtube: Youtube, instagram: InstagramGlyph, tiktok: Music, beatstars: Star, soundcloud: Cloud };
+const PLATFORM_ICONS = {
+  youtube: Youtube,
+  instagram: InstagramGlyph,
+  tiktok: Music,
+  beatstars: Star,
+  traktrain: AudioLines,
+  soundcloud: Cloud,
+};
 
 const prefersReducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 

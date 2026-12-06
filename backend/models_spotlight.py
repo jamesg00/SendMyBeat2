@@ -50,7 +50,18 @@ class ProducerProfile(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-SOCIAL_LINK_KEYS = {"youtube", "instagram", "tiktok", "twitter", "x", "beatstars", "soundcloud", "spotify", "website"}
+SOCIAL_LINK_KEYS = {
+    "youtube",
+    "instagram",
+    "tiktok",
+    "twitter",
+    "x",
+    "beatstars",
+    "traktrain",
+    "soundcloud",
+    "spotify",
+    "website",
+}
 _IMAGE_DATA_URL = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")
 # The server's own default avatar is a URL-encoded SVG; it's only ever shown as an image.
 _SVG_DATA_URL = re.compile(r"^data:image/svg\+xml(;utf8)?,")
