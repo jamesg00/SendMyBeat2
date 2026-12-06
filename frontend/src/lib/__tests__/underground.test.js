@@ -129,4 +129,15 @@ describe("admin form", () => {
     expect(payload.samples).toEqual([]);
     expect(payload.social_links.instagram).toMatch(/instagram\.com/);
   });
+
+  it("saves a Traktrain link on underground profiles", () => {
+    const form = formFromAdminProfile(null);
+    const { payload, error } = buildProfilePayload({
+      ...form,
+      username: "ok",
+      social_links: { ...form.social_links, traktrain: "ok" },
+    });
+    expect(error).toBeUndefined();
+    expect(payload.social_links.traktrain).toBe("https://traktrain.com/ok");
+  });
 });

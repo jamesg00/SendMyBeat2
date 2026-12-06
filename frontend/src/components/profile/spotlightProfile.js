@@ -13,12 +13,13 @@ export const TAG_MAX_LENGTH = 40;
 
 export const SUGGESTED_TAGS = ["trap", "drill", "r&b", "pluggnb", "boom bap", "lo-fi", "afrobeats", "rage", "melodic", "dark"];
 
-// The same five links the mobile app's profile editor offers (the server accepts these keys).
+// Links the profile editor offers (keys must stay in backend SOCIAL_LINK_KEYS).
 export const SOCIAL_PLATFORMS = [
   { key: "youtube", label: "YouTube", placeholder: "@yourchannel or youtube.com/@yourchannel", hosts: ["youtube.com", "youtu.be"], handleUrl: (h) => `https://www.youtube.com/@${h}` },
   { key: "instagram", label: "Instagram", placeholder: "@you or instagram.com/you", hosts: ["instagram.com", "instagr.am"], handleUrl: (h) => `https://www.instagram.com/${h}` },
   { key: "tiktok", label: "TikTok", placeholder: "@you or tiktok.com/@you", hosts: ["tiktok.com"], handleUrl: (h) => `https://www.tiktok.com/@${h}` },
   { key: "beatstars", label: "BeatStars", placeholder: "you or beatstars.com/you", hosts: ["beatstars.com", "bsta.rs"], handleUrl: (h) => `https://www.beatstars.com/${h}` },
+  { key: "traktrain", label: "Traktrain", placeholder: "you or traktrain.com/you", hosts: ["traktrain.com"], handleUrl: (h) => `https://traktrain.com/${h}` },
   { key: "soundcloud", label: "SoundCloud", placeholder: "you or soundcloud.com/you", hosts: ["soundcloud.com", "on.soundcloud.com"], handleUrl: (h) => `https://soundcloud.com/${h}` },
 ];
 
@@ -111,7 +112,7 @@ export function normalizeSocialLink(platformKey, value) {
   return result;
 }
 
-// Every link to send on save: the five rows plus any other link already on the profile
+// Every link to send on save: the known rows plus any other link already on the profile
 // (the server replaces social_links as a whole, so dropping one would delete it).
 export function buildSocialLinks(links) {
   const payload = {};

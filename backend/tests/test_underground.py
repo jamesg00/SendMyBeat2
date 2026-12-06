@@ -94,6 +94,11 @@ class TestUndergroundHelpers(unittest.TestCase):
         body = UndergroundProfileCreate(username="  Lil   Ghost ", samples=[{"title": "", "url": "soundcloud.com/lg/x"}])
         self.assertEqual(body.username, "Lil Ghost")
         self.assertEqual(body.samples[0].url, "https://soundcloud.com/lg/x")
+        with_traktrain = UndergroundProfileCreate(
+            username="ok",
+            social_links={"traktrain": "traktrain.com/ok"},
+        )
+        self.assertEqual(with_traktrain.social_links["traktrain"], "https://traktrain.com/ok")
         with self.assertRaises(Exception):
             UndergroundProfileUpdate(slug="Bad Slug!")
         with self.assertRaises(Exception):
