@@ -285,6 +285,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
   const [tagHistory, setTagHistory] = useState([]);
   const [selectedTagHistoryIds, setSelectedTagHistoryIds] = useState([]);
   const [activeTagHistoryId, setActiveTagHistoryId] = useState(null);
+  const [freshTagRunId, setFreshTagRunId] = useState(null);
   const [ratingTags, setRatingTags] = useState(false);
   const [activeTab, setActiveTab] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get("tab");
@@ -730,6 +731,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
       setGeneratedTagScores(buildTagScoreMap(resultPayload?.scored_tags || []));
       setActiveTagHistoryId(resultPayload.id);
       setSelectedTagHistoryIds([resultPayload.id]);
+      setFreshTagRunId(resultPayload.id);
       setTagDebug(canViewTagDebug ? resultPayload?.debug || null : null);
       upsertTagHistoryItem(resultPayload);
       const minScore = resultPayload?.debug?.source_counts?.min_publish_score
@@ -989,6 +991,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
       });
       upsertTagHistoryItem(saveResponse.data);
       setActiveTagHistoryId(saveResponse.data.id);
+      setFreshTagRunId(saveResponse.data.id);
       setGeneratedTagScores(buildTagScoreMap(saveResponse.data?.scored_tags || []));
       setJoiningTagsProgress(100);
       toast.success(t("dashboard.joinDone", { count: selectedItems.length, tags: optimizedTags.length }));
@@ -1361,6 +1364,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
                 qualityRating: tagHistory.find((entry) => entry.id === activeTagHistoryId)?.quality_rating || null,
                 ratingTags,
                 handleRateTagQuality,
+                freshTagRunId,
+                onFreshTagRunSeen: () => setFreshTagRunId(null),
               }}
               descriptionsSectionProps={{
                 descriptions,

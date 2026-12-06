@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -80,14 +80,34 @@ const TagsSection = ({
   qualityRating = null,
   ratingTags = false,
   handleRateTagQuality = null,
+  freshTagRunId = null,
+  onFreshTagRunSeen = null,
 }) => {
   const { t } = useI18n();
   const [resultsCollapsed, setResultsCollapsed] = useState(mode === "results");
+  const resultsPanelRef = useRef(null);
+  const wasLoadingTags = useRef(loadingTags);
   const hasGeneratedTags = generatedTags.length > 0;
-  const canRateTags = Boolean(activeTagHistoryId && handleRateTagQuality && hasGeneratedTags);
+  const isFreshRun = Boolean(freshTagRunId && freshTagRunId === activeTagHistoryId && hasGeneratedTags);
+  // Show Good/Fair/Bad only until one rating is saved for this run.
+  const canRateTags = Boolean(activeTagHistoryId && handleRateTagQuality && hasGeneratedTags && !qualityRating);
   // Tags as chips, or ranked best to worst; clicking a tag opens why it got its score.
   const [tagView, setTagView] = useState("tags");
   const [tagDetail, setTagDetail] = useState(null);
+
+  // Open the Review Outputs tags panel as soon as a run is active with tags (new generate or reopen).
+  useEffect(() => {
+    if (mode !== "results") return;
+    const finishedGenerate = wasLoadingTags.current && !loadingTags && hasGeneratedTags;
+    wasLoadingTags.current = loadingTags;
+    if (!(activeTagHistoryId && hasGeneratedTags)) return;
+    setResultsCollapsed(false);
+    if (finishedGenerate || isFreshRun) {
+      requestAnimationFrame(() => {
+        resultsPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    }
+  }, [mode, loadingTags, hasGeneratedTags, activeTagHistoryId, isFreshRun]);
   const scoreFor = (tag) => generatedTagScores[normalizeTagKey(tag)];
   const hasScores = generatedTags.some((tag) => scoreFor(tag)?.score);
   const rankOf = (tag) =>
@@ -110,20 +130,31 @@ const TagsSection = ({
     if (index >= 0) await handleRemoveGeneratedTag(index);
   };
 
+  const markFreshSeen = () => {
+    if (isFreshRun && onFreshTagRunSeen) onFreshTagRunSeen();
+  };
+
   const renderResultsPanel = ({ inline = false } = {}) => (
     <div
-      className={`workflow-output-card ${hasGeneratedTags ? "" : "workflow-output-card--empty"} ${inline ? "workflow-inline-output" : ""}`}
+      ref={resultsPanelRef}
+      className={`workflow-output-card ${hasGeneratedTags ? "" : "workflow-output-card--empty"} ${inline ? "workflow-inline-output" : ""} ${isFreshRun ? "is-fresh" : ""}`}
       data-testid="generated-tags-section"
+      data-fresh={isFreshRun ? "true" : "false"}
     >
       <div className="workflow-inline-output-header">
         <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="text-sm sm:text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-              {hasGeneratedTags ? t("workflow.generatedTagsCount", { count: generatedTags.length }) : t("workflow.generatedTags")}
+            <h3 className="text-sm sm:text-base font-semibold flex flex-wrap items-center gap-2" style={{ color: "var(--text-primary)" }}>
+              <span>{hasGeneratedTags ? t("workflow.generatedTagsCount", { count: generatedTags.length }) : t("workflow.generatedTags")}</span>
+              {isFreshRun ? (
+                <span className="smb-nav-tag smb-nav-tag--alert" data-testid="tags-new-indicator">
+                  {t("workflow.tagsNew")}
+                </span>
+              ) : null}
             </h3>
             {hasGeneratedTags ? (
               <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                {t("workflow.highIntentOnly", { min: minPublishScore })}
+                {isFreshRun ? t("workflow.tagsNewHint") : t("workflow.highIntentOnly", { min: minPublishScore })}
               </p>
             ) : null}
           </div>
@@ -132,9 +163,16 @@ const TagsSection = ({
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => setResultsCollapsed((prev) => !prev)}
+              onClick={() => {
+                setResultsCollapsed((prev) => {
+                  const next = !prev;
+                  if (!next) markFreshSeen();
+                  return next;
+                });
+              }}
               className="gap-1 text-xs sm:text-sm whitespace-nowrap shrink-0"
               aria-expanded={!resultsCollapsed}
+              data-testid="tags-results-toggle"
             >
               {resultsCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
               {resultsCollapsed ? t("workflow.expand") : t("workflow.collapse")}
@@ -428,7 +466,11 @@ const TagsSection = ({
                         <span className="wf-run-dot" aria-hidden="true" />
                         <span className="wf-run-name" title={displayLabel}>{displayLabel}</span>
                         <span className="smb-mono smb-t3 text-xs whitespace-nowrap">{t(item.tags.length === 1 ? "workflow.tagCountOne" : "workflow.tagCountOther", { count: item.tags.length })}</span>
-                        <span className="wf-run-status">{isActive ? t("workflow.currentSet") : isSelected ? t("workflow.queuedToJoin") : t("workflow.reopen")}</span>
+                        {freshTagRunId === item.id ? (
+                          <span className="smb-nav-tag smb-nav-tag--alert" data-testid="tag-run-new-indicator">{t("workflow.tagsNew")}</span>
+                        ) : (
+                          <span className="wf-run-status">{isActive ? t("workflow.currentSet") : isSelected ? t("workflow.queuedToJoin") : t("workflow.reopen")}</span>
+                        )}
                         <Button
                           type="button"
                           variant="ghost"

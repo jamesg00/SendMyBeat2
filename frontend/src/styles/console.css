@@ -447,6 +447,10 @@ html:not(.dark) [role="tab"][data-state="active"] {
   font-weight: 600;
   color: var(--c-text);
 }
+.workflow-output-card.is-fresh {
+  border-color: color-mix(in srgb, var(--c-acc) 45%, var(--c-line));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-acc) 25%, transparent);
+}
 .tag-cloud {
   display: flex;
   flex-wrap: wrap;
