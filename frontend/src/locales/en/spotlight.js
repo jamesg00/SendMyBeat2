@@ -258,8 +258,6 @@ const spotlight = {
   backToSpotlight: "Back to Spotlight",
   undergroundVerifiedBy: "Underground · Verified by SendMyBeat",
   copyLink: "Copy link",
-  nameOpensTopBeat: "Opens their top beat",
-  industryPickHint: "Verified industry pick · no public beat linked",
   beats: "Beats",
   beatN: "Beat {n}",
   undergroundCrumb: "Spotlight · Producers we found and verified",
