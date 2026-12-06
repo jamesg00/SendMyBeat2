@@ -62,4 +62,6 @@ test("keeps a plain name when there is no top beat", async () => {
   render(<UndergroundProfile />);
   await waitFor(() => expect(screen.getByRole("heading", { name: /ok/i })).toBeInTheDocument());
   expect(screen.queryByTestId("ug-top-beat-name")).not.toBeInTheDocument();
+  expect(screen.getByText(/industry pick/i)).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: /beats/i })).not.toBeInTheDocument();
 });

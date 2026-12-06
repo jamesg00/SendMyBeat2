@@ -188,7 +188,7 @@ export function buildProfilePayload(form) {
       bio: String(form?.bio || "").trim(),
       social_links: socialLinks,
       tags: (form?.tags || []).map((t) => t.trim()).filter(Boolean),
-      top_beat_url: beat.url,
+      top_beat_url: beat.url || "",
       samples,
       hidden: Boolean(form?.hidden),
       ...(position.value === undefined ? {} : { position: position.value }),
