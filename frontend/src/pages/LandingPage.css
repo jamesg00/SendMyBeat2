@@ -455,11 +455,32 @@
   .lp-how-stage { display: none; }
   .lp-how-inline { display: grid; gap: 14px; padding: 4px 16px 16px; animation: lp-pop 0.45s var(--ease) both; }
 
-  /* Upload Studio stays the one big card; the rest become compact rows. */
-  .lp-features > .lp-feature:nth-child(n + 2) { grid-template-columns: 36px 1fr; column-gap: 12px; row-gap: 2px; padding: 14px 16px; }
-  .lp-features > .lp-feature:nth-child(n + 2) .lp-feature-ico { grid-row: span 2; width: 36px; height: 36px; }
-  .lp-features > .lp-feature:nth-child(n + 2) h3 { margin: 0; font-size: 16px; }
-  .lp-features > .lp-feature:nth-child(n + 2) p { font-size: 14px; }
+  /* Upload Studio stays the one big card; icon features become compact rows.
+     Public-value cards reuse .lp-feature without an icon — keep those stacked so
+     titles never crush into the 36px icon column on mobile. */
+  .lp-features > .lp-feature:nth-child(n + 2):has(.lp-feature-ico) {
+    grid-template-columns: 36px 1fr;
+    column-gap: 12px;
+    row-gap: 2px;
+    padding: 14px 16px;
+  }
+  .lp-features > .lp-feature:nth-child(n + 2):has(.lp-feature-ico) .lp-feature-ico {
+    grid-row: span 2;
+    width: 36px;
+    height: 36px;
+  }
+  .lp-features > .lp-feature:nth-child(n + 2):has(.lp-feature-ico) h3 { margin: 0; font-size: 16px; }
+  .lp-features > .lp-feature:nth-child(n + 2):has(.lp-feature-ico) p { font-size: 14px; }
+  .lp-features > .lp-feature:nth-child(n + 2):not(:has(.lp-feature-ico)) {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 18px 16px;
+  }
+  .lp-features > .lp-feature:nth-child(n + 2):not(:has(.lp-feature-ico)) h3 {
+    margin: 0;
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
 }
 
 @media (max-width: 640px) {
