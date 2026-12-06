@@ -14,10 +14,12 @@ test("keeps reserved encode/meta rows while stage text changes", () => {
     />,
   );
 
+  expect(container.querySelector(".up-job.us-job-progress")).toBeInTheDocument();
   expect(container.querySelector(".us-job-stage")).toHaveTextContent("Queued — waiting for a worker");
   expect(container.querySelector(".us-job-encode")).toHaveClass("is-idle");
   expect(container.querySelector(".us-job-sub").children).toHaveLength(2);
   expect(screen.getByText("Queued")).toHaveClass("is-active");
+  expect(container.querySelector(".smb-bar-fill--acc")).toBeInTheDocument();
 
   rerender(
     <UploadJobProgress

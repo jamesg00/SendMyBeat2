@@ -22,7 +22,8 @@ const PIPE_STEPS = [
 
 /**
  * Fixed-layout progress card for Upload Studio jobs.
- * Rows keep a reserved height so stage / encode / elapsed text can change without shifting the panel.
+ * Uses the same up-job / smb-meter / smb-bar look as the rest of Create, with reserved rows
+ * so stage and encode text can change without shoving the details fields around.
  */
 const UploadJobProgress = ({
   title,
@@ -43,12 +44,9 @@ const UploadJobProgress = ({
   const activeKey = PIPE_STEPS.find((step) => step.match(String(stageKey || "").trim()))?.key || "";
 
   return (
-    <div className="us-job" role="status" aria-live="polite">
-      <div className="us-job-top">
-        <div className="us-job-copy">
-          <p className="us-job-title">{title}</p>
-          <p className="us-job-stage">{stageText || "\u00A0"}</p>
-        </div>
+    <div className="up-job us-job-progress" role="status" aria-live="polite">
+      <div className="smb-meter-row">
+        <b>{title}</b>
         {onCancel ? (
           <button
             type="button"
@@ -61,35 +59,40 @@ const UploadJobProgress = ({
         ) : null}
       </div>
 
-      <div className="us-job-meter">
-        <span className="us-job-pct" aria-hidden="true">
-          {Math.round(pct)}%
-        </span>
-        <div className="us-job-bar" aria-hidden="true">
-          <i className="us-job-bar-fill" style={{ width: `${pct}%` }} />
-        </div>
+      <div className="smb-meter-row">
+        <p className="us-job-stage smb-mono smb-t3 text-xs">{stageText || "\u00A0"}</p>
+        <span className="smb-meter-value">{Math.round(pct)}%</span>
       </div>
 
-      <div className="us-job-sub">
-        <span>{elapsed ? t("studio.runningFor", { time: elapsed }) : "\u00A0"}</span>
-        <span>{showEncode ? t("studio.encodePercent", { percent: encodePct }) : "\u00A0"}</span>
+      <span className="smb-bar" aria-hidden="true">
+        <span className="smb-bar-fill smb-bar-fill--acc" style={{ width: `${pct}%` }} />
+      </span>
+
+      <div className="smb-meter-row us-job-sub">
+        <span className="smb-mono smb-t3 text-xs">
+          {elapsed ? t("studio.runningFor", { time: elapsed }) : "\u00A0"}
+        </span>
+        <span className="smb-mono smb-t3 text-xs">
+          {showEncode ? t("studio.encodePercent", { percent: encodePct }) : "\u00A0"}
+        </span>
       </div>
 
       <div className={`us-job-encode ${showEncode ? "" : "is-idle"}`} aria-hidden={!showEncode}>
-        <div className="us-job-encode-row">
-          <span>{t("studio.encodingProgress")}</span>
-          <span>{showEncode ? `${Math.round(encodePct)}%` : "\u00A0"}</span>
+        <div className="smb-meter-row">
+          <span className="smb-mono smb-t3 text-xs">{t("studio.encodingProgress")}</span>
+          <span className="smb-mono smb-t3 text-xs">{showEncode ? `${Math.round(encodePct)}%` : "\u00A0"}</span>
         </div>
-        <div className="us-job-bar us-job-bar--sm" aria-hidden="true">
-          <i className="us-job-bar-fill" style={{ width: `${showEncode ? encodePct : 0}%` }} />
-        </div>
+        <span className="smb-bar" aria-hidden="true">
+          <span className="smb-bar-fill smb-bar-fill--acc" style={{ width: `${showEncode ? encodePct : 0}%` }} />
+        </span>
       </div>
 
-      <ol className="us-job-pipe" aria-label={t("studio.uploadJobProgress")}>
-        {PIPE_STEPS.map((step) => (
-          <li key={step.key} className={activeKey === step.key ? "is-active" : ""}>
-            {t(step.labelKey)}
-          </li>
+      <ol className="us-job-pipe smb-mono smb-t3 text-xs" aria-label={t("studio.uploadJobProgress")}>
+        {PIPE_STEPS.map((step, index) => (
+          <React.Fragment key={step.key}>
+            {index > 0 ? <li className="us-job-pipe-sep" aria-hidden="true">&gt;</li> : null}
+            <li className={activeKey === step.key ? "is-active" : ""}>{t(step.labelKey)}</li>
+          </React.Fragment>
         ))}
       </ol>
     </div>
