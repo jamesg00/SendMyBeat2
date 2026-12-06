@@ -1,16 +1,97 @@
 /* Underground producers: the public profile page and the admin list. Built on the smb-* cards. */
 .ug-page { display: grid; gap: 18px; max-width: 880px; margin: 0 auto; color: var(--c-text); }
-.ug-profile { padding: 0 !important; overflow: hidden; gap: 0 !important; }
-.ug-banner { height: clamp(110px, 22vw, 200px); background: linear-gradient(135deg, var(--c-accsoft), var(--c-card2) 60%); }
+.ug-back { justify-self: start; }
+.ug-profile { padding: 0 !important; overflow: hidden; gap: 0 !important; background: var(--c-card) !important; }
+.ug-banner {
+  position: relative;
+  height: clamp(120px, 24vw, 220px);
+  background: linear-gradient(135deg, var(--c-accsoft), var(--c-card2) 60%);
+  flex: none;
+}
 .ug-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ug-body { display: grid; gap: 14px; padding: 0 20px 20px; min-width: 0; }
+/* Fade the photo into the card so name/bio never fight the image. */
+.ug-banner::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 55%;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--c-card) 92%);
+}
+.ug-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 14px;
+  padding: 0 20px 20px;
+  min-width: 0;
+  background: var(--c-card);
+}
 .ug-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-top: -44px; }
-.ug-avatar { width: 96px; height: 96px; flex: none; border-radius: 50%; object-fit: cover; border: 4px solid var(--c-card); background: var(--c-card2); }
-.ug-titles { flex: 1 1 220px; display: grid; gap: 4px; min-width: 0; padding-top: 48px; }
-.ug-titles .smb-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
-.ug-name { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: clamp(26px, 4vw, 34px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; overflow-wrap: anywhere; }
+.ug-avatar {
+  width: 96px;
+  height: 96px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 4px solid var(--c-card);
+  background: var(--c-card2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.ug-titles { flex: 1 1 220px; display: grid; gap: 6px; min-width: 0; padding-top: 52px; }
+.ug-titles .smb-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-t2);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+}
+.ug-name {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 4vw, 34px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  color: var(--c-text);
+}
 .ug-name svg { flex: none; color: var(--c-acc); }
-.ug-bio { margin: 0; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--c-t2); }
+.ug-name-link {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+  transition: color 0.15s var(--ease);
+}
+.ug-name-link:hover,
+.ug-name-link:focus-visible {
+  color: var(--c-acc);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+  outline: none;
+}
+.ug-name-link:focus-visible { box-shadow: 0 0 0 2px var(--c-card), 0 0 0 4px var(--c-accline); }
+.ug-name-hint {
+  margin: 0;
+  font: 11px/1.3 var(--font-mono);
+  color: var(--c-t3);
+}
+.ug-bio {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--c-line-soft);
+  background: var(--c-card2);
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--c-text);
+}
 .ug-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .ug-row a.smb-btn { text-decoration: none; }
 .ug-beats { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -33,5 +114,6 @@
   .ug-sample > :nth-child(2) { grid-column: 1 / 2; }
   .ug-head { margin-top: -36px; }
   .ug-avatar { width: 76px; height: 76px; }
-  .ug-titles { padding-top: 0; flex-basis: 100%; }
+  /* Keep titles on the solid card, not stacked onto the photo. */
+  .ug-titles { padding-top: 12px; flex-basis: 100%; }
 }
