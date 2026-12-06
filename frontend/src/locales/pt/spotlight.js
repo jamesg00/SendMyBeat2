@@ -111,6 +111,8 @@ const spotlight = {
   badgeTrending: "Em alta",
   badgeNew: "Novo",
   badgeBeatOfWeek: "Beat da semana",
+  shelfPrev: "Produtores anteriores",
+  shelfNext: "Mais produtores",
   tierLower: "nível {tier}",
   spotlightScore: "Pontuação no Spotlight",
   noBio: "Sem bio ainda.",

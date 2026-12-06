@@ -111,6 +111,8 @@ const spotlight = {
   badgeTrending: "トレンド",
   badgeNew: "新着",
   badgeBeatOfWeek: "今週のビート",
+  shelfPrev: "前のプロデューサー",
+  shelfNext: "ほかのプロデューサー",
   tierLower: "{tier}ティア",
   spotlightScore: "Spotlightスコア",
   noBio: "自己紹介はまだありません。",

@@ -111,6 +111,8 @@ const spotlight = {
   badgeTrending: "ट्रेंडिंग",
   badgeNew: "नया",
   badgeBeatOfWeek: "सप्ताह का बीट",
+  shelfPrev: "पिछले प्रोड्यूसर",
+  shelfNext: "और प्रोड्यूसर",
   tierLower: "{tier} टियर",
   spotlightScore: "Spotlight स्कोर",
   noBio: "अभी कोई बायो नहीं।",

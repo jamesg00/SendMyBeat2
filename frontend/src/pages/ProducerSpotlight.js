@@ -19,6 +19,7 @@ import { undergroundPath } from "@/lib/underground";
 import SpotlightCard, { playableBeatUrl, spotlightRoleLabel } from "@/components/profile/SpotlightCard";
 import SpotlightProfileEditor from "@/components/profile/SpotlightProfileEditor";
 import BeatOfWeek, { beatOfWeekVideo } from "@/components/spotlight/BeatOfWeek";
+import SpotlightShelf from "@/components/spotlight/SpotlightShelf";
 import { DEFAULT_AVATAR_URL } from "@/components/profile/avatarChoices";
 import {
   SOCIAL_PLATFORMS,
@@ -699,11 +700,11 @@ export default function ProducerSpotlight() {
           {undergroundProducers.length > 0 ? (
             <>
               <p className="smb-t2 mb-4">{t("spotlight.undergroundLead")}</p>
-              <div className="sp-shelf" role="list">
+              <SpotlightShelf>
                 {undergroundProducers.map((p) => (
                   <ProducerCard key={p.underground_id || p.user_id} producer={p} />
                 ))}
-              </div>
+              </SpotlightShelf>
             </>
           ) : (
             // Admin only (visitors don't see an empty section), so this stays English.
@@ -737,11 +738,11 @@ export default function ProducerSpotlight() {
             <Trophy className="h-5 w-5" />
             <h2 className="text-2xl font-bold">{t("spotlight.featuredProducers")}</h2>
           </div>
-          <div className="sp-shelf usx-featured" role="list">
+          <SpotlightShelf className="usx-featured">
             {spotlightData.featured_producers.map((p) => (
               <ProducerCard key={p.user_id} producer={p} badge="featured" />
             ))}
-          </div>
+          </SpotlightShelf>
         </section>
       )}
 
@@ -764,11 +765,11 @@ export default function ProducerSpotlight() {
             <h2 className="text-2xl font-bold">{t("spotlight.trendingNow")}</h2>
           </div>
           {spotlightData?.trending_producers.length > 0 ? (
-            <div className="sp-shelf" role="list">
+            <SpotlightShelf>
               {spotlightData.trending_producers.map((p) => (
                 <ProducerCard key={p.user_id} producer={p} badge="trending" />
               ))}
-            </div>
+            </SpotlightShelf>
           ) : (
             <p className="text-center text-muted-foreground py-10">
               {t("spotlight.noTrending")}
@@ -783,11 +784,11 @@ export default function ProducerSpotlight() {
             <Sparkles className="h-6 w-6 text-purple-500" />
             <h2 className="text-2xl font-bold">{t("spotlight.newUsers")}</h2>
           </div>
-          <div className="sp-shelf" role="list">
+          <SpotlightShelf>
             {(spotlightData?.new_producers || []).map((p) => (
               <ProducerCard key={p.user_id} producer={p} badge="new" />
             ))}
-          </div>
+          </SpotlightShelf>
         </section>
       )}
 
@@ -797,11 +798,11 @@ export default function ProducerSpotlight() {
             <Flame className="h-6 w-6 text-orange-500" />
             <h2 className="text-2xl font-bold">{t("spotlight.streakLeaders")}</h2>
           </div>
-          <div className="sp-shelf" role="list">
+          <SpotlightShelf>
             {streakLeaders.map((p) => (
               <ProducerCard key={`streak-${p.user_id}`} producer={p} />
             ))}
-          </div>
+          </SpotlightShelf>
         </section>
       )}
 
