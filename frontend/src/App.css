@@ -1199,7 +1199,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .upload-watermark-track {
   display: inline-flex;
-  animation: uploadWatermarkScroll 9s linear infinite;
+  animation: uploadWatermarkScroll var(--wm-duration, 8s) linear infinite;
   white-space: nowrap;
 }
 
