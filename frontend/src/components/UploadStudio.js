@@ -78,6 +78,7 @@ import VisualizerSettings from "./upload-studio/VisualizerSettings";
 import ImageEditorControls from "./upload-studio/ImageEditorControls";
 import LayoutSettings from "./upload-studio/LayoutSettings";
 import VisualizerCanvas from "./upload-studio/VisualizerCanvas";
+import UploadJobProgress from "./upload-studio/UploadJobProgress";
 
 const UploadStudio = ({
   user,
@@ -279,7 +280,6 @@ const UploadStudio = ({
   const uploadJobElapsed = activeUploadJob ? formatUploadElapsed(activeUploadJob) : null;
   const uploadJobStageKey = String(activeUploadJob?.stage || "").trim();
   const isEncodingStage = uploadJobStageKey === "ffmpeg_render" || uploadJobStageKey === "gif_transcode";
-  const isYouTubeUploadStage = uploadJobStageKey === "youtube_upload";
   const previewTargetRatio = getMediaAspectRatio(videoAspectRatio);
   const isAnimatedVisual = Boolean(
     imageFile?.type === "image/gif" ||
@@ -1883,75 +1883,42 @@ const UploadStudio = ({
       ) : null}
     </div>
   ) : null;
+  const bakeProgressPct = Math.round((Number(vizBakeProgress) || 0) * 100);
+  const jobProgressTitle = activeUploadJob
+    ? t("studio.uploadJobProgress")
+    : vizBakeStatus === "rendering"
+      ? t("studio.renderingVisualizer", { percent: bakeProgressPct })
+      : vizBakeStatus === "recording"
+        ? t("studio.recordingVisualizer", { percent: bakeProgressPct })
+        : vizBakeStatus === "uploading"
+          ? t("studio.uploadingVideo", { percent: bakeProgressPct })
+          : t("studio.uploading");
+  const jobProgressStage = activeUploadJob ? uploadJobStage : t("studio.lockedNote");
+  const jobProgressValue = activeUploadJob
+    ? uploadJobProgress
+    : vizBakeStatus
+      ? bakeProgressPct
+      : uploadingToYouTube
+        ? 8
+        : 0;
+
   const controlsMarkup = (
-    <div className="us-panel">
-        {activeUploadJob && (
-          <div className="border border-[var(--border-color)] bg-[var(--bg-secondary)] px-4 py-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                  {t("studio.uploadJobProgress")}
-                </p>
-                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                  {uploadJobStage}
-                </p>
-              </div>
-              <div className="text-right">
-                <button type="button" className="smb-btn smb-btn--sm us-cancel-btn" onClick={cancelUpload} disabled={cancellingUpload || activeUploadJob?.cancel_requested}>
-                  {cancellingUpload || activeUploadJob?.cancel_requested ? t("studio.cancelling") : t("studio.cancelUpload")}
-                </button>
-                <p className="text-sm font-semibold text-[var(--accent-primary)]">{uploadJobProgress}%</p>
-                {hasEncodeProgress && isEncodingStage ? (
-                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                    {t("studio.encodePercent", { percent: uploadJobEncodeProgress })}
-                  </p>
-                ) : null}
-                {uploadJobElapsed && (
-                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                    {t("studio.runningFor", { time: uploadJobElapsed })}
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="h-2 w-full overflow-hidden bg-[var(--bg-tertiary)]">
-              <div
-                className="h-full bg-[var(--accent-primary)] transition-all duration-300"
-                style={{ width: `${uploadJobProgress}%` }}
-              />
-            </div>
-            {hasEncodeProgress && isEncodingStage ? (
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--text-secondary)" }}>
-                  <span>{t("studio.encodingProgress")}</span>
-                  <span>{uploadJobEncodeProgress}%</span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-tertiary)]">
-                  <div
-                    className="h-full rounded-full bg-[var(--accent-primary)]/80 transition-all duration-300"
-                    style={{ width: `${uploadJobEncodeProgress}%` }}
-                  />
-                </div>
-              </div>
-            ) : null}
-            <div className="flex flex-wrap gap-2 text-[11px]" style={{ color: "var(--text-secondary)" }}>
-              <span className={uploadJobStageKey === "queued" ? "text-[var(--accent-primary)] font-medium" : ""}>
-                {t("studio.pipeQueued")}
-              </span>
-              <span>></span>
-              <span className={uploadJobStageKey === "oauth_refresh" ? "text-[var(--accent-primary)] font-medium" : ""}>
-                {t("studio.pipeTokenRefresh")}
-              </span>
-              <span>></span>
-              <span className={isEncodingStage ? "text-[var(--accent-primary)] font-medium" : ""}>
-                {t("studio.pipeEncode")}
-              </span>
-              <span>></span>
-              <span className={isYouTubeUploadStage ? "text-[var(--accent-primary)] font-medium" : ""}>
-                {t("studio.pipeUpload")}
-              </span>
-            </div>
-          </div>
-        )}
+    <div className={`us-panel ${studioLocked ? "is-job-focus" : ""}`}>
+        {studioLocked ? (
+          <UploadJobProgress
+            title={jobProgressTitle}
+            stageText={jobProgressStage}
+            progress={jobProgressValue}
+            encodeProgress={hasEncodeProgress ? uploadJobEncodeProgress : null}
+            showEncode={Boolean(hasEncodeProgress && isEncodingStage)}
+            elapsed={uploadJobElapsed}
+            stageKey={activeUploadJob ? uploadJobStageKey : "queued"}
+            onCancel={cancelUpload}
+            cancelling={Boolean(cancellingUpload || activeUploadJob?.cancel_requested)}
+            cancelLabel={t("studio.cancelUpload")}
+            cancellingLabel={t("studio.cancelling")}
+          />
+        ) : null}
 
         <MetadataEditor
           locked={studioLocked}
@@ -1991,100 +1958,95 @@ const UploadStudio = ({
           }}
         />
 
-        <ImageEditorControls
-          locked={studioLocked}
-          imageSettingsOpen={imageSettingsOpen}
-          setImageSettingsOpen={whenUnlocked(setImageSettingsOpen)}
-          applyImageSettings={applyImageSettings}
-          handleImageUpload={handleImageUpload}
-          studioImageInputRef={studioImageInputRef}
-          transform={imageTransform}
-          setTransform={setImageTransform}
-          pushHistory={pushTransformHistory}
-          undo={undoTransform}
-          redo={redoTransform}
-          canUndo={historySize.past > 0}
-          canRedo={historySize.future > 0}
-          lockImageScale={lockImageScale}
-          setLockImageScale={whenUnlocked(setLockImageScale)}
-          centerLockEnabled={centerLockEnabled}
-          setCenterLockEnabled={whenUnlocked(setCenterLockEnabled)}
-          imageRatio={imageMeta.ratio}
-          frameRatio={previewDims.width / Math.max(1, previewDims.height)}
-        />
+        <div className="us-job-collapse" aria-hidden={studioLocked}>
+          <div className="us-job-collapse-inner">
+            <ImageEditorControls
+              locked={studioLocked}
+              imageSettingsOpen={imageSettingsOpen}
+              setImageSettingsOpen={whenUnlocked(setImageSettingsOpen)}
+              applyImageSettings={applyImageSettings}
+              handleImageUpload={handleImageUpload}
+              studioImageInputRef={studioImageInputRef}
+              transform={imageTransform}
+              setTransform={setImageTransform}
+              pushHistory={pushTransformHistory}
+              undo={undoTransform}
+              redo={redoTransform}
+              canUndo={historySize.past > 0}
+              canRedo={historySize.future > 0}
+              lockImageScale={lockImageScale}
+              setLockImageScale={whenUnlocked(setLockImageScale)}
+              centerLockEnabled={centerLockEnabled}
+              setCenterLockEnabled={whenUnlocked(setCenterLockEnabled)}
+              imageRatio={imageMeta.ratio}
+              frameRatio={previewDims.width / Math.max(1, previewDims.height)}
+            />
 
-        <LayoutSettings
-          locked={studioLocked}
-          videoAspectRatio={videoAspectRatio}
-          setVideoAspectRatio={whenUnlocked(setVideoAspectRatio)}
-          videoRenderFps={videoRenderFps}
-          setVideoRenderFps={whenUnlocked(setVideoRenderFps)}
-          backgroundColor={backgroundColor}
-          setBackgroundColor={whenUnlocked(setBackgroundColor)}
-          removeWatermark={removeWatermark}
-          setRemoveWatermark={whenUnlocked(setRemoveWatermark)}
-          visualizerEnabled={visualizerEnabled}
-          isAnimatedVisual={isAnimatedVisual}
-          subscriptionStatus={subscriptionStatus}
-          onUpgrade={onUpgrade}
-          imagePreviewUrl={imagePreviewUrl}
-        />
+            <LayoutSettings
+              locked={studioLocked}
+              videoAspectRatio={videoAspectRatio}
+              setVideoAspectRatio={whenUnlocked(setVideoAspectRatio)}
+              videoRenderFps={videoRenderFps}
+              setVideoRenderFps={whenUnlocked(setVideoRenderFps)}
+              backgroundColor={backgroundColor}
+              setBackgroundColor={whenUnlocked(setBackgroundColor)}
+              removeWatermark={removeWatermark}
+              setRemoveWatermark={whenUnlocked(setRemoveWatermark)}
+              visualizerEnabled={visualizerEnabled}
+              isAnimatedVisual={isAnimatedVisual}
+              subscriptionStatus={subscriptionStatus}
+              onUpgrade={onUpgrade}
+              imagePreviewUrl={imagePreviewUrl}
+            />
 
-        <VisualizerSettings
-          locked={studioLocked}
-          subscriptionStatus={subscriptionStatus}
-          visualizerEnabled={visualizerEnabled}
-          setVisualizerEnabled={whenUnlocked(setVisualizerEnabled)}
-          visualizerSettings={visualizerSettings}
-          setVisualizerSettings={whenUnlocked(setVisualizerSettings)}
-          applyVisualizerPreset={applyVisualizerPreset}
-          handleCenterVisualizerImageUpload={handleCenterVisualizerImageUpload}
-          centerVisualizerImageName={centerVisualizerImageName}
-          centerVisualizerImageInputRef={centerVisualizerImageInputRef}
-        />
+            <VisualizerSettings
+              locked={studioLocked}
+              subscriptionStatus={subscriptionStatus}
+              visualizerEnabled={visualizerEnabled}
+              setVisualizerEnabled={whenUnlocked(setVisualizerEnabled)}
+              visualizerSettings={visualizerSettings}
+              setVisualizerSettings={whenUnlocked(setVisualizerSettings)}
+              applyVisualizerPreset={applyVisualizerPreset}
+              handleCenterVisualizerImageUpload={handleCenterVisualizerImageUpload}
+              centerVisualizerImageName={centerVisualizerImageName}
+              centerVisualizerImageInputRef={centerVisualizerImageInputRef}
+            />
 
-        <AIToolsPanel
-          locked={studioLocked}
-          showTools={showTools}
-          setShowTools={setShowTools}
-          analyzingBeat={analyzingBeat}
-          handleAnalyzeBeat={handleAnalyzeBeat}
-          canAnalyzeBeat={Boolean(subscriptionStatus?.is_subscribed)}
-          checkingThumbnail={checkingThumbnail}
-          handleThumbnailCheck={handleThumbnailCheck}
-          beatAnalysis={beatAnalysis}
-          thumbnailCheckResult={thumbnailCheckResult}
-          onUpgrade={onUpgrade}
-        />
+            <AIToolsPanel
+              locked={studioLocked}
+              showTools={showTools}
+              setShowTools={setShowTools}
+              analyzingBeat={analyzingBeat}
+              handleAnalyzeBeat={handleAnalyzeBeat}
+              canAnalyzeBeat={Boolean(subscriptionStatus?.is_subscribed)}
+              checkingThumbnail={checkingThumbnail}
+              handleThumbnailCheck={handleThumbnailCheck}
+              beatAnalysis={beatAnalysis}
+              thumbnailCheckResult={thumbnailCheckResult}
+              onUpgrade={onUpgrade}
+            />
+          </div>
+        </div>
 
         {/* Pinned to the bottom of the panel: what's still missing, and the upload button. */}
-        <div className="us-upload-bar">
-          <ul className="us-ready" aria-label={t("studio.readyToUpload")}>
-            {uploadChecklist.map((item) => (
-              <li key={item.label} className={item.ok ? "is-ok" : item.optional ? "is-optional" : ""}>
-                {item.ok ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <span className="us-ready-dot" aria-hidden="true" />}
-                {item.label}
-              </li>
-            ))}
-          </ul>
-          <div className="us-upload-actions">
-          <button type="button" className="smb-btn smb-btn--pri smb-btn--lg us-upload-btn" onClick={handleYouTubeUploadAsync} disabled={uploadingToYouTube}>
-            <Youtube className="h-5 w-5" aria-hidden="true" />
-            {vizBakeStatus === "rendering"
-              ? t("studio.renderingVisualizer", { percent: Math.round(vizBakeProgress * 100) })
-              : vizBakeStatus === "recording"
-                ? t("studio.recordingVisualizer", { percent: Math.round(vizBakeProgress * 100) })
-                : vizBakeStatus === "uploading"
-                  ? t("studio.uploadingVideo", { percent: Math.round(vizBakeProgress * 100) })
-                  : uploadingToYouTube
-                    ? t("studio.uploading")
-                    : `${t("studio.uploadToYouTube")}${privacyStatus !== "public" ? ` · ${t(privacyStatus === "private" ? "studio.privacyPrivate" : "studio.privacyUnlisted")}` : ""}`}
-          </button>
-          {uploadingToYouTube || vizBakeStatus ? (
-            <button type="button" className="smb-btn smb-btn--lg us-cancel-btn" onClick={cancelUpload} disabled={cancellingUpload || activeUploadJob?.cancel_requested}>
-              {cancellingUpload || activeUploadJob?.cancel_requested ? t("studio.cancelling") : t("studio.cancel")}
-            </button>
-          ) : null}
+        <div className="us-job-collapse us-job-collapse--bar" aria-hidden={studioLocked}>
+          <div className="us-job-collapse-inner">
+            <div className="us-upload-bar">
+              <ul className="us-ready" aria-label={t("studio.readyToUpload")}>
+                {uploadChecklist.map((item) => (
+                  <li key={item.label} className={item.ok ? "is-ok" : item.optional ? "is-optional" : ""}>
+                    {item.ok ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <span className="us-ready-dot" aria-hidden="true" />}
+                    {item.label}
+                  </li>
+                ))}
+              </ul>
+              <div className="us-upload-actions">
+                <button type="button" className="smb-btn smb-btn--pri smb-btn--lg us-upload-btn" onClick={handleYouTubeUploadAsync} disabled={uploadingToYouTube}>
+                  <Youtube className="h-5 w-5" aria-hidden="true" />
+                  {`${t("studio.uploadToYouTube")}${privacyStatus !== "public" ? ` · ${t(privacyStatus === "private" ? "studio.privacyPrivate" : "studio.privacyUnlisted")}` : ""}`}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
     </div>

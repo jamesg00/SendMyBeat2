@@ -616,7 +616,78 @@ button.adm-btn-danger.adm-btn-danger:hover { background: color-mix(in srgb, var(
 @media (max-width: 640px) { .us-topbar-files, .us-topbar-exit { display: none; } }
 
 .us-side { width: min(560px, 46vw); flex: none; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-left: 1px solid var(--c-line-soft); background: var(--c-bg); }
-.us-panel { display: grid; gap: 12px; padding: 18px 18px 0; }
+.us-panel { display: grid; gap: 12px; padding: 18px 18px 0; align-content: start; }
+/* While a job runs, tuck locked controls away so title / description / tags stay easy to reach. */
+.us-job-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 0.4s var(--ease), opacity 0.28s var(--ease);
+}
+.us-job-collapse > .us-job-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  gap: 12px;
+}
+.us-panel.is-job-focus .us-job-collapse {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+.us-panel.is-job-focus .us-job-collapse--bar {
+  /* Sticky upload bar shouldn't keep taking space after it closes. */
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .us-job-collapse { transition: none; }
+}
+
+/* Studio job progress reuses .up-job / .smb-meter / .smb-bar; these only lock the layout. */
+.us-job-progress {
+  /* Same height across queued → encode → upload so Details never jumps. */
+  min-height: 196px;
+  box-sizing: border-box;
+  align-content: start;
+}
+.us-job-progress .us-cancel-btn { flex: none; white-space: nowrap !important; }
+.us-job-stage {
+  margin: 0;
+  min-width: 0;
+  min-height: 2.6em;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.us-job-sub { min-height: 1.2em; }
+.us-job-encode {
+  display: grid;
+  gap: 6px;
+  min-height: 34px;
+}
+.us-job-encode.is-idle { visibility: hidden; }
+.us-job-pipe {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 1.2em;
+  overflow: hidden;
+}
+.us-job-pipe li {
+  flex: none;
+  white-space: nowrap;
+}
+.us-job-pipe-sep { opacity: 0.55; }
+.us-job-pipe li.is-active {
+  color: var(--c-acc);
+  font-weight: 600;
+}
 .us-sec { border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-card); overflow: hidden; transition: border-color 0.2s var(--ease); }
 .us-sec.is-open { border-color: color-mix(in srgb, var(--c-line) 70%, var(--c-t3)); }
 .us-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }

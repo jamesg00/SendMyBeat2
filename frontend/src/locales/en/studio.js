@@ -354,7 +354,7 @@ const studio = {
   bassInMiddle: "Bass in the middle",
   bassInMiddleHint: "Off: bass on the left",
   mirrorBars: "Mirror the bars",
-  lockedNote: "Everything else is locked while your video renders. You can still change the title, description and tags until it goes to YouTube.",
+  lockedNote: "Image, layout and visualizer settings tuck away while your video renders. You can still change the title, description and tags until it goes to YouTube.",
   detailsSentNote: "Details sent to YouTube. The title, description and tags can't change now.",
   detailsSaving: "Saving your changes…",
   detailsSaved: "Changes saved. They'll go to YouTube with the video.",

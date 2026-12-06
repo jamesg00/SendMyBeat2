@@ -160,21 +160,25 @@ const MetadataEditor = ({
         <Textarea value={uploadDescriptionText} onChange={(e) => setUploadDescriptionText(e.target.value)} rows={8} className="us-input us-textarea" aria-label={t("studio.description")} disabled={detailsLocked} />
       ) : null}
 
-      <fieldset className="us-field us-lock" disabled={locked}>
-        <span className="us-label">{t("studio.visibility")}</span>
-        <StudioSeg
-          label={t("studio.visibility")}
-          value={privacyStatus}
-          onChange={setPrivacyStatus}
-          options={[
-            { value: "public", label: t("studio.privacyPublic"), icon: Globe, hint: t("studio.privacyPublicHint") },
-            { value: "unlisted", label: t("studio.privacyUnlisted"), icon: Link2, hint: t("studio.privacyUnlistedHint") },
-            { value: "private", label: t("studio.privacyPrivate"), icon: EyeOff, hint: t("studio.privacyPrivateHint") },
-          ]}
-        />
-      </fieldset>
+      <div className="us-job-collapse" aria-hidden={locked}>
+        <div className="us-job-collapse-inner">
+          <fieldset className="us-field us-lock" disabled={locked}>
+            <span className="us-label">{t("studio.visibility")}</span>
+            <StudioSeg
+              label={t("studio.visibility")}
+              value={privacyStatus}
+              onChange={setPrivacyStatus}
+              options={[
+                { value: "public", label: t("studio.privacyPublic"), icon: Globe, hint: t("studio.privacyPublicHint") },
+                { value: "unlisted", label: t("studio.privacyUnlisted"), icon: Link2, hint: t("studio.privacyUnlistedHint") },
+                { value: "private", label: t("studio.privacyPrivate"), icon: EyeOff, hint: t("studio.privacyPrivateHint") },
+              ]}
+            />
+          </fieldset>
 
-      {publishOptions ? <PublishOptions {...publishOptions} hasTagRun={Boolean(selectedTagsId)} locked={locked} /> : null}
+          {publishOptions ? <PublishOptions {...publishOptions} hasTagRun={Boolean(selectedTagsId)} locked={locked} /> : null}
+        </div>
+      </div>
 
       <Dialog open={tagsPreviewOpen} onOpenChange={setTagsPreviewOpen}>
         <DialogContent className="max-w-lg bg-[var(--card-bg)] border border-[var(--border-color)]">
