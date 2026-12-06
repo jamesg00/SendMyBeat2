@@ -70,6 +70,7 @@ try:
     from backend.services import rewards as rewards_service  # noqa: F401
     from backend.services import underground as underground_service  # noqa: F401
     from backend.services import beat_of_week as beat_of_week_service
+    from backend.services import growth_metrics as growth_metrics_service  # noqa: F401
     from backend.models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
@@ -106,6 +107,7 @@ except ImportError:
     from services import rewards as rewards_service
     from services import underground as underground_service  # noqa: F401
     from services import beat_of_week as beat_of_week_service
+    from services import growth_metrics as growth_metrics_service
     from models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
@@ -1862,8 +1864,14 @@ class TagGenerationResponse(BaseModel):
     scored_tags: List[Dict[str, Any]] = Field(default_factory=list)
     excluded_tags: Optional[List[str]] = None
     feedback_summary: Dict[str, int] = Field(default_factory=dict)
+    quality_rating: Optional[Literal["good", "fair", "bad"]] = None
+    quality_rated_at: Optional[str] = None
     debug: Optional[Dict[str, Any]] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class TagQualityRequest(BaseModel):
+    rating: Literal["good", "fair", "bad"]
 
 
 class TagDebugResponse(BaseModel):
@@ -9509,6 +9517,59 @@ async def update_tag_history(tag_id: str, request: TagHistoryUpdateRequest, curr
     return TagGenerationResponse(**_sanitize_tag_generation_doc(updated, current_user))
 
 
+@api_router.post("/tags/history/{tag_id}/quality", response_model=TagGenerationResponse)
+async def rate_tag_quality(tag_id: str, request: TagQualityRequest, current_user: dict = Depends(get_current_user)):
+    """Every signed-in user can mark a tag run Good / Fair / Bad. Admins read the mix on /admin/growth."""
+    _enforce_action_rate_limit(
+        f"tag_quality:{current_user['id']}",
+        limit=30,
+        window_seconds=600,
+        detail_message="Thanks — that's enough ratings for now. Try again in a bit.",
+    )
+    existing = await db.tag_generations.find_one(
+        {"id": tag_id, "user_id": current_user["id"]},
+        {"_id": 0, "id": 1, "query": 1},
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Tag generation not found")
+    rated_at = _safe_iso_now()
+    await db.tag_generations.update_one(
+        {"id": tag_id, "user_id": current_user["id"]},
+        {
+            "$set": {
+                "quality_rating": request.rating,
+                "quality_rated_at": rated_at,
+                "quality_user_id": current_user["id"],
+            }
+        },
+    )
+    # Mirror Fair/Bad into the admin inbox so Ops can skim quality without leaving Inbox.
+    if request.rating in ("fair", "bad"):
+        feedback_id = f"tag-quality:{tag_id}"
+        kind = "bug" if request.rating == "bad" else "idea"
+        query = str(existing.get("query") or "").strip()
+        doc = {
+            "id": feedback_id,
+            "user_id": current_user["id"],
+            "username": current_user.get("username"),
+            "kind": kind,
+            "source": "tag_quality",
+            "rating": request.rating,
+            "tag_id": tag_id,
+            "message": f"Tag run rated {request.rating.upper()}" + (f"\nQuery: {query}" if query else ""),
+            "screen": "Tag generator",
+            "platform": "web",
+            "status": "new",
+            "created_at": rated_at,
+        }
+        await db.feedback.update_one({"_id": feedback_id}, {"$setOnInsert": doc}, upsert=True)
+
+    updated = await db.tag_generations.find_one({"id": tag_id, "user_id": current_user["id"]}, {"_id": 0})
+    if updated and isinstance(updated.get("created_at"), str):
+        updated["created_at"] = datetime.fromisoformat(updated["created_at"])
+    return TagGenerationResponse(**_sanitize_tag_generation_doc(updated, current_user))
+
+
 async def _title_run_context(tag_id: str, user_id: str) -> tuple[str, list[dict[str, Any]]]:
     """The artist and scored tags of one of the user's tag runs, for title ideas and checks."""
     run = await db.tag_generations.find_one(
@@ -13300,6 +13361,13 @@ async def admin_feature_on_spotlight(user_id: str, request: AdminSpotlightFeatur
         {"$set": {"payload_built_at": datetime(1970, 1, 1, tzinfo=timezone.utc)}},
     )
     return {"success": True, "user_id": safe_user_id, "featured": bool(request.featured)}
+
+
+@api_router.get("/admin/growth")
+async def get_admin_growth(current_user: dict = Depends(get_current_user)):
+    """DAU, tag quality mix, and short improvement tips for the Growth admin board."""
+    _require_admin(current_user)
+    return await growth_metrics_service.build_growth_report(db)
 
 
 @api_router.get("/admin/costs")

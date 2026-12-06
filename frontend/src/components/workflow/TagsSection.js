@@ -77,10 +77,14 @@ const TagsSection = ({
   setTagQuery,
   minPublishScore = 58,
   tagSuggestions = null,
+  qualityRating = null,
+  ratingTags = false,
+  handleRateTagQuality = null,
 }) => {
   const { t } = useI18n();
   const [resultsCollapsed, setResultsCollapsed] = useState(mode === "results");
   const hasGeneratedTags = generatedTags.length > 0;
+  const canRateTags = Boolean(activeTagHistoryId && handleRateTagQuality && hasGeneratedTags);
   // Tags as chips, or ranked best to worst; clicking a tag opens why it got its score.
   const [tagView, setTagView] = useState("tags");
   const [tagDetail, setTagDetail] = useState(null);
@@ -164,6 +168,30 @@ const TagsSection = ({
             ) : null}
           </div>
         </div>
+        {canRateTags ? (
+          <div className="tag-quality mt-3" data-testid="tag-quality-rating">
+            <span className="tag-quality-label">{t("workflow.tagQualityPrompt")}</span>
+            <div className="pro-seg" role="group" aria-label={t("workflow.tagQualityAria")}>
+              {[
+                ["good", t("workflow.tagQualityGood")],
+                ["fair", t("workflow.tagQualityFair")],
+                ["bad", t("workflow.tagQualityBad")],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={qualityRating === id ? "is-active" : ""}
+                  disabled={ratingTags}
+                  aria-pressed={qualityRating === id}
+                  data-testid={`tag-quality-${id}`}
+                  onClick={() => handleRateTagQuality(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <TagDetailDialog detail={tagDetail} onClose={() => setTagDetail(null)} onCopy={copyOneTag} onRemove={removeTagByName} />

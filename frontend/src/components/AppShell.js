@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
-import { Award, BarChart3, Compass, DollarSign, Gem, Inbox, Layers, LogOut, Settings, Shield, ShieldAlert, Star, Users } from "lucide-react";
+import { Activity, Award, BarChart3, Compass, DollarSign, Gem, Inbox, Layers, LogOut, Settings, Shield, ShieldAlert, Star, Users } from "lucide-react";
 import { API } from "@/App";
 import { getAuthToken } from "@/lib/auth";
 import BrandLogo from "@/components/BrandLogo";
@@ -51,6 +51,7 @@ const loadMe = () => {
 
 const ADMIN_LINKS = [
   { id: "admin-costs", path: "/admin/costs", label: "Ops and costs", Icon: DollarSign },
+  { id: "admin-growth", path: "/admin/growth", label: "Growth", Icon: Activity },
   { id: "admin-users", path: "/admin/users", label: "Users", Icon: Users },
   { id: "admin-inbox", path: "/admin/inbox", label: "Inbox", Icon: Inbox },
   { id: "admin-underground", path: "/admin/underground", label: "Underground", Icon: Gem },

@@ -157,6 +157,9 @@ function FeedbackList({ kind, onChanged }) {
             </div>
             <p className="adm-inbox-message">{item.message}</p>
             {item.source === "launch_week" && <span className="smb-pill">Free Plus week feedback</span>}
+            {item.source === "tag_quality" && (
+              <span className="smb-pill">Tag rating · {(item.rating || "feedback").toString()}</span>
+            )}
             <div className="adm-inbox-foot">
               <span className="smb-mono smb-t3 text-xs">
                 {formatDate(item.created_at)}

@@ -431,6 +431,22 @@ html:not(.dark) [role="tab"][data-state="active"] {
 }
 .smb-badge--sm { font-size: 11.5px; padding: 1px 7px; margin-left: 8px; border-radius: 6px; vertical-align: 1px; }
 
+.tag-quality {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line-soft);
+  border-radius: var(--r-control);
+  background: var(--c-card2);
+}
+.tag-quality-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-text);
+}
 .tag-cloud {
   display: flex;
   flex-wrap: wrap;
