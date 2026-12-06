@@ -1,5 +1,17 @@
 // "shell" in es. English source and notes: ../en/shell.js
 const shell = {
+  feedbackTitle: "¿Qué tal tu semana gratis de Plus?",
+  feedbackIntro: "Ayuda a mejorar SendMyBeat. Responde cualquiera de estas preguntas: se agradece la sinceridad.",
+  feedback_worked: "¿Qué funcionó bien?",
+  feedback_improve: "¿Qué podría ser mejor? ¿Qué te haría volver?",
+  feedback_broken: "¿Qué falló o necesita arreglo?",
+  feedbackThanks: "¡Gracias por tus comentarios!",
+  feedbackSaved: "Tu respuesta ya está en nuestra bandeja. También puedes enviar comentarios cuando quieras desde Ajustes.",
+  feedbackSend: "Enviar comentarios",
+  feedbackSaving: "Guardando…",
+  feedbackSkip: "No, gracias",
+  feedbackDone: "Listo",
+  feedbackError: "No se pudo guardar. Inténtalo de nuevo.",
   loading: "Cargando",
   mainAria: "Principal",
   dashboardAria: "Panel de SendMyBeat",

@@ -1,5 +1,17 @@
 // "shell" in hi. English source and notes: ../en/shell.js
 const shell = {
+  feedbackTitle: "आपका फ़्री Plus हफ़्ता कैसा रहा?",
+  feedbackIntro: "SendMyBeat को बेहतर बनाने में मदद करें। इनमें से किसी भी सवाल का जवाब दें — ईमानदार राय का स्वागत है।",
+  feedback_worked: "क्या अच्छा रहा?",
+  feedback_improve: "क्या बेहतर हो सकता है? आपको वापस क्या लाएगा?",
+  feedback_broken: "क्या टूटा या ठीक करने की ज़रूरत है?",
+  feedbackThanks: "आपकी राय के लिए धन्यवाद!",
+  feedbackSaved: "आपका जवाब हमें मिल गया है। आप सेटिंग्स से कभी भी राय भेज सकते हैं।",
+  feedbackSend: "राय भेजें",
+  feedbackSaving: "सेव हो रहा है…",
+  feedbackSkip: "नहीं, धन्यवाद",
+  feedbackDone: "हो गया",
+  feedbackError: "सेव नहीं हो सका। कृपया फिर से कोशिश करें।",
   loading: "लोड हो रहा है",
   mainAria: "मुख्य",
   dashboardAria: "SendMyBeat डैशबोर्ड",

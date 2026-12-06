@@ -6,9 +6,8 @@ coverage
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-.env
-.env.*
-!.env.example
+# Keep frontend/.env in the context: React bakes REACT_APP_BACKEND_URL in at build time,
+# and without it the site falls back to calling /api on sendmybeat.com.
 .DS_Store
 .git
 .gitignore

@@ -187,6 +187,9 @@ TEXTBELT_API_KEY = os.environ.get('TEXTBELT_API_KEY')
 REMINDER_SERIALIZER = URLSafeSerializer(REMINDER_SECRET)
 MAX_AUDIO_UPLOAD_BYTES = 200 * 1024 * 1024
 MAX_IMAGE_UPLOAD_BYTES = 20 * 1024 * 1024
+# Thumbnail checks carry the image as base64 inside the job document, and Mongo caps a
+# document at 16MB, so these stay smaller than ordinary image uploads.
+MAX_THUMBNAIL_CHECK_BYTES = 10 * 1024 * 1024
 MAX_VIDEO_VISUAL_BYTES = 200 * 1024 * 1024  # baked visualizer WebM/MP4 loops
 AUTH_RATE_LIMIT_WINDOW_SECONDS = 300
 AUTH_RATE_LIMIT_ATTEMPTS = 10
@@ -12213,13 +12216,13 @@ async def check_thumbnail(
             allowed_types = {"image/jpeg", "image/png", "image/webp"}
             if file.content_type not in allowed_types:
                 raise HTTPException(status_code=400, detail="Invalid image type. Use JPG, PNG, or WEBP.")
-            image_bytes = await file.read(MAX_IMAGE_UPLOAD_BYTES + 1)
+            image_bytes = await file.read(MAX_THUMBNAIL_CHECK_BYTES + 1)
             if not image_bytes:
                 raise HTTPException(status_code=400, detail="No image provided for thumbnail check.")
-            if len(image_bytes) > MAX_IMAGE_UPLOAD_BYTES:
+            if len(image_bytes) > MAX_THUMBNAIL_CHECK_BYTES:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Image is too large. Max size is {MAX_IMAGE_UPLOAD_BYTES // (1024 * 1024)}MB.",
+                    detail=f"Image is too large. Max size is {MAX_THUMBNAIL_CHECK_BYTES // (1024 * 1024)}MB.",
                 )
             image_bytes_b64 = base64.b64encode(image_bytes).decode("utf-8")
             image_mime = file.content_type or image_mime
