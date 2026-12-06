@@ -324,7 +324,7 @@ def _free_render_payload(**overrides):
 
 
 class TestFreeUploaderWatermarkFilter(unittest.TestCase):
-    def test_still_and_gif_filters_both_draw_the_watermark(self):
+    def test_still_and_gif_filters_both_draw_a_still_watermark(self):
         still = server._build_render_filter(_free_render_payload(mux_fps=2))
         gif = server._build_render_filter(_free_render_payload(mux_fps=15, gif_fps=15))
         for label, filt in (("still", still), ("gif", gif)):
@@ -333,20 +333,29 @@ class TestFreeUploaderWatermarkFilter(unittest.TestCase):
                 self.assertIn("sendmybeat.com", filt)
                 self.assertIn("[vout]", filt)
                 self.assertIn("overlay=", filt)
+                # Free uploader: box stays, text does not scroll.
+                self.assertNotIn("mod(t*", filt)
+                self.assertEqual(filt.count("drawtext="), 1)
 
     def test_paid_filter_skips_the_watermark(self):
         filt = server._build_render_filter(_free_render_payload(remove_watermark=True, mux_fps=15))
         self.assertNotIn("drawtext=", filt)
         self.assertIn("[vout]", filt)
 
-    def test_watermark_scroll_fps_raises_stills_but_leaves_gif_fps(self):
+    def test_free_uploader_does_not_raise_fps_for_a_still_watermark(self):
         still = _free_render_payload(mux_fps=2, remove_watermark=False)
-        self.assertTrue(server._apply_watermark_scroll_fps(still))
-        self.assertGreaterEqual(still["mux_fps"], server.YOUTUBE_WATERMARK_SCROLL_FPS)
+        self.assertFalse(server._apply_watermark_scroll_fps(still))
+        self.assertEqual(still["mux_fps"], 2)
 
         gif = _free_render_payload(mux_fps=15, gif_fps=15, remove_watermark=False)
         self.assertFalse(server._apply_watermark_scroll_fps(gif))
         self.assertEqual(gif["mux_fps"], 15)
+
+    def test_upload_studio_watermark_still_scrolls(self):
+        studio = _free_render_payload(free_uploader=False, mux_fps=30)
+        filt = server._build_render_filter(studio)
+        self.assertIn("mod(t*", filt)
+        self.assertGreaterEqual(filt.count("drawtext="), 2)
 
 
 @unittest.skipUnless(FFMPEG and FONT_OK, "ffmpeg and DejaVu Bold are required for the GIF watermark smoke")
@@ -403,7 +412,7 @@ class TestFreeGifWatermarkSmoke(unittest.TestCase):
         box_hits = [s.get("box_hit", 0) for s in samples]
         text_hits = [s.get("text_hit", 0) for s in samples]
         self.assertGreater(max(box_hits), 0.9, info)  # dark watermark box is on the GIF frames
-        self.assertGreater(max(text_hits), 0.4, info)  # scrolling white text is visible
+        self.assertGreater(max(text_hits), 0.4, info)  # still white text is visible
 
 
 class TestGifFrameRate(unittest.TestCase):
