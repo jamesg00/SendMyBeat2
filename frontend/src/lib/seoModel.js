@@ -6,8 +6,11 @@
 // Keep this file free of imports: the build script loads it outside webpack.
 
 export const SITE = "https://www.sendmybeat.com";
-/** Public inbox for AdSense / policy / support. Keep this mailbox live. */
-export const CONTACT_EMAIL = "hello@sendmybeat.com";
+/**
+ * Optional static fallback only. The Contact page loads the live address from /api/contact,
+ * which is SMTP_FROM — the same business mailbox Beat of the Week emails send from.
+ */
+export const CONTACT_EMAIL = "";
 
 // Titles and copy can say "{year}"; it's filled in with the current year when shown.
 export const withYear = (text, year) => String(text).split("{year}").join(String(year));
@@ -142,7 +145,7 @@ export const FREE_TAG_PAGE = {
     ],
     [
       "Limits, ads and your rights",
-      "You get 3 full tag runs a day without an account; a free account raises that to 5 a day. Ad banners may appear for free visitors on this page; paid plans remove those ads and unlock Upload Studio, visualizers and channel insights. The tags you generate are yours to paste into YouTube Studio — we do not claim rights to them. Questions? Email hello@sendmybeat.com or open the Contact page.",
+      "You get 3 full tag runs a day without an account; a free account raises that to 5 a day. Ad banners may appear for free visitors on this page; paid plans remove those ads and unlock Upload Studio, visualizers and channel insights. The tags you generate are yours to paste into YouTube Studio — we do not claim rights to them. Questions? Open the Contact page.",
     ],
   ],
   featured: ["drake", "ken-carson", "travis-scott", "future", "playboi-carti", "central-cee"],
@@ -173,7 +176,7 @@ export const FREE_TAG_PAGE = {
     ],
     [
       "Who do I contact if a result looks wrong?",
-      "Email hello@sendmybeat.com with the search you used and what looked off, or open the Contact page. Privacy and Terms are linked in the site footer.",
+      "Open the Contact page with the search you used and what looked off. Privacy and Terms are linked in the site footer.",
     ],
   ],
 };

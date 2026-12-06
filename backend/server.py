@@ -175,6 +175,14 @@ SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 SMTP_FROM = os.environ.get("SMTP_FROM", "").strip() or SMTP_USER
 PASSWORD_RESET_TTL_MINUTES = int(os.environ.get("PASSWORD_RESET_TTL_MINUTES", "60"))
 VERIFICATION_REVIEW_EMAIL = os.environ.get("VERIFICATION_REVIEW_EMAIL", "jamesbeatsmanagement1234@gmail.com").strip()
+# Public Contact page + form: same mailbox Beat of the Week "reply to this email" reaches when
+# SMTP_FROM / SendGrid From is set. Override with CONTACT_EMAIL if you want a different inbox.
+CONTACT_EMAIL = (
+    os.environ.get("CONTACT_EMAIL", "").strip()
+    or SMTP_FROM
+    or (SENDGRID_FROM_EMAIL or "").strip()
+    or VERIFICATION_REVIEW_EMAIL
+)
 TEXTBELT_API_KEY = os.environ.get('TEXTBELT_API_KEY')
 REMINDER_SERIALIZER = URLSafeSerializer(REMINDER_SECRET)
 MAX_AUDIO_UPLOAD_BYTES = 200 * 1024 * 1024
@@ -6103,12 +6111,26 @@ def _normalize_tag_list(raw_tags: list[str] | None, limit: int = 40) -> list[str
     return cleaned
 
 
-def _send_email_notification(to_email: str, subject: str, message: str, html_body: Optional[str] = None) -> bool:
+def _send_email_notification(
+    to_email: str,
+    subject: str,
+    message: str,
+    html_body: Optional[str] = None,
+    reply_to: Optional[str] = None,
+) -> bool:
     if not SENDGRID_API_KEY or not SENDGRID_FROM_EMAIL or not to_email:
         return False
     content = [{"type": "text/plain", "value": message}]
     if html_body:
         content.append({"type": "text/html", "value": html_body})
+    payload: dict[str, Any] = {
+        "personalizations": [{"to": [{"email": to_email}]}],
+        "from": {"email": SENDGRID_FROM_EMAIL, "name": "SendMyBeat"},
+        "subject": subject,
+        "content": content,
+    }
+    if reply_to:
+        payload["reply_to"] = {"email": reply_to}
     try:
         resp = requests.post(
             "https://api.sendgrid.com/v3/mail/send",
@@ -6116,12 +6138,7 @@ def _send_email_notification(to_email: str, subject: str, message: str, html_bod
                 "Authorization": f"Bearer {SENDGRID_API_KEY}",
                 "Content-Type": "application/json",
             },
-            json={
-                "personalizations": [{"to": [{"email": to_email}]}],
-                "from": {"email": SENDGRID_FROM_EMAIL, "name": "SendMyBeat"},
-                "subject": subject,
-                "content": content,
-            },
+            json=payload,
             timeout=12,
         )
         return resp.status_code < 400
@@ -6129,9 +6146,15 @@ def _send_email_notification(to_email: str, subject: str, message: str, html_bod
         return False
 
 
-def _send_smtp_email(to_email: str, subject: str, message: str, html_body: Optional[str] = None) -> bool:
+def _send_smtp_email(
+    to_email: str,
+    subject: str,
+    message: str,
+    html_body: Optional[str] = None,
+    reply_to: Optional[str] = None,
+) -> bool:
     """Send an email (plain text, plus an HTML version when given) through the configured SMTP
-    server. Blocking; call via asyncio.to_thread."""
+    server. Blocking; call via asyncio.to_thread. Same path Beat of the Week congrats use."""
     if not SMTP_HOST or not SMTP_FROM or not to_email:
         return False
     import smtplib
@@ -6143,6 +6166,8 @@ def _send_smtp_email(to_email: str, subject: str, message: str, html_body: Optio
     msg["Subject"] = subject
     msg["From"] = formataddr(("SendMyBeat", SMTP_FROM))
     msg["To"] = to_email
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg.set_content(message)
     if html_body:
         msg.add_alternative(html_body, subtype="html")
@@ -6169,11 +6194,17 @@ def _email_sending_configured() -> bool:
     return bool((SMTP_HOST and SMTP_FROM) or (SENDGRID_API_KEY and SENDGRID_FROM_EMAIL))
 
 
-async def _send_account_email(to_email: str, subject: str, message: str, html_body: Optional[str] = None) -> bool:
-    """SMTP first (free), then SendGrid if that's set up instead."""
-    if SMTP_HOST and await asyncio.to_thread(_send_smtp_email, to_email, subject, message, html_body):
+async def _send_account_email(
+    to_email: str,
+    subject: str,
+    message: str,
+    html_body: Optional[str] = None,
+    reply_to: Optional[str] = None,
+) -> bool:
+    """SMTP first (free), then SendGrid if that's set up instead. Used by Beat of the Week and Contact."""
+    if SMTP_HOST and await asyncio.to_thread(_send_smtp_email, to_email, subject, message, html_body, reply_to):
         return True
-    return await asyncio.to_thread(_send_email_notification, to_email, subject, message, html_body)
+    return await asyncio.to_thread(_send_email_notification, to_email, subject, message, html_body, reply_to)
 
 
 def _password_reset_token_hash(token: str) -> str:
@@ -11910,6 +11941,13 @@ class FeedbackRequest(BaseModel):
     device: Optional[str] = Field(default=None, max_length=120)
 
 
+class ContactRequest(BaseModel):
+    """Public Contact form — delivered with the same SMTP/SendGrid path as Beat of the Week."""
+    name: str = Field(min_length=1, max_length=80)
+    email: str = Field(min_length=3, max_length=254)
+    message: str = Field(min_length=10, max_length=4000)
+
+
 class FeedbackUpdateRequest(BaseModel):
     status: Literal["new", "planned", "fixed", "closed"]
 
@@ -11936,6 +11974,45 @@ async def send_feedback(req: FeedbackRequest, current_user: dict = Depends(get_c
     }
     await db.feedback.insert_one(doc)
     return {"ok": True, "id": doc["id"]}
+
+
+@api_router.get("/contact")
+async def contact_info():
+    """Public Contact page: the inbox Beat of the Week replies land in, and whether the form can send."""
+    email = (CONTACT_EMAIL or "").strip()
+    return {
+        "email": email if "@" in email else None,
+        "form_enabled": _email_sending_configured() and "@" in email,
+    }
+
+
+@api_router.post("/contact")
+async def send_contact(req: ContactRequest, request: Request):
+    """Public Contact form. Uses the same SMTP/SendGrid sender as Beat of the Week congrats emails."""
+    await _check_rate_limit_persistent(f"contact:{_client_ip(request)}", 5, 3600)
+    to_email = (CONTACT_EMAIL or "").strip()
+    if not to_email or "@" not in to_email:
+        raise HTTPException(status_code=503, detail="Contact email isn't set up yet. Try again later.")
+    if not _email_sending_configured():
+        raise HTTPException(status_code=503, detail="Email sending isn't set up on the server yet.")
+    try:
+        from_email = _normalize_email(req.email)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not from_email:
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+    name = " ".join((req.name or "").split()).strip() or "Visitor"
+    body = (req.message or "").strip()
+    subject = f"SendMyBeat contact: {name}"
+    text = (
+        f"Name: {name}\n"
+        f"Reply-to: {from_email}\n"
+        f"\n{body}\n"
+    )
+    sent = await _send_account_email(to_email, subject, text, reply_to=from_email)
+    if not sent:
+        raise HTTPException(status_code=502, detail="Couldn't send that message. Email us directly or try again later.")
+    return {"ok": True}
 
 
 @api_router.get("/feedback/mine")

@@ -5,7 +5,6 @@ import {
   Network, Scale, ShieldCheck, LogOut, RefreshCw, Landmark, Mail, Puzzle, FileCheck,
 } from "lucide-react";
 import PolicySection from "@/components/PolicySection";
-import { CONTACT_EMAIL } from "@/lib/seoModel";
 import "@/pages/PolicyPages.css";
 
 const TermsAndConditions = () => {
@@ -164,10 +163,9 @@ const TermsAndConditions = () => {
 
             <PolicySection icon={Mail} title="15. Contact">
               <p>
-                Questions about these Terms? Email{" "}
-                <a href={`mailto:${CONTACT_EMAIL}`} className="policy-link">{CONTACT_EMAIL}</a>
-                , use the feedback form on your SendMyBeat profile page, or "Report a bug or idea" in the app. See also our{" "}
-                <Link to="/contact" className="policy-link">Contact</Link> page.
+                Questions about these Terms? Use our{" "}
+                <Link to="/contact" className="policy-link">Contact</Link> page, the feedback form on your SendMyBeat
+                profile page, or "Report a bug or idea" in the app.
               </p>
             </PolicySection>
 

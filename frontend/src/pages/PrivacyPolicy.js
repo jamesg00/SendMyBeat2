@@ -5,7 +5,6 @@ import {
   Users, UserCheck, Clock, Cookie, Baby, RefreshCw, Mail, Youtube,
 } from "lucide-react";
 import PolicySection from "@/components/PolicySection";
-import { CONTACT_EMAIL } from "@/lib/seoModel";
 import "@/pages/PolicyPages.css";
 
 const ext = { target: "_blank", rel: "noopener noreferrer", className: "policy-link" };
@@ -186,10 +185,9 @@ const PrivacyPolicy = () => {
 
             <PolicySection icon={Mail} title="15. Contact Us">
               <p>
-                Questions or data requests? Email{" "}
-                <a href={`mailto:${CONTACT_EMAIL}`} className="policy-link">{CONTACT_EMAIL}</a>
-                , use the feedback form on your SendMyBeat profile page, or "Report a bug or idea" in the app. See also our{" "}
-                <Link to="/contact" className="policy-link">Contact</Link> page.
+                Questions or data requests? Use our{" "}
+                <Link to="/contact" className="policy-link">Contact</Link> page (same business email we use for Beat of
+                the Week notices), the feedback form on your SendMyBeat profile page, or "Report a bug or idea" in the app.
               </p>
             </PolicySection>
 
