@@ -1,5 +1,17 @@
 // "shell" in ja. English source and notes: ../en/shell.js
 const shell = {
+  feedbackTitle: "Plus無料週間はいかがでしたか？",
+  feedbackIntro: "SendMyBeatをより良くするためにご協力ください。どの質問に答えてもOKです。率直なご意見をお待ちしています。",
+  feedback_worked: "良かった点は？",
+  feedback_improve: "改善できる点は？また使いたくなるには何が必要？",
+  feedback_broken: "不具合や直してほしい点は？",
+  feedbackThanks: "ご意見ありがとうございます！",
+  feedbackSaved: "回答を受け取りました。フィードバックは設定からいつでも送れます。",
+  feedbackSend: "フィードバックを送信",
+  feedbackSaving: "保存中…",
+  feedbackSkip: "結構です",
+  feedbackDone: "完了",
+  feedbackError: "保存できませんでした。もう一度お試しください。",
   loading: "読み込み中",
   mainAria: "メイン",
   dashboardAria: "SendMyBeat ダッシュボード",

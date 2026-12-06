@@ -77,6 +77,11 @@ export default function BeatOfWeek({ feature, onOpenProducer, preview = false })
               onError={(e) => {
                 if (e.currentTarget.src !== video.thumbFallback) e.currentTarget.src = video.thumbFallback;
               }}
+              onLoad={(e) => {
+                // A missing maxresdefault comes back as a 120x90 grey placeholder, not an error.
+                const img = e.currentTarget;
+                if (img.naturalWidth <= 120 && video.thumbFallback && img.src !== video.thumbFallback) img.src = video.thumbFallback;
+              }}
             />
             <span className="bow-play" aria-hidden="true"><Play className="h-7 w-7" fill="currentColor" /></span>
           </button>

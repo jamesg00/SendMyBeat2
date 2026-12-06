@@ -1,5 +1,17 @@
 // "shell" in ko. English source and notes: ../en/shell.js
 const shell = {
+  feedbackTitle: "무료 Plus 일주일은 어떠셨나요?",
+  feedbackIntro: "SendMyBeat을 더 좋게 만들 수 있게 도와주세요. 아무 질문에나 답해 주세요. 솔직한 의견 환영해요.",
+  feedback_worked: "어떤 점이 좋았나요?",
+  feedback_improve: "무엇이 더 나아질 수 있을까요? 무엇이 있으면 다시 오시겠어요?",
+  feedback_broken: "고장 났거나 고쳐야 할 점은 무엇인가요?",
+  feedbackThanks: "의견 감사해요!",
+  feedbackSaved: "답변이 잘 전달됐어요. 설정에서 언제든 의견을 보낼 수도 있어요.",
+  feedbackSend: "의견 보내기",
+  feedbackSaving: "저장 중…",
+  feedbackSkip: "괜찮아요",
+  feedbackDone: "완료",
+  feedbackError: "저장하지 못했어요. 다시 시도해 주세요.",
   loading: "불러오는 중",
   mainAria: "메인",
   dashboardAria: "SendMyBeat 대시보드",

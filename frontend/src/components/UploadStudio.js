@@ -2080,6 +2080,7 @@ const UploadStudio = ({
 
   if (!studioOpen) {
     return (
+      <>
       <UploadDashboard
         youtubeConnected={youtubeConnected}
         youtubeName={youtubeName}
@@ -2106,6 +2107,12 @@ const UploadStudio = ({
         uploadJobStage={uploadJobStage}
         locked={studioLocked}
       />
+      <FirstUploadPlusPrompt
+        open={showFirstUploadPlus}
+        onOpenChange={setShowFirstUploadPlus}
+        onUpgrade={() => onUpgrade?.()}
+      />
+      </>
     );
   }
 
