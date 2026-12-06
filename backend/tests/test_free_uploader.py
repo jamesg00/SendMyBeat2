@@ -424,7 +424,14 @@ class TestGifFrameRate(unittest.TestCase):
 
     def test_upload_studio_keeps_its_render_fps(self):
         self.assertEqual(server._gif_target_fps({}, 30), 30)
-        self.assertEqual(server._resolve_gif_mux_fps(server._gif_target_fps({}, 30)), 15)
+        self.assertEqual(
+            server._resolve_gif_mux_fps(server._gif_target_fps({}, 30)),
+            min(30, server.GIF_TRANSCODE_MAX_FPS),
+        )
+        self.assertEqual(
+            server._resolve_gif_mux_fps(server._gif_target_fps({}, 60)),
+            min(60, server.GIF_TRANSCODE_MAX_FPS),
+        )
 
     def _settings(self, *, width, height, nb_frames, size):
         source = MagicMock()
@@ -445,6 +452,15 @@ class TestGifFrameRate(unittest.TestCase):
     def test_small_gif_plays_at_15_fps_full_size(self):
         settings = self._settings(width=640, height=360, nb_frames=40, size=1024 * 1024)
         self.assertEqual(settings["cache_fps"], 15)
+        self.assertEqual(settings["max_height"], server.GIF_TRANSCODE_MAX_HEIGHT)
+
+    def test_studio_thirty_fps_keeps_gif_near_preview_rate(self):
+        source = MagicMock()
+        source.stat.return_value = SimpleNamespace(st_size=1024 * 1024)
+        meta = {"width": 640, "height": 360, "nb_frames": 40}
+        with patch.object(server, "_probe_gif_metadata", return_value=meta):
+            settings = server._resolve_gif_transcode_settings(source_path=source, user_render_fps=30)
+        self.assertEqual(settings["cache_fps"], min(30, server.GIF_TRANSCODE_MAX_FPS))
         self.assertEqual(settings["max_height"], server.GIF_TRANSCODE_MAX_HEIGHT)
 
 

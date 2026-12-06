@@ -601,7 +601,9 @@ def _coerce_render_fps_default(raw: Any) -> int:
 
 YOUTUBE_RENDER_FPS_DEFAULT = _coerce_render_fps_default(os.environ.get("YOUTUBE_RENDER_FPS", "2"))
 YOUTUBE_MAX_AUDIO_DURATION_SECONDS = int(os.environ.get("YOUTUBE_MAX_AUDIO_DURATION_SECONDS", str(15 * 60)))
-GIF_TRANSCODE_MAX_FPS = int(os.environ.get("GIF_TRANSCODE_MAX_FPS", "15"))
+# Upload Studio's 30 fps choice should keep GIF motion near the preview. Cap at 30 so a 60 fps
+# pick doesn't encode a full-beat looped GIF at 60 (heavy GIFs still drop further below).
+GIF_TRANSCODE_MAX_FPS = int(os.environ.get("GIF_TRANSCODE_MAX_FPS", "30"))
 GIF_TRANSCODE_TIMEOUT_SECONDS = int(os.environ.get("GIF_TRANSCODE_TIMEOUT_SECONDS", "300"))
 GIF_TRANSCODE_MAX_HEIGHT = int(os.environ.get("GIF_TRANSCODE_MAX_HEIGHT", "720") or "720")
 GIF_TRANSCODE_PRESET = str(os.environ.get("GIF_TRANSCODE_PRESET", "ultrafast")).strip() or "ultrafast"
@@ -989,7 +991,7 @@ def _resolve_gif_mux_fps(user_render_fps: int) -> int:
     return max(2, min(int(user_render_fps), GIF_TRANSCODE_MAX_FPS))
 
 
-# Frame rates the free uploader offers for a GIF ("up to 15 fps"); 15 is the default.
+# Frame rates the free uploader offers for a GIF; 15 is the default (Studio can go up to 30).
 FREE_UPLOADER_GIF_FPS_CHOICES = (10, 15)
 FREE_UPLOADER_GIF_FPS_DEFAULT = 15
 
@@ -3848,9 +3850,10 @@ def _escape_ffmpeg_text(value: str) -> str:
 
 YOUTUBE_WATERMARK_TEXT = watermark_service.WATERMARK_TEXT
 YOUTUBE_WATERMARK_FONT_FILE = watermark_service.WATERMARK_FONT_FILE
-# Upload Studio's scrolling watermark needs enough frames/sec so the line doesn't look steppy.
+# Upload Studio's scrolling watermark needs enough frames/sec so the line doesn't look steppy
+# (15 fps jumps ~5px/frame at the default scroll speed). 30 matches the Medium render preset.
 # The free MP3→YouTube watermark is still (no scroll), so it skips this bump.
-YOUTUBE_WATERMARK_SCROLL_FPS = max(2, min(60, int(os.environ.get("YOUTUBE_WATERMARK_SCROLL_FPS", "15") or "15")))
+YOUTUBE_WATERMARK_SCROLL_FPS = max(2, min(60, int(os.environ.get("YOUTUBE_WATERMARK_SCROLL_FPS", "30") or "30")))
 
 
 def _youtube_watermark_geometry(target_w: int, target_h: int) -> dict[str, Any]:

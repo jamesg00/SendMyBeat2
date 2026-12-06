@@ -1262,7 +1262,11 @@ const UploadStudio = ({
     if (!audioEl || !imagePreviewUrl) return null;
 
     const [targetW, targetH] = outputDimsFor(videoAspectRatio);
-    const exportFps = Number(videoRenderFps) === 60 ? 60 : 30;
+    // Scrolling watermark at 30 fps looks steppy (~2px jumps). When the free watermark will be
+    // baked into frames, prefer 60 so the finished video matches the smooth preview marquee.
+    const userFps = Number(videoRenderFps) === 60 ? 60 : 30;
+    const bakeWatermark = !removeWatermark;
+    const exportFps = userFps === 60 || bakeWatermark ? 60 : 30;
     const recordFps = exportFps;
     const RECORD_SECONDS = Math.min(15 * 60, Math.max(1, Math.ceil(Number.isFinite(audioEl.duration) ? audioEl.duration : audioDuration || 20)));
 
@@ -1369,7 +1373,7 @@ const UploadStudio = ({
             signal,
           });
           console.info(`Visualizer export: ${result.frames} frames at ${result.fps} fps, ${result.width}x${result.height}, ${result.codec}, ${(result.blob.size / 1048576).toFixed(1)} MB in ${result.seconds.toFixed(1)}s${result.watermarked ? ", watermark drawn in" : ""}`);
-          if (fps !== exportFps) toast.info(t("studio.vizRenderedAtFps", { fps, wanted: exportFps }));
+          if (fps !== userFps) toast.info(t("studio.vizRenderedAtFps", { fps, wanted: userFps }));
           rendered = { blob: result.blob, fps };
           break;
         } catch (error) {
@@ -2240,6 +2244,10 @@ const UploadStudio = ({
                   const k = Math.max(1, targetW / 1280) * (previewDims.width / targetW);
                   const fontSize = 20 * k;
                   const pad = 8 * k;
+                  // Match server scroll: speed 70*(targetW/1280) on the output, scaled to preview.
+                  const speed = 70 * k;
+                  const period = fontSize * 28.7 + 60 * k;
+                  const durationSec = Math.max(4, period / Math.max(1, speed));
                   return (
                   <div
                      className="upload-watermark-marquee pointer-events-none"
@@ -2251,6 +2259,7 @@ const UploadStudio = ({
                         fontSize,
                         zIndex: 5,
                         '--wm-gap': `${60 * k}px`,
+                        '--wm-duration': `${durationSec.toFixed(2)}s`,
                      }}
                   >
                         <div className="upload-watermark-track">

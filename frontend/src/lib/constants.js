@@ -13,12 +13,12 @@ export const VIDEO_RENDER_FPS_OPTIONS = [
   {
     value: "30",
     label: "30 fps — Medium",
-    description: "For GIFs, animation is cached up to 15 fps (faster upload); static images use full 30 fps.",
+    description: "Smooth GIFs and scrolling watermark (up to 30 fps). Still covers stay fast at 2 fps.",
   },
   {
     value: "60",
     label: "60 fps — High quality",
-    description: "Slowest encode; use for smooth animation or future visualizer exports.",
+    description: "Smoothest visualizer and watermark scroll; slowest encode. GIFs still mux at up to 30 fps.",
   },
 ];
 
