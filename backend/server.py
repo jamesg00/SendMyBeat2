@@ -1880,6 +1880,8 @@ class TagGenerationResponse(BaseModel):
     quality_rating: Optional[Literal["good", "fair", "bad"]] = None
     quality_rated_at: Optional[str] = None
     debug: Optional[Dict[str, Any]] = None
+    # Set when the run is a copy of a ready-made template (an artist or style slug).
+    template_slug: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -9682,6 +9684,61 @@ async def delete_tag_history(tag_id: str, current_user: dict = Depends(get_curre
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Tag generation not found")
     return {"message": "Tag generation deleted successfully"}
+
+
+TAG_TEMPLATE_NOT_FOUND = "That tag template doesn't exist."
+
+
+@api_router.get("/tags/templates")
+async def get_tag_templates(current_user: dict = Depends(get_current_user)):
+    """Ready-made tag sets (one per artist and style from the tag set pages) for Upload Studio."""
+    year = tag_mix_service.current_year()
+    return {"year": year, "templates": tag_mix_service.tag_templates(year)}
+
+
+@api_router.post("/tags/templates/{slug}", response_model=TagGenerationResponse)
+async def use_tag_template(slug: str, current_user: dict = Depends(get_current_user)):
+    """Copy a template into the user's tag runs so an upload can use it like any other run.
+
+    Costs no tag run. Picking the same template again returns the copy already saved, as long
+    as its tags are unchanged; an edited copy stays the user's and a fresh copy is made.
+    """
+    template = tag_mix_service.tag_template(slug)
+    if not template:
+        raise HTTPException(status_code=404, detail=TAG_TEMPLATE_NOT_FOUND)
+    tags = template["tags"]
+    existing = await db.tag_generations.find(
+        {"user_id": current_user["id"], "template_slug": template["slug"]},
+        {"_id": 0},
+    ).sort("created_at", -1).limit(10).to_list(10)
+    for doc in existing:
+        if list(doc.get("tags") or []) == tags:
+            if isinstance(doc.get("created_at"), str):
+                doc["created_at"] = datetime.fromisoformat(doc["created_at"])
+            return TagGenerationResponse(**_sanitize_tag_generation_doc(doc, current_user))
+
+    _enforce_action_rate_limit(
+        f"tag_template:{current_user['id']}",
+        limit=30,
+        window_seconds=900,
+        detail_message="Too many templates picked at once. Please wait a few minutes and try again.",
+    )
+    query = f"{template['name'].lower()} type beat"
+    scored_tags = await _rescore_tags(tags=tags, query=query)
+    tag_gen = TagGenerationResponse(
+        user_id=current_user["id"],
+        query=query,
+        tags=tags,
+        scored_tags=scored_tags,
+        excluded_tags=[],
+        feedback_summary={"accepted_count": len(tags), "removed_count": 0, "added_count": 0, "edited_count": 0},
+        template_slug=template["slug"],
+    )
+    tag_doc = tag_gen.model_dump()
+    tag_doc["query_key"] = _normalize_query_key(query)
+    tag_doc["created_at"] = tag_doc["created_at"].isoformat()
+    await db.tag_generations.insert_one(tag_doc)
+    return TagGenerationResponse(**_sanitize_tag_generation_doc(tag_gen.model_dump(), current_user))
 
 
 @api_router.post("/tags/join-ai")

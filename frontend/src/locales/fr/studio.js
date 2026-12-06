@@ -368,7 +368,24 @@ const studio = {
   detailsSaveFailed: "Impossible d'enregistrer tes modifications. Modifie à nouveau pour réessayer.",
   detailsAlreadySent: "La vidéo part déjà sur YouTube, donc le titre, la description et les tags ne peuvent plus changer.",
   lockedToast: "C'est verrouillé pendant le rendu de ta vidéo. Tu peux encore modifier le titre, la description et les tags.",
-  filesLockedHint: "Le beat et la cover sont verrouillés pendant le rendu de ta vidéo."
+  filesLockedHint: "Le beat et la cover sont verrouillés pendant le rendu de ta vidéo.",
+  tagSetsMine: "Mes jeux de tags",
+  tagSetsTemplates: "Modèles",
+  templateBadge: "Modèle",
+  searchTemplates: "Rechercher des artistes et des styles",
+  templatesMatchTitle: "Correspond à ton titre",
+  templatesAll: "Tous les modèles",
+  templateKindArtist: "Artiste",
+  templateKindStyle: "Style",
+  templatesLoading: "Chargement des modèles…",
+  errTemplatesLoad: "Impossible de charger les modèles.",
+  templatesRetry: "Réessayer",
+  templatesNoMatch: "Aucun modèle ne correspond à « {query} ».",
+  tagSetsEmpty: "Pas encore de jeu de tags. Pars d'un modèle ou génère des tags dans le générateur de tags.",
+  tagSetsBrowseTemplates: "Voir les modèles",
+  errTemplateAdd: "Impossible d'ajouter le modèle {name}. Réessaie.",
+  templatesYear: "Tags étudiés pour {year}",
+  templateAdding: "Ajout…"
 };
 
 export default studio;

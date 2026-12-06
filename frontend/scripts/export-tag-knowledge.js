@@ -29,7 +29,7 @@ async function loadModel() {
 }
 
 function build(model) {
-  const { ARTISTS, STYLES, SEARCH_DATA } = model;
+  const { ARTISTS, STYLES, SEARCH_DATA, tagsFor } = model;
   const nameOf = (slug) => (ARTISTS[slug] ? ARTISTS[slug].name : STYLES[slug] ? STYLES[slug].name : "");
   const entry = (slug, set, kind) => {
     const data = SEARCH_DATA[slug] || {};
@@ -41,6 +41,9 @@ function build(model) {
       related: (set.related || []).map(nameOf).filter(Boolean),
       curated_tags: data.tags || [],
       searches: data.searches || [],
+      // The ready-made set the tag set page shows, offered as a template in Upload Studio.
+      // "{year}" stays a placeholder; the backend fills in the current year.
+      template_tags: tagsFor(slug, "{year}"),
     };
   };
   const out = { artists: {}, styles: {} };

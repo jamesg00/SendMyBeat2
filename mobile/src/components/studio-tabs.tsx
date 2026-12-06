@@ -10,7 +10,7 @@ import { useRequest } from '@/api/use-request';
 import { DescriptionEditor, TagEditor } from '@/components/editors';
 import { usePlan } from '@/components/pros';
 import { useT } from '@/i18n';
-import { Button, ListGroup, ListRow, SectionLabel, Segmented, TopLight } from '@/components/ui';
+import { Button, ListGroup, ListRow, Pill, SectionLabel, Segmented, TopLight } from '@/components/ui';
 import { openPaywall, requirePro, useSubscription } from '@/state/billing';
 import { useDraft } from '@/state/draft';
 import { FIT, clampTransform, scheduleProblem, useStudio, type FileSlot, type Transform } from '@/state/studio';
@@ -114,7 +114,6 @@ export function DetailsTab() {
   const saved = useRequest(api.descriptions);
   const history = useRequest(api.tagHistory);
   const toggle = (which: 'desc' | 'tags') => setOpen((cur) => (cur === which ? null : which));
-  const check = (on: boolean) => (on ? <Text style={{ color: C.text, fontSize: 15, fontFamily: F.mono }}>✓</Text> : <View />);
   const choose = (r: TagRun | null) => {
     setRun(r);
     setPickRun(false);
@@ -186,27 +185,7 @@ export function DetailsTab() {
               <Button title={t('studio.useDifferentTags')} variant="plain" size="sm" onPress={() => setPickRun(true)} />
             </>
           ) : (
-            <ListGroup>
-              {history.loading ? (
-                <ListRow title={t('studio.loadingTagRuns')} last />
-              ) : (history.data ?? []).length === 0 ? (
-                <ListRow title={t('studio.noTagRuns')} subtitle={t('studio.generateTagsFirst')} last />
-              ) : (
-                [
-                  <ListRow key="none" title={t('studio.noTags')} right={check(!run)} onPress={() => choose(null)} />,
-                  ...(history.data ?? []).slice(0, 10).map((r, i, arr) => (
-                    <ListRow
-                      key={r.id}
-                      title={r.query}
-                      subtitle={r.tags.length === 1 ? t('studio.tagsOne') : t('studio.tagsOther', { count: r.tags.length })}
-                      last={i === arr.length - 1}
-                      right={check(r.id === run?.id)}
-                      onPress={() => choose(r)}
-                    />
-                  )),
-                ]
-              )}
-            </ListGroup>
+            <TagRunPicker history={history} run={run} title={`${studio.title} ${beatNameOf(studio.audio?.name)}`} onChoose={choose} />
           )}
         </View>
       )}
@@ -316,7 +295,6 @@ export function JobDetailsCard() {
             ? t('studio.detailsSaveFailed')
             : null;
   const run = details.run;
-  const check = (on: boolean) => (on ? <Text style={{ color: C.text, fontSize: 15, fontFamily: F.mono }}>✓</Text> : <View />);
   const choose = (r: TagRun | null) => {
     studio.editJobDetails({ run: r });
     setPickRun(false);
@@ -353,27 +331,7 @@ export function JobDetailsCard() {
           label={t('studio.tags')}
           action={!off && !pickRun ? { label: t('studio.changeTags'), onPress: () => setPickRun(true) } : undefined}>
           {pickRun && !off ? (
-            <ListGroup>
-              {history.loading ? (
-                <ListRow title={t('studio.loadingTagRuns')} last />
-              ) : (history.data ?? []).length === 0 ? (
-                <ListRow title={t('studio.noTagRuns')} subtitle={t('studio.generateTagsFirst')} last />
-              ) : (
-                [
-                  <ListRow key="none" title={t('studio.noTags')} right={check(!run)} onPress={() => choose(null)} />,
-                  ...(history.data ?? []).slice(0, 10).map((r, i, arr) => (
-                    <ListRow
-                      key={r.id}
-                      title={r.query}
-                      subtitle={r.tags.length === 1 ? t('studio.tagsOne') : t('studio.tagsOther', { count: r.tags.length })}
-                      last={i === arr.length - 1}
-                      right={check(r.id === run?.id)}
-                      onPress={() => choose(r)}
-                    />
-                  )),
-                ]
-              )}
-            </ListGroup>
+            <TagRunPicker history={history} run={run} title={details.title} onChoose={choose} disabled={off} />
           ) : (
             <Text style={s.body} numberOfLines={2}>
               {run ? `${run.query} · ${run.tags.length === 1 ? t('studio.tagsOne') : t('studio.tagsOther', { count: run.tags.length })}` : t('studio.noTags')}
@@ -381,6 +339,239 @@ export function JobDetailsCard() {
           )}
         </Field>
       </View>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------- Tag run picker
+
+const TEMPLATE_PAGE = 20;
+
+// One download per app session for every picker: the sets only change when the server does.
+// A failed download is forgotten so Try again really asks again.
+let templatesOnce: ReturnType<typeof api.tagTemplates> | null = null;
+function loadTemplates() {
+  templatesOnce ??= api.tagTemplates().catch((e: unknown) => {
+    templatesOnce = null;
+    throw e;
+  });
+  return templatesOnce;
+}
+
+// Lowercase latin words with accents dropped, so "Beyoncé" is found in "FREE beyonce type beat"
+// and "Drake" isn't found in "Drakeo".
+function wordsOf(text: string) {
+  return text
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+type TagHistory = ReturnType<typeof useRequest<TagRun[]>>;
+
+/**
+ * Chooses the tag run for an upload: one of the producer's own runs, or a ready-made template
+ * (one per artist or style, the same sets as the website's /type-beat-tags pages). A template is
+ * copied into the history first, so the upload still points at a run id like any other run.
+ */
+function TagRunPicker({
+  history,
+  run,
+  title,
+  onChoose,
+  disabled = false,
+}: {
+  history: TagHistory;
+  run: TagRun | null;
+  /** The video title (and beat name) the templates are matched against. */
+  title: string;
+  onChoose: (r: TagRun | null) => void;
+  disabled?: boolean;
+}) {
+  const t = useT();
+  const [source, setSource] = useState<'mine' | 'templates'>('mine');
+  const picked = (r: TagRun) => {
+    history.setData((cur) => [r, ...(cur ?? []).filter((x) => x.id !== r.id)]);
+    onChoose(r);
+  };
+  return (
+    <Locked on={disabled}>
+      <View style={{ gap: 10 }}>
+        <Segmented
+          compact
+          value={source}
+          onChange={setSource}
+          options={[
+            { value: 'mine', label: t('studio.tagSourceMine') },
+            { value: 'templates', label: t('studio.tagSourceTemplates') },
+          ]}
+        />
+        {source === 'mine' ? (
+          <MyTagRuns history={history} run={run} onChoose={onChoose} />
+        ) : (
+          // Mounted only once Templates is opened, so the list is fetched lazily.
+          <TemplateList run={run} title={title} onPicked={picked} />
+        )}
+      </View>
+    </Locked>
+  );
+}
+
+function Check({ on }: { on: boolean }) {
+  const C = useColors();
+  return on ? <Text style={{ color: C.text, fontSize: 15, fontFamily: F.mono }}>✓</Text> : <View />;
+}
+
+function MyTagRuns({ history, run, onChoose }: { history: TagHistory; run: TagRun | null; onChoose: (r: TagRun | null) => void }) {
+  const t = useT();
+  const runs = history.data ?? [];
+  return (
+    <ListGroup>
+      {history.loading ? (
+        <ListRow title={t('studio.loadingTagRuns')} last />
+      ) : runs.length === 0 ? (
+        <ListRow title={t('studio.noTagRuns')} subtitle={t('studio.generateTagsFirst')} last />
+      ) : (
+        [
+          <ListRow key="none" title={t('studio.noTags')} right={<Check on={!run} />} onPress={() => onChoose(null)} />,
+          ...runs.slice(0, 10).map((r, i, arr) => (
+            <ListRow
+              key={r.id}
+              title={r.query}
+              subtitle={r.tags.length === 1 ? t('studio.tagsOne') : t('studio.tagsOther', { count: r.tags.length })}
+              last={i === arr.length - 1}
+              right={
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  {r.template_slug ? <Pill label={t('studio.templateLabel')} tone="muted" /> : null}
+                  <Check on={r.id === run?.id} />
+                </View>
+              }
+              onPress={() => onChoose(r)}
+            />
+          )),
+        ]
+      )}
+    </ListGroup>
+  );
+}
+
+function TemplateList({ run, title, onPicked }: { run: TagRun | null; title: string; onPicked: (r: TagRun) => void }) {
+  const C = useColors();
+  const s = useStyles();
+  const t = useT();
+  const templates = useRequest(loadTemplates);
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(TEMPLATE_PAGE);
+  const [busy, setBusy] = useState<api.TagTemplate | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const pick = async (tpl: api.TagTemplate) => {
+    if (busy) return;
+    setBusy(tpl);
+    setError(null);
+    try {
+      onPicked(await api.applyTagTemplate(tpl.slug));
+    } catch {
+      // Server errors are English; this line is translated.
+      setError(t('studio.templateFailed', { name: tpl.name }));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const raw = query.trim().toLowerCase();
+  const q = wordsOf(query);
+  const found = (tpl: api.TagTemplate) =>
+    !raw || tpl.name.toLowerCase().includes(raw) || (!!q && (wordsOf(tpl.name).includes(q) || tpl.slug.includes(q.replace(/ /g, '-'))));
+  // Whole words only: the artist or style has to be named in the title, not just share letters with it.
+  const titleWords = ` ${wordsOf(title)} `;
+  const inTitle = (tpl: api.TagTemplate) =>
+    [wordsOf(tpl.name), tpl.slug.replace(/-/g, ' ')].some((w) => !!w && titleWords.includes(` ${w} `));
+  const shown = (templates.data?.templates ?? []).filter(found);
+  const matches = shown.filter(inTitle);
+  const rest = shown.filter((tpl) => !inTitle(tpl));
+
+  const row = (tpl: api.TagTemplate, last: boolean) => (
+    <ListRow
+      key={tpl.slug}
+      title={tpl.name}
+      subtitle={`${tpl.kind === 'artist' ? t('studio.templateArtist') : t('studio.templateStyle')} · ${
+        tpl.tags.length === 1 ? t('studio.tagsOne') : t('studio.tagsOther', { count: tpl.tags.length })
+      }`}
+      last={last}
+      right={busy?.slug === tpl.slug ? <ActivityIndicator color={C.t2} /> : <Check on={!!run?.template_slug && run.template_slug === tpl.slug} />}
+      onPress={busy ? undefined : () => pick(tpl)}
+    />
+  );
+
+  if (templates.loading) {
+    return (
+      <ListGroup>
+        <ListRow title={t('studio.loadingTemplates')} right={<ActivityIndicator color={C.t2} />} last />
+      </ListGroup>
+    );
+  }
+  if (templates.error) {
+    return (
+      <View style={{ gap: 6 }}>
+        <Text style={s.error}>{t('studio.templatesFailed')}</Text>
+        <Button title={t('studio.tryAgain')} variant="secondary" size="sm" onPress={templates.reload} />
+      </View>
+    );
+  }
+
+  const visible = rest.slice(0, limit);
+  return (
+    <View style={{ gap: 10 }}>
+      <TextInput
+        value={query}
+        onChangeText={(v) => {
+          setQuery(v);
+          setLimit(TEMPLATE_PAGE);
+        }}
+        style={s.input}
+        placeholder={t('studio.searchTemplates')}
+        placeholderTextColor={C.t3}
+        accessibilityLabel={t('studio.searchTemplates')}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="search"
+        clearButtonMode="while-editing"
+      />
+      {busy ? (
+        <Text style={s.hint} accessibilityLiveRegion="polite">
+          {t('studio.addingTemplate', { name: busy.name })}
+        </Text>
+      ) : null}
+      {error ? (
+        <Text style={s.error} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
+
+      {shown.length === 0 ? (
+        <Text style={s.hint}>{t('studio.noTemplateMatches', { query: query.trim() })}</Text>
+      ) : null}
+
+      {matches.length ? (
+        <>
+          <SectionLabel>{t('studio.templateMatchesTitle')}</SectionLabel>
+          <ListGroup>{matches.map((tpl, i) => row(tpl, i === matches.length - 1))}</ListGroup>
+        </>
+      ) : null}
+
+      {visible.length ? (
+        <>
+          {matches.length ? <SectionLabel>{t('studio.allTemplates')}</SectionLabel> : null}
+          {/* Capped and paged instead of a FlatList: the picker sits inside the sheet's ScrollView. */}
+          <ListGroup>{visible.map((tpl, i) => row(tpl, i === visible.length - 1))}</ListGroup>
+        </>
+      ) : null}
+      {rest.length > limit ? (
+        <Button title={t('studio.showMore', { count: rest.length - limit })} variant="plain" size="sm" onPress={() => setLimit((n) => n + TEMPLATE_PAGE)} />
+      ) : null}
     </View>
   );
 }

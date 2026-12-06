@@ -368,7 +368,24 @@ const studio = {
   detailsSaveFailed: "Deine Änderungen konnten nicht gespeichert werden. Bearbeite sie nochmal, um es erneut zu versuchen.",
   detailsAlreadySent: "Das Video geht schon zu YouTube, deshalb lassen sich Titel, Beschreibung und Tags nicht mehr ändern.",
   lockedToast: "Das ist gesperrt, während dein Video gerendert wird. Titel, Beschreibung und Tags kannst du noch ändern.",
-  filesLockedHint: "Beat und Cover sind gesperrt, während dein Video gerendert wird."
+  filesLockedHint: "Beat und Cover sind gesperrt, während dein Video gerendert wird.",
+  tagSetsMine: "Meine Tag-Sets",
+  tagSetsTemplates: "Vorlagen",
+  templateBadge: "Vorlage",
+  searchTemplates: "Künstler und Stile suchen",
+  templatesMatchTitle: "Passt zu deinem Titel",
+  templatesAll: "Alle Vorlagen",
+  templateKindArtist: "Künstler",
+  templateKindStyle: "Stil",
+  templatesLoading: "Vorlagen werden geladen…",
+  errTemplatesLoad: "Die Vorlagen konnten nicht geladen werden.",
+  templatesRetry: "Erneut versuchen",
+  templatesNoMatch: "Keine Vorlage passt zu „{query}“.",
+  tagSetsEmpty: "Noch keine Tag-Sets. Starte mit einer Vorlage oder erstelle Tags im Tag-Generator.",
+  tagSetsBrowseTemplates: "Vorlagen ansehen",
+  errTemplateAdd: "Die Vorlage {name} konnte nicht hinzugefügt werden. Versuch es noch einmal.",
+  templatesYear: "Recherchierte Tags für {year}",
+  templateAdding: "Wird hinzugefügt…"
 };
 
 export default studio;

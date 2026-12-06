@@ -368,7 +368,24 @@ const studio = {
   detailsSaveFailed: "변경 사항을 저장하지 못했어요. 다시 수정하면 다시 시도해요.",
   detailsAlreadySent: "영상이 이미 YouTube로 올라가는 중이라 제목, 설명, 태그를 바꿀 수 없어요.",
   lockedToast: "영상이 렌더링되는 동안에는 잠겨 있어요. 제목, 설명, 태그는 계속 바꿀 수 있어요.",
-  filesLockedHint: "영상이 렌더링되는 동안 비트와 아트워크는 잠겨 있어요."
+  filesLockedHint: "영상이 렌더링되는 동안 비트와 아트워크는 잠겨 있어요.",
+  tagSetsMine: "내 태그 세트",
+  tagSetsTemplates: "템플릿",
+  templateBadge: "템플릿",
+  searchTemplates: "아티스트와 스타일 검색",
+  templatesMatchTitle: "제목과 일치",
+  templatesAll: "모든 템플릿",
+  templateKindArtist: "아티스트",
+  templateKindStyle: "스타일",
+  templatesLoading: "템플릿 불러오는 중…",
+  errTemplatesLoad: "템플릿을 불러오지 못했어요.",
+  templatesRetry: "다시 시도",
+  templatesNoMatch: "\"{query}\"에 맞는 템플릿이 없어요.",
+  tagSetsEmpty: "아직 태그 세트가 없어요. 템플릿으로 시작하거나 태그 생성기에서 태그를 만드세요.",
+  tagSetsBrowseTemplates: "템플릿 둘러보기",
+  errTemplateAdd: "{name} 템플릿을 추가하지 못했어요. 다시 시도해 주세요.",
+  templatesYear: "{year}년용으로 조사한 태그",
+  templateAdding: "추가하는 중…"
 };
 
 export default studio;
