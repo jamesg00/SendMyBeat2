@@ -46,7 +46,9 @@ export default function SpotlightCard({
         ? t("spotlight.badgeTrending")
         : badge === "new"
           ? t("spotlight.badgeNew")
-          : null;
+          : badge === "bow"
+            ? t("spotlight.badgeBeatOfWeek")
+            : null;
 
   const meta = underground ? (
     t("spotlight.undergroundVerified")
@@ -118,7 +120,7 @@ export default function SpotlightCard({
       className={[
         "sp-card",
         isCard ? "sp-card--block" : "sp-card--shelf",
-        producer.featured ? "sp-card--featured" : "",
+        producer.featured || badge === "bow" ? "sp-card--featured" : "",
         preview ? "sp-card--preview" : "",
       ]
         .filter(Boolean)
@@ -137,11 +139,13 @@ export default function SpotlightCard({
           : undefined
       }
     >
-      <img src={producer.avatar_url || DEFAULT_AVATAR_URL} alt="" className="sp-card-avatar" loading="lazy" />
+      <div className="sp-card-avatar-wrap">
+        <img src={producer.avatar_url || DEFAULT_AVATAR_URL} alt="" className="sp-card-avatar" loading="lazy" />
+      </div>
 
       <div className="sp-card-main">
         <div className="sp-card-identity">
-          <div className="flex items-start gap-2 min-w-0">
+          <div className={`sp-card-name-row${isShelf ? "" : " flex items-start gap-2 min-w-0"}`}>
             <h3 className="sp-card-name">{producer.username}</h3>
             {producer.verification_status === "approved" ? (
               <BadgeCheck className="h-4 w-4 flex-shrink-0" aria-label={t("spotlight.verified")} />
@@ -169,15 +173,20 @@ export default function SpotlightCard({
           </div>
           <p className="sp-card-meta">{meta}</p>
         </div>
-        <p className="sp-card-bio">{producer.bio || t("spotlight.noBio")}</p>
-        {producer.tags?.length ? (
-          <div className="sp-card-tags">
-            {producer.tags.slice(0, isCard ? 4 : 2).map((tag) => (
-              <span key={tag} className="smb-pill">
-                {tag}
-              </span>
-            ))}
-          </div>
+        {/* Shelf tiles stay circle-first — bio/tags only on the editor block preview. */}
+        {isCard ? (
+          <>
+            <p className="sp-card-bio">{producer.bio || t("spotlight.noBio")}</p>
+            {producer.tags?.length ? (
+              <div className="sp-card-tags">
+                {producer.tags.slice(0, 4).map((tag) => (
+                  <span key={tag} className="smb-pill">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </>
         ) : null}
         <div className="sp-card-foot">
           {stats}
