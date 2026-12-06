@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import AudioVisualizer from "@/lib/AudioVisualizer";
 import { t as translateNow, useI18n } from "@/lib/i18n";
 import { track, trackOnce } from "@/lib/analytics";
+import FirstUploadPlusPrompt, { maybeShowFirstUploadPlusPrompt } from "@/components/FirstUploadPlusPrompt";
 import { freeGenerationsUsed, freeUploadsUsed, paywallMessage } from "@/lib/utils";
 import { getMediaAspectRatio, getPreviewImageTransform } from "@/lib/mediaLayout";
 import FreeTransform, { SCALE_MAX, SCALE_MIN } from "@/components/upload-studio/FreeTransform";
@@ -96,6 +97,13 @@ const UploadStudio = ({
   onConnectYouTube
 }) => {
   const { t } = useI18n();
+  const [showFirstUploadPlus, setShowFirstUploadPlus] = useState(false);
+  const offerPlusAfterUpload = () => {
+    maybeShowFirstUploadPlusPrompt({
+      isSubscribed: Boolean(subscriptionStatus?.is_subscribed),
+      onShow: () => setShowFirstUploadPlus(true),
+    });
+  };
   // --- State ---
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioDismissed, setStudioDismissed] = useState(false);
@@ -1554,6 +1562,7 @@ const UploadStudio = ({
         track("upload_completed", { source: "upload_studio", visualizer: false });
         trackOnce("smb_first_upload", "first_upload", { source: "upload_studio", visualizer: false });
         window.open(response.data.video_url, '_blank');
+        offerPlusAfterUpload();
       } else {
         toast.success(response.data.message || t("studio.uploadStarted"));
       }
@@ -1753,6 +1762,7 @@ const UploadStudio = ({
         trackOnce("smb_first_upload", "first_upload", { source: "upload_studio", visualizer: vizBaked });
         window.open(response.data.video_url, "_blank");
         startFreshAfterUpload();
+        offerPlusAfterUpload();
         return;
       }
 
@@ -1812,6 +1822,7 @@ const UploadStudio = ({
           }
           setCurrentUploadJob(null);
           startFreshAfterUpload();
+          offerPlusAfterUpload();
         } else if (nextJob.status === "failed" || nextJob.status === "cancelled") {
           window.clearInterval(interval);
           setUploadingToYouTube(false);
@@ -2381,6 +2392,11 @@ const UploadStudio = ({
           </div>
         </DialogContent>
       </Dialog>
+      <FirstUploadPlusPrompt
+        open={showFirstUploadPlus}
+        onOpenChange={setShowFirstUploadPlus}
+        onUpgrade={() => onUpgrade?.()}
+      />
     </div>
     ,
     document.body

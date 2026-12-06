@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { track, trackOnce } from "@/lib/analytics";
+import FirstUploadPlusPrompt, { maybeShowFirstUploadPlusPrompt } from "@/components/FirstUploadPlusPrompt";
 import { getAuthToken, setReturnTo, takeReturnTo } from "@/lib/auth";
 import { ARTISTS, FREE_TAG_PAGE, STYLES, TAG_HUB_PATH, TAG_SETS, tagSetLink, tagsFor } from "@/lib/seoModel";
 import { TAG_MAX_LENGTH, YOUTUBE_TAG_LIMIT, YOUTUBE_TITLE_LIMIT, charLength, parseTags, tagListChars } from "@/lib/seoTools";
@@ -398,6 +399,7 @@ const UploadForm = ({ status, refreshStatus }) => {
   const [submitting, setSubmitting] = useState(false);
   const [job, setJob] = useState(null);
   const [leftToday, setLeftToday] = useState(status.left_today);
+  const [showFirstUploadPlus, setShowFirstUploadPlus] = useState(false);
   const audioInput = useRef(null);
   const imageInput = useRef(null);
   const audioUrl = useObjectUrl(audioFile);
@@ -549,6 +551,11 @@ const UploadForm = ({ status, refreshStatus }) => {
           toast.success(tNow("tools.videoOnYouTube"));
           track("upload_completed", { source: "free_uploader" });
           trackOnce("smb_first_upload", "first_upload", { source: "free_uploader" });
+          // Free uploader still shows a watermark on free accounts.
+          maybeShowFirstUploadPlusPrompt({
+            isSubscribed: status?.watermark === false,
+            onShow: () => setShowFirstUploadPlus(true),
+          });
         }
         if (next.status === "failed" || next.status === "cancelled") refreshStatus();
       } catch (error) {
@@ -617,13 +624,22 @@ const UploadForm = ({ status, refreshStatus }) => {
                 {t("tools.upsellBody")}
               </p>
               <div className="mup-actions">
-                <Link to="/" className="smb-btn smb-btn--pri">{t("tools.seeWhatSmbDoes")}</Link>
+                <Link to="/dashboard?plans=plus" className="smb-btn smb-btn--pri" onClick={() => track("upgrade_clicked", { plan: "plus", from: "free_uploader_success" })}>
+                  Get Plus — $5/mo
+                </Link>
                 <Link to="/dashboard" className="smb-btn smb-btn--sec">{t("tools.openDashboard")}</Link>
               </div>
             </div>
             <Button type="button" className="smb-btn smb-btn--sec" onClick={startOver}>
               <Upload className="h-4 w-4" aria-hidden="true" /> {t("tools.uploadAnother")}
             </Button>
+            <FirstUploadPlusPrompt
+              open={showFirstUploadPlus}
+              onOpenChange={setShowFirstUploadPlus}
+              onUpgrade={() => {
+                window.location.assign("/dashboard?plans=plus");
+              }}
+            />
           </>
         ) : (
           <>

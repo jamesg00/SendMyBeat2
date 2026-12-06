@@ -3,9 +3,10 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { API } from "@/App";
 import AppShell from "@/components/AppShell";
-import { Activity, LineChart, RefreshCw, Sparkles, ThumbsDown, ThumbsUp, Upload, Users } from "lucide-react";
+import { Activity, CreditCard, LineChart, RefreshCw, Sparkles, ThumbsDown, ThumbsUp, Upload, Users } from "lucide-react";
 
 const number = (value) => Number(value || 0).toLocaleString();
+const money = (value) => `$${Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 
 const errorText = (err, fallback) => {
   const detail = err?.response?.data?.detail;
@@ -67,6 +68,8 @@ export default function AdminGrowth() {
   const trend = data?.trend_7d || [];
   const recent = data?.recent_ratings || [];
   const suggestions = data?.suggestions || [];
+  const funnel7 = data?.funnel_7d || {};
+  const funnel28 = data?.funnel_28d || {};
   const rated7 = Number(quality7.good || 0) + Number(quality7.fair || 0) + Number(quality7.bad || 0);
 
   return (
@@ -75,7 +78,7 @@ export default function AdminGrowth() {
         <div className="adm-head">
           <div>
             <h1 className="smb-h2">Growth</h1>
-            <p className="smb-t2 text-sm">Daily active users, tag quality ratings, and what to improve next.</p>
+            <p className="smb-t2 text-sm">DAU, the signup → upload → paid funnel, and what to fix next.</p>
           </div>
           <button type="button" className="smb-btn smb-btn--sm" onClick={fetchData} disabled={loading}>
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
@@ -112,6 +115,41 @@ export default function AdminGrowth() {
             hint={`Good ${number(quality7.good)} · Fair ${number(quality7.fair)} · Bad ${number(quality7.bad)}`}
           />
         </div>
+
+        <section className="smb-card">
+          <div className="smb-card-head">
+            <h2 className="smb-card-title">Revenue funnel</h2>
+            <span className="smb-mono smb-t3 text-xs">Chase payers, not vanity DAU</span>
+          </div>
+          <div className="adm-tiles">
+            <Tile
+              icon={Users}
+              label="Signups (7d)"
+              value={loading && !data ? "…" : number(funnel7.signups)}
+              hint={`28d ${number(funnel28.signups)} · ${funnel7.signup_to_upload_pct || 0}% uploaded`}
+            />
+            <Tile
+              icon={Upload}
+              label="Uploaders (7d)"
+              value={loading && !data ? "…" : number(funnel7.uploaders)}
+              hint={`First-timers ${number(funnel7.first_uploaders)} · 28d ${number(funnel28.uploaders)}`}
+              tone={Number(funnel7.uploaders || 0) > 0 ? "ok" : "warn"}
+            />
+            <Tile
+              icon={CreditCard}
+              label="Paying now"
+              value={loading && !data ? "…" : number(funnel7.paid)}
+              hint={`Plus ${number(funnel7.plus)} · Pro ${number(funnel7.pro)} · ~${money(funnel7.est_mrr_usd)} MRR`}
+              tone={Number(funnel7.paid || 0) > 0 ? "ok" : "warn"}
+            />
+            <Tile
+              icon={LineChart}
+              label="Path to $5k / $25k"
+              value={loading && !data ? "…" : `${number(funnel7.payers_for_5k_mrr)} / ${number(funnel7.payers_for_25k_mrr)}`}
+              hint="Payers needed at a ~$6.50 blend ($5 Plus / $10 Pro)"
+            />
+          </div>
+        </section>
 
         <section className="smb-card">
           <div className="smb-card-head">
