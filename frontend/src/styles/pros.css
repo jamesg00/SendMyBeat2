@@ -616,7 +616,145 @@ button.adm-btn-danger.adm-btn-danger:hover { background: color-mix(in srgb, var(
 @media (max-width: 640px) { .us-topbar-files, .us-topbar-exit { display: none; } }
 
 .us-side { width: min(560px, 46vw); flex: none; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-left: 1px solid var(--c-line-soft); background: var(--c-bg); }
-.us-panel { display: grid; gap: 12px; padding: 18px 18px 0; }
+.us-panel { display: grid; gap: 12px; padding: 18px 18px 0; align-content: start; }
+/* While a job runs, tuck locked controls away so title / description / tags stay easy to reach. */
+.us-job-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 0.4s var(--ease), opacity 0.28s var(--ease);
+}
+.us-job-collapse > .us-job-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  gap: 12px;
+}
+.us-panel.is-job-focus .us-job-collapse {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+.us-panel.is-job-focus .us-job-collapse--bar {
+  /* Sticky upload bar shouldn't keep taking space after it closes. */
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .us-job-collapse { transition: none; }
+}
+
+/* Fixed-layout job progress: reserved rows so stage / encode text never shove the card around. */
+.us-job {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  /* Keep the whole card one height across queued → encode → upload so Details never jumps. */
+  min-height: 248px;
+  box-sizing: border-box;
+  border: 1px solid var(--c-line);
+  border-radius: 16px;
+  background: var(--c-card);
+}
+.us-job-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+.us-job-copy { min-width: 0; display: grid; gap: 4px; }
+.us-job-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text);
+  line-height: 1.3;
+}
+.us-job-stage {
+  margin: 0;
+  min-height: 2.6em;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--c-t2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.us-job-top .us-cancel-btn { flex: none; white-space: nowrap !important; }
+.us-job-meter {
+  display: grid;
+  grid-template-columns: 4.5ch minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.us-job-pct {
+  font: 600 16px/1 var(--font-mono);
+  color: var(--c-acc);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.us-job-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--c-card2);
+  border: 1px solid var(--c-line-soft);
+}
+.us-job-bar--sm { height: 6px; }
+.us-job-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c-acc);
+  transition: width 0.3s var(--ease);
+}
+.us-job-sub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  min-height: 1.2em;
+  font: 500 11px/1.2 var(--font-mono);
+  color: var(--c-t3);
+}
+.us-job-sub span:last-child { text-align: right; white-space: nowrap; }
+.us-job-encode {
+  display: grid;
+  gap: 4px;
+  min-height: 28px;
+}
+.us-job-encode.is-idle { visibility: hidden; }
+.us-job-encode-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--c-t3);
+}
+.us-job-pipe {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.us-job-pipe li {
+  min-width: 0;
+  padding: 6px 4px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  text-align: center;
+  font: 500 11px/1.2 var(--font-mono);
+  color: var(--c-t3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.us-job-pipe li.is-active {
+  color: var(--c-acc);
+  border-color: var(--c-accline);
+  background: var(--c-accsoft);
+}
 .us-sec { border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-card); overflow: hidden; transition: border-color 0.2s var(--ease); }
 .us-sec.is-open { border-color: color-mix(in srgb, var(--c-line) 70%, var(--c-t3)); }
 .us-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
