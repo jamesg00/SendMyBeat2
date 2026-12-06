@@ -54,3 +54,14 @@ test("cancel button stays clickable and does not submit twice while cancelling",
   );
   expect(screen.getByRole("button", { name: "Cancelling…" })).toBeDisabled();
 });
+
+test("uses existing Create meter classes for the site look", () => {
+  const { container } = render(
+    <UploadJobProgress title="Upload Job Progress" stageText="Queued" progress={20} stageKey="queued" />,
+  );
+  expect(container.querySelector(".up-job.us-job-progress")).toBeInTheDocument();
+  expect(container.querySelector(".smb-meter-row")).toBeInTheDocument();
+  expect(container.querySelector(".smb-bar")).toBeInTheDocument();
+  expect(container.querySelector(".smb-bar-fill--acc")).toBeInTheDocument();
+  expect(container.querySelector(".smb-meter-value")).toHaveTextContent("20%");
+});
