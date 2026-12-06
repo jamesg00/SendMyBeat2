@@ -37,7 +37,9 @@ export function beatOfWeekVideo(feature) {
     id,
     embed: `https://www.youtube-nocookie.com/embed/${id}`,
     watch: `https://www.youtube.com/watch?v=${id}`,
-    thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    // maxres is true 16:9 when YouTube has it; hqdefault is 4:3 with letterbox bars.
+    thumb: `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`,
+    thumbFallback: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
   };
 }
 
@@ -68,7 +70,14 @@ export default function BeatOfWeek({ feature, onOpenProducer, preview = false })
           />
         ) : (
           <button type="button" className="bow-poster" onClick={() => setPlaying(true)} aria-label={t("spotlight.playBeatOfWeek")} disabled={preview}>
-            <img src={video.thumb} alt="" loading="lazy" />
+            <img
+              src={video.thumb}
+              alt=""
+              loading="lazy"
+              onError={(e) => {
+                if (e.currentTarget.src !== video.thumbFallback) e.currentTarget.src = video.thumbFallback;
+              }}
+            />
             <span className="bow-play" aria-hidden="true"><Play className="h-7 w-7" fill="currentColor" /></span>
           </button>
         )}
