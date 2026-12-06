@@ -1,8 +1,11 @@
-"""Admin growth metrics: daily active users and tag quality mix.
+"""Admin growth metrics: daily active users, tag quality mix, and revenue funnel.
 
 DAU is built from real product actions stored in Mongo (tag runs, successful uploads,
 and the reward streak day), not from PostHog. Dates use UTC calendar days to match
 streak_last_day / daily credit counters.
+
+The funnel block answers: signups → uploaders → paid, so you can chase Plus/Pro revenue
+instead of DAU alone.
 """
 
 from __future__ import annotations
@@ -11,6 +14,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 TAG_QUALITY_VALUES = ("good", "fair", "bad")
+# Rough blend for planning: ~70% Plus ($5) / 30% Pro ($10) ⇒ ~$6.50 ARPU.
+BLENDED_ARPU_USD = 6.5
+PLUS_PRICE_USD = 5
+PRO_PRICE_USD = 10
 
 
 def utc_day(now: datetime | None = None) -> str:
@@ -138,12 +145,127 @@ async def recent_quality_ratings(db: Any, *, limit: int = 25) -> list[dict[str, 
     return docs
 
 
+def _pct(part: int, whole: int) -> float:
+    if whole <= 0:
+        return 0.0
+    return round(100.0 * part / whole, 1)
+
+
+async def funnel_window(db: Any, *, since_day: str, days: int) -> dict[str, Any]:
+    """Signups → uploaders → first-time uploaders → paid, for a trailing window ending today."""
+    empty = {
+        "days": days,
+        "since_day": since_day,
+        "signups": 0,
+        "uploaders": 0,
+        "first_uploaders": 0,
+        "paid": 0,
+        "plus": 0,
+        "pro": 0,
+        "signup_to_upload_pct": 0.0,
+        "uploader_to_paid_pct": 0.0,
+        "est_mrr_usd": 0.0,
+        "payers_for_5k_mrr": max(1, int(round(5000 / BLENDED_ARPU_USD))),
+        "payers_for_25k_mrr": max(1, int(round(25000 / BLENDED_ARPU_USD))),
+    }
+    if db is None:
+        return empty
+
+    since = day_start_iso(since_day)
+    since_dt = datetime.fromisoformat(since_day).replace(tzinfo=timezone.utc)
+    # users.created_at is usually a datetime; tag/upload jobs often store ISO strings.
+    signups = await db.users.count_documents(
+        {
+            "deleted": {"$ne": True},
+            "$or": [
+                {"created_at": {"$gte": since_dt}},
+                {"created_at": {"$gte": since}},
+            ],
+        }
+    )
+
+    upload_query = {
+        "type": "youtube_upload",
+        "status": "succeeded",
+        "$or": [
+            {"completed_at": {"$gte": since}},
+            {"updated_at": {"$gte": since}},
+            {"created_at": {"$gte": since}},
+        ],
+    }
+    uploaders = len(
+        {
+            str(u)
+            for u in await db.upload_jobs.distinct("user_id", upload_query)
+            if u
+        }
+    )
+
+    first_uploaders = 0
+    cursor = db.upload_jobs.aggregate(
+        [
+            {"$match": {"type": "youtube_upload", "status": "succeeded"}},
+            {
+                "$project": {
+                    "user_id": 1,
+                    "when": {
+                        "$ifNull": [
+                            "$completed_at",
+                            {"$ifNull": ["$updated_at", "$created_at"]},
+                        ]
+                    },
+                }
+            },
+            {"$match": {"when": {"$type": "string"}}},
+            {"$group": {"_id": "$user_id", "first": {"$min": "$when"}}},
+            {"$match": {"first": {"$gte": since}}},
+            {"$count": "n"},
+        ]
+    )
+    async for row in cursor:
+        first_uploaders = int(row.get("n") or 0)
+
+    plus = await db.users.count_documents(
+        {
+            "deleted": {"$ne": True},
+            "subscription_plan": {"$in": ["plus", "pro"]},
+            "subscription_status": {"$in": ["active", "trialing", "past_due"]},
+        }
+    )
+    pro = await db.users.count_documents(
+        {
+            "deleted": {"$ne": True},
+            "subscription_plan": "max",
+            "subscription_status": {"$in": ["active", "trialing", "past_due"]},
+        }
+    )
+    paid = int(plus) + int(pro)
+    est_mrr = round(float(plus) * PLUS_PRICE_USD + float(pro) * PRO_PRICE_USD, 2)
+
+    return {
+        "days": days,
+        "since_day": since_day,
+        "signups": int(signups or 0),
+        "uploaders": int(uploaders or 0),
+        "first_uploaders": int(first_uploaders or 0),
+        "paid": paid,
+        "plus": int(plus or 0),
+        "pro": int(pro or 0),
+        "signup_to_upload_pct": _pct(int(uploaders or 0), int(signups or 0)),
+        "uploader_to_paid_pct": _pct(paid, int(uploaders or 0)),
+        "est_mrr_usd": est_mrr,
+        "payers_for_5k_mrr": max(1, int(round(5000 / BLENDED_ARPU_USD))),
+        "payers_for_25k_mrr": max(1, int(round(25000 / BLENDED_ARPU_USD))),
+    }
+
+
 def improvement_suggestions(
     *,
     today: dict[str, Any],
     week_ago: dict[str, Any] | None,
     quality: dict[str, int],
     recent: list[dict[str, Any]],
+    funnel_7d: dict[str, Any] | None = None,
 ) -> list[str]:
     tips: list[str] = []
     dau = int(today.get("dau") or 0)
@@ -153,6 +275,31 @@ def improvement_suggestions(
     fair = int(quality.get("fair") or 0)
     bad = int(quality.get("bad") or 0)
     rated = good + fair + bad
+
+    if funnel_7d:
+        signups = int(funnel_7d.get("signups") or 0)
+        uploaders = int(funnel_7d.get("uploaders") or 0)
+        paid = int(funnel_7d.get("paid") or 0)
+        need_5k = int(funnel_7d.get("payers_for_5k_mrr") or 770)
+        if signups >= 10 and uploaders == 0:
+            tips.append(
+                f"{signups} signups in 7 days and no uploaders yet. Push free-tag users into Upload Studio on the same session."
+            )
+        elif signups >= 10 and _pct(uploaders, signups) < 15:
+            tips.append(
+                f"Only {funnel_7d.get('signup_to_upload_pct')}% of new signups uploaded in 7 days. "
+                "Offer Plus after the first successful upload, not only on the landing page."
+            )
+        if uploaders >= 10 and paid == 0:
+            tips.append(
+                f"{uploaders} people uploaded in 7 days and none are on Plus/Pro. "
+                "Trigger the upgrade prompt right after the first YouTube publish."
+            )
+        elif paid > 0 and paid < need_5k:
+            tips.append(
+                f"About {paid} paying now (~${funnel_7d.get('est_mrr_usd')} MRR). "
+                f"Need ~{need_5k} payers for $5k/mo at a $5/$10 mix — grow weekly uploaders first."
+            )
 
     if week_ago:
         prior = int(week_ago.get("dau") or 0)
@@ -218,6 +365,8 @@ async def build_growth_report(db: Any, *, now: datetime | None = None) -> dict[s
     quality_7 = await quality_counts(db, since_day=since_7)
     quality_28 = await quality_counts(db, since_day=since_28)
     recent = await recent_quality_ratings(db, limit=25)
+    funnel_7d = await funnel_window(db, since_day=since_7, days=7)
+    funnel_28d = await funnel_window(db, since_day=since_28, days=28)
 
     trend = []
     for offset in range(6, -1, -1):
@@ -233,10 +382,13 @@ async def build_growth_report(db: Any, *, now: datetime | None = None) -> dict[s
         "quality_7d": quality_7,
         "quality_28d": quality_28,
         "recent_ratings": recent,
+        "funnel_7d": funnel_7d,
+        "funnel_28d": funnel_28d,
         "suggestions": improvement_suggestions(
             today=today_stats,
             week_ago=week_ago_stats,
             quality=quality_7,
             recent=recent,
+            funnel_7d=funnel_7d,
         ),
     }
