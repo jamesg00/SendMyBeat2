@@ -20,6 +20,7 @@ const shell = {
   footerTypeBeatTags: "Tags de type beat",
   footerBlog: "Blog",
   footerAbout: "À propos",
+  footerContact: "Contact",
   footerPrivacy: "Confidentialité",
   footerTerms: "Conditions",
   tourSkipAria: "Passer la visite",

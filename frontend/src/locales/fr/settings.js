@@ -121,6 +121,7 @@ const settings = {
   account: "Compte",
   mySpotlight: "Mon profil Spotlight",
   about: "À propos",
+  contact: "Contact",
   privacyPolicy: "Politique de confidentialité",
   terms: "Conditions",
   logOut: "Se déconnecter"

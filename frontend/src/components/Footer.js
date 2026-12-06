@@ -21,6 +21,7 @@ const Footer = () => {
           <Link to={TRENDING_PAGE.path} className="app-footer-link">{TRENDING_PAGE.nav}</Link>
           <Link to="/blog" className="app-footer-link">{t("shell.footerBlog")}</Link>
           <Link to="/about" className="app-footer-link">{t("shell.footerAbout")}</Link>
+          <Link to="/contact" className="app-footer-link">{t("shell.footerContact")}</Link>
           <Link to="/privacy-policy" className="app-footer-link">{t("shell.footerPrivacy")}</Link>
           <Link to="/terms" className="app-footer-link">{t("shell.footerTerms")}</Link>
           <a

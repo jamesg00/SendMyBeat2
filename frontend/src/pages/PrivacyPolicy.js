@@ -1,10 +1,11 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
   ArrowLeft, Hand, Wrench, Database, Settings2, Lock, Network, Megaphone, Share2,
   Users, UserCheck, Clock, Cookie, Baby, RefreshCw, Mail, Youtube,
 } from "lucide-react";
 import PolicySection from "@/components/PolicySection";
+import { CONTACT_EMAIL } from "@/lib/seoModel";
 import "@/pages/PolicyPages.css";
 
 const ext = { target: "_blank", rel: "noopener noreferrer", className: "policy-link" };
@@ -31,7 +32,7 @@ const PrivacyPolicy = () => {
             Privacy Policy
           </h1>
           <p className="policy-muted mb-6 text-center text-xs sm:mb-8 sm:text-sm">
-            Last Updated: November 26, 2026
+            Last Updated: December 6, 2026
           </p>
 
           <div className="policy-copy space-y-6 text-sm sm:space-y-8 sm:text-base">
@@ -185,7 +186,10 @@ const PrivacyPolicy = () => {
 
             <PolicySection icon={Mail} title="15. Contact Us">
               <p>
-                Questions or data requests? Send us a message through the feedback form on your SendMyBeat profile page, or "Report a bug or idea" in the app.
+                Questions or data requests? Email{" "}
+                <a href={`mailto:${CONTACT_EMAIL}`} className="policy-link">{CONTACT_EMAIL}</a>
+                , use the feedback form on your SendMyBeat profile page, or "Report a bug or idea" in the app. See also our{" "}
+                <Link to="/contact" className="policy-link">Contact</Link> page.
               </p>
             </PolicySection>
 

@@ -20,6 +20,7 @@ const shell = {
   footerTypeBeatTags: "タイプビートのタグ",
   footerBlog: "ブログ",
   footerAbout: "概要",
+  footerContact: "お問い合わせ",
   footerPrivacy: "プライバシー",
   footerTerms: "利用規約",
   tourSkipAria: "ツアーをスキップ",

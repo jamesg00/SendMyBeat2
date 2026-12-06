@@ -6,6 +6,8 @@
 // Keep this file free of imports: the build script loads it outside webpack.
 
 export const SITE = "https://www.sendmybeat.com";
+/** Public inbox for AdSense / policy / support. Keep this mailbox live. */
+export const CONTACT_EMAIL = "hello@sendmybeat.com";
 
 // Titles and copy can say "{year}"; it's filled in with the current year when shown.
 export const withYear = (text, year) => String(text).split("{year}").join(String(year));
@@ -33,6 +35,12 @@ export const STATIC_PAGES = {
     description: "Why SendMyBeat exists and what it does: YouTube tags, descriptions, visualizer videos and uploads for type-beat producers.",
     priority: "0.5",
     changefreq: "monthly",
+  },
+  "/contact": {
+    title: "Contact SendMyBeat",
+    description: "Email the SendMyBeat team about the free tools, your account, privacy requests, or partnership questions.",
+    priority: "0.5",
+    changefreq: "yearly",
   },
   "/privacy-policy": {
     title: "Privacy Policy | SendMyBeat",
@@ -62,6 +70,26 @@ export const HOME = {
     ["/upload-beats-to-youtube", "Upload beats to YouTube"],
     ["/free-beat-uploader", "Free beat uploader"],
   ],
+  // Public prose a reviewer (or crawler) can read without logging in.
+  publicValue: {
+    eyebrow: "What you get in public",
+    title: "Useful without an account",
+    body: "SendMyBeat is a working studio for type-beat producers, not a directory of empty pages. Anyone can try the free tag generator, title tools and guides below. Signing up unlocks Upload Studio and channel analytics — the free tools stay free either way.",
+    points: [
+      {
+        title: "Free tools that do real work",
+        body: "Generate YouTube tags from live searches, build titles and descriptions, count characters, and upload an MP3 to your channel. Limits are written on each page so you know what is free.",
+      },
+      {
+        title: "Guides written for producers",
+        body: "Tag sets, blog posts and how-to pages explain titles, tags, thumbnails and upload habits with examples you can copy — not filler paragraphs around a widget.",
+      },
+      {
+        title: "How the free tools stay free",
+        body: "Ads may show on free tool pages for visitors who are not on a paid plan. Paid plans remove those ads and raise your generation and upload limits. Privacy and contact details are linked in the footer.",
+      },
+    ],
+  },
   steps: [
     { id: "generate", title: "Generate tags", body: "Type an artist or a vibe. Get tag suggestions from YouTube videos, then use the meter to stay under YouTube's 500-character limit." },
     { id: "review", title: "Review the ranking", body: "Every tag gets a score from real search demand and competition. See them best to worst, open one to read why, and cut the weak ones." },
@@ -108,6 +136,14 @@ export const FREE_TAG_PAGE = {
       "Why it beats a generic tag generator",
       "General tag tools are built for vlogs and gaming. Type beat buyers search differently: the artist's name, the year, \"free\", the style and common misspellings. This generator is built around those searches and leaves out broad one-word tags that put your beat up against millions of videos.",
     ],
+    [
+      "What a solid type beat tag list looks like",
+      "Lead with one clear focus phrase (\"gunna type beat\"), add close variants people actually type (\"gunna type beat {year}\", \"melodic gunna type beat\"), then a short style cluster (\"trap type beat\", \"melodic trap\"). Skip random big-name artists that do not match the sound — mismatched tags bring viewers who leave fast.",
+    ],
+    [
+      "Limits, ads and your rights",
+      "You get 3 full tag runs a day without an account; a free account raises that to 5 a day. Ad banners may appear for free visitors on this page; paid plans remove those ads and unlock Upload Studio, visualizers and channel insights. The tags you generate are yours to paste into YouTube Studio — we do not claim rights to them. Questions? Email hello@sendmybeat.com or open the Contact page.",
+    ],
   ],
   featured: ["drake", "ken-carson", "travis-scott", "future", "playboi-carti", "central-cee"],
   faq: [
@@ -134,6 +170,10 @@ export const FREE_TAG_PAGE = {
     [
       "Is this a producer tag maker?",
       "No. These are YouTube search tags, the keywords that help buyers find your upload. A producer tag is the voice drop inside your beat. The Tag my beat page explains the difference.",
+    ],
+    [
+      "Who do I contact if a result looks wrong?",
+      "Email hello@sendmybeat.com with the search you used and what looked off, or open the Contact page. Privacy and Terms are linked in the site footer.",
     ],
   ],
 };
@@ -170,6 +210,10 @@ export const TOOL_PAGES = {
       [
         "Looking for a producer voice tag?",
         "A producer tag, or voice tag, is the short audio drop inside your beat, like \"you're now listening to...\". SendMyBeat doesn't make those. It makes YouTube search tags, the keywords that decide which searches your upload shows up in. Record your drop or use a voice tag tool, put it in the first bars, bounce the beat, then tag the upload here.",
+      ],
+      [
+        "Worked example",
+        'Search "travis scott type beat". Expect a shortlist led by that phrase plus year and style variants, each with a colour score. Keep greens, rethink reds, paste into YouTube Studio under Tags. Pair the same focus phrase in your title and the first line of the description so title, tags and description agree.',
       ],
     ],
     faq: [
@@ -219,6 +263,10 @@ export const TOOL_PAGES = {
         "Collabs and free beats",
         'Type two artists with an "x", like "Drake x Future", for crossover titles. Turn on [FREE] if anyone can use the beat for free, since many buyers search for "free type beat".',
       ],
+      [
+        "Limits on this page",
+        "The title generator runs entirely in your browser: no account, no daily quota, no upload. Copy a title into YouTube Studio or into Upload Studio after you sign up. Ads may show for free visitors elsewhere on SendMyBeat; this tool itself does not spend generation credits.",
+      ],
     ],
     faq: [
       [
@@ -267,6 +315,10 @@ export const TOOL_PAGES = {
       [
         "Hashtags at the end",
         "3 to 5 hashtags, starting with the artist's type beat tag. YouTube shows the first three above your title. Over 15 and YouTube ignores all of them.",
+      ],
+      [
+        "Limits on this page",
+        "Descriptions are built in your browser from the fields you fill in — no account and no daily cap. Paste the result into YouTube Studio, or sign up so Upload Studio can attach a saved template on every upload.",
       ],
     ],
     faq: [
@@ -319,6 +371,10 @@ export const TOOL_PAGES = {
         "The order matters",
         "The artist's type beat hashtag comes first, since that's what buyers search, then the artist, then the style. Those first three are the ones people see.",
       ],
+      [
+        "Limits on this page",
+        "Hashtag generation is free in the browser with no sign-up and no daily limit. Hashtags are not the same as Studio tags — use the free tag generator for the Tags box.",
+      ],
     ],
     faq: [
       [
@@ -359,6 +415,10 @@ export const TOOL_PAGES = {
       [
         "What trim to fit does",
         "It keeps your tags in order, drops repeats and tags over 100 characters, and skips any tag that would push the list over 500. Put your most important tags first.",
+      ],
+      [
+        "Limits on this page",
+        "Counting and trimming run in your browser with no account and no daily quota. Paste a cleaned list into YouTube Studio, or generate a fresh scored set with the free tag generator when you want new suggestions.",
       ],
     ],
     faq: [
@@ -1574,6 +1634,78 @@ export const BLOG_POSTS = {
       [
         "Can I change a title after uploading?",
         "Yes, in YouTube Studio at any time. Retitling a beat that stalled is often better than deleting and uploading it again.",
+      ],
+    ],
+  },
+  "/blog/type-beat-youtube-checklist": {
+    date: "2026-12-06",
+    title: "Type Beat YouTube Checklist: Title, Tags, Description, Thumbnail | SendMyBeat",
+    description:
+      "A practical checklist before you upload a type beat: title format, 500-character tags, description with a buy link, hashtags, thumbnail and when to use Shorts.",
+    h1: "Type beat YouTube checklist before you hit upload",
+    summary: "Title, tags, description, hashtags and thumbnail — the packaging buyers and YouTube both need.",
+    lede: "A strong beat still fails if the package is vague. Use this checklist on every upload so title, tags and description say the same thing, buyers can find the lease link, and YouTube has a clear signal of what the video is.",
+    sections: [
+      [
+        "1. Title: artist first, then the beat name",
+        'Lead with the search: [Artist] Type Beat - "Beat Name". Add the year or style if there is room under about 70 characters so phones do not cut the important part. Keep one format across the channel so returning buyers recognise your uploads.',
+      ],
+      [
+        "2. Tags: fill 500 characters with relevance, not noise",
+        "Build from real searches for that artist: the main type-beat phrase, the year, style, a free variant only if the beat is free, and close artists your beat actually sounds like. Stay inside YouTube's 500-character budget. Cut repeats and unrelated big names.",
+      ],
+      [
+        "3. Description: buy link above the fold",
+        "YouTube hides everything after the first lines behind \"...more\". Put a keyword line that matches the title, then the lease or download link, then BPM, key, credits and how to contact you. End with 3 to 5 hashtags; more than 15 and YouTube ignores all of them.",
+      ],
+      [
+        "4. Thumbnail that reads on a phone",
+        "One clear image, strong contrast, little or no tiny text. The same artwork you use in Upload Studio should still work as a 16:9 thumbnail at phone size. If two beats look identical in the feed, change the art before you change the tags.",
+      ],
+      [
+        "5. After upload: watch retention, then retitle",
+        "Give the video a few days. If click-through is fine but people leave early, the beat or the thumbnail promise may be off. If nobody clicks, retitle or retag rather than deleting. Check which artists and styles beat your channel average, then make more of those.",
+      ],
+    ],
+    related: [
+      {
+        heading: "Run the checklist with free tools",
+        body: "Each step has a free SendMyBeat tool. No card needed for titles, descriptions, hashtags and the tag counter; the tag generator gives 3 free runs a day without an account.",
+        links: [
+          ["/type-beat-title-generator", "Type beat title generator"],
+          ["/free-tag-generator", "Free tag generator"],
+          ["/beat-description-generator", "Beat description generator"],
+          ["/youtube-hashtag-generator", "YouTube hashtag generator"],
+          ["/youtube-tag-counter", "YouTube tag counter"],
+          ["/upload-mp3-to-youtube", "Free MP3 to YouTube uploader"],
+          ["/blog/grow-a-type-beat-channel", "How to grow a type beat channel"],
+        ],
+      },
+    ],
+    cta: {
+      heading: "Package the next beat in one pass",
+      body: "SendMyBeat scores tags, drafts a title and description, turns your beat and artwork into a video, and uploads to your channel. Sign up free for 5 generations a day and 3 Upload Studio videos, no card needed.",
+      links: [
+        ["/?signup=1", "Sign up free"],
+        ["/free-tag-generator", "Try the free tag generator"],
+      ],
+    },
+    faq: [
+      [
+        "What should I check before uploading a type beat?",
+        "Title with the artist first, tags under 500 characters that match the beat, a description with the buy link near the top, 3 to 5 hashtags, and a thumbnail that reads on a phone.",
+      ],
+      [
+        "Do title, tags and description need to match?",
+        "Yes. When they disagree, YouTube and buyers get mixed signals. Use the same focus phrase (\"artist type beat\") in the title lead, the first tags and the first description line.",
+      ],
+      [
+        "Where does the purchase link go?",
+        "Near the top of the description, right after a short keyword line, so it shows before \"...more\".",
+      ],
+      [
+        "Is this checklist only for free beats?",
+        "No. Use it for lease and exclusive beats too — only add [FREE] or free tags when the beat is actually free to use.",
       ],
     ],
   },

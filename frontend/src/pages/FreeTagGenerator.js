@@ -91,7 +91,8 @@ const FreeTagGenerator = () => {
             <h2 className="policy-title">What else SendMyBeat does</h2>
             <p>
               With an account you can write descriptions, turn your beat and artwork into a video with a visualizer, and upload it
-              straight to your YouTube channel. See <Link to="/">how it works</Link> or read <Link to="/about">about SendMyBeat</Link>.
+              straight to your YouTube channel. See <Link to="/">how it works</Link>, read <Link to="/about">about SendMyBeat</Link>, or{" "}
+              <Link to="/contact">contact us</Link>.
             </p>
             <ul>
               {Object.entries(TOOL_PAGES).map(([path, t]) => (

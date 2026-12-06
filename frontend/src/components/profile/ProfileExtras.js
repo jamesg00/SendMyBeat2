@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
-import { BadgeCheck, ChevronRight, FileText, Info, LogOut, Shield, Star } from "lucide-react";
+import { BadgeCheck, ChevronRight, FileText, Info, LogOut, Mail, Shield, Star } from "lucide-react";
 import { toast } from "sonner";
 import { API } from "@/App";
 import { Button } from "@/components/ui/button";
@@ -308,6 +308,7 @@ export const AccountLinksCard = ({ onNavigate, onLogout }) => {
       {[
         ["/spotlight", t("settings.mySpotlight"), Star],
         ["/about", t("settings.about"), Info],
+        ["/contact", t("settings.contact"), Mail],
         ["/privacy-policy", t("settings.privacyPolicy"), Shield],
         ["/terms", t("settings.terms"), FileText],
       ].map(([path, label, Icon]) => (

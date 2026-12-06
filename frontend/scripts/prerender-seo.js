@@ -75,6 +75,7 @@ function footer(m) {
       .map(([p, g]) => [p, g.h1]),
     [m.BLOG.path, "Producer blog"],
     ["/about", "About"],
+    ["/contact", "Contact"],
     ["/?signup=1", "Sign up free"],
   ];
   return `<nav class="ftg-copy" aria-label="SendMyBeat">${linkRow(links)}</nav>`;
@@ -416,6 +417,11 @@ function homeBody(m, year) {
         "smb-btn smb-btn--sec smb-btn--lg"
       )}</p>` +
       `<section class="ftg-copy"><ul>${h.ticks.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>` +
+      (h.publicValue
+        ? `<section class="ftg-copy"><h2 class="policy-title">${esc(h.publicValue.title)}</h2><p>${esc(h.publicValue.body)}</p>${h.publicValue.points
+            .map((p) => `<h3 class="policy-title ftg-q">${esc(p.title)}</h3><p>${esc(p.body)}</p>`)
+            .join("")}<p>${a("/contact", "Contact SendMyBeat")}</p></section>`
+        : "") +
       `<section class="ftg-copy"><h2 class="policy-title">How it works</h2>${h.steps
         .map((s, i) => `<h3 class="policy-title ftg-q">${i + 1}. ${esc(s.title)}</h3><p>${esc(s.body)}</p>`)
         .join("")}</section>` +

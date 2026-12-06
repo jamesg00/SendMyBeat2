@@ -15,6 +15,13 @@ describe("applyRouteMeta", () => {
     expect(robots()).toBe("index, follow");
   });
 
+  it("indexes the contact page", () => {
+    applyRouteMeta("/contact");
+    expect(document.title).toMatch(/Contact SendMyBeat/);
+    expect(canonical()).toBe("https://www.sendmybeat.com/contact");
+    expect(robots()).toBe("index, follow");
+  });
+
   it("points the homepage canonical at the root", () => {
     applyRouteMeta("/");
     expect(canonical()).toBe("https://www.sendmybeat.com/");

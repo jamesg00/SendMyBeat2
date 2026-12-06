@@ -712,6 +712,27 @@ const LandingPage = ({ setIsAuthenticated, onAuthOpen }) => {
         <TagLab />
       </section>
 
+      {HOME.publicValue ? (
+        <section className="lp-section" id="public" data-reveal>
+          <div className="lp-section-head">
+            <p className="smb-eyebrow">{HOME.publicValue.eyebrow}</p>
+            <h2 className="lp-h2">{HOME.publicValue.title}</h2>
+            <p className="smb-t2">{HOME.publicValue.body}</p>
+          </div>
+          <div className="lp-features">
+            {HOME.publicValue.points.map((p) => (
+              <article key={p.title} className="lp-feature">
+                <h3>{p.title}</h3>
+                <p>{p.body}</p>
+              </article>
+            ))}
+          </div>
+          <p className="smb-t2 lp-free-link">
+            Prefer email? <Link to="/contact">Contact SendMyBeat</Link>.
+          </p>
+        </section>
+      ) : null}
+
       <section className="lp-section" id="how" data-reveal>
         <div className="lp-section-head">
           <p className="smb-eyebrow">{t("landing.navHow")}</p>

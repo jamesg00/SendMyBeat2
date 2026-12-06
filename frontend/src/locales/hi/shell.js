@@ -20,6 +20,7 @@ const shell = {
   footerTypeBeatTags: "टाइप बीट टैग",
   footerBlog: "ब्लॉग",
   footerAbout: "हमारे बारे में",
+  footerContact: "संपर्क",
   footerPrivacy: "प्राइवेसी",
   footerTerms: "शर्तें",
   tourSkipAria: "टूर छोड़ें",
