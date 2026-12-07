@@ -6,7 +6,7 @@
  *
  *   node frontend/scripts/export-tag-knowledge.js
  *
- * Run it after changing ARTISTS, STYLES or SEARCH_DATA. backend/test_tag_mix.py fails when the
+ * Run it after changing ARTISTS, STYLES, SEARCH_DATA or TOP_SONGS. backend/test_tag_mix.py fails when the
  * JSON is out of date with seoModel.js.
  */
 const fs = require("fs");
@@ -29,7 +29,7 @@ async function loadModel() {
 }
 
 function build(model) {
-  const { ARTISTS, STYLES, SEARCH_DATA, tagsFor } = model;
+  const { ARTISTS, STYLES, SEARCH_DATA, TOP_SONGS, tagsFor } = model;
   const nameOf = (slug) => (ARTISTS[slug] ? ARTISTS[slug].name : STYLES[slug] ? STYLES[slug].name : "");
   const entry = (slug, set, kind) => {
     const data = SEARCH_DATA[slug] || {};
@@ -41,6 +41,8 @@ function build(model) {
       related: (set.related || []).map(nameOf).filter(Boolean),
       curated_tags: data.tags || [],
       searches: data.searches || [],
+      // The artist's most popular songs, best first, for "<song> type beat" tags.
+      top_songs: (TOP_SONGS && TOP_SONGS[slug]) || [],
       // The ready-made set the tag set page shows, offered as a template in Upload Studio.
       // "{year}" stays a placeholder; the backend fills in the current year.
       template_tags: tagsFor(slug, "{year}"),

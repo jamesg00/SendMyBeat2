@@ -8080,6 +8080,8 @@ def _score_tag_candidate(
         "spotify_tracks": 6,
         "soundcloud": 5,
         "soundcloud_tracks": 5,
+        # The artist's biggest songs, researched from public charts ("sicko mode type beat").
+        "top_songs": 9,
         "custom": 4,
         "artist_nest": 7,
         "curated": 10,
@@ -8605,6 +8607,9 @@ TAG_TOP_UP_MIN_RELEVANCE = 60
 LLM_PICK_SELECTION_BONUS = 4
 # The artist page's strongest researched tags (tag_mix.researched_rank) get this lead when the set is chosen.
 RESEARCHED_TAG_SELECTION_BONUS = 3
+# The artist's 3 biggest songs ("sicko mode type beat") get the same lead, like the landing page examples.
+TOP_SONG_SELECTION_BONUS = 3
+TOP_SONGS_IN_SET = 3
 
 
 def _tag_anchor(query: str, artist_name: str) -> str:
@@ -8768,6 +8773,10 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
         source_status["spotify"] = "spotify_ok" if spotify_type_beat_tags else "spotify_missing_or_failed"
         source_status["soundcloud"] = "soundcloud_ok" if soundcloud_type_beat_tags else "soundcloud_missing_or_failed"
 
+        top_song_type_beat_tags = tag_mix_service.top_song_tags(tag_profile)
+        source_status["top_songs"] = len(top_song_type_beat_tags)
+        top_song_keys = {_tag_exact_key(tag) for tag in top_song_type_beat_tags[:TOP_SONGS_IN_SET]}
+
         source_seed_tokens: set[str] = set(tag_mix_service.curated_tokens(tag_profile))
         source_seed_tokens.update(tag_mix_service.lane_tokens(tag_profile, request.query, artist_name))
         for seed in [*youtube_type_beat_tags, *spotify_type_beat_tags, *soundcloud_type_beat_tags]:
@@ -8807,6 +8816,7 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
 
         for source_name, tags in [
             ("custom", custom_input_tags[:40]),
+            ("top_songs", top_song_type_beat_tags[:8]),
             *[(source, [tag]) for tag, source in mix_candidates],
             ("youtube", youtube_type_beat_tags[:12]),
             ("spotify", spotify_type_beat_tags[:8]),
@@ -9106,7 +9116,8 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
                     "tag": tag,
                     "score": ((scored_by_key.get(_tag_exact_key(tag)) or {}).get("score") or 0)
                     + (LLM_PICK_SELECTION_BONUS if _tag_exact_key(tag) in llm_picked_keys else 0)
-                    + (RESEARCHED_TAG_SELECTION_BONUS if researched_rank.get(tag_mix_service.normalize(tag), 99) < tag_mix_service.RESEARCHED_TOP else 0),
+                    + (RESEARCHED_TAG_SELECTION_BONUS if researched_rank.get(tag_mix_service.normalize(tag), 99) < tag_mix_service.RESEARCHED_TOP else 0)
+                    + (TOP_SONG_SELECTION_BONUS if _tag_exact_key(tag) in top_song_keys else 0),
                     "source": candidate_source_map.get(_tag_exact_key(tag), "llm"),
                 }
                 for tag in final_tags
@@ -9122,6 +9133,7 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             "youtube_seed_tags": len(youtube_type_beat_tags),
             "spotify_seed_tags": len(spotify_type_beat_tags),
             "soundcloud_seed_tags": len(soundcloud_type_beat_tags),
+            "top_song_tags": len(top_song_type_beat_tags),
             "custom_input_tags": len(custom_input_tags),
             "qualified_candidates": len(qualified_scored),
             "llm_raw_tags": len(parsed_tags),
@@ -9902,14 +9914,14 @@ Candidate pool:
         for tag in source_candidates:
             exact_key = _tag_exact_key(tag)
             if exact_key in final_exact_keys:
-                if exact_key and candidate_source_map.get(exact_key, "").startswith(("youtube", "spotify", "soundcloud")):
+                if exact_key and candidate_source_map.get(exact_key, "").startswith(("youtube", "spotify", "soundcloud", "top_songs")):
                     source_hits += 1
                 continue
             if source_hits >= 18 and len(final_tags) >= target_output:
                 break
             before_count = len(final_tags)
             try_push_tag(tag)
-            if len(final_tags) > before_count and candidate_source_map.get(exact_key, "").startswith(("youtube", "spotify", "soundcloud")):
+            if len(final_tags) > before_count and candidate_source_map.get(exact_key, "").startswith(("youtube", "spotify", "soundcloud", "top_songs")):
                 source_hits += 1
 
         for tag in user_candidates:

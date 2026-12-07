@@ -75,7 +75,9 @@ TYPE_BEAT_MAX = int(os.environ.get("TAG_TYPE_BEAT_MAX", "9"))
 SONG_TAG_MAX = int(os.environ.get("TAG_SONG_MAX", "3"))
 # Type beat tags that don't name the artist (close artists, songs, sounds). The artist's own type
 # beat tags ("free drake type beat", "drake x future type beat") come first in the type beat slots.
-OTHER_TYPE_BEAT_MAX = int(os.environ.get("TAG_OTHER_TYPE_BEAT_MAX", "3"))
+# Five, so the artist's top songs ("sicko mode type beat", at most SONG_TAG_MAX) leave room for an
+# album or a close artist, like the landing page examples.
+OTHER_TYPE_BEAT_MAX = int(os.environ.get("TAG_OTHER_TYPE_BEAT_MAX", "5"))
 
 
 def tag_bucket(tag: str, artist_name: str = "") -> str:
@@ -695,6 +697,7 @@ def prioritize_tags_for_lookup(
             "youtube": 0,
             "youtube_titles": 0,
             "youtube_tracks": 0,
+            "top_songs": 0,
             "custom": 1,
             "spotify": 2,
             "spotify_tracks": 2,
