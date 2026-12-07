@@ -130,8 +130,8 @@ describe("styles", () => {
     });
   });
 
-  it("has the 17 styles", () => {
-    expect(Object.keys(STYLES)).toHaveLength(17);
+  it("has the 20 styles", () => {
+    expect(Object.keys(STYLES)).toHaveLength(20);
   });
 
   it.each(Object.keys(STYLES))("%s draws 240 frames of a beat without NaN", async (mode) => {
@@ -163,7 +163,7 @@ describe("AudioVisualizer with the new styles", () => {
     };
   });
 
-  it.each(["dot-record", "circle", "terrain-sun"])("draws %s from a beat track", async (mode) => {
+  it.each(["dot-record", "circle", "terrain-sun", "scatter", "lens", "halo"])("draws %s from a beat track", async (mode) => {
     const AudioVisualizer = (await import("../../AudioVisualizer")).default;
     const track = await buildBeatTrack(syntheticBeat(3, 6));
     const { ctx, bad } = mockContext();
@@ -217,5 +217,19 @@ describe("visualizer effects (shadow, glow, opacity, thickness, size)", () => {
     expect(viz.v2Layer).toBeTruthy();
     expect(bad).toEqual([]);
     expect(layer.bad).toEqual([]);
+  });
+});
+
+describe("retired free styles", () => {
+  it("draw as the styles that replaced them", async () => {
+    const { currentMode, isV2Mode, vizBox } = await import("../index");
+    const { buildVisualizerOptions } = await import("../../visualizerOptions");
+    expect(currentMode("dots")).toBe("scatter");
+    expect(currentMode("wave")).toBe("lens");
+    expect(currentMode("blob")).toBe("halo");
+    expect(currentMode("monstercat")).toBe("monstercat");
+    expect(isV2Mode(currentMode("dots"))).toBe(true);
+    expect(buildVisualizerOptions({ mode: "wave", intensity: 1, particleIntensity: 0 }).mode).toBe("lens");
+    expect(vizBox("wave")).toEqual(vizBox("lens"));
   });
 });

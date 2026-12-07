@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import StudioSection, { StudioSeg, StudioSwitch } from "@/components/upload-studio/StudioSection";
 import { VISUALIZER_STYLES, canUsePremiumVisualizers } from "@/lib/constants";
 import { STYLE_KIND } from "@/lib/visualizerStyles";
-import { VIZ_POS_LIMIT, VIZ_SIZE_MAX, VIZ_SIZE_MIN, isPremiumMode, isV2Mode, v2HasCover } from "@/lib/viz2";
+import { VIZ_POS_LIMIT, VIZ_SIZE_MAX, VIZ_SIZE_MIN, currentMode, isPremiumMode, isV2Mode, v2HasCover } from "@/lib/viz2";
 import { useI18n } from "@/lib/i18n";
 
 // Visualizer: pick a style, then tune its look and the effects around it.
@@ -32,33 +32,12 @@ const GLYPHS = {
     </g>
   )),
   proximity: [2, 4, 7, 10, 12, 10, 7, 4, 2].map((h, i) => <line key={i} x1={8 + i * 4} y1={15 - h} x2={8 + i * 4} y2={15 + h} />),
-  blob: (
-    <>
-      <path d="M24 3c7 0 13 4 13 12s-5 13-13 12S10 23 11 15 17 3 24 3z" fill="currentColor" opacity="0.3" stroke="none" />
-      <circle cx="24" cy="15" r="6" fill="currentColor" stroke="none" />
-    </>
-  ),
-  wave: (
-    <>
-      <path d="M2 15c5-12 9 12 14 0s9 12 14 0 9 10 16 0" fill="none" />
-      <path d="M2 15c5-7 9 7 14 0s9 7 14 0 9 6 16 0" fill="none" opacity="0.4" />
-    </>
-  ),
   mirror: [5, 8, 6, 9, 7, 9, 6, 8, 5].map((h, i) => (
     <g key={i}>
       <rect x={5 + i * 4.3} y={0} width="3" height={h} fill="currentColor" stroke="none" />
       <rect x={5 + i * 4.3} y={30 - h} width="3" height={h} fill="currentColor" stroke="none" />
     </g>
   )),
-  dots: (
-    <>
-      <circle cx="24" cy="15" r="4.5" fill="currentColor" opacity="0.35" stroke="none" />
-      {Array.from({ length: 10 }, (_, i) => {
-        const a = (i / 10) * Math.PI * 2;
-        return [8, 11, 14].slice(0, 1 + (i % 3)).map((r) => <circle key={`${i}-${r}`} cx={24 + Math.cos(a) * r} cy={15 + Math.sin(a) * r} r="1" fill="currentColor" stroke="none" />);
-      })}
-    </>
-  ),
 };
 
 // Style names stay as they are (they're names); the one-line blurbs are translated by mode.
@@ -158,7 +137,7 @@ const VisualizerSettings = ({
   const s = visualizerSettings;
   const set = (patch) => setVisualizerSettings((prev) => ({ ...prev, ...patch }));
   const [advanced, setAdvanced] = useState(false);
-  const style = VISUALIZER_STYLES.find((item) => item.mode === s.mode) || VISUALIZER_STYLES[0];
+  const style = VISUALIZER_STYLES.find((item) => item.mode === currentMode(s.mode)) || VISUALIZER_STYLES[0];
   // New styles (the Pro ones and the redrawn NCS, Monstercat, Spectrum, Proximity) draw from the
   // beat engine and only use colours, Reactivity and the logo; the old bar controls don't apply.
   const v2 = isV2Mode(s.mode);

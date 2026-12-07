@@ -61,10 +61,10 @@ export const VIZ_STYLES: VizStyle[] = [
   { mode: 'monstercat', name: 'Monstercat', pro: false, icon: true },
   { mode: 'spectrum', name: 'Spectrum', pro: false, icon: true },
   { mode: 'proximity', name: 'Proximity', pro: false, icon: true },
-  { mode: 'blob', name: 'Trap', pro: false, icon: false },
-  { mode: 'wave', name: 'Wave', pro: false, icon: false },
+  { mode: 'halo', name: 'Halo', pro: false, icon: true },
+  { mode: 'lens', name: 'Lens', pro: false, icon: true },
   { mode: 'mirror', name: 'Mirror', pro: false, icon: false },
-  { mode: 'dots', name: 'Dots', pro: false, icon: false },
+  { mode: 'scatter', name: 'Scatter', pro: false, icon: true },
   { mode: 'ridgeline', name: 'Ridgeline', pro: true, icon: true },
   { mode: 'ring-ridges', name: 'Ring Ridges', pro: true, icon: true },
   { mode: 'analyzer-dots', name: 'Analyzer Dots', pro: true, icon: true },
@@ -80,12 +80,16 @@ export const VIZ_STYLES: VizStyle[] = [
   { mode: 'terrain-sun', name: 'Terrain Sun', pro: true, icon: true },
 ];
 
+// Retired free styles and the style that took each one's place (RETIRED_MODES in frontend/src/lib/viz2/index.js).
+const RETIRED: Record<string, string> = { blob: 'halo', dots: 'scatter', wave: 'lens' };
+export const currentMode = (mode: string) => RETIRED[mode] ?? mode;
+
 export const isProStyle = (mode: string) => VIZ_STYLES.some((st) => st.mode === mode && st.pro);
 
 // What each style can change, the same split the website's Visualizer section makes
 // (frontend/src/components/upload-studio/VisualizerSettings.js).
-const LEGACY = new Set(['blob', 'wave', 'mirror', 'dots']);
-const COVER = new Set(['ring-ridges', 'dot-record', 'dot-rings', 'jelly-dots', 'jelly', 'groove', 'turntable', 'terrain-sun', 'circle', 'blob', 'dots']);
+const LEGACY = new Set(['mirror']);
+const COVER = new Set(['ring-ridges', 'dot-record', 'dot-rings', 'jelly-dots', 'jelly', 'groove', 'turntable', 'terrain-sun', 'circle', 'halo', 'scatter']);
 /** The older styles, with stars, shake, flash and rainbow colours. */
 export const isLegacyStyle = (mode: string) => LEGACY.has(mode);
 /** Styles with your logo or artwork in the middle. */
@@ -118,10 +122,10 @@ const STYLE_LOOK: Record<string, Partial<VizLook>> = {
   circle: { stars: true, shake: 0.1, center: 'image', outline: true, zoom: 0.5 },
   spectrum: { stars: true },
   proximity: { stars: true, shake: 0, zoom: 0.4, vignette: true },
-  blob: { stars: true, shake: 0.2, rainbow: true, center: 'image', outline: true, zoom: 0.7, flash: true },
-  wave: { stars: true, shake: 0, vignette: true },
+  halo: { stars: false, shake: 0, center: 'image', outline: true, zoom: 0.4 },
+  lens: { stars: false, shake: 0, zoom: 0.4 },
   mirror: { stars: false, shake: 0, zoom: 0.5 },
-  dots: { stars: true, shake: 0.05, center: 'image', outline: true },
+  scatter: { stars: false, shake: 0, center: 'image', outline: true, zoom: 0.4 },
 };
 export function presetLook(mode: string): VizLook {
   return { ...BASE_LOOK, ...(isProStyle(mode) ? PRO_LOOK : STYLE_LOOK[mode]) };

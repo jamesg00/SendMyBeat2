@@ -1,5 +1,5 @@
-// The new visualizers: 13 premium styles (Plus and Pro plans) and the redrawn NCS, Monstercat, Spectrum and
-// Proximity, which stay free. All of them draw from the beat engine's frame (engine.js).
+// The new visualizers: 13 premium styles (Plus and Pro plans), and the free ones: the redrawn NCS,
+// Monstercat, Spectrum and Proximity, plus Halo, Lens and Scatter, which replace Trap, Wave and Dots. All of them draw from the beat engine's frame (engine.js).
 
 import { STYLES, applyRuntime } from "./styles";
 
@@ -21,7 +21,12 @@ export const PREMIUM_MODES = [
 const PREMIUM_SET = new Set(PREMIUM_MODES);
 
 /** Styles with the cover (logo or artwork) in the middle. */
-const COVER_SET = new Set(["ring-ridges", "dot-record", "dot-rings", "jelly-dots", "jelly", "groove", "turntable", "terrain-sun", "circle"]);
+const COVER_SET = new Set(["ring-ridges", "dot-record", "dot-rings", "jelly-dots", "jelly", "groove", "turntable", "terrain-sun", "circle", "scatter", "halo"]);
+
+// Free styles that were retired, and the style that took each one's place. A saved setting or an older
+// phone app that still asks for one gets its replacement.
+export const RETIRED_MODES = { blob: "halo", dots: "scatter", wave: "lens" };
+export const currentMode = (mode) => RETIRED_MODES[mode] || mode;
 
 export const isV2Mode = (mode) => Object.prototype.hasOwnProperty.call(STYLES, mode);
 export const isPremiumMode = (mode) => PREMIUM_SET.has(mode);
@@ -48,15 +53,16 @@ const BOXES = {
   spectrum: { cx: 0.5, cy: 0.515, w: 0.8, h: 0.55 },
   proximity: { cx: 0.5, cy: 0.5, w: 0.72, h: 0.56 },
   mirror: { cx: 0.5, cy: 0.5, w: 1, h: 1 },
-  wave: { cx: 0.5, cy: 0.5, w: 1, h: 0.7 },
+  lens: { cx: 0.5, cy: 0.5, w: 0.92, h: 0.46 },
 };
-const RING_MODES = new Set([...COVER_SET, "blob", "dots"]);
+const RING_MODES = COVER_SET;
 
 /**
  * The style's box at size 1 in frame fractions. Ring styles are a square around the middle, as big
  * as the logo plus the bars' reach (radius and reach are fractions of the frame's short side).
  */
 export function vizBox(mode, w = 16, h = 9, { radius = 0.19, reach = 0.2 } = {}) {
+  mode = currentMode(mode);
   if (BOXES[mode]) return BOXES[mode];
   if (RING_MODES.has(mode)) {
     const side = Math.min(w, h) * Math.min(1, 2 * (radius + reach) + 0.06);

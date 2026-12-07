@@ -133,24 +133,20 @@ export const VISUALIZER_PRESETS = {
     monstercatParticleSize: 1.1,
     monstercatParticleCount: 700,
   },
-  // Filled shapes swelling around the logo, three layers deep.
-  "trap-blob": {
-    mode: "blob",
-    bars: 96,
+  // A solid ring around the logo that swells in and out with the music, with a thin line holding the last peak.
+  halo: {
+    mode: "halo",
     intensity: 1.0,
-    particleEnabled: true,
-    trailsEnabled: true,
-    particleIntensity: 0.7,
-    shakeIntensity: 0.2,
-    radius: 0.2,
-    maxBarLength: 0.16,
-    multiColorReactive: true,
+    particleEnabled: false,
+    trailsEnabled: false,
+    shakeIntensity: 0,
+    multiColorReactive: false,
     fillCenter: "image",
     centerImageSpin: false,
+    spectrumColor: "#ffffff",
     spectrumBorderEnabled: true,
     spectrumBorderColor: "#ffffff",
-    fxZoomPulse: 0.7,
-    fxFlash: true,
+    fxZoomPulse: 0.4,
   },
   // Thin glowing lines from a centre line.
   proximity: {
@@ -166,18 +162,16 @@ export const VISUALIZER_PRESETS = {
     fxZoomPulse: 0.4,
     fxVignette: true,
   },
-  // Rippling ribbons of light.
-  wave: {
-    mode: "wave",
-    bars: 96,
+  // A solid lens across the middle that swells with the bass, with a thin line holding the last peak.
+  lens: {
+    mode: "lens",
     intensity: 1.0,
-    particleEnabled: true,
+    particleEnabled: false,
     trailsEnabled: false,
-    particleIntensity: 0.4,
     shakeIntensity: 0,
     multiColorReactive: false,
     spectrumColor: "#ffffff",
-    fxVignette: true,
+    fxZoomPulse: 0.4,
   },
   // Bars on the top and bottom edges, leaving the artwork clear.
   "mirror-bars": {
@@ -190,23 +184,20 @@ export const VISUALIZER_PRESETS = {
     spectrumColor: "#ffffff",
     fxZoomPulse: 0.5,
   },
-  // Rays of dots around the logo.
-  "dot-ring": {
-    mode: "dots",
-    bars: 96,
+  // Two rings of dots around the logo, flung outward on each kick.
+  scatter: {
+    mode: "scatter",
     intensity: 1.0,
-    particleEnabled: true,
-    trailsEnabled: true,
-    particleIntensity: 0.5,
-    shakeIntensity: 0.05,
-    radius: 0.19,
-    maxBarLength: 0.2,
+    particleEnabled: false,
+    trailsEnabled: false,
+    shakeIntensity: 0,
     multiColorReactive: false,
     fillCenter: "image",
     centerImageSpin: false,
     spectrumColor: "#ffffff",
     spectrumBorderEnabled: true,
     spectrumBorderColor: "#ffffff",
+    fxZoomPulse: 0.4,
   },
 };
 
@@ -254,9 +245,9 @@ export const VISUALIZER_STYLES = [
   { mode: "monstercat", preset: "monstercat-tight", name: "Monstercat", blurb: "Bars along the bottom with falling caps" },
   { mode: "spectrum", preset: "spectrum-analyzer", name: "Spectrum", blurb: "A clean line of the spectrum" },
   { mode: "proximity", preset: "proximity", name: "Proximity", blurb: "Lines that bend toward the beat" },
-  { mode: "blob", preset: "trap-blob", name: "Trap", blurb: "Colour blob around your logo" },
-  { mode: "wave", preset: "wave", name: "Wave", blurb: "Rippling ribbons" },
+  { mode: "halo", preset: "halo", name: "Halo", blurb: "A solid ring that swells around your logo" },
+  { mode: "lens", preset: "lens", name: "Lens", blurb: "A solid lens that swells with the bass" },
   { mode: "mirror", preset: "mirror-bars", name: "Mirror", blurb: "Bars top and bottom" },
-  { mode: "dots", preset: "dot-ring", name: "Dots", blurb: "Rays of dots" },
+  { mode: "scatter", preset: "scatter", name: "Scatter", blurb: "Dots around your logo, flung out on the kick" },
   ...PRO_STYLE_LIST.map(([mode, name, blurb]) => ({ mode, preset: `pro-${mode}`, name, blurb, premium: true })),
 ];
