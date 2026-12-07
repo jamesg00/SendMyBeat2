@@ -1,6 +1,6 @@
 import React from "react";
 import { BadgeCheck, Loader2, Music, Pause, Youtube } from "lucide-react";
-import { DEFAULT_AVATAR_URL } from "@/components/profile/avatarChoices";
+import ProducerAvatar from "@/components/spotlight/ProducerAvatar";
 import { useI18n } from "@/lib/i18n";
 
 // A top beat that is an audio file (uploaded in the app, or a direct .mp3/.wav… link) plays
@@ -140,7 +140,7 @@ export default function SpotlightCard({
       }
     >
       <div className="sp-card-avatar-wrap">
-        <img src={producer.avatar_url || DEFAULT_AVATAR_URL} alt="" className="sp-card-avatar" loading="lazy" />
+        <ProducerAvatar producer={producer} size={64} className="sp-card-avatar" />
       </div>
 
       <div className="sp-card-main">
