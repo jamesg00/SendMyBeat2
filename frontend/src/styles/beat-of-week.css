@@ -5,11 +5,13 @@ html[data-palette="light"] .bow-gold, html[data-palette="paper"] .bow-gold { col
 .bow-card {
   position: relative;
   display: grid;
-  /* Compact player + copy — not a full-bleed desktop video. */
-  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
-  gap: 18px;
-  max-width: 860px;
-  padding: 14px;
+  /* Fill the Spotlight column — a capped card left a dead zone next to admin actions. */
+  grid-template-columns: minmax(300px, 0.95fr) minmax(0, 1.05fr);
+  gap: 18px 22px;
+  width: 100%;
+  max-width: none;
+  padding: 16px;
+  align-items: center;
   border: 1px solid rgba(243, 207, 107, 0.45);
   border-radius: var(--r-card);
   background:
@@ -22,12 +24,12 @@ html[data-palette="light"] .bow-gold, html[data-palette="paper"] .bow-gold { col
 .bow-player {
   position: relative;
   width: 100%;
-  max-width: 360px;
+  max-width: none;
   aspect-ratio: 16 / 9;
   border-radius: calc(var(--r-card) - 4px);
   overflow: hidden;
   background: #000;
-  justify-self: start;
+  justify-self: stretch;
 }
 .bow-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .bow-poster {
@@ -68,7 +70,7 @@ html[data-palette="light"] .bow-gold, html[data-palette="paper"] .bow-gold { col
 .bow-play svg { margin-left: 4px; }
 .bow-poster:hover .bow-play, .bow-poster:focus-visible .bow-play { transform: translate(-50%, -50%) scale(1.08); background: rgba(10, 10, 16, 0.85); }
 
-.bow-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; align-self: center; }
+.bow-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-width: 42rem; }
 .bow-eyebrow {
   display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 0;
   padding: 4px 10px; border-radius: 999px;
@@ -92,8 +94,8 @@ html[data-palette="light"] .bow-eyebrow, html[data-palette="paper"] .bow-eyebrow
 .bow-actions .smb-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 
 @media (max-width: 900px) {
-  .bow-card { grid-template-columns: 1fr; gap: 12px; padding: 12px; max-width: none; }
-  .bow-player { max-width: 420px; }
+  .bow-card { grid-template-columns: 1fr; gap: 12px; padding: 12px; }
+  .bow-player { max-width: 480px; }
   .bow-title { font-size: 18px; }
 }
 

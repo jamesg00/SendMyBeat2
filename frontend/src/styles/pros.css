@@ -174,15 +174,34 @@
   color: var(--c-text);
 }
 .sp-sec-lead { margin: 0 0 10px; font-size: 13.5px; }
-.sp-page .usx-sec-head { min-height: 0; }
+/* Section heads + admin actions stay a tight cluster — no orphan button on the far edge. */
+.sp-page > section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.sp-page .usx-sec-head {
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  width: 100%;
+}
+.sp-page .usx-sec-head .smb-btn {
+  margin-left: 0 !important;
+  margin-right: 0;
+  flex: none;
+}
 /* Extra bottom padding so Edit My Profile + its rainbow glow are not clipped. */
 .sp-hero {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px 28px;
-  padding: 18px 18px 22px;
+  align-items: start;
+  gap: 12px 28px;
+  padding: 18px 18px 20px;
   text-align: left;
   min-width: 0;
   max-width: 100%;
@@ -190,11 +209,18 @@
 }
 .sp-hero-copy { display: grid; gap: 6px; min-width: 0; }
 .sp-hero .spotlight-hero-title { margin: 0; }
-.sp-hero-stats { display: grid; grid-template-columns: repeat(4, auto); gap: 6px 22px; }
+.sp-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 6px 22px;
+  padding-top: 6px;
+  justify-self: end;
+}
 .sp-hero-stats > div { display: grid; gap: 2px; }
 .sp-hero-stats b { font-family: var(--font-display); font-size: 24px; line-height: 1; }
 .sp-hero-stats span { font: 11.5px var(--font-mono); color: var(--c-t3); white-space: nowrap; }
-.sp-hero-cta { grid-column: 1 / -1; justify-self: start; position: relative; z-index: 1; }
+/* Keep the CTA under the copy column so the hero doesn't grow an empty bottom band. */
+.sp-hero-cta { grid-column: 1; justify-self: start; position: relative; z-index: 1; margin-top: 4px; }
 /* Curated shelves: contained slider — edge fades + arrows so tiles never look cut off.
    Trail fades ~3 tiles so 100% zoom keeps breathing room; shelf must stay width:100% so it scrolls. */
 .sp-shelf-wrap {
