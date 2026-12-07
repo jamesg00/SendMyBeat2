@@ -168,3 +168,32 @@ def test_researched_searches_come_first():
 def test_the_tag_route_runs_generate_tags():
     routes = {route.path: route.endpoint for route in server.api_router.routes if hasattr(route, "endpoint")}
     assert routes["/api/tags/generate"] is server.generate_tags
+
+
+# ---- the artist's top songs ------------------------------------------------------------------
+
+def test_song_tags_follow_the_landing_page_style():
+    assert tag_mix.song_tag("Travis Scott", "SICKO MODE") == "sicko mode type beat"
+    assert tag_mix.song_tag("Travis Scott", "FE!N") == "travis scott fein type beat"
+    assert tag_mix.song_tag("Drake", "Passionfruit") == "drake passionfruit type beat"
+    assert tag_mix.song_tag("Drake", "God's Plan") == "gods plan type beat"
+    assert tag_mix.song_tag("Bad Bunny", "DÁKITI") == "bad bunny dakiti type beat"
+    assert tag_mix.song_tag("Aitch", "RMB (Ring My Bell)") == "aitch rmb type beat"
+    assert tag_mix.song_tag("X", "a" * 45 + " b") == ""
+
+
+def test_every_artist_has_top_songs():
+    profiles = tag_mix._knowledge()["artists"]
+    assert all(item.get("top_songs") for item in profiles.values())
+    assert tag_mix.top_song_tags(tag_mix.find_profile("travis scott"))[0] == "sicko mode type beat"
+
+
+def test_top_songs_make_the_set_with_room_for_an_album():
+    songs = _entries([("sicko mode type beat", 80), ("highest in the room type beat", 79), ("travis scott fein type beat", 78)], source="top_songs")
+    albums = _entries([("utopia type beat", 77), ("astroworld type beat", 76)], source="curated")
+    rest = albums + _entries([("travis scott type beat", 95), ("free travis scott type beat", 90), ("travis scott", 70), ("travis scott instrumental", 68), ("rage beat", 60),
+                     ("dark trap beat", 62), ("travis scott x don toliver", 66), ("psychedelic trap", 58), ("cactus jack", 61),
+                     ("travis scott beat", 64), ("don toliver instrumental", 57), ("hard trap instrumental", 55)])
+    picked = tag_metrics.select_tag_set(songs + rest, artist_name="travis scott")
+    assert {"sicko mode type beat", "highest in the room type beat", "utopia type beat"} <= set(picked)
+    assert tag_metrics.youtube_tags_char_count(picked) <= 500

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -256,7 +257,7 @@ def tag_kind(tag: str, artist_name: str = "", source: str = "") -> str:
 
 
 # Sources whose tags are a song or album title plus "type beat".
-SONG_SOURCES = {"youtube", "spotify", "soundcloud", "youtube_tracks", "spotify_tracks", "soundcloud_tracks"}
+SONG_SOURCES = {"youtube", "spotify", "soundcloud", "youtube_tracks", "spotify_tracks", "soundcloud_tracks", "top_songs"}
 
 
 def is_type_beat(tag: str) -> bool:
@@ -277,11 +278,40 @@ def lane_tokens(profile: dict[str, Any] | None, query: str = "", artist_name: st
 
 
 def curated_tokens(profile: dict[str, Any] | None) -> set[str]:
-    """Every word in the artist's researched tags (album and song names, producers)."""
+    """Every word in the artist's researched tags and top songs (album and song names, producers)."""
     tokens: set[str] = set()
-    for tag in (profile or {}).get("curated_tags") or []:
+    for tag in [*((profile or {}).get("curated_tags") or []), *top_song_tags(profile)]:
         tokens.update(word for word in normalize(tag.replace("{year}", "")).split() if word not in _FILLER)
     return tokens
+
+
+def _plain_song(song: Any) -> str:
+    text = unicodedata.normalize("NFD", str(song or ""))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch)).lower()
+    text = re.sub(r"\s*[(\[].*$", "", text)
+    text = re.sub(r"([a-z])!([a-z])", r"\1i\2", text)  # "FE!N" -> "fein"
+    text = re.sub(r"['\u2019!.?]", "", text)
+    return re.sub(r"[^a-z0-9&$]+", " ", text).strip()
+
+
+def song_tag(artist_name: str, song: Any) -> str:
+    """"Sicko Mode" -> "sicko mode type beat"; a one-word title keeps the artist's name:
+    "Passionfruit" by Drake -> "drake passionfruit type beat". Same rule as songTag in seoModel.js."""
+    clean = _plain_song(song)
+    if not clean or len(clean) > 40:
+        return ""
+    return f"{clean} type beat" if " " in clean else f"{str(artist_name).lower()} {clean} type beat"
+
+
+def top_song_tags(profile: dict[str, Any] | None) -> list[str]:
+    """The artist's most popular songs as "<song> type beat" tags, best first."""
+    out: list[str] = []
+    name = (profile or {}).get("name") or ""
+    for song in (profile or {}).get("top_songs") or []:
+        tag = song_tag(name, song)
+        if tag and tag not in out:
+            out.append(tag)
+    return out
 
 
 def _template_entry(slug: str, item: dict[str, Any], kind: str, year: int) -> dict[str, Any] | None:

@@ -56,11 +56,21 @@
     "free drake type beat",
     "free drake type beat no tags"
    ],
+   "top_songs": [
+    "God's Plan",
+    "One Dance",
+    "Hotline Bling",
+    "Passionfruit",
+    "Rich Flex"
+   ],
    "template_tags": [
     "drake type beat",
     "free drake type beat",
     "drake type beat {year}",
     "drake type beat free for profit",
+    "gods plan type beat",
+    "one dance type beat",
+    "hotline bling type beat",
     "drake iceman type beat",
     "drake rnb type beat",
     "drake sample type beat",
@@ -72,9 +82,7 @@
     "40 type beat",
     "boi1da type beat",
     "drake jersey club type beat",
-    "drake uk drill type beat",
-    "drake x central cee type beat",
-    "drake dancehall type beat"
+    "drizzy type beat"
    ]
   },
   "travis-scott": {
@@ -131,21 +139,28 @@
     "free travis scott type beat astroworld",
     "free travis scott type beat no tags"
    ],
+   "top_songs": [
+    "SICKO MODE",
+    "goosebumps",
+    "HIGHEST IN THE ROOM",
+    "FE!N",
+    "Antidote"
+   ],
    "template_tags": [
     "travis scott type beat",
     "free travis scott type beat",
     "travis scott type beat {year}",
     "travis scott type beat free for profit",
+    "sicko mode type beat",
+    "travis scott goosebumps type beat",
+    "highest in the room type beat",
     "travis scott utopia type beat",
     "travis scott astroworld type beat",
     "travis scott beat switch type beat",
     "travis scott x don toliver type beat",
     "travis scott psychedelic type beat",
     "travis scott rodeo type beat",
-    "travis scott jackboys 2 type beat",
-    "mike dean type beat",
-    "travis scott x playboi carti type beat",
-    "travis scott dark type beat"
+    "travis scott jackboys 2 type beat"
    ]
   },
   "future": {
@@ -198,11 +213,21 @@
     "free future type beat",
     "free future type beat money"
    ],
+   "top_songs": [
+    "Mask Off",
+    "Life Is Good",
+    "WAIT FOR U",
+    "Like That",
+    "March Madness"
+   ],
    "template_tags": [
     "future type beat",
     "free future type beat",
     "future type beat {year}",
     "future type beat free for profit",
+    "mask off type beat",
+    "life is good type beat",
+    "wait for u type beat",
     "future melodic type beat",
     "future the real me type beat",
     "future x metro boomin type beat",
@@ -212,10 +237,7 @@
     "future x young thug type beat",
     "future x lil uzi vert type beat",
     "future x drake type beat",
-    "future x 21 savage type beat",
-    "southside type beat",
-    "wheezy type beat",
-    "zaytoven type beat"
+    "southside type beat"
    ]
   },
   "ken-carson": {
@@ -270,11 +292,21 @@
     "free melodic ken carson type beat",
     "free ken carson trap type beat"
    ],
+   "top_songs": [
+    "Yale",
+    "Fighting My Demons",
+    "overseas",
+    "Rock N Roll",
+    "Jennifer's Body"
+   ],
    "template_tags": [
     "ken carson type beat",
     "free ken carson type beat",
     "ken carson type beat {year}",
     "ken carson type beat free for profit",
+    "ken carson yale type beat",
+    "fighting my demons type beat",
+    "ken carson overseas type beat",
     "ken carson xperiment type beat",
     "ken carson melodic type beat",
     "ken carson beat switch type beat",
@@ -282,10 +314,7 @@
     "ken carson x destroy lonely type beat",
     "ken carson x playboi carti type beat",
     "f1lthy type beat",
-    "outtatown type beat",
-    "opium type beat",
-    "ken carson a great chaos type beat",
-    "ken carson more chaos type beat"
+    "outtatown type beat"
    ]
   },
   "playboi-carti": {
@@ -341,11 +370,21 @@
     "free playboi carti type beat",
     "free playboi carti type beat hard"
    ],
+   "top_songs": [
+    "Magnolia",
+    "Sky",
+    "Shoota",
+    "Stop Breathing",
+    "EVILJORDAN"
+   ],
    "template_tags": [
     "playboi carti type beat",
     "free playboi carti type beat",
     "playboi carti type beat {year}",
     "playboi carti type beat free for profit",
+    "playboi carti magnolia type beat",
+    "playboi carti sky type beat",
+    "playboi carti shoota type beat",
     "playboi carti hard type beat",
     "playboi carti music type beat",
     "playboi carti rage type beat",
@@ -353,10 +392,7 @@
     "playboi carti x ken carson type beat",
     "playboi carti vamp type beat",
     "f1lthy type beat",
-    "pierre bourne type beat",
-    "ojivolta type beat",
-    "playboi carti baby voice type beat",
-    "carti type beat"
+    "wlr type beat"
    ]
   },
   "lil-uzi-vert": {
@@ -415,11 +451,21 @@
     "free lil uzi vert type beat melodic",
     "free lil uzi type beats"
    ],
+   "top_songs": [
+    "XO Tour Llif3",
+    "Just Wanna Rock",
+    "20 Min",
+    "Money Longer",
+    "The Way Life Goes"
+   ],
    "template_tags": [
     "lil uzi vert type beat",
     "free lil uzi vert type beat",
     "lil uzi vert type beat {year}",
     "lil uzi vert type beat free for profit",
+    "xo tour llif3 type beat",
+    "just wanna rock type beat",
+    "20 min type beat",
     "lil uzi type beat",
     "lil uzi vert melodic type beat",
     "lil uzi vert hard type beat",
@@ -428,9 +474,7 @@
     "eternal atake 2 type beat",
     "lil uzi vert pink tape type beat",
     "luv is rage 2 type beat",
-    "lil uzi vert jersey club type beat",
-    "lil uzi vert x playboi carti type beat",
-    "maaly raw type beat"
+    "old lil uzi vert type beat"
    ]
   },
   "destroy-lonely": {
@@ -449,8 +493,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "if looks could kill",
+    "VTMNTSCOAT",
+    "NOSTYLIST",
+    "JETLGGD",
+    "how u feel?"
+   ],
    "template_tags": [
     "destroy lonely type beat",
+    "if looks could kill type beat",
+    "destroy lonely vtmntscoat type beat",
+    "destroy lonely nostylist type beat",
     "destroy lonely type beat {year}",
     "free destroy lonely type beat",
     "destroy lonely type beat free",
@@ -461,11 +515,7 @@
     "destroy lonely dark trap type beat",
     "rage type beat",
     "dark trap type beat",
-    "destroy lonely beat",
-    "ken carson type beat",
-    "playboi carti type beat",
-    "osamason type beat",
-    "free type beat {year}"
+    "destroy lonely beat"
    ]
   },
   "yeat": {
@@ -521,11 +571,21 @@
     "free yeat type beat",
     "free yeat type beat hard"
    ],
+   "top_songs": [
+    "Monëy so big",
+    "Out thë way",
+    "If We Being Rëal",
+    "Flawlëss",
+    "Talk"
+   ],
    "template_tags": [
     "yeat type beat",
     "free yeat type beat",
     "yeat type beat {year}",
     "yeat type beat free for profit",
+    "money so big type beat",
+    "out the way type beat",
+    "if we being real type beat",
     "yeat hard type beat",
     "yeat tiktok type beat",
     "yeat rage type beat",
@@ -537,10 +597,7 @@
     "yeat lyfestyle type beat",
     "yeat x ken carson type beat",
     "yeat x playboi carti type beat",
-    "yeat dangerous summer type beat",
-    "yeat afterlyfe type beat",
-    "yeat 2 alive type beat",
-    "yeat dark type beat"
+    "yeat afterlyfe type beat"
    ]
   },
   "gunna": {
@@ -599,11 +656,21 @@
     "gunna type beat classic",
     "free gunna type beat"
    ],
+   "top_songs": [
+    "fukumean",
+    "Pushin P",
+    "One Call",
+    "Sold Out Dates",
+    "Drip Too Hard"
+   ],
    "template_tags": [
     "gunna type beat",
     "free gunna type beat",
     "gunna type beat {year}",
     "gunna type beat free for profit",
+    "gunna fukumean type beat",
+    "pushin p type beat",
+    "one call type beat",
     "gunna guitar type beat",
     "gunna melodic type beat",
     "gunna classic type beat",
@@ -614,10 +681,7 @@
     "gunna x lil baby type beat",
     "gunna the last wun type beat",
     "drip harder type beat",
-    "gunna one of wun type beat",
-    "gunna a gift and a curse type beat",
-    "gunna ds4ever type beat",
-    "ysl type beat"
+    "gunna one of wun type beat"
    ]
   },
   "young-thug": {
@@ -638,8 +702,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Hot",
+    "Best Friend",
+    "Digits",
+    "Ski",
+    "Wyclef Jean"
+   ],
    "template_tags": [
     "young thug type beat",
+    "young thug hot type beat",
+    "best friend type beat",
+    "young thug digits type beat",
     "young thug type beat {year}",
     "free young thug type beat",
     "young thug type beat free",
@@ -653,11 +727,7 @@
     "trap type beat",
     "young thug beat",
     "gunna type beat",
-    "future type beat",
-    "lil baby type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free trap type beat"
+    "future type beat"
    ]
   },
   "lil-baby": {
@@ -715,11 +785,21 @@
     "lil baby type beat melodic",
     "free lil baby type beat hard"
    ],
+   "top_songs": [
+    "Drip Too Hard",
+    "Yes Indeed",
+    "Freestyle",
+    "Woah",
+    "The Bigger Picture"
+   ],
    "template_tags": [
     "lil baby type beat",
     "free lil baby type beat",
     "lil baby type beat {year}",
     "lil baby type beat free for profit",
+    "drip too hard type beat",
+    "yes indeed type beat",
+    "lil baby freestyle type beat",
     "lil baby hard type beat",
     "lil baby sample type beat",
     "lil baby melodic type beat",
@@ -729,10 +809,7 @@
     "lil baby the leaks type beat",
     "lil baby wham type beat",
     "lil baby x gunna type beat",
-    "lil baby x lil durk type beat",
-    "voice of the heroes type beat",
-    "quay global type beat",
-    "turbo type beat"
+    "quay global type beat"
    ]
   },
   "21-savage": {
@@ -789,11 +866,21 @@
     "free drake x 21 savage type beat",
     "free 21 savage sample type beat"
    ],
+   "top_songs": [
+    "redrum",
+    "a lot",
+    "Bank Account",
+    "No Heart",
+    "Glock In My Lap"
+   ],
    "template_tags": [
     "21 savage type beat",
     "free 21 savage type beat",
     "21 savage type beat {year}",
     "21 savage type beat free for profit",
+    "21 savage redrum type beat",
+    "a lot type beat",
+    "bank account type beat",
     "21 savage x metro boomin type beat",
     "21 savage x drake type beat",
     "21 savage sample type beat",
@@ -801,10 +888,7 @@
     "21 savage dark type beat",
     "savage mode 2 type beat",
     "21 savage what happened to the streets type beat",
-    "21 savage american dream type beat",
-    "her loss type beat",
-    "metro boomin type beat",
-    "21 savage piano type beat"
+    "21 savage american dream type beat"
    ]
   },
   "metro-boomin": {
@@ -825,8 +909,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Creepin'",
+    "Superhero",
+    "Too Many Nights",
+    "Like That",
+    "Trance"
+   ],
    "template_tags": [
     "metro boomin type beat",
+    "metro boomin creepin type beat",
+    "metro boomin superhero type beat",
+    "too many nights type beat",
     "metro boomin type beat {year}",
     "free metro boomin type beat",
     "metro boomin type beat free",
@@ -838,11 +932,7 @@
     "metro boomin orchestral type beat",
     "dark trap type beat",
     "orchestral type beat",
-    "metro boomin beat",
-    "future type beat",
-    "21 savage type beat",
-    "travis scott type beat",
-    "free type beat {year}"
+    "metro boomin beat"
    ]
   },
   "nba-youngboy": {
@@ -903,11 +993,21 @@
     "nba youngboy type beat sad",
     "free nba youngboy type beat aggressive"
    ],
+   "top_songs": [
+    "Outside Today",
+    "Make No Sense",
+    "No Smoke",
+    "Untouchable",
+    "Genie"
+   ],
    "template_tags": [
     "nba youngboy type beat",
     "free nba youngboy type beat",
     "nba youngboy type beat {year}",
     "nba youngboy type beat free for profit",
+    "outside today type beat",
+    "make no sense type beat",
+    "no smoke type beat",
     "nba youngboy pain type beat",
     "nba youngboy melodic type beat",
     "nba youngboy sad type beat",
@@ -916,9 +1016,7 @@
     "nba youngboy aggressive type beat",
     "nba young boy type beat",
     "yb type beat",
-    "nba youngboy x rod wave type beat",
-    "nba youngboy slime cry type beat",
-    "nba youngboy masa type beat"
+    "nba youngboy x rod wave type beat"
    ]
   },
   "juice-wrld": {
@@ -978,11 +1076,21 @@
     "free juice wrld type beat guitar",
     "free juice wrld type beat melodic"
    ],
+   "top_songs": [
+    "Lucid Dreams",
+    "All Girls Are The Same",
+    "Robbery",
+    "Legends",
+    "Wishing Well"
+   ],
    "template_tags": [
     "juice wrld type beat",
     "free juice wrld type beat",
     "juice wrld type beat {year}",
     "juice wrld type beat free for profit",
+    "lucid dreams type beat",
+    "all girls are the same type beat",
+    "juice wrld robbery type beat",
     "juice wrld sad type beat",
     "juice wrld guitar type beat",
     "juice wrld melodic type beat",
@@ -991,10 +1099,7 @@
     "juice wrld emo type beat",
     "nick mira type beat",
     "nick mira x juice wrld type beat",
-    "juice wrld pop punk type beat",
-    "juice wrld x lil peep type beat",
-    "juice wrld x xxxtentacion type beat",
-    "999 type beat"
+    "juice wrld pop punk type beat"
    ]
   },
   "pop-smoke": {
@@ -1053,11 +1158,21 @@
     "pop smoke type beat love",
     "free pop smoke fivio foreign type beat"
    ],
+   "top_songs": [
+    "Dior",
+    "Welcome To The Party",
+    "Mood Swings",
+    "For The Night",
+    "What You Know Bout Love"
+   ],
    "template_tags": [
     "pop smoke type beat",
     "free pop smoke type beat",
     "pop smoke type beat {year}",
     "pop smoke type beat free for profit",
+    "pop smoke dior type beat",
+    "welcome to the party type beat",
+    "mood swings type beat",
     "pop smoke drill type beat",
     "pop smoke x fivio foreign type beat",
     "pop smoke choir type beat",
@@ -1066,11 +1181,7 @@
     "pop smoke sample type beat",
     "brooklyn drill type beat",
     "808melo type beat",
-    "808melo x pop smoke type beat",
-    "axl beats type beat",
-    "pop smoke dark type beat",
-    "pop smoke woo type beat",
-    "ny drill type beat"
+    "808melo x pop smoke type beat"
    ]
   },
   "central-cee": {
@@ -1129,20 +1240,28 @@
     "central cee type beat hard",
     "free central cee type beat melodic drill"
    ],
+   "top_songs": [
+    "Sprinter",
+    "Doja",
+    "BAND4BAND",
+    "Let Go",
+    "Obsessed With You"
+   ],
    "template_tags": [
     "central cee type beat",
     "free central cee type beat",
     "central cee type beat {year}",
     "central cee type beat free for profit",
+    "central cee sprinter type beat",
+    "central cee doja type beat",
+    "central cee band4band type beat",
     "central cee melodic drill type beat",
     "central cee sample drill type beat",
     "central cee guitar drill type beat",
     "central cee uk drill type beat",
     "central cee x dave type beat",
     "central cee all roads lead home type beat",
-    "central cee cant rush greatness type beat",
-    "central cee sad drill type beat",
-    "central cee love drill type beat"
+    "central c type beat"
    ]
   },
   "don-toliver": {
@@ -1161,8 +1280,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "No Idea",
+    "After Party",
+    "No Pole",
+    "Bandit",
+    "Lose My Mind"
+   ],
    "template_tags": [
     "don toliver type beat",
+    "no idea type beat",
+    "after party type beat",
+    "no pole type beat",
     "don toliver type beat {year}",
     "free don toliver type beat",
     "don toliver type beat free",
@@ -1175,10 +1304,7 @@
     "melodic trap type beat",
     "don toliver beat",
     "travis scott type beat",
-    "the weeknd type beat",
-    "gunna type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "gunna type beat"
    ]
   },
   "kanye-west": {
@@ -1200,8 +1326,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "CARNIVAL",
+    "Flashing Lights",
+    "Heartless",
+    "Stronger",
+    "Gold Digger"
+   ],
    "template_tags": [
     "kanye west type beat",
+    "kanye west carnival type beat",
+    "flashing lights type beat",
+    "kanye west heartless type beat",
     "kanye west type beat {year}",
     "free kanye west type beat",
     "kanye west type beat free",
@@ -1214,11 +1350,7 @@
     "kanye west experimental type beat",
     "soul sample type beat",
     "experimental type beat",
-    "kanye west beat",
-    "j. cole type beat",
-    "kendrick lamar type beat",
-    "travis scott type beat",
-    "free type beat {year}"
+    "kanye west beat"
    ]
   },
   "j-cole": {
@@ -1281,12 +1413,22 @@
     "j cole type instrumental",
     "free j cole type beat boom bap"
    ],
+   "top_songs": [
+    "No Role Modelz",
+    "Middle Child",
+    "Wet Dreamz",
+    "First Person Shooter",
+    "Love Yourz"
+   ],
    "template_tags": [
     "j. cole type beat",
     "j cole type beat",
     "free j cole type beat",
     "j cole type beat {year}",
     "j cole type beat free for profit",
+    "no role modelz type beat",
+    "middle child type beat",
+    "wet dreamz type beat",
     "j cole type instrumental",
     "j cole soul sample type beat",
     "j cole boom bap type beat",
@@ -1295,9 +1437,7 @@
     "j cole piano type beat",
     "j cole x kendrick lamar type beat",
     "j cole x drake type beat",
-    "j cole storytelling type beat",
-    "j cole the off season type beat",
-    "j cole 2014 forest hills drive type beat"
+    "j cole storytelling type beat"
    ]
   },
   "kendrick-lamar": {
@@ -1358,11 +1498,21 @@
     "kendrick lamar type beat jazz",
     "free kendrick lamar type beat x baby keem"
    ],
+   "top_songs": [
+    "Not Like Us",
+    "HUMBLE.",
+    "Money Trees",
+    "luther",
+    "tv off"
+   ],
    "template_tags": [
     "kendrick lamar type beat",
     "free kendrick lamar type beat",
     "kendrick lamar type beat {year}",
     "kendrick lamar type beat free for profit",
+    "not like us type beat",
+    "kendrick lamar humble type beat",
+    "money trees type beat",
     "kendrick lamar gnx type beat",
     "kendrick lamar x baby keem type beat",
     "kendrick lamar beat switch type beat",
@@ -1370,8 +1520,6 @@
     "kendrick lamar west coast type beat",
     "kendrick type beat",
     "mustard type beat",
-    "mustard x kendrick lamar type beat",
-    "kendrick lamar mr morale type beat",
     "kendrick lamar damn type beat"
    ]
   },
@@ -1391,8 +1539,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Heart On Ice",
+    "Street Runner",
+    "Tombstone",
+    "Rags2Riches",
+    "Great Gatsby"
+   ],
    "template_tags": [
     "rod wave type beat",
+    "heart on ice type beat",
+    "street runner type beat",
+    "rod wave tombstone type beat",
     "rod wave type beat {year}",
     "free rod wave type beat",
     "rod wave type beat free",
@@ -1406,10 +1564,7 @@
     "rod wave beat",
     "nba youngboy type beat",
     "lil durk type beat",
-    "juice wrld type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "rod wave x lil durk type beat"
+    "juice wrld type beat"
    ]
   },
   "lil-durk": {
@@ -1430,8 +1585,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "All My Life",
+    "Broadway Girls",
+    "The Voice",
+    "Ahhh Ha",
+    "3 Headed Goat"
+   ],
    "template_tags": [
     "lil durk type beat",
+    "all my life type beat",
+    "broadway girls type beat",
+    "the voice type beat",
     "lil durk type beat {year}",
     "free lil durk type beat",
     "lil durk type beat free",
@@ -1445,10 +1610,7 @@
     "chicago drill type beat",
     "lil durk beat",
     "lil baby type beat",
-    "nba youngboy type beat",
-    "rod wave type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "nba youngboy type beat"
    ]
   },
   "nettspend": {
@@ -1467,8 +1629,17 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Nothing Like Uuu",
+    "Shine N Peace",
+    "Drankdrankdrank",
+    "Shut Up"
+   ],
    "template_tags": [
     "nettspend type beat",
+    "nothing like uuu type beat",
+    "shine n peace type beat",
+    "nettspend drankdrankdrank type beat",
     "nettspend type beat {year}",
     "free nettspend type beat",
     "nettspend type beat free",
@@ -1482,10 +1653,7 @@
     "nettspend beat",
     "osamason type beat",
     "ken carson type beat",
-    "lil uzi vert type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "nettspend x ken carson type beat"
+    "lil uzi vert type beat"
    ]
   },
   "osamason": {
@@ -1504,8 +1672,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Made Sum Plans",
+    "ik what you did last summer",
+    "Blonde",
+    "Pop",
+    "Cts-V"
+   ],
    "template_tags": [
     "osamason type beat",
+    "made sum plans type beat",
+    "ik what you did last summer type beat",
+    "osamason blonde type beat",
     "osamason type beat {year}",
     "free osamason type beat",
     "osamason type beat free",
@@ -1519,10 +1697,7 @@
     "osamason beat",
     "nettspend type beat",
     "ken carson type beat",
-    "destroy lonely type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "osamason x ken carson type beat"
+    "destroy lonely type beat"
    ]
   },
   "the-weeknd": {
@@ -1543,8 +1718,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Blinding Lights",
+    "Starboy",
+    "Save Your Tears",
+    "The Hills",
+    "Die For You"
+   ],
    "template_tags": [
     "the weeknd type beat",
+    "blinding lights type beat",
+    "the weeknd starboy type beat",
+    "save your tears type beat",
     "the weeknd type beat {year}",
     "free the weeknd type beat",
     "the weeknd type beat free",
@@ -1558,11 +1743,7 @@
     "synthwave type beat",
     "the weeknd beat",
     "drake type beat",
-    "don toliver type beat",
-    "juice wrld type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free r&b type beat"
+    "don toliver type beat"
    ]
   },
   "lil-wayne": {
@@ -1583,8 +1764,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Lollipop",
+    "A Milli",
+    "6 Foot 7 Foot",
+    "Mirror",
+    "How To Love"
+   ],
    "template_tags": [
     "lil wayne type beat",
+    "lil wayne lollipop type beat",
+    "a milli type beat",
+    "6 foot 7 foot type beat",
     "lil wayne type beat {year}",
     "free lil wayne type beat",
     "lil wayne type beat free",
@@ -1599,10 +1790,7 @@
     "lil wayne beat",
     "drake type beat",
     "nicki minaj type beat",
-    "gucci mane type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free trap type beat"
+    "gucci mane type beat"
    ]
   },
   "gucci-mane": {
@@ -1623,8 +1811,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Wake Up in the Sky",
+    "I Get the Bag",
+    "Lemonade",
+    "Both",
+    "Black Beatles"
+   ],
    "template_tags": [
     "gucci mane type beat",
+    "wake up in the sky type beat",
+    "i get the bag type beat",
+    "gucci mane lemonade type beat",
     "gucci mane type beat {year}",
     "free gucci mane type beat",
     "gucci mane type beat free",
@@ -1637,11 +1835,7 @@
     "trap type beat",
     "southern trap type beat",
     "gucci mane beat",
-    "young dolph type beat",
-    "future type beat",
-    "lil wayne type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "young dolph type beat"
    ]
   },
   "migos": {
@@ -1660,8 +1854,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Bad and Boujee",
+    "Walk It Talk It",
+    "Stir Fry",
+    "T-Shirt",
+    "MotorSport"
+   ],
    "template_tags": [
     "migos type beat",
+    "bad and boujee type beat",
+    "walk it talk it type beat",
+    "stir fry type beat",
     "migos type beat {year}",
     "free migos type beat",
     "migos type beat free",
@@ -1677,10 +1881,7 @@
     "young thug type beat",
     "future type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "migos x young thug type beat",
-    "free trap type beat",
-    "free bouncy trap type beat"
+    "type beat {year}"
    ]
   },
   "offset": {
@@ -1699,8 +1900,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Ric Flair Drip",
+    "Clout",
+    "Fan",
+    "Worth It",
+    "Style Rare"
+   ],
    "template_tags": [
     "offset type beat",
+    "ric flair drip type beat",
+    "offset clout type beat",
+    "offset fan type beat",
     "offset type beat {year}",
     "free offset type beat",
     "offset type beat free",
@@ -1716,10 +1927,7 @@
     "metro boomin type beat",
     "21 savage type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "offset x metro boomin type beat",
-    "free trap type beat",
-    "free dark trap type beat"
+    "type beat {year}"
    ]
   },
   "lil-yachty": {
@@ -1741,8 +1949,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Poland",
+    "Minnesota",
+    "1Night",
+    "Strike",
+    "Broccoli"
+   ],
    "template_tags": [
     "lil yachty type beat",
+    "lil yachty poland type beat",
+    "lil yachty minnesota type beat",
+    "lil yachty 1night type beat",
     "lil yachty type beat {year}",
     "free lil yachty type beat",
     "lil yachty type beat free",
@@ -1754,11 +1972,7 @@
     "lil yachty melodic trap type beat",
     "lil yachty psychedelic type beat",
     "melodic trap type beat",
-    "psychedelic type beat",
-    "lil yachty beat",
-    "playboi carti type beat",
-    "lil uzi vert type beat",
-    "young thug type beat"
+    "psychedelic type beat"
    ]
   },
   "young-nudy": {
@@ -1779,8 +1993,16 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "EA",
+    "Peaches & Eggplants",
+    "Hell Shell"
+   ],
    "template_tags": [
     "young nudy type beat",
+    "young nudy ea type beat",
+    "peaches & eggplants type beat",
+    "hell shell type beat",
     "young nudy type beat {year}",
     "free young nudy type beat",
     "young nudy type beat free",
@@ -1794,11 +2016,7 @@
     "plugg type beat",
     "young nudy beat",
     "pi'erre bourne type beat",
-    "21 savage type beat",
-    "young thug type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free trap type beat"
+    "21 savage type beat"
    ]
   },
   "moneybagg-yo": {
@@ -1819,8 +2037,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Time Today",
+    "Me Vs Me",
+    "Said Sum",
+    "Wockesha",
+    "U Played"
+   ],
    "template_tags": [
     "moneybagg yo type beat",
+    "time today type beat",
+    "me vs me type beat",
+    "said sum type beat",
     "moneybagg yo type beat {year}",
     "free moneybagg yo type beat",
     "moneybagg yo type beat free",
@@ -1834,10 +2062,7 @@
     "trap type beat",
     "moneybagg yo beat",
     "key glock type beat",
-    "nba youngboy type beat",
-    "lil baby type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "nba youngboy type beat"
    ]
   },
   "key-glock": {
@@ -1858,8 +2083,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Ambition For Cash",
+    "Gang Shit No Lame Shit",
+    "Russian Cream",
+    "Mr. Glock",
+    "Let's Go"
+   ],
    "template_tags": [
     "key glock type beat",
+    "ambition for cash type beat",
+    "gang shit no lame shit type beat",
+    "russian cream type beat",
     "key glock type beat {year}",
     "free key glock type beat",
     "key glock type beat free",
@@ -1873,11 +2108,7 @@
     "trap type beat",
     "key glock beat",
     "young dolph type beat",
-    "moneybagg yo type beat",
-    "est gee type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free memphis type beat"
+    "moneybagg yo type beat"
    ]
   },
   "young-dolph": {
@@ -1898,8 +2129,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Major",
+    "RNB",
+    "Preach",
+    "Bagg",
+    "100 Shots"
+   ],
    "template_tags": [
     "young dolph type beat",
+    "young dolph major type beat",
+    "young dolph rnb type beat",
+    "young dolph preach type beat",
     "young dolph type beat {year}",
     "free young dolph type beat",
     "young dolph type beat free",
@@ -1912,11 +2153,7 @@
     "memphis type beat",
     "trap type beat",
     "young dolph beat",
-    "key glock type beat",
-    "gucci mane type beat",
-    "moneybagg yo type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "key glock type beat"
    ]
   },
   "est-gee": {
@@ -1935,8 +2172,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "5500 Degrees",
+    "Lick Back",
+    "Backstage Passes",
+    "Thump Shit",
+    "Real As It Gets"
+   ],
    "template_tags": [
     "est gee type beat",
+    "5500 degrees type beat",
+    "lick back type beat",
+    "backstage passes type beat",
     "est gee type beat {year}",
     "free est gee type beat",
     "est gee type beat free",
@@ -1951,10 +2198,7 @@
     "moneybagg yo type beat",
     "key glock type beat",
     "lil baby type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "est gee x key glock type beat",
-    "free trap type beat"
+    "free type beat {year}"
    ]
   },
   "pooh-shiesty": {
@@ -1975,8 +2219,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Back In Blood",
+    "SUVs",
+    "Switch It Up",
+    "Shiesty Summer",
+    "Hell Night"
+   ],
    "template_tags": [
     "pooh shiesty type beat",
+    "back in blood type beat",
+    "pooh shiesty suvs type beat",
+    "switch it up type beat",
     "pooh shiesty type beat {year}",
     "free pooh shiesty type beat",
     "pooh shiesty type beat free",
@@ -1989,11 +2243,7 @@
     "memphis type beat",
     "trap type beat",
     "pooh shiesty beat",
-    "moneybagg yo type beat",
-    "key glock type beat",
-    "lil durk type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "moneybagg yo type beat"
    ]
   },
   "glorilla": {
@@ -2012,8 +2262,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Tomorrow 2",
+    "F.N.F.",
+    "Yeah Glo!",
+    "TGIF",
+    "Wanna Be"
+   ],
    "template_tags": [
     "glorilla type beat",
+    "tomorrow 2 type beat",
+    "glorilla fnf type beat",
+    "yeah glo type beat",
     "glorilla type beat {year}",
     "free glorilla type beat",
     "glorilla type beat free",
@@ -2028,10 +2288,7 @@
     "moneybagg yo type beat",
     "sexyy red type beat",
     "latto type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "glorilla x sexyy red type beat",
-    "free memphis type beat"
+    "free type beat {year}"
    ]
   },
   "sexyy-red": {
@@ -2052,8 +2309,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "SkeeYee",
+    "Pound Town",
+    "Get It Sexyy",
+    "U My Everything",
+    "Looking for the Hoes"
+   ],
    "template_tags": [
     "sexyy red type beat",
+    "sexyy red skeeyee type beat",
+    "pound town type beat",
+    "get it sexyy type beat",
     "sexyy red type beat {year}",
     "free sexyy red type beat",
     "sexyy red type beat free",
@@ -2067,11 +2334,7 @@
     "bouncy trap type beat",
     "sexyy red beat",
     "glorilla type beat",
-    "nicki minaj type beat",
-    "latto type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free trap type beat"
+    "nicki minaj type beat"
    ]
   },
   "latto": {
@@ -2090,8 +2353,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Big Energy",
+    "Put It On Da Floor",
+    "Sunday Service",
+    "Lottery",
+    "Muwop"
+   ],
    "template_tags": [
     "latto type beat",
+    "big energy type beat",
+    "put it on da floor type beat",
+    "sunday service type beat",
     "latto type beat {year}",
     "free latto type beat",
     "latto type beat free",
@@ -2107,10 +2380,7 @@
     "megan thee stallion type beat",
     "cardi b type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "latto x megan thee stallion type beat",
-    "free trap type beat",
-    "free pop rap type beat"
+    "type beat {year}"
    ]
   },
   "cardi-b": {
@@ -2131,8 +2401,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Bodak Yellow",
+    "WAP",
+    "I Like It",
+    "Up",
+    "Money"
+   ],
    "template_tags": [
     "cardi b type beat",
+    "bodak yellow type beat",
+    "cardi b wap type beat",
+    "i like it type beat",
     "cardi b type beat {year}",
     "free cardi b type beat",
     "cardi b type beat free",
@@ -2147,10 +2427,7 @@
     "cardi b beat",
     "megan thee stallion type beat",
     "nicki minaj type beat",
-    "offset type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "cardi b x nicki minaj type beat"
+    "offset type beat"
    ]
   },
   "megan-thee-stallion": {
@@ -2172,8 +2449,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Savage",
+    "Hiss",
+    "Mamushi",
+    "Body",
+    "Thot Shit"
+   ],
    "template_tags": [
     "megan thee stallion type beat",
+    "megan thee stallion savage type beat",
+    "megan thee stallion hiss type beat",
+    "megan thee stallion mamushi type beat",
     "megan thee stallion type beat {year}",
     "free megan thee stallion type beat",
     "megan thee stallion type beat free",
@@ -2182,11 +2469,7 @@
     "meg thee stallion type beat",
     "megan thee stallion type instrumental",
     "megan thee stallion x cardi b type beat",
-    "megan thee stallion southern trap type beat",
-    "megan thee stallion houston type beat",
-    "southern trap type beat",
-    "houston type beat",
-    "megan thee stallion beat"
+    "megan thee stallion houston type beat"
    ]
   },
   "nicki-minaj": {
@@ -2207,8 +2490,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Super Bass",
+    "Starships",
+    "Anaconda",
+    "Super Freaky Girl",
+    "Chun-Li"
+   ],
    "template_tags": [
     "nicki minaj type beat",
+    "super bass type beat",
+    "nicki minaj starships type beat",
+    "nicki minaj anaconda type beat",
     "nicki minaj type beat {year}",
     "free nicki minaj type beat",
     "nicki minaj type beat free",
@@ -2222,11 +2515,7 @@
     "trap type beat",
     "nicki minaj beat",
     "cardi b type beat",
-    "lil wayne type beat",
-    "drake type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free pop rap type beat"
+    "drake type beat"
    ]
   },
   "doja-cat": {
@@ -2247,8 +2536,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Say So",
+    "Paint The Town Red",
+    "Kiss Me More",
+    "Woman",
+    "Streets"
+   ],
    "template_tags": [
     "doja cat type beat",
+    "say so type beat",
+    "paint the town red type beat",
+    "kiss me more type beat",
     "doja cat type beat {year}",
     "free doja cat type beat",
     "doja cat type beat free",
@@ -2264,9 +2563,7 @@
     "sza type beat",
     "megan thee stallion type beat",
     "the weeknd type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "doja cat x megan thee stallion type beat"
+    "type beat {year}"
    ]
   },
   "kodak-black": {
@@ -2287,8 +2584,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Super Gremlin",
+    "ZEZE",
+    "Tunnel Vision",
+    "Roll In Peace",
+    "No Flockin"
+   ],
    "template_tags": [
     "kodak black type beat",
+    "super gremlin type beat",
+    "kodak black zeze type beat",
+    "tunnel vision type beat",
     "kodak black type beat {year}",
     "free kodak black type beat",
     "kodak black type beat free",
@@ -2301,11 +2608,7 @@
     "florida type beat",
     "piano type beat",
     "kodak black beat",
-    "nba youngboy type beat",
-    "lil baby type beat",
-    "rod wave type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "nba youngboy type beat"
    ]
   },
   "bossman-dlow": {
@@ -2323,8 +2626,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Get In With Me",
+    "Motion Party",
+    "Mr Pot Scraper",
+    "Mo Chicken",
+    "Shake Dat Ass"
+   ],
    "template_tags": [
     "bossman dlow type beat",
+    "get in with me type beat",
+    "motion party type beat",
+    "mr pot scraper type beat",
     "bossman dlow type beat {year}",
     "free bossman dlow type beat",
     "bossman dlow type beat free",
@@ -2337,10 +2650,7 @@
     "trap type beat",
     "bossman dlow beat",
     "kodak black type beat",
-    "lil baby type beat",
-    "moneybagg yo type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "lil baby type beat"
    ]
   },
   "kevin-gates": {
@@ -2359,8 +2669,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "2 Phones",
+    "Really Really",
+    "I Don't Get Tired",
+    "Satellites",
+    "Out The Mud"
+   ],
    "template_tags": [
     "kevin gates type beat",
+    "2 phones type beat",
+    "really really type beat",
+    "i dont get tired type beat",
     "kevin gates type beat {year}",
     "free kevin gates type beat",
     "kevin gates type beat free",
@@ -2373,11 +2693,7 @@
     "r&b type beat",
     "kevin gates beat",
     "kodak black type beat",
-    "nba youngboy type beat",
-    "rod wave type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free r&b type beat"
+    "nba youngboy type beat"
    ]
   },
   "nle-choppa": {
@@ -2398,8 +2714,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Shotta Flow",
+    "Camelot",
+    "Walk Em Down",
+    "Slut Me Out",
+    "Capo"
+   ],
    "template_tags": [
     "nle choppa type beat",
+    "shotta flow type beat",
+    "nle choppa camelot type beat",
+    "walk em down type beat",
     "nle choppa type beat {year}",
     "free nle choppa type beat",
     "nle choppa type beat free",
@@ -2413,11 +2739,7 @@
     "trap type beat",
     "nle choppa beat",
     "nba youngboy type beat",
-    "pooh shiesty type beat",
-    "pop smoke type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free drill type beat"
+    "pooh shiesty type beat"
    ]
   },
   "dababy": {
@@ -2438,8 +2760,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Rockstar",
+    "Suge",
+    "Bop",
+    "Vibez",
+    "Ball If I Want To"
+   ],
    "template_tags": [
     "dababy type beat",
+    "dababy rockstar type beat",
+    "dababy suge type beat",
+    "dababy bop type beat",
     "dababy type beat {year}",
     "free dababy type beat",
     "dababy type beat free",
@@ -2454,10 +2786,7 @@
     "dababy beat",
     "megan thee stallion type beat",
     "roddy ricch type beat",
-    "lil baby type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "dababy x roddy ricch type beat"
+    "lil baby type beat"
    ]
   },
   "lil-tecca": {
@@ -2478,8 +2807,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Ransom",
+    "500lbs",
+    "Dark Thoughts",
+    "Lot of Me",
+    "Never Left"
+   ],
    "template_tags": [
     "lil tecca type beat",
+    "lil tecca ransom type beat",
+    "lil tecca 500lbs type beat",
+    "dark thoughts type beat",
     "lil tecca type beat {year}",
     "free lil tecca type beat",
     "lil tecca type beat free",
@@ -2493,11 +2832,7 @@
     "pluggnb type beat",
     "lil tecca beat",
     "lil tjay type beat",
-    "lil uzi vert type beat",
-    "polo g type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free pluggnb type beat"
+    "lil uzi vert type beat"
    ]
   },
   "polo-g": {
@@ -2516,8 +2851,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Rapstar",
+    "Pop Out",
+    "Martin & Gina",
+    "Heartless",
+    "Go Stupid"
+   ],
    "template_tags": [
     "polo g type beat",
+    "polo g rapstar type beat",
+    "pop out type beat",
+    "martin & gina type beat",
     "polo g type beat {year}",
     "free polo g type beat",
     "polo g type beat free",
@@ -2533,9 +2878,7 @@
     "lil durk type beat",
     "rod wave type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "polo g x lil durk type beat",
-    "free piano type beat"
+    "type beat {year}"
    ]
   },
   "lil-tjay": {
@@ -2556,8 +2899,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Calling My Phone",
+    "F.N",
+    "Leaked",
+    "Ruthless",
+    "Headshot"
+   ],
    "template_tags": [
     "lil tjay type beat",
+    "calling my phone type beat",
+    "lil tjay fn type beat",
+    "lil tjay leaked type beat",
     "lil tjay type beat {year}",
     "free lil tjay type beat",
     "lil tjay type beat free",
@@ -2571,11 +2924,7 @@
     "r&b type beat",
     "lil tjay beat",
     "polo g type beat",
-    "a boogie wit da hoodie type beat",
-    "lil tecca type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free melodic drill type beat"
+    "a boogie wit da hoodie type beat"
    ]
   },
   "a-boogie": {
@@ -2596,8 +2945,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Drowning",
+    "Look Back at It",
+    "Swervin",
+    "Startender",
+    "Jungle"
+   ],
    "template_tags": [
     "a boogie wit da hoodie type beat",
+    "a boogie wit da hoodie drowning type beat",
+    "look back at it type beat",
+    "a boogie wit da hoodie swervin type beat",
     "a boogie wit da hoodie type beat {year}",
     "free a boogie wit da hoodie type beat",
     "a boogie wit da hoodie type beat free",
@@ -2605,11 +2964,7 @@
     "a boogie type beat",
     "a boogie wit da hoodie type instrumental",
     "a boogie wit da hoodie x lil tjay type beat",
-    "a boogie wit da hoodie melodic trap type beat",
-    "a boogie wit da hoodie r&b type beat",
-    "melodic trap type beat",
-    "r&b type beat",
-    "a boogie wit da hoodie beat"
+    "a boogie wit da hoodie melodic trap type beat"
    ]
   },
   "roddy-ricch": {
@@ -2630,8 +2985,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "The Box",
+    "High Fashion",
+    "Down Below",
+    "Late at Night",
+    "Every Season"
+   ],
    "template_tags": [
     "roddy ricch type beat",
+    "the box type beat",
+    "high fashion type beat",
+    "down below type beat",
     "roddy ricch type beat {year}",
     "free roddy ricch type beat",
     "roddy ricch type beat free",
@@ -2644,9 +3009,7 @@
     "melodic trap type beat",
     "west coast type beat",
     "roddy ricch beat",
-    "a boogie wit da hoodie type beat",
-    "gunna type beat",
-    "nba youngboy type beat"
+    "gunna type beat"
    ]
   },
   "jack-harlow": {
@@ -2665,8 +3028,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Lovin On Me",
+    "First Class",
+    "WHATS POPPIN",
+    "Tyler Herro",
+    "Churchill Downs"
+   ],
    "template_tags": [
     "jack harlow type beat",
+    "lovin on me type beat",
+    "first class type beat",
+    "whats poppin type beat",
     "jack harlow type beat {year}",
     "free jack harlow type beat",
     "jack harlow type beat free",
@@ -2680,10 +3053,7 @@
     "jack harlow beat",
     "drake type beat",
     "dababy type beat",
-    "j. cole type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "jack harlow x dababy type beat"
+    "j. cole type beat"
    ]
   },
   "post-malone": {
@@ -2704,8 +3074,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "rockstar",
+    "Sunflower",
+    "Circles",
+    "Congratulations",
+    "Better Now"
+   ],
    "template_tags": [
     "post malone type beat",
+    "post malone rockstar type beat",
+    "post malone sunflower type beat",
+    "post malone circles type beat",
     "post malone type beat {year}",
     "free post malone type beat",
     "post malone type beat free",
@@ -2718,11 +3098,7 @@
     "pop rap type beat",
     "guitar type beat",
     "post malone beat",
-    "swae lee type beat",
-    "the weeknd type beat",
-    "juice wrld type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "swae lee type beat"
    ]
   },
   "swae-lee": {
@@ -2743,8 +3119,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Sunflower",
+    "Unforgettable",
+    "Black Beatles",
+    "Won't Be Late",
+    "Guatemala"
+   ],
    "template_tags": [
     "swae lee type beat",
+    "swae lee sunflower type beat",
+    "swae lee unforgettable type beat",
+    "black beatles type beat",
     "swae lee type beat {year}",
     "free swae lee type beat",
     "swae lee type beat free",
@@ -2758,11 +3144,7 @@
     "r&b type beat",
     "swae lee beat",
     "post malone type beat",
-    "travis scott type beat",
-    "don toliver type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free melodic trap type beat"
+    "travis scott type beat"
    ]
   },
   "trippie-redd": {
@@ -2783,8 +3165,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Miss The Rage",
+    "Love Scars",
+    "Taking a Walk",
+    "Dark Knight Dummo",
+    "Topanga"
+   ],
    "template_tags": [
     "trippie redd type beat",
+    "miss the rage type beat",
+    "love scars type beat",
+    "taking a walk type beat",
     "trippie redd type beat {year}",
     "free trippie redd type beat",
     "trippie redd type beat free",
@@ -2797,10 +3189,7 @@
     "melodic trap type beat",
     "rage type beat",
     "trippie redd beat",
-    "juice wrld type beat",
-    "lil uzi vert type beat",
-    "xxxtentacion type beat",
-    "free type beat {year}"
+    "juice wrld type beat"
    ]
   },
   "xxxtentacion": {
@@ -2821,8 +3210,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "SAD!",
+    "Moonlight",
+    "Jocelyn Flores",
+    "Look At Me!",
+    "changes"
+   ],
    "template_tags": [
     "xxxtentacion type beat",
+    "xxxtentacion sad type beat",
+    "xxxtentacion moonlight type beat",
+    "jocelyn flores type beat",
     "xxxtentacion type beat {year}",
     "free xxxtentacion type beat",
     "xxxtentacion type beat free",
@@ -2834,11 +3233,7 @@
     "xxxtentacion sad piano type beat",
     "emo type beat",
     "sad piano type beat",
-    "xxxtentacion beat",
-    "ski mask the slump god type beat",
-    "juice wrld type beat",
-    "lil peep type beat",
-    "free type beat {year}"
+    "xxxtentacion beat"
    ]
   },
   "ski-mask": {
@@ -2859,8 +3254,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Faucet Failure",
+    "Catch Me Outside",
+    "BabyWipe",
+    "Nuketown",
+    "Take a Step Back"
+   ],
    "template_tags": [
     "ski mask the slump god type beat",
+    "faucet failure type beat",
+    "catch me outside type beat",
+    "ski mask the slump god babywipe type beat",
     "ski mask the slump god type beat {year}",
     "free ski mask the slump god type beat",
     "ski mask the slump god type beat free",
@@ -2869,10 +3274,7 @@
     "ski mask the slump god type instrumental",
     "ski mask the slump god x xxxtentacion type beat",
     "ski mask the slump god trap type beat",
-    "ski mask the slump god underground type beat",
-    "trap type beat",
-    "underground type beat",
-    "ski mask the slump god beat"
+    "trap type beat"
    ]
   },
   "lil-peep": {
@@ -2893,8 +3295,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Star Shopping",
+    "Falling Down",
+    "Awful Things",
+    "Save That Shit",
+    "Benz Truck"
+   ],
    "template_tags": [
     "lil peep type beat",
+    "star shopping type beat",
+    "falling down type beat",
+    "awful things type beat",
     "lil peep type beat {year}",
     "free lil peep type beat",
     "lil peep type beat free",
@@ -2909,10 +3321,7 @@
     "lil peep beat",
     "juice wrld type beat",
     "xxxtentacion type beat",
-    "$uicideboy$ type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "lil peep x xxxtentacion type beat"
+    "$uicideboy$ type beat"
    ]
   },
   "the-kid-laroi": {
@@ -2933,8 +3342,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Stay",
+    "Without You",
+    "Thousand Miles",
+    "Girls",
+    "So Done"
+   ],
    "template_tags": [
     "the kid laroi type beat",
+    "the kid laroi stay type beat",
+    "without you type beat",
+    "thousand miles type beat",
     "the kid laroi type beat {year}",
     "free the kid laroi type beat",
     "the kid laroi type beat free",
@@ -2946,11 +3365,7 @@
     "the kid laroi melodic trap type beat",
     "the kid laroi pop type beat",
     "melodic trap type beat",
-    "pop type beat",
-    "the kid laroi beat",
-    "juice wrld type beat",
-    "lil tecca type beat",
-    "post malone type beat"
+    "pop type beat"
    ]
   },
   "toosii": {
@@ -2968,8 +3383,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Favorite Song",
+    "Love Is...",
+    "Meet Me Outside",
+    "Truth Be Told",
+    "Love Cycle"
+   ],
    "template_tags": [
     "toosii type beat",
+    "favorite song type beat",
+    "love is type beat",
+    "meet me outside type beat",
     "toosii type beat {year}",
     "free toosii type beat",
     "toosii type beat free",
@@ -2985,9 +3410,7 @@
     "lil tjay type beat",
     "kevin gates type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "toosii x lil tjay type beat",
-    "free r&b type beat"
+    "type beat {year}"
    ]
   },
   "suicideboys": {
@@ -3009,8 +3432,16 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Paris",
+    "Antarctica",
+    "Carrollton"
+   ],
    "template_tags": [
     "$uicideboy$ type beat",
+    "$uicideboy$ paris type beat",
+    "$uicideboy$ antarctica type beat",
+    "$uicideboy$ carrollton type beat",
     "$uicideboy$ type beat {year}",
     "free $uicideboy$ type beat",
     "$uicideboy$ type beat free",
@@ -3022,12 +3453,7 @@
     "$uicideboy$ dark trap type beat",
     "$uicideboy$ phonk type beat",
     "dark trap type beat",
-    "phonk type beat",
-    "$uicideboy$ beat",
-    "ghostemane type beat",
-    "denzel curry type beat",
-    "lil peep type beat",
-    "type beat {year}"
+    "phonk type beat"
    ]
   },
   "ghostemane": {
@@ -3046,8 +3472,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Mercury: Retrograde",
+    "Flesh",
+    "Lazaretto",
+    "AI",
+    "Kybalion"
+   ],
    "template_tags": [
     "ghostemane type beat",
+    "mercury retrograde type beat",
+    "ghostemane flesh type beat",
+    "ghostemane lazaretto type beat",
     "ghostemane type beat {year}",
     "free ghostemane type beat",
     "ghostemane type beat free",
@@ -3060,10 +3496,7 @@
     "metal type beat",
     "ghostemane beat",
     "$uicideboy$ type beat",
-    "denzel curry type beat",
-    "ski mask the slump god type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "denzel curry type beat"
    ]
   },
   "denzel-curry": {
@@ -3082,8 +3515,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Ultimate",
+    "Walkin",
+    "Clout Cobain",
+    "Ricky",
+    "Sumo"
+   ],
    "template_tags": [
     "denzel curry type beat",
+    "denzel curry ultimate type beat",
+    "denzel curry walkin type beat",
+    "clout cobain type beat",
     "denzel curry type beat {year}",
     "free denzel curry type beat",
     "denzel curry type beat free",
@@ -3096,10 +3539,7 @@
     "boom bap type beat",
     "denzel curry beat",
     "jid type beat",
-    "ski mask the slump god type beat",
-    "kendrick lamar type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "kendrick lamar type beat"
    ]
   },
   "lancey-foux": {
@@ -3117,8 +3557,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "LANCEY OR LANCEY",
+    "25WAGG3DOU2",
+    "MMM HMM",
+    "Black & Tan",
+    "India"
+   ],
    "template_tags": [
     "lancey foux type beat",
+    "lancey or lancey type beat",
+    "lancey foux 25wagg3dou2 type beat",
+    "mmm hmm type beat",
     "lancey foux type beat {year}",
     "free lancey foux type beat",
     "lancey foux type beat free",
@@ -3132,10 +3582,7 @@
     "lancey foux beat",
     "ken carson type beat",
     "destroy lonely type beat",
-    "playboi carti type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free rage type beat"
+    "type beat {year}"
    ]
   },
   "summrs": {
@@ -3154,8 +3601,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Marble Floors",
+    "FREEZER",
+    "Countup",
+    "just cant",
+    "Back 2 Da Basics"
+   ],
    "template_tags": [
     "summrs type beat",
+    "marble floors type beat",
+    "summrs freezer type beat",
+    "summrs countup type beat",
     "summrs type beat {year}",
     "free summrs type beat",
     "summrs type beat free",
@@ -3171,10 +3628,7 @@
     "kankan type beat",
     "nettspend type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "summrs x kankan type beat",
-    "free pluggnb type beat",
-    "free plugg type beat"
+    "type beat {year}"
    ]
   },
   "autumn": {
@@ -3195,8 +3649,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Nina!",
+    "One Way!",
+    "Still The Same!",
+    "Talk Is Cheap!",
+    "Want It All!"
+   ],
    "template_tags": [
     "autumn! type beat",
+    "autumn! nina type beat",
+    "one way type beat",
+    "still the same type beat",
     "autumn! type beat {year}",
     "free autumn! type beat",
     "autumn! type beat free",
@@ -3212,10 +3676,7 @@
     "summrs type beat",
     "kankan type beat",
     "lucki type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "autumn! x kankan type beat",
-    "free pluggnb type beat"
+    "free type beat {year}"
    ]
   },
   "kankan": {
@@ -3234,8 +3695,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Wokeup",
+    "Fuk Tha Clout",
+    "Not Da Same",
+    "Goin' To Hell",
+    "AP Skelly"
+   ],
    "template_tags": [
     "kankan type beat",
+    "kankan wokeup type beat",
+    "fuk tha clout type beat",
+    "not da same type beat",
     "kankan type beat {year}",
     "free kankan type beat",
     "kankan type beat free",
@@ -3251,10 +3722,7 @@
     "autumn! type beat",
     "pi'erre bourne type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "kankan x autumn! type beat",
-    "free plugg type beat",
-    "free pluggnb type beat"
+    "type beat {year}"
    ]
   },
   "lucki": {
@@ -3273,8 +3741,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Randomly",
+    "Sunset",
+    "RIP",
+    "Roundtripski",
+    "Slow Down"
+   ],
    "template_tags": [
     "lucki type beat",
+    "lucki randomly type beat",
+    "lucki sunset type beat",
+    "lucki rip type beat",
     "lucki type beat {year}",
     "free lucki type beat",
     "lucki type beat free",
@@ -3291,8 +3769,6 @@
     "autumn! type beat",
     "free type beat {year}",
     "type beat {year}",
-    "lucki x future type beat",
-    "free dark plugg type beat",
     "free plugg type beat"
    ]
   },
@@ -3314,8 +3790,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Drunk And Nasty",
+    "Poof",
+    "Switching Lanes",
+    "Sunflower Seeds",
+    "Guillotine"
+   ],
    "template_tags": [
     "pi'erre bourne type beat",
+    "drunk and nasty type beat",
+    "pi'erre bourne poof type beat",
+    "switching lanes type beat",
     "pi'erre bourne type beat {year}",
     "free pi'erre bourne type beat",
     "pi'erre bourne type beat free",
@@ -3326,11 +3812,7 @@
     "pi'erre bourne plugg type beat",
     "pi'erre bourne melodic trap type beat",
     "plugg type beat",
-    "melodic trap type beat",
-    "pi'erre bourne beat",
-    "playboi carti type beat",
-    "lil uzi vert type beat",
-    "kankan type beat"
+    "melodic trap type beat"
    ]
   },
   "sofaygo": {
@@ -3349,8 +3831,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Knock Knock",
+    "Everyday",
+    "Hell Yeah",
+    "Off The Map",
+    "Let's Lose Our Minds"
+   ],
    "template_tags": [
     "sofaygo type beat",
+    "knock knock type beat",
+    "sofaygo everyday type beat",
+    "hell yeah type beat",
     "sofaygo type beat {year}",
     "free sofaygo type beat",
     "sofaygo type beat free",
@@ -3365,9 +3857,7 @@
     "travis scott type beat",
     "don toliver type beat",
     "lil tecca type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "sofaygo x don toliver type beat"
+    "type beat {year}"
    ]
   },
   "bladee": {
@@ -3385,8 +3875,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Be Nice 2 Me",
+    "Girls just want to have fun",
+    "Reality Surf",
+    "Obedient",
+    "Western Union"
+   ],
    "template_tags": [
     "bladee type beat",
+    "be nice 2 me type beat",
+    "girls just want to have fun type beat",
+    "reality surf type beat",
     "bladee type beat {year}",
     "free bladee type beat",
     "bladee type beat free",
@@ -3401,11 +3901,7 @@
     "yung lean type beat",
     "lil peep type beat",
     "nettspend type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "bladee x lil peep type beat",
-    "free cloud rap type beat",
-    "free drain type beat"
+    "free type beat {year}"
    ]
   },
   "yung-lean": {
@@ -3423,8 +3919,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Ginseng Strip 2002",
+    "Kyoto",
+    "Hurt",
+    "Agony",
+    "Red Bottom Sky"
+   ],
    "template_tags": [
     "yung lean type beat",
+    "ginseng strip 2002 type beat",
+    "yung lean kyoto type beat",
+    "yung lean hurt type beat",
     "yung lean type beat {year}",
     "free yung lean type beat",
     "yung lean type beat free",
@@ -3438,10 +3944,7 @@
     "yung lean beat",
     "bladee type beat",
     "lil peep type beat",
-    "a$ap rocky type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "yung lean x lil peep type beat"
+    "a$ap rocky type beat"
    ]
   },
   "earl-sweatshirt": {
@@ -3459,8 +3962,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Chum",
+    "Earl",
+    "Grief",
+    "Hive",
+    "Whoa"
+   ],
    "template_tags": [
     "earl sweatshirt type beat",
+    "earl sweatshirt chum type beat",
+    "earl sweatshirt earl type beat",
+    "earl sweatshirt grief type beat",
     "earl sweatshirt type beat {year}",
     "free earl sweatshirt type beat",
     "earl sweatshirt type beat free",
@@ -3471,10 +3984,6 @@
     "earl sweatshirt abstract type beat",
     "lofi type beat",
     "abstract type beat",
-    "earl sweatshirt beat",
-    "tyler the creator type beat",
-    "mf doom type beat",
-    "mac miller type beat",
     "type beat {year}"
    ]
   },
@@ -3496,8 +4005,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Surround Sound",
+    "NEVER",
+    "Off Deez",
+    "151 Rum",
+    "Dance Now"
+   ],
    "template_tags": [
     "jid type beat",
+    "surround sound type beat",
+    "jid never type beat",
+    "off deez type beat",
     "jid type beat {year}",
     "free jid type beat",
     "jid type beat free",
@@ -3515,8 +4034,6 @@
     "denzel curry type beat",
     "free type beat {year}",
     "type beat {year}",
-    "jid x kendrick lamar type beat",
-    "free boom bap type beat",
     "free jazz type beat"
    ]
   },
@@ -3538,8 +4055,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "family ties",
+    "ORANGE SODA",
+    "range brothers",
+    "trademark usa",
+    "gorgeous"
+   ],
    "template_tags": [
     "baby keem type beat",
+    "family ties type beat",
+    "orange soda type beat",
+    "range brothers type beat",
     "baby keem type beat {year}",
     "free baby keem type beat",
     "baby keem type beat free",
@@ -3553,10 +4080,7 @@
     "trap type beat",
     "baby keem beat",
     "kendrick lamar type beat",
-    "travis scott type beat",
-    "tyler the creator type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "travis scott type beat"
    ]
   },
   "tyler-the-creator": {
@@ -3577,8 +4101,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "See You Again",
+    "EARFQUAKE",
+    "NEW MAGIC WAND",
+    "Sticky",
+    "Yonkers"
+   ],
    "template_tags": [
     "tyler the creator type beat",
+    "see you again type beat",
+    "tyler the creator earfquake type beat",
+    "new magic wand type beat",
     "tyler the creator type beat {year}",
     "free tyler the creator type beat",
     "tyler the creator type beat free",
@@ -3588,11 +4122,7 @@
     "tyler the creator x frank ocean type beat",
     "tyler the creator neo soul type beat",
     "tyler the creator experimental type beat",
-    "neo soul type beat",
-    "experimental type beat",
-    "tyler the creator beat",
-    "frank ocean type beat",
-    "a$ap rocky type beat"
+    "neo soul type beat"
    ]
   },
   "asap-rocky": {
@@ -3614,8 +4144,17 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Praise The Lord",
+    "Sundress",
+    "Fashion Killa",
+    "L$D"
+   ],
    "template_tags": [
     "a$ap rocky type beat",
+    "praise the lord type beat",
+    "a$ap rocky sundress type beat",
+    "fashion killa type beat",
     "a$ap rocky type beat {year}",
     "free a$ap rocky type beat",
     "a$ap rocky type beat free",
@@ -3628,11 +4167,7 @@
     "a$ap rocky trap type beat",
     "cloud rap type beat",
     "trap type beat",
-    "a$ap rocky beat",
-    "tyler the creator type beat",
-    "travis scott type beat",
-    "playboi carti type beat",
-    "type beat {year}"
+    "a$ap rocky beat"
    ]
   },
   "mac-miller": {
@@ -3650,8 +4185,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Self Care",
+    "Good News",
+    "Dang!",
+    "The Spins",
+    "Ladders"
+   ],
    "template_tags": [
     "mac miller type beat",
+    "self care type beat",
+    "good news type beat",
+    "mac miller dang type beat",
     "mac miller type beat {year}",
     "free mac miller type beat",
     "mac miller type beat free",
@@ -3666,9 +4211,7 @@
     "kid cudi type beat",
     "earl sweatshirt type beat",
     "j. cole type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "mac miller x earl sweatshirt type beat"
+    "type beat {year}"
    ]
   },
   "kid-cudi": {
@@ -3688,8 +4231,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Pursuit Of Happiness",
+    "Day 'N' Nite",
+    "Soundtrack 2 My Life",
+    "Memories",
+    "Erase Me"
+   ],
    "template_tags": [
     "kid cudi type beat",
+    "pursuit of happiness type beat",
+    "day n nite type beat",
+    "soundtrack 2 my life type beat",
     "kid cudi type beat {year}",
     "free kid cudi type beat",
     "kid cudi type beat free",
@@ -3703,10 +4256,7 @@
     "alternative type beat",
     "kid cudi beat",
     "kanye west type beat",
-    "travis scott type beat",
-    "mac miller type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "mac miller type beat"
    ]
   },
   "logic": {
@@ -3724,8 +4274,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "1-800-273-8255",
+    "Homicide",
+    "Everyday",
+    "Under Pressure",
+    "Gang Related"
+   ],
    "template_tags": [
     "logic type beat",
+    "1 800 273 8255 type beat",
+    "logic homicide type beat",
+    "logic everyday type beat",
     "logic type beat {year}",
     "free logic type beat",
     "logic type beat free",
@@ -3742,9 +4302,7 @@
     "eminem type beat",
     "free type beat {year}",
     "type beat {year}",
-    "logic x j. cole type beat",
-    "free boom bap type beat",
-    "free lyrical type beat"
+    "free boom bap type beat"
    ]
   },
   "nf": {
@@ -3761,8 +4319,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Let You Down",
+    "The Search",
+    "When I Grow Up",
+    "Time",
+    "Paralyzed"
+   ],
    "template_tags": [
     "nf type beat",
+    "let you down type beat",
+    "the search type beat",
+    "when i grow up type beat",
     "nf type beat {year}",
     "free nf type beat",
     "nf type beat free",
@@ -3779,8 +4347,7 @@
     "free type beat {year}",
     "type beat {year}",
     "nf x logic type beat",
-    "free dark piano type beat",
-    "free cinematic type beat"
+    "free dark piano type beat"
    ]
   },
   "chief-keef": {
@@ -3800,8 +4367,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Love Sosa",
+    "I Don't Like",
+    "Faneto",
+    "Hate Being Sober",
+    "3Hunna"
+   ],
    "template_tags": [
     "chief keef type beat",
+    "love sosa type beat",
+    "i dont like type beat",
+    "chief keef faneto type beat",
     "chief keef type beat {year}",
     "free chief keef type beat",
     "chief keef type beat free",
@@ -3815,10 +4392,7 @@
     "drill type beat",
     "chief keef beat",
     "king von type beat",
-    "g herbo type beat",
-    "lil durk type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "g herbo type beat"
    ]
   },
   "king-von": {
@@ -3839,8 +4413,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Took Her To The O",
+    "Crazy Story",
+    "Armed & Dangerous",
+    "Crazy Story 2.0",
+    "I Am What I Am"
+   ],
    "template_tags": [
     "king von type beat",
+    "took her to the o type beat",
+    "crazy story type beat",
+    "armed & dangerous type beat",
     "king von type beat {year}",
     "free king von type beat",
     "king von type beat free",
@@ -3855,10 +4439,7 @@
     "king von beat",
     "lil durk type beat",
     "chief keef type beat",
-    "g herbo type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "king von x chief keef type beat"
+    "type beat {year}"
    ]
   },
   "g-herbo": {
@@ -3879,8 +4460,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "PTSD",
+    "Went Legit",
+    "Who Run It",
+    "Kill Shit",
+    "Lord Knows"
+   ],
    "template_tags": [
     "g herbo type beat",
+    "g herbo ptsd type beat",
+    "went legit type beat",
+    "who run it type beat",
     "g herbo type beat {year}",
     "free g herbo type beat",
     "g herbo type beat free",
@@ -3896,9 +4487,7 @@
     "lil durk type beat",
     "king von type beat",
     "chief keef type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "g herbo x king von type beat"
+    "type beat {year}"
    ]
   },
   "fivio-foreign": {
@@ -3919,8 +4508,17 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Big Drip",
+    "City of Gods",
+    "Paris to Tokyo",
+    "Magic City"
+   ],
    "template_tags": [
     "fivio foreign type beat",
+    "big drip type beat",
+    "city of gods type beat",
+    "paris to tokyo type beat",
     "fivio foreign type beat {year}",
     "free fivio foreign type beat",
     "fivio foreign type beat free",
@@ -3932,11 +4530,7 @@
     "fivio foreign brooklyn drill type beat",
     "ny drill type beat",
     "brooklyn drill type beat",
-    "fivio foreign beat",
-    "pop smoke type beat",
-    "kay flock type beat",
-    "dd osama type beat",
-    "type beat {year}"
+    "fivio foreign beat"
    ]
   },
   "kay-flock": {
@@ -3955,8 +4549,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Shake It",
+    "Being Honest",
+    "PSA",
+    "Is Ya Ready",
+    "FTO"
+   ],
    "template_tags": [
     "kay flock type beat",
+    "shake it type beat",
+    "being honest type beat",
+    "kay flock psa type beat",
     "kay flock type beat {year}",
     "free kay flock type beat",
     "kay flock type beat free",
@@ -3970,10 +4574,7 @@
     "kay flock beat",
     "dd osama type beat",
     "fivio foreign type beat",
-    "pop smoke type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "kay flock x fivio foreign type beat"
+    "pop smoke type beat"
    ]
   },
   "dd-osama": {
@@ -3992,8 +4593,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Upnow",
+    "Letter 2 Notti",
+    "Fun",
+    "Pelle",
+    "Let's Do It"
+   ],
    "template_tags": [
     "dd osama type beat",
+    "dd osama upnow type beat",
+    "letter 2 notti type beat",
+    "dd osama fun type beat",
     "dd osama type beat {year}",
     "free dd osama type beat",
     "dd osama type beat free",
@@ -4007,10 +4618,7 @@
     "dd osama beat",
     "kay flock type beat",
     "sleepy hallow type beat",
-    "ice spice type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "dd osama x sleepy hallow type beat"
+    "ice spice type beat"
    ]
   },
   "sleepy-hallow": {
@@ -4029,8 +4637,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "2055",
+    "Deep End Freestyle",
+    "Die Young",
+    "Molly",
+    "Weight On Me"
+   ],
    "template_tags": [
     "sleepy hallow type beat",
+    "sleepy hallow 2055 type beat",
+    "deep end freestyle type beat",
+    "die young type beat",
     "sleepy hallow type beat {year}",
     "free sleepy hallow type beat",
     "sleepy hallow type beat free",
@@ -4042,10 +4660,7 @@
     "ny drill type beat",
     "melodic drill type beat",
     "sleepy hallow beat",
-    "kay flock type beat",
-    "pop smoke type beat",
-    "dd osama type beat",
-    "free type beat {year}"
+    "kay flock type beat"
    ]
   },
   "ice-spice": {
@@ -4064,8 +4679,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Munch",
+    "In Ha Mood",
+    "Princess Diana",
+    "Deli",
+    "Think U The Shit"
+   ],
    "template_tags": [
     "ice spice type beat",
+    "ice spice munch type beat",
+    "in ha mood type beat",
+    "princess diana type beat",
     "ice spice type beat {year}",
     "free ice spice type beat",
     "ice spice type beat free",
@@ -4079,10 +4704,7 @@
     "ice spice beat",
     "cash cobain type beat",
     "central cee type beat",
-    "nicki minaj type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free ny drill type beat"
+    "type beat {year}"
    ]
   },
   "cash-cobain": {
@@ -4101,8 +4723,17 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Fisherrr",
+    "Hoes Be Mad",
+    "SOMEBODY LOVES ME PT. 2",
+    "SWAG"
+   ],
    "template_tags": [
     "cash cobain type beat",
+    "cash cobain fisherrr type beat",
+    "hoes be mad type beat",
+    "somebody loves me pt 2 type beat",
     "cash cobain type beat {year}",
     "free cash cobain type beat",
     "cash cobain type beat free",
@@ -4114,11 +4745,7 @@
     "sexy drill type beat",
     "ny drill type beat",
     "cash cobain beat",
-    "ice spice type beat",
-    "kay flock type beat",
-    "bandmanrill type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "ice spice type beat"
    ]
   },
   "bandmanrill": {
@@ -4137,8 +4764,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Heartbroken",
+    "Real Hips",
+    "Tonight's Da Night Freestyle",
+    "WHO YOU TOUCH",
+    "JIGGY IN JERSEY Pt2"
+   ],
    "template_tags": [
     "bandmanrill type beat",
+    "bandmanrill heartbroken type beat",
+    "real hips type beat",
+    "tonights da night freestyle type beat",
     "bandmanrill type beat {year}",
     "free bandmanrill type beat",
     "bandmanrill type beat free",
@@ -4150,12 +4787,7 @@
     "jersey club type beat",
     "drill type beat",
     "bandmanrill beat",
-    "cash cobain type beat",
-    "ice spice type beat",
-    "kay flock type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free drill type beat"
+    "cash cobain type beat"
    ]
   },
   "kyle-richh": {
@@ -4174,8 +4806,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Or What",
+    "Bent",
+    "Notti Bop",
+    "Creep",
+    "Beckham"
+   ],
    "template_tags": [
     "kyle richh type beat",
+    "or what type beat",
+    "kyle richh bent type beat",
+    "notti bop type beat",
     "kyle richh type beat {year}",
     "free kyle richh type beat",
     "kyle richh type beat free",
@@ -4189,10 +4831,7 @@
     "kyle richh beat",
     "cash cobain type beat",
     "bandmanrill type beat",
-    "ice spice type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "kyle richh x bandmanrill type beat"
+    "ice spice type beat"
    ]
   },
   "babytron": {
@@ -4212,8 +4851,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Jesus Shuttlesworth",
+    "#Certified",
+    "Out on Bond",
+    "Prince of the Mitten",
+    "Emperor of the Universe"
+   ],
    "template_tags": [
     "babytron type beat",
+    "jesus shuttlesworth type beat",
+    "babytron certified type beat",
+    "out on bond type beat",
     "babytron type beat {year}",
     "free babytron type beat",
     "babytron type beat free",
@@ -4228,10 +4877,7 @@
     "babytron beat",
     "veeze type beat",
     "sada baby type beat",
-    "tee grizzley type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "babytron x sada baby type beat"
+    "type beat {year}"
    ]
   },
   "veeze": {
@@ -4249,8 +4895,17 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Safe 2",
+    "Sorry Not Sorry",
+    "Get Lucki",
+    "guillermoandrade"
+   ],
    "template_tags": [
     "veeze type beat",
+    "safe 2 type beat",
+    "sorry not sorry type beat",
+    "get lucki type beat",
     "veeze type beat {year}",
     "free veeze type beat",
     "veeze type beat free",
@@ -4266,9 +4921,7 @@
     "sada baby type beat",
     "tee grizzley type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "veeze x sada baby type beat",
-    "free detroit type beat"
+    "type beat {year}"
    ]
   },
   "sada-baby": {
@@ -4286,8 +4939,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Whole Lotta Choppas",
+    "Bloxk Party",
+    "Pressin",
+    "Aktivated",
+    "Free Joe Exotic"
+   ],
    "template_tags": [
     "sada baby type beat",
+    "whole lotta choppas type beat",
+    "bloxk party type beat",
+    "sada baby pressin type beat",
     "sada baby type beat {year}",
     "free sada baby type beat",
     "sada baby type beat free",
@@ -4301,11 +4964,7 @@
     "sada baby beat",
     "babytron type beat",
     "tee grizzley type beat",
-    "veeze type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "sada baby x tee grizzley type beat",
-    "free trap type beat"
+    "veeze type beat"
    ]
   },
   "tee-grizzley": {
@@ -4323,8 +4982,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "First Day Out",
+    "From The D To The A",
+    "IKYFL",
+    "IDGAF",
+    "Freddy Krueger"
+   ],
    "template_tags": [
     "tee grizzley type beat",
+    "first day out type beat",
+    "from the d to the a type beat",
+    "tee grizzley ikyfl type beat",
     "tee grizzley type beat {year}",
     "free tee grizzley type beat",
     "tee grizzley type beat free",
@@ -4337,11 +5006,7 @@
     "trap type beat",
     "tee grizzley beat",
     "sada baby type beat",
-    "babytron type beat",
-    "veeze type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free detroit type beat"
+    "babytron type beat"
    ]
   },
   "sza": {
@@ -4360,8 +5025,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Kill Bill",
+    "Snooze",
+    "Saturn",
+    "Good Days",
+    "Love Galore"
+   ],
    "template_tags": [
     "sza type beat",
+    "kill bill type beat",
+    "sza snooze type beat",
+    "sza saturn type beat",
     "sza type beat {year}",
     "free sza type beat",
     "sza type beat free",
@@ -4378,9 +5053,7 @@
     "frank ocean type beat",
     "free type beat {year}",
     "type beat {year}",
-    "sza x brent faiyaz type beat",
-    "free r&b type beat",
-    "free alt r&b type beat"
+    "sza x brent faiyaz type beat"
    ]
   },
   "brent-faiyaz": {
@@ -4399,8 +5072,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Dead Man Walking",
+    "Clouded",
+    "ALL MINE",
+    "Trust",
+    "Gravity"
+   ],
    "template_tags": [
     "brent faiyaz type beat",
+    "dead man walking type beat",
+    "brent faiyaz clouded type beat",
+    "all mine type beat",
     "brent faiyaz type beat {year}",
     "free brent faiyaz type beat",
     "brent faiyaz type beat free",
@@ -4413,10 +5096,7 @@
     "alt r&b type beat",
     "brent faiyaz beat",
     "partynextdoor type beat",
-    "giveon type beat",
-    "bryson tiller type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "giveon type beat"
    ]
   },
   "bryson-tiller": {
@@ -4435,8 +5115,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Don't",
+    "Exchange",
+    "Sorry Not Sorry",
+    "Whatever She Wants",
+    "Right My Wrongs"
+   ],
    "template_tags": [
     "bryson tiller type beat",
+    "bryson tiller dont type beat",
+    "bryson tiller exchange type beat",
+    "sorry not sorry type beat",
     "bryson tiller type beat {year}",
     "free bryson tiller type beat",
     "bryson tiller type beat free",
@@ -4448,11 +5138,7 @@
     "trapsoul type beat",
     "r&b type beat",
     "bryson tiller beat",
-    "partynextdoor type beat",
-    "drake type beat",
-    "brent faiyaz type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "partynextdoor type beat"
    ]
   },
   "partynextdoor": {
@@ -4474,8 +5160,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Come And See Me",
+    "Recognize",
+    "Break From Toronto",
+    "Belong To The City",
+    "Loyal"
+   ],
    "template_tags": [
     "partynextdoor type beat",
+    "come and see me type beat",
+    "partynextdoor recognize type beat",
+    "break from toronto type beat",
     "partynextdoor type beat {year}",
     "free partynextdoor type beat",
     "partynextdoor type beat free",
@@ -4487,11 +5183,7 @@
     "partynextdoor r&b type beat",
     "partynextdoor dancehall type beat",
     "r&b type beat",
-    "dancehall type beat",
-    "partynextdoor beat",
-    "drake type beat",
-    "bryson tiller type beat",
-    "brent faiyaz type beat"
+    "dancehall type beat"
    ]
   },
   "summer-walker": {
@@ -4510,8 +5202,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Girls Need Love",
+    "Playing Games",
+    "Body",
+    "No Love",
+    "Come Thru"
+   ],
    "template_tags": [
     "summer walker type beat",
+    "girls need love type beat",
+    "playing games type beat",
+    "summer walker body type beat",
     "summer walker type beat {year}",
     "free summer walker type beat",
     "summer walker type beat free",
@@ -4524,11 +5226,7 @@
     "trapsoul type beat",
     "summer walker beat",
     "sza type beat",
-    "bryson tiller type beat",
-    "brent faiyaz type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free r&b type beat"
+    "bryson tiller type beat"
    ]
   },
   "frank-ocean": {
@@ -4547,8 +5245,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Pink + White",
+    "Lost",
+    "Nights",
+    "Thinkin Bout You",
+    "Ivy"
+   ],
    "template_tags": [
     "frank ocean type beat",
+    "pink white type beat",
+    "frank ocean lost type beat",
+    "frank ocean nights type beat",
     "frank ocean type beat {year}",
     "free frank ocean type beat",
     "frank ocean type beat free",
@@ -4561,10 +5269,7 @@
     "neo soul type beat",
     "frank ocean beat",
     "tyler the creator type beat",
-    "sza type beat",
-    "brent faiyaz type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "sza type beat"
    ]
   },
   "chris-brown": {
@@ -4584,8 +5289,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Under The Influence",
+    "With You",
+    "No Guidance",
+    "Loyal",
+    "Residuals"
+   ],
    "template_tags": [
     "chris brown type beat",
+    "under the influence type beat",
+    "with you type beat",
+    "no guidance type beat",
     "chris brown type beat {year}",
     "free chris brown type beat",
     "chris brown type beat free",
@@ -4599,11 +5314,7 @@
     "dance type beat",
     "chris brown beat",
     "the weeknd type beat",
-    "drake type beat",
-    "summer walker type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free r&b type beat"
+    "drake type beat"
    ]
   },
   "giveon": {
@@ -4621,8 +5332,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Heartbreak Anniversary",
+    "Like I Want You",
+    "For Tonight",
+    "Stuck On You",
+    "Lie Again"
+   ],
    "template_tags": [
     "giveon type beat",
+    "heartbreak anniversary type beat",
+    "like i want you type beat",
+    "for tonight type beat",
     "giveon type beat {year}",
     "free giveon type beat",
     "giveon type beat free",
@@ -4638,10 +5359,7 @@
     "frank ocean type beat",
     "sza type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "giveon x frank ocean type beat",
-    "free r&b type beat",
-    "free soul type beat"
+    "type beat {year}"
    ]
   },
   "dave": {
@@ -4662,8 +5380,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Sprinter",
+    "Funky Friday",
+    "Starlight",
+    "Location",
+    "Thiago Silva"
+   ],
    "template_tags": [
     "dave type beat",
+    "dave sprinter type beat",
+    "funky friday type beat",
+    "dave starlight type beat",
     "dave type beat {year}",
     "free dave type beat",
     "dave type beat free",
@@ -4680,10 +5408,7 @@
     "stormzy type beat",
     "j hus type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "dave x stormzy type beat",
-    "free uk rap type beat",
-    "free piano type beat"
+    "type beat {year}"
    ]
   },
   "stormzy": {
@@ -4702,8 +5427,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Vossi Bop",
+    "Shut Up",
+    "Big For Your Boots",
+    "Own It",
+    "Crown"
+   ],
    "template_tags": [
     "stormzy type beat",
+    "vossi bop type beat",
+    "shut up type beat",
+    "big for your boots type beat",
     "stormzy type beat {year}",
     "free stormzy type beat",
     "stormzy type beat free",
@@ -4719,10 +5454,7 @@
     "skepta type beat",
     "aitch type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "stormzy x skepta type beat",
-    "free grime type beat",
-    "free uk rap type beat"
+    "type beat {year}"
    ]
   },
   "skepta": {
@@ -4740,8 +5472,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Shutdown",
+    "That's Not Me",
+    "Energy",
+    "Greaze Mode",
+    "Man"
+   ],
    "template_tags": [
     "skepta type beat",
+    "skepta shutdown type beat",
+    "thats not me type beat",
+    "skepta energy type beat",
     "skepta type beat {year}",
     "free skepta type beat",
     "skepta type beat free",
@@ -4757,10 +5499,7 @@
     "dave type beat",
     "central cee type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "skepta x dave type beat",
-    "free grime type beat",
-    "free uk rap type beat"
+    "type beat {year}"
    ]
   },
   "digga-d": {
@@ -4778,8 +5517,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Woi",
+    "Pump 101",
+    "Girls All Around The World",
+    "Bringing It Back",
+    "Who?"
+   ],
    "template_tags": [
     "digga d type beat",
+    "digga d woi type beat",
+    "pump 101 type beat",
+    "girls all around the world type beat",
     "digga d type beat {year}",
     "free digga d type beat",
     "digga d type beat free",
@@ -4794,10 +5543,7 @@
     "headie one type beat",
     "central cee type beat",
     "dave type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "digga d x central cee type beat",
-    "free uk drill type beat"
+    "free type beat {year}"
    ]
   },
   "headie-one": {
@@ -4815,8 +5561,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Ain't It Different",
+    "Only You Freestyle",
+    "18HUNNA",
+    "Both",
+    "Princess Cuts"
+   ],
    "template_tags": [
     "headie one type beat",
+    "aint it different type beat",
+    "only you freestyle type beat",
+    "headie one 18hunna type beat",
     "headie one type beat {year}",
     "free headie one type beat",
     "headie one type beat free",
@@ -4829,11 +5585,7 @@
     "melodic drill type beat",
     "headie one beat",
     "digga d type beat",
-    "central cee type beat",
-    "dave type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free uk drill type beat"
+    "central cee type beat"
    ]
   },
   "aitch": {
@@ -4851,8 +5603,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "RMB",
+    "Taste",
+    "Rain",
+    "Baby",
+    "UFO"
+   ],
    "template_tags": [
     "aitch type beat",
+    "aitch rmb type beat",
+    "aitch taste type beat",
+    "aitch rain type beat",
     "aitch type beat {year}",
     "free aitch type beat",
     "aitch type beat free",
@@ -4869,9 +5631,7 @@
     "dave type beat",
     "free type beat {year}",
     "type beat {year}",
-    "aitch x stormzy type beat",
-    "free uk rap type beat",
-    "free bouncy type beat"
+    "aitch x stormzy type beat"
    ]
   },
   "j-hus": {
@@ -4889,8 +5649,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Did You See",
+    "Who Told You",
+    "Bouff Daddy",
+    "Dem Boy Paigon",
+    "Spirit"
+   ],
    "template_tags": [
     "j hus type beat",
+    "did you see type beat",
+    "who told you type beat",
+    "bouff daddy type beat",
     "j hus type beat {year}",
     "free j hus type beat",
     "j hus type beat free",
@@ -4906,10 +5676,7 @@
     "dave type beat",
     "stormzy type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "j hus x dave type beat",
-    "free afroswing type beat",
-    "free uk rap type beat"
+    "type beat {year}"
    ]
   },
   "burna-boy": {
@@ -4930,8 +5697,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Last Last",
+    "Ye",
+    "On The Low",
+    "City Boys",
+    "Anybody"
+   ],
    "template_tags": [
     "burna boy type beat",
+    "last last type beat",
+    "burna boy ye type beat",
+    "on the low type beat",
     "burna boy type beat {year}",
     "free burna boy type beat",
     "burna boy type beat free",
@@ -4946,10 +5723,7 @@
     "burna boy beat",
     "wizkid type beat",
     "davido type beat",
-    "rema type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "burna boy x davido type beat"
+    "rema type beat"
    ]
   },
   "wizkid": {
@@ -4968,8 +5742,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Essence",
+    "Come Closer",
+    "Ojuelegba",
+    "Joro",
+    "Ginger"
+   ],
    "template_tags": [
     "wizkid type beat",
+    "wizkid essence type beat",
+    "come closer type beat",
+    "wizkid ojuelegba type beat",
     "wizkid type beat {year}",
     "free wizkid type beat",
     "wizkid type beat free",
@@ -4985,10 +5769,7 @@
     "tems type beat",
     "davido type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "wizkid x tems type beat",
-    "free afrobeats type beat",
-    "free afro r&b type beat"
+    "type beat {year}"
    ]
   },
   "rema": {
@@ -5006,8 +5787,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Calm Down",
+    "Dumebi",
+    "Charm",
+    "Ozeba",
+    "Woman"
+   ],
    "template_tags": [
     "rema type beat",
+    "calm down type beat",
+    "rema dumebi type beat",
+    "rema charm type beat",
     "rema type beat {year}",
     "free rema type beat",
     "rema type beat free",
@@ -5024,9 +5815,7 @@
     "asake type beat",
     "free type beat {year}",
     "type beat {year}",
-    "rema x wizkid type beat",
-    "free afrobeats type beat",
-    "free afro rave type beat"
+    "rema x wizkid type beat"
    ]
   },
   "asake": {
@@ -5044,8 +5833,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Lonely At The Top",
+    "Remember",
+    "Joha",
+    "Sungba",
+    "Terminator"
+   ],
    "template_tags": [
     "asake type beat",
+    "lonely at the top type beat",
+    "asake remember type beat",
+    "asake joha type beat",
     "asake type beat {year}",
     "free asake type beat",
     "asake type beat free",
@@ -5061,10 +5860,7 @@
     "rema type beat",
     "davido type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "asake x rema type beat",
-    "free amapiano type beat",
-    "free afrobeats type beat"
+    "type beat {year}"
    ]
   },
   "davido": {
@@ -5082,8 +5878,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Fall",
+    "Unavailable",
+    "If",
+    "Feel",
+    "Assurance"
+   ],
    "template_tags": [
     "davido type beat",
+    "davido fall type beat",
+    "davido unavailable type beat",
+    "davido if type beat",
     "davido type beat {year}",
     "free davido type beat",
     "davido type beat free",
@@ -5099,10 +5905,7 @@
     "wizkid type beat",
     "asake type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "davido x wizkid type beat",
-    "free afrobeats type beat",
-    "free afropop type beat"
+    "type beat {year}"
    ]
   },
   "tems": {
@@ -5120,8 +5923,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Free Mind",
+    "Love Me JeJe",
+    "Me & U",
+    "Higher",
+    "Crazy Tings"
+   ],
    "template_tags": [
     "tems type beat",
+    "free mind type beat",
+    "love me jeje type beat",
+    "me & u type beat",
     "tems type beat {year}",
     "free tems type beat",
     "tems type beat free",
@@ -5139,8 +5952,7 @@
     "free type beat {year}",
     "type beat {year}",
     "tems x sza type beat",
-    "free afro r&b type beat",
-    "free r&b type beat"
+    "free afro r&b type beat"
    ]
   },
   "snoop-dogg": {
@@ -5160,8 +5972,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Drop It Like It's Hot",
+    "Gin and Juice",
+    "Young, Wild & Free",
+    "Beautiful",
+    "Sensual Seduction"
+   ],
    "template_tags": [
     "snoop dogg type beat",
+    "drop it like its hot type beat",
+    "gin and juice type beat",
+    "young wild & free type beat",
     "snoop dogg type beat {year}",
     "free snoop dogg type beat",
     "snoop dogg type beat free",
@@ -5175,11 +5997,7 @@
     "g-funk type beat",
     "snoop dogg beat",
     "dr. dre type beat",
-    "nipsey hussle type beat",
-    "2pac type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free g-funk type beat"
+    "2pac type beat"
    ]
   },
   "dr-dre": {
@@ -5200,8 +6018,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Still D.R.E.",
+    "The Next Episode",
+    "Forgot About Dre",
+    "I Need A Doctor",
+    "What's The Difference"
+   ],
    "template_tags": [
     "dr. dre type beat",
+    "still dre type beat",
+    "the next episode type beat",
+    "forgot about dre type beat",
     "dr. dre type beat {year}",
     "free dr. dre type beat",
     "dr. dre type beat free",
@@ -5217,10 +6045,7 @@
     "dr. dre beat",
     "snoop dogg type beat",
     "eminem type beat",
-    "2pac type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "dr. dre x eminem type beat"
+    "2pac type beat"
    ]
   },
   "2pac": {
@@ -5241,8 +6066,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Hit 'Em Up",
+    "Ambitionz Az A Ridah",
+    "California Love",
+    "Changes",
+    "All Eyez On Me"
+   ],
    "template_tags": [
     "2pac type beat",
+    "hit em up type beat",
+    "ambitionz az a ridah type beat",
+    "california love type beat",
     "2pac type beat {year}",
     "free 2pac type beat",
     "2pac type beat free",
@@ -5258,10 +6093,7 @@
     "dr. dre type beat",
     "snoop dogg type beat",
     "the notorious b.i.g. type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "2pac x snoop dogg type beat",
-    "free west coast type beat"
+    "free type beat {year}"
    ]
   },
   "nipsey-hussle": {
@@ -5282,8 +6114,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Racks in the Middle",
+    "Hussle & Motivate",
+    "Double Up",
+    "Grinding All My Life",
+    "Last Time That I Checc'd"
+   ],
    "template_tags": [
     "nipsey hussle type beat",
+    "racks in the middle type beat",
+    "hussle & motivate type beat",
+    "double up type beat",
     "nipsey hussle type beat {year}",
     "free nipsey hussle type beat",
     "nipsey hussle type beat free",
@@ -5295,11 +6137,7 @@
     "nipsey hussle soulful type beat",
     "west coast type beat",
     "soulful type beat",
-    "nipsey hussle beat",
-    "snoop dogg type beat",
-    "kendrick lamar type beat",
-    "blxst type beat",
-    "free type beat {year}"
+    "nipsey hussle beat"
    ]
   },
   "yg": {
@@ -5317,8 +6155,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Big Bank",
+    "Go Loko",
+    "Toot It And Boot It",
+    "Left, Right",
+    "Who Do You Love?"
+   ],
    "template_tags": [
     "yg type beat",
+    "big bank type beat",
+    "go loko type beat",
+    "toot it and boot it type beat",
     "yg type beat {year}",
     "free yg type beat",
     "yg type beat free",
@@ -5335,9 +6183,7 @@
     "kendrick lamar type beat",
     "free type beat {year}",
     "type beat {year}",
-    "yg x blxst type beat",
-    "free west coast type beat",
-    "free ratchet type beat"
+    "yg x blxst type beat"
    ]
   },
   "blxst": {
@@ -5355,8 +6201,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Chosen",
+    "Overrated",
+    "Be Alone",
+    "About You",
+    "Keep Calling"
+   ],
    "template_tags": [
     "blxst type beat",
+    "blxst chosen type beat",
+    "blxst overrated type beat",
+    "be alone type beat",
     "blxst type beat {year}",
     "free blxst type beat",
     "blxst type beat free",
@@ -5372,10 +6228,7 @@
     "yg type beat",
     "roddy ricch type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "blxst x yg type beat",
-    "free west coast type beat",
-    "free r&b type beat"
+    "type beat {year}"
    ]
   },
   "larry-june": {
@@ -5393,8 +6246,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Smoothies In 1991",
+    "Watering My Plants",
+    "Let's Drive To Vegas",
+    "Private Valet",
+    "89 Earthquake"
+   ],
    "template_tags": [
     "larry june type beat",
+    "smoothies in 1991 type beat",
+    "watering my plants type beat",
+    "lets drive to vegas type beat",
     "larry june type beat {year}",
     "free larry june type beat",
     "larry june type beat free",
@@ -5406,11 +6269,7 @@
     "west coast type beat",
     "soul sample type beat",
     "larry june beat",
-    "nipsey hussle type beat",
-    "blxst type beat",
-    "freddie gibbs type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "nipsey hussle type beat"
    ]
   },
   "bad-bunny": {
@@ -5431,8 +6290,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "DtMF",
+    "Tití Me Preguntó",
+    "Me Porto Bonito",
+    "BAILE INoLVIDABLE",
+    "DÁKITI"
+   ],
    "template_tags": [
     "bad bunny type beat",
+    "bad bunny dtmf type beat",
+    "titi me pregunto type beat",
+    "me porto bonito type beat",
     "bad bunny type beat {year}",
     "free bad bunny type beat",
     "bad bunny type beat free",
@@ -5446,10 +6315,7 @@
     "latin trap type beat",
     "bad bunny beat",
     "anuel aa type beat",
-    "feid type beat",
-    "rauw alejandro type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "feid type beat"
    ]
   },
   "anuel-aa": {
@@ -5470,8 +6336,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "China",
+    "Secreto",
+    "Ella Quiere Beber",
+    "Hasta Que Dios Diga",
+    "Brindemos"
+   ],
    "template_tags": [
     "anuel aa type beat",
+    "anuel aa china type beat",
+    "anuel aa secreto type beat",
+    "ella quiere beber type beat",
     "anuel aa type beat {year}",
     "free anuel aa type beat",
     "anuel aa type beat free",
@@ -5485,11 +6361,7 @@
     "reggaeton type beat",
     "anuel aa beat",
     "bad bunny type beat",
-    "eladio carrion type beat",
-    "ozuna type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "free latin trap type beat"
+    "eladio carrion type beat"
    ]
   },
   "eladio-carrion": {
@@ -5510,8 +6382,17 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Coco Chanel",
+    "Kemba Walker",
+    "Mbappe",
+    "Si La Calle Llama"
+   ],
    "template_tags": [
     "eladio carrion type beat",
+    "coco chanel type beat",
+    "kemba walker type beat",
+    "eladio carrion mbappe type beat",
     "eladio carrion type beat {year}",
     "free eladio carrion type beat",
     "eladio carrion type beat free",
@@ -5523,11 +6404,7 @@
     "eladio carrion trap type beat",
     "latin trap type beat",
     "trap type beat",
-    "eladio carrion beat",
-    "bad bunny type beat",
-    "anuel aa type beat",
-    "myke towers type beat",
-    "free type beat {year}"
+    "eladio carrion beat"
    ]
   },
   "myke-towers": {
@@ -5545,8 +6422,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "LALA",
+    "Bandido",
+    "Diosa",
+    "Girl",
+    "La Curiosidad"
+   ],
    "template_tags": [
     "myke towers type beat",
+    "myke towers lala type beat",
+    "myke towers bandido type beat",
+    "myke towers diosa type beat",
     "myke towers type beat {year}",
     "free myke towers type beat",
     "myke towers type beat free",
@@ -5559,9 +6446,6 @@
     "reggaeton type beat",
     "myke towers beat",
     "anuel aa type beat",
-    "rauw alejandro type beat",
-    "eladio carrion type beat",
-    "free type beat {year}",
     "type beat {year}"
    ]
   },
@@ -5580,8 +6464,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Se Preparó",
+    "Hey Mor",
+    "Baila Baila Baila",
+    "Caramelo",
+    "Taki Taki"
+   ],
    "template_tags": [
     "ozuna type beat",
+    "se preparo type beat",
+    "hey mor type beat",
+    "baila baila baila type beat",
     "ozuna type beat {year}",
     "free ozuna type beat",
     "ozuna type beat free",
@@ -5597,9 +6491,7 @@
     "bad bunny type beat",
     "j balvin type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "ozuna x bad bunny type beat",
-    "free reggaeton type beat"
+    "type beat {year}"
    ]
   },
   "feid": {
@@ -5620,8 +6512,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "LUNA",
+    "Classy 101",
+    "Normal",
+    "FELIZ CUMPLEAÑOS FERXXO",
+    "PORFA"
+   ],
    "template_tags": [
     "feid type beat",
+    "feid luna type beat",
+    "classy 101 type beat",
+    "feid normal type beat",
     "feid type beat {year}",
     "free feid type beat",
     "feid type beat free",
@@ -5638,9 +6540,7 @@
     "bad bunny type beat",
     "rauw alejandro type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "feid x bad bunny type beat",
-    "free reggaeton type beat"
+    "type beat {year}"
    ]
   },
   "karol-g": {
@@ -5658,8 +6558,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "TQG",
+    "Provenza",
+    "Si Antes Te Hubiera Conocido",
+    "BICHOTA",
+    "Tusa"
+   ],
    "template_tags": [
     "karol g type beat",
+    "karol g tqg type beat",
+    "karol g provenza type beat",
+    "si antes te hubiera conocido type beat",
     "karol g type beat {year}",
     "free karol g type beat",
     "karol g type beat free",
@@ -5674,10 +6584,7 @@
     "feid type beat",
     "bad bunny type beat",
     "j balvin type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "karol g x bad bunny type beat",
-    "free reggaeton type beat"
+    "type beat {year}"
    ]
   },
   "rauw-alejandro": {
@@ -5697,8 +6604,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Todo de Ti",
+    "Desesperados",
+    "Lokera",
+    "Baby Hello",
+    "Punto 40"
+   ],
    "template_tags": [
     "rauw alejandro type beat",
+    "todo de ti type beat",
+    "rauw alejandro desesperados type beat",
+    "rauw alejandro lokera type beat",
     "rauw alejandro type beat {year}",
     "free rauw alejandro type beat",
     "rauw alejandro type beat free",
@@ -5709,12 +6626,7 @@
     "rauw alejandro reggaeton type beat",
     "rauw alejandro latin r&b type beat",
     "reggaeton type beat",
-    "latin r&b type beat",
-    "rauw alejandro beat",
-    "bad bunny type beat",
-    "feid type beat",
-    "myke towers type beat",
-    "type beat {year}"
+    "latin r&b type beat"
    ]
   },
   "j-balvin": {
@@ -5735,8 +6647,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Mi Gente",
+    "Ginza",
+    "Safari",
+    "Rojo",
+    "In Da Getto"
+   ],
    "template_tags": [
     "j balvin type beat",
+    "mi gente type beat",
+    "j balvin ginza type beat",
+    "j balvin safari type beat",
     "j balvin type beat {year}",
     "free j balvin type beat",
     "j balvin type beat free",
@@ -5751,10 +6673,7 @@
     "j balvin beat",
     "bad bunny type beat",
     "karol g type beat",
-    "feid type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "j balvin x karol g type beat"
+    "feid type beat"
    ]
   },
   "quevedo": {
@@ -5772,8 +6691,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Quevedo: Bzrp Music Sessions, Vol. 52",
+    "Columbia",
+    "Playa del Inglés",
+    "Punto G",
+    "Vista al Mar"
+   ],
    "template_tags": [
     "quevedo type beat",
+    "quevedo bzrp music sessions vol 52 type beat",
+    "quevedo columbia type beat",
+    "playa del ingles type beat",
     "quevedo type beat {year}",
     "free quevedo type beat",
     "quevedo type beat free",
@@ -5787,11 +6716,7 @@
     "quevedo beat",
     "bad bunny type beat",
     "feid type beat",
-    "eladio carrion type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "quevedo x feid type beat",
-    "free reggaeton type beat"
+    "eladio carrion type beat"
    ]
   },
   "peso-pluma": {
@@ -5808,8 +6733,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Ella Baila Sola",
+    "LADY GAGA",
+    "PRC",
+    "Por las Noches",
+    "QLONA"
+   ],
    "template_tags": [
     "peso pluma type beat",
+    "ella baila sola type beat",
+    "lady gaga type beat",
+    "peso pluma prc type beat",
     "peso pluma type beat {year}",
     "free peso pluma type beat",
     "peso pluma type beat free",
@@ -5821,10 +6756,7 @@
     "corridos tumbados type beat",
     "regional mexican type beat",
     "peso pluma beat",
-    "natanael cano type beat",
-    "junior h type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "natanael cano type beat"
    ]
   },
   "natanael-cano": {
@@ -5841,8 +6773,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "AMG",
+    "Madonna",
+    "PRC",
+    "Amor Tumbado",
+    "Mi Bello Angel"
+   ],
    "template_tags": [
     "natanael cano type beat",
+    "natanael cano amg type beat",
+    "natanael cano madonna type beat",
+    "natanael cano prc type beat",
     "natanael cano type beat {year}",
     "free natanael cano type beat",
     "natanael cano type beat free",
@@ -5852,11 +6794,7 @@
     "natanael cano corridos tumbados type beat",
     "natanael cano regional mexican type beat",
     "corridos tumbados type beat",
-    "regional mexican type beat",
-    "natanael cano beat",
-    "peso pluma type beat",
-    "junior h type beat",
-    "free type beat {year}"
+    "regional mexican type beat"
    ]
   },
   "junior-h": {
@@ -5873,8 +6811,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "El Azul",
+    "Fin de Semana",
+    "Y LLORO",
+    "LADY GAGA",
+    "Los Botones Azules"
+   ],
    "template_tags": [
     "junior h type beat",
+    "el azul type beat",
+    "fin de semana type beat",
+    "y lloro type beat",
     "junior h type beat {year}",
     "free junior h type beat",
     "junior h type beat free",
@@ -5887,10 +6835,7 @@
     "regional mexican type beat",
     "junior h beat",
     "natanael cano type beat",
-    "peso pluma type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "junior h x peso pluma type beat"
+    "peso pluma type beat"
    ]
   },
   "eminem": {
@@ -5911,8 +6856,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Lose Yourself",
+    "Mockingbird",
+    "Without Me",
+    "Till I Collapse",
+    "The Real Slim Shady"
+   ],
    "template_tags": [
     "eminem type beat",
+    "lose yourself type beat",
+    "eminem mockingbird type beat",
+    "without me type beat",
     "eminem type beat {year}",
     "free eminem type beat",
     "eminem type beat free",
@@ -5928,11 +6883,7 @@
     "dr. dre type beat",
     "nf type beat",
     "50 cent type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "eminem x nf type beat",
-    "free hard type beat",
-    "free boom bap type beat"
+    "free type beat {year}"
    ]
   },
   "jay-z": {
@@ -5953,8 +6904,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Empire State Of Mind",
+    "99 Problems",
+    "Run This Town",
+    "Big Pimpin'",
+    "Dirt Off Your Shoulder"
+   ],
    "template_tags": [
     "jay-z type beat",
+    "empire state of mind type beat",
+    "99 problems type beat",
+    "run this town type beat",
     "jay-z type beat {year}",
     "free jay-z type beat",
     "jay-z type beat free",
@@ -5970,10 +6931,7 @@
     "jay-z beat",
     "kanye west type beat",
     "nas type beat",
-    "the notorious b.i.g. type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "jay-z x nas type beat"
+    "the notorious b.i.g. type beat"
    ]
   },
   "nas": {
@@ -5992,8 +6950,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "N.Y. State Of Mind",
+    "If I Ruled The World",
+    "The World Is Yours",
+    "One Mic",
+    "Hate Me Now"
+   ],
    "template_tags": [
     "nas type beat",
+    "ny state of mind type beat",
+    "if i ruled the world type beat",
+    "the world is yours type beat",
     "nas type beat {year}",
     "free nas type beat",
     "nas type beat free",
@@ -6009,10 +6977,7 @@
     "the notorious b.i.g. type beat",
     "mobb deep type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "nas x the notorious b.i.g. type beat",
-    "free boom bap type beat",
-    "free soul sample type beat"
+    "type beat {year}"
    ]
   },
   "the-notorious-big": {
@@ -6034,8 +6999,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Juicy",
+    "Hypnotize",
+    "Big Poppa",
+    "Mo Money Mo Problems",
+    "Notorious Thugs"
+   ],
    "template_tags": [
     "the notorious b.i.g. type beat",
+    "the notorious b.i.g. juicy type beat",
+    "the notorious b.i.g. hypnotize type beat",
+    "big poppa type beat",
     "the notorious b.i.g. type beat {year}",
     "free the notorious b.i.g. type beat",
     "the notorious b.i.g. type beat free",
@@ -6044,12 +7019,7 @@
     "biggie smalls type beat",
     "the notorious b.i.g. type instrumental",
     "the notorious b.i.g. x 2pac type beat",
-    "the notorious b.i.g. boom bap type beat",
-    "the notorious b.i.g. 90s type beat",
-    "boom bap type beat",
-    "90s type beat",
-    "the notorious b.i.g. beat",
-    "nas type beat"
+    "the notorious b.i.g. boom bap type beat"
    ]
   },
   "mobb-deep": {
@@ -6067,8 +7037,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Shook Ones, Pt. II",
+    "Survival of the Fittest",
+    "Quiet Storm",
+    "Hell On Earth",
+    "Got It Twisted"
+   ],
    "template_tags": [
     "mobb deep type beat",
+    "shook ones pt ii type beat",
+    "survival of the fittest type beat",
+    "quiet storm type beat",
     "mobb deep type beat {year}",
     "free mobb deep type beat",
     "mobb deep type beat free",
@@ -6082,10 +7062,7 @@
     "mobb deep beat",
     "nas type beat",
     "the notorious b.i.g. type beat",
-    "jay-z type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "mobb deep x the notorious b.i.g. type beat"
+    "jay-z type beat"
    ]
   },
   "50-cent": {
@@ -6103,8 +7080,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "In Da Club",
+    "Many Men",
+    "Candy Shop",
+    "P.I.M.P.",
+    "21 Questions"
+   ],
    "template_tags": [
     "50 cent type beat",
+    "in da club type beat",
+    "many men type beat",
+    "candy shop type beat",
     "50 cent type beat {year}",
     "free 50 cent type beat",
     "50 cent type beat free",
@@ -6120,10 +7107,7 @@
     "dr. dre type beat",
     "jay-z type beat",
     "free type beat {year}",
-    "type beat {year}",
-    "50 cent x dr. dre type beat",
-    "free east coast type beat",
-    "free hard type beat"
+    "type beat {year}"
    ]
   },
   "mf-doom": {
@@ -6141,8 +7125,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Rapp Snitch Knishes",
+    "All Caps",
+    "Accordion",
+    "Doomsday",
+    "One Beer"
+   ],
    "template_tags": [
     "mf doom type beat",
+    "rapp snitch knishes type beat",
+    "all caps type beat",
+    "mf doom accordion type beat",
     "mf doom type beat {year}",
     "free mf doom type beat",
     "mf doom type beat free",
@@ -6157,10 +7151,7 @@
     "j dilla type beat",
     "earl sweatshirt type beat",
     "westside gunn type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "mf doom x earl sweatshirt type beat",
-    "free boom bap type beat"
+    "free type beat {year}"
    ]
   },
   "j-dilla": {
@@ -6180,8 +7171,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Don't Cry",
+    "So Far to Go",
+    "Workinonit",
+    "Time: The Donut of the Heart",
+    "Last Donut of the Night"
+   ],
    "template_tags": [
     "j dilla type beat",
+    "dont cry type beat",
+    "so far to go type beat",
+    "j dilla workinonit type beat",
     "j dilla type beat {year}",
     "free j dilla type beat",
     "j dilla type beat free",
@@ -6197,9 +7198,7 @@
     "mf doom type beat",
     "kanye west type beat",
     "earl sweatshirt type beat",
-    "free type beat {year}",
-    "type beat {year}",
-    "j dilla x kanye west type beat"
+    "type beat {year}"
    ]
   },
   "westside-gunn": {
@@ -6217,8 +7216,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Brossface Brippler",
+    "327",
+    "Michael Irvin",
+    "Steve Behr",
+    "Bubba Chuck"
+   ],
    "template_tags": [
     "westside gunn type beat",
+    "brossface brippler type beat",
+    "westside gunn 327 type beat",
+    "michael irvin type beat",
     "westside gunn type beat {year}",
     "free westside gunn type beat",
     "westside gunn type beat free",
@@ -6230,11 +7239,7 @@
     "griselda type beat",
     "boom bap type beat",
     "westside gunn beat",
-    "mf doom type beat",
-    "mobb deep type beat",
-    "nas type beat",
-    "free type beat {year}",
-    "type beat {year}"
+    "mf doom type beat"
    ]
   },
   "freddie-gibbs": {
@@ -6252,8 +7257,18 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [
+    "Thuggin'",
+    "Crime Pays",
+    "Shame",
+    "Scottie Beam",
+    "Gang Signs"
+   ],
    "template_tags": [
     "freddie gibbs type beat",
+    "freddie gibbs thuggin type beat",
+    "crime pays type beat",
+    "freddie gibbs shame type beat",
     "freddie gibbs type beat {year}",
     "free freddie gibbs type beat",
     "freddie gibbs type beat free",
@@ -6265,10 +7280,7 @@
     "soul sample type beat",
     "boom bap type beat",
     "freddie gibbs beat",
-    "larry june type beat",
-    "westside gunn type beat",
-    "kendrick lamar type beat",
-    "free type beat {year}"
+    "type beat {year}"
    ]
   }
  },
@@ -6324,6 +7336,7 @@
     "free trap type beat instrumental",
     "free trap type beat no copyright"
    ],
+   "top_songs": [],
    "template_tags": [
     "trap type beat",
     "free trap type beat",
@@ -6358,6 +7371,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "dark trap type beat",
     "dark trap type beat {year}",
@@ -6433,6 +7447,7 @@
     "drill type beat fast",
     "free drill type beat with hook"
    ],
+   "top_songs": [],
    "template_tags": [
     "drill type beat",
     "free drill type beat",
@@ -6467,6 +7482,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "uk drill type beat",
     "uk drill type beat {year}",
@@ -6541,6 +7557,7 @@
     "rage type beat trippie redd",
     "free melodic rage type beat"
    ],
+   "top_songs": [],
    "template_tags": [
     "rage type beat",
     "free rage type beat",
@@ -6573,6 +7590,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "pluggnb type beat",
     "pluggnb type beat {year}",
@@ -6604,6 +7622,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "r&b type beat",
     "r&b type beat {year}",
@@ -6680,6 +7699,7 @@
     "boom bap type beat sample",
     "free boom bap type beat with hook"
    ],
+   "top_songs": [],
    "template_tags": [
     "boom bap type beat",
     "free boom bap type beat",
@@ -6713,6 +7733,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "jersey club type beat",
     "jersey club type beat {year}",
@@ -6745,6 +7766,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "afrobeats type beat",
     "afrobeats type beat {year}",
@@ -6778,6 +7800,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "lofi type beat",
     "lofi type beat {year}",
@@ -6811,6 +7834,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "plugg type beat",
     "plugg type beat {year}",
@@ -6844,6 +7868,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "ny drill type beat",
     "ny drill type beat {year}",
@@ -6877,6 +7902,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "jerk type beat",
     "jerk type beat {year}",
@@ -6910,6 +7936,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "memphis type beat",
     "memphis type beat {year}",
@@ -6943,6 +7970,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "detroit type beat",
     "detroit type beat {year}",
@@ -6976,6 +8004,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "west coast type beat",
     "west coast type beat {year}",
@@ -7009,6 +8038,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "phonk type beat",
     "phonk type beat {year}",
@@ -7042,6 +8072,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "emo rap type beat",
     "emo rap type beat {year}",
@@ -7075,6 +8106,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "latin trap type beat",
     "latin trap type beat {year}",
@@ -7107,6 +8139,7 @@
    ],
    "curated_tags": [],
    "searches": [],
+   "top_songs": [],
    "template_tags": [
     "reggaeton type beat",
     "reggaeton type beat {year}",

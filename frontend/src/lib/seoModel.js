@@ -1029,6 +1029,198 @@ export const tagSetLink = (slug) => {
   return isIndexedTagSet(slug) ? tagSetPath(slug) : freeTagLink(`${set.name.toLowerCase()} type beat`);
 };
 
+// Each artist's most popular songs right now, best first, from streaming and chart rankings
+// checked on the date below. They become "<song> type beat" tags, the way producers tag
+// "sicko mode type beat" or "mask off type beat", because buyers search the songs they love.
+// A one-word title keeps the artist's name ("drake passionfruit type beat") so it can't be
+// mistaken for a plain word. Refresh by hand every few months.
+export const TOP_SONGS_CHECKED = "2026-12-06";
+export const TOP_SONGS = {
+  drake: ["God's Plan", "One Dance", "Hotline Bling", "Passionfruit", "Rich Flex"],
+  "travis-scott": ["SICKO MODE", "goosebumps", "HIGHEST IN THE ROOM", "FE!N", "Antidote"],
+  future: ["Mask Off", "Life Is Good", "WAIT FOR U", "Like That", "March Madness"],
+  "ken-carson": ["Yale", "Fighting My Demons", "overseas", "Rock N Roll", "Jennifer's Body"],
+  "playboi-carti": ["Magnolia", "Sky", "Shoota", "Stop Breathing", "EVILJORDAN"],
+  "lil-uzi-vert": ["XO Tour Llif3", "Just Wanna Rock", "20 Min", "Money Longer", "The Way Life Goes"],
+  "destroy-lonely": ["if looks could kill", "VTMNTSCOAT", "NOSTYLIST", "JETLGGD", "how u feel?"],
+  yeat: ["Monëy so big", "Out thë way", "If We Being Rëal", "Flawlëss", "Talk"],
+  gunna: ["fukumean", "Pushin P", "One Call", "Sold Out Dates", "Drip Too Hard"],
+  "young-thug": ["Hot", "Best Friend", "Digits", "Ski", "Wyclef Jean"],
+  "lil-baby": ["Drip Too Hard", "Yes Indeed", "Freestyle", "Woah", "The Bigger Picture"],
+  "21-savage": ["redrum", "a lot", "Bank Account", "No Heart", "Glock In My Lap"],
+  "metro-boomin": ["Creepin'", "Superhero", "Too Many Nights", "Like That", "Trance"],
+  "nba-youngboy": ["Outside Today", "Make No Sense", "No Smoke", "Untouchable", "Genie"],
+  "juice-wrld": ["Lucid Dreams", "All Girls Are The Same", "Robbery", "Legends", "Wishing Well"],
+  "pop-smoke": ["Dior", "Welcome To The Party", "Mood Swings", "For The Night", "What You Know Bout Love"],
+  "central-cee": ["Sprinter", "Doja", "BAND4BAND", "Let Go", "Obsessed With You"],
+  "don-toliver": ["No Idea", "After Party", "No Pole", "Bandit", "Lose My Mind"],
+  "kanye-west": ["CARNIVAL", "Flashing Lights", "Heartless", "Stronger", "Gold Digger"],
+  "j-cole": ["No Role Modelz", "Middle Child", "Wet Dreamz", "First Person Shooter", "Love Yourz"],
+  "kendrick-lamar": ["Not Like Us", "HUMBLE.", "Money Trees", "luther", "tv off"],
+  "rod-wave": ["Heart On Ice", "Street Runner", "Tombstone", "Rags2Riches", "Great Gatsby"],
+  "lil-durk": ["All My Life", "Broadway Girls", "The Voice", "Ahhh Ha", "3 Headed Goat"],
+  nettspend: ["Nothing Like Uuu", "Shine N Peace", "Drankdrankdrank", "Shut Up"],
+  osamason: ["Made Sum Plans", "ik what you did last summer", "Blonde", "Pop", "Cts-V"],
+  "the-weeknd": ["Blinding Lights", "Starboy", "Save Your Tears", "The Hills", "Die For You"],
+  "lil-wayne": ["Lollipop", "A Milli", "6 Foot 7 Foot", "Mirror", "How To Love"],
+  "gucci-mane": ["Wake Up in the Sky", "I Get the Bag", "Lemonade", "Both", "Black Beatles"],
+  migos: ["Bad and Boujee", "Walk It Talk It", "Stir Fry", "T-Shirt", "MotorSport"],
+  offset: ["Ric Flair Drip", "Clout", "Fan", "Worth It", "Style Rare"],
+  "lil-yachty": ["Poland", "Minnesota", "1Night", "Strike", "Broccoli"],
+  "young-nudy": ["EA", "Peaches & Eggplants", "Hell Shell"],
+  "moneybagg-yo": ["Time Today", "Me Vs Me", "Said Sum", "Wockesha", "U Played"],
+  "key-glock": ["Ambition For Cash", "Gang Shit No Lame Shit", "Russian Cream", "Mr. Glock", "Let's Go"],
+  "young-dolph": ["Major", "RNB", "Preach", "Bagg", "100 Shots"],
+  "est-gee": ["5500 Degrees", "Lick Back", "Backstage Passes", "Thump Shit", "Real As It Gets"],
+  "pooh-shiesty": ["Back In Blood", "SUVs", "Switch It Up", "Shiesty Summer", "Hell Night"],
+  glorilla: ["Tomorrow 2", "F.N.F.", "Yeah Glo!", "TGIF", "Wanna Be"],
+  "sexyy-red": ["SkeeYee", "Pound Town", "Get It Sexyy", "U My Everything", "Looking for the Hoes"],
+  latto: ["Big Energy", "Put It On Da Floor", "Sunday Service", "Lottery", "Muwop"],
+  "cardi-b": ["Bodak Yellow", "WAP", "I Like It", "Up", "Money"],
+  "megan-thee-stallion": ["Savage", "Hiss", "Mamushi", "Body", "Thot Shit"],
+  "nicki-minaj": ["Super Bass", "Starships", "Anaconda", "Super Freaky Girl", "Chun-Li"],
+  "doja-cat": ["Say So", "Paint The Town Red", "Kiss Me More", "Woman", "Streets"],
+  "kodak-black": ["Super Gremlin", "ZEZE", "Tunnel Vision", "Roll In Peace", "No Flockin"],
+  "bossman-dlow": ["Get In With Me", "Motion Party", "Mr Pot Scraper", "Mo Chicken", "Shake Dat Ass"],
+  "kevin-gates": ["2 Phones", "Really Really", "I Don't Get Tired", "Satellites", "Out The Mud"],
+  "nle-choppa": ["Shotta Flow", "Camelot", "Walk Em Down", "Slut Me Out", "Capo"],
+  dababy: ["Rockstar", "Suge", "Bop", "Vibez", "Ball If I Want To"],
+  "lil-tecca": ["Ransom", "500lbs", "Dark Thoughts", "Lot of Me", "Never Left"],
+  "polo-g": ["Rapstar", "Pop Out", "Martin & Gina", "Heartless", "Go Stupid"],
+  "lil-tjay": ["Calling My Phone", "F.N", "Leaked", "Ruthless", "Headshot"],
+  "a-boogie": ["Drowning", "Look Back at It", "Swervin", "Startender", "Jungle"],
+  "roddy-ricch": ["The Box", "High Fashion", "Down Below", "Late at Night", "Every Season"],
+  "jack-harlow": ["Lovin On Me", "First Class", "WHATS POPPIN", "Tyler Herro", "Churchill Downs"],
+  "post-malone": ["rockstar", "Sunflower", "Circles", "Congratulations", "Better Now"],
+  "swae-lee": ["Sunflower", "Unforgettable", "Black Beatles", "Won't Be Late", "Guatemala"],
+  "trippie-redd": ["Miss The Rage", "Love Scars", "Taking a Walk", "Dark Knight Dummo", "Topanga"],
+  xxxtentacion: ["SAD!", "Moonlight", "Jocelyn Flores", "Look At Me!", "changes"],
+  "ski-mask": ["Faucet Failure", "Catch Me Outside", "BabyWipe", "Nuketown", "Take a Step Back"],
+  "lil-peep": ["Star Shopping", "Falling Down", "Awful Things", "Save That Shit", "Benz Truck"],
+  "the-kid-laroi": ["Stay", "Without You", "Thousand Miles", "Girls", "So Done"],
+  toosii: ["Favorite Song", "Love Is...", "Meet Me Outside", "Truth Be Told", "Love Cycle"],
+  suicideboys: ["Paris", "Antarctica", "Carrollton"],
+  ghostemane: ["Mercury: Retrograde", "Flesh", "Lazaretto", "AI", "Kybalion"],
+  "denzel-curry": ["Ultimate", "Walkin", "Clout Cobain", "Ricky", "Sumo"],
+  "lancey-foux": ["LANCEY OR LANCEY", "25WAGG3DOU2", "MMM HMM", "Black & Tan", "India"],
+  summrs: ["Marble Floors", "FREEZER", "Countup", "just cant", "Back 2 Da Basics"],
+  autumn: ["Nina!", "One Way!", "Still The Same!", "Talk Is Cheap!", "Want It All!"],
+  kankan: ["Wokeup", "Fuk Tha Clout", "Not Da Same", "Goin' To Hell", "AP Skelly"],
+  lucki: ["Randomly", "Sunset", "RIP", "Roundtripski", "Slow Down"],
+  "pierre-bourne": ["Drunk And Nasty", "Poof", "Switching Lanes", "Sunflower Seeds", "Guillotine"],
+  sofaygo: ["Knock Knock", "Everyday", "Hell Yeah", "Off The Map", "Let's Lose Our Minds"],
+  bladee: ["Be Nice 2 Me", "Girls just want to have fun", "Reality Surf", "Obedient", "Western Union"],
+  "yung-lean": ["Ginseng Strip 2002", "Kyoto", "Hurt", "Agony", "Red Bottom Sky"],
+  "earl-sweatshirt": ["Chum", "Earl", "Grief", "Hive", "Whoa"],
+  jid: ["Surround Sound", "NEVER", "Off Deez", "151 Rum", "Dance Now"],
+  "baby-keem": ["family ties", "ORANGE SODA", "range brothers", "trademark usa", "gorgeous"],
+  "tyler-the-creator": ["See You Again", "EARFQUAKE", "NEW MAGIC WAND", "Sticky", "Yonkers"],
+  "asap-rocky": ["Praise The Lord", "Sundress", "Fashion Killa", "L$D"],
+  "mac-miller": ["Self Care", "Good News", "Dang!", "The Spins", "Ladders"],
+  "kid-cudi": ["Pursuit Of Happiness", "Day 'N' Nite", "Soundtrack 2 My Life", "Memories", "Erase Me"],
+  logic: ["1-800-273-8255", "Homicide", "Everyday", "Under Pressure", "Gang Related"],
+  nf: ["Let You Down", "The Search", "When I Grow Up", "Time", "Paralyzed"],
+  "chief-keef": ["Love Sosa", "I Don't Like", "Faneto", "Hate Being Sober", "3Hunna"],
+  "king-von": ["Took Her To The O", "Crazy Story", "Armed & Dangerous", "Crazy Story 2.0", "I Am What I Am"],
+  "g-herbo": ["PTSD", "Went Legit", "Who Run It", "Kill Shit", "Lord Knows"],
+  "fivio-foreign": ["Big Drip", "City of Gods", "Paris to Tokyo", "Magic City"],
+  "kay-flock": ["Shake It", "Being Honest", "PSA", "Is Ya Ready", "FTO"],
+  "dd-osama": ["Upnow", "Letter 2 Notti", "Fun", "Pelle", "Let's Do It"],
+  "sleepy-hallow": ["2055", "Deep End Freestyle", "Die Young", "Molly", "Weight On Me"],
+  "ice-spice": ["Munch", "In Ha Mood", "Princess Diana", "Deli", "Think U The Shit"],
+  "cash-cobain": ["Fisherrr", "Hoes Be Mad", "SOMEBODY LOVES ME PT. 2", "SWAG"],
+  bandmanrill: ["Heartbroken", "Real Hips", "Tonight's Da Night Freestyle", "WHO YOU TOUCH", "JIGGY IN JERSEY Pt2"],
+  "kyle-richh": ["Or What", "Bent", "Notti Bop", "Creep", "Beckham"],
+  babytron: ["Jesus Shuttlesworth", "#Certified", "Out on Bond", "Prince of the Mitten", "Emperor of the Universe"],
+  veeze: ["Safe 2", "Sorry Not Sorry", "Get Lucki", "guillermoandrade"],
+  "sada-baby": ["Whole Lotta Choppas", "Bloxk Party", "Pressin", "Aktivated", "Free Joe Exotic"],
+  "tee-grizzley": ["First Day Out", "From The D To The A", "IKYFL", "IDGAF", "Freddy Krueger"],
+  sza: ["Kill Bill", "Snooze", "Saturn", "Good Days", "Love Galore"],
+  "brent-faiyaz": ["Dead Man Walking", "Clouded", "ALL MINE", "Trust", "Gravity"],
+  "bryson-tiller": ["Don't", "Exchange", "Sorry Not Sorry", "Whatever She Wants", "Right My Wrongs"],
+  partynextdoor: ["Come And See Me", "Recognize", "Break From Toronto", "Belong To The City", "Loyal"],
+  "summer-walker": ["Girls Need Love", "Playing Games", "Body", "No Love", "Come Thru"],
+  "frank-ocean": ["Pink + White", "Lost", "Nights", "Thinkin Bout You", "Ivy"],
+  "chris-brown": ["Under The Influence", "With You", "No Guidance", "Loyal", "Residuals"],
+  giveon: ["Heartbreak Anniversary", "Like I Want You", "For Tonight", "Stuck On You", "Lie Again"],
+  dave: ["Sprinter", "Funky Friday", "Starlight", "Location", "Thiago Silva"],
+  stormzy: ["Vossi Bop", "Shut Up", "Big For Your Boots", "Own It", "Crown"],
+  skepta: ["Shutdown", "That's Not Me", "Energy", "Greaze Mode", "Man"],
+  "digga-d": ["Woi", "Pump 101", "Girls All Around The World", "Bringing It Back", "Who?"],
+  "headie-one": ["Ain't It Different", "Only You Freestyle", "18HUNNA", "Both", "Princess Cuts"],
+  aitch: ["RMB", "Taste", "Rain", "Baby", "UFO"],
+  "j-hus": ["Did You See", "Who Told You", "Bouff Daddy", "Dem Boy Paigon", "Spirit"],
+  "burna-boy": ["Last Last", "Ye", "On The Low", "City Boys", "Anybody"],
+  wizkid: ["Essence", "Come Closer", "Ojuelegba", "Joro", "Ginger"],
+  rema: ["Calm Down", "Dumebi", "Charm", "Ozeba", "Woman"],
+  asake: ["Lonely At The Top", "Remember", "Joha", "Sungba", "Terminator"],
+  davido: ["Fall", "Unavailable", "If", "Feel", "Assurance"],
+  tems: ["Free Mind", "Love Me JeJe", "Me & U", "Higher", "Crazy Tings"],
+  "snoop-dogg": ["Drop It Like It's Hot", "Gin and Juice", "Young, Wild & Free", "Beautiful", "Sensual Seduction"],
+  "dr-dre": ["Still D.R.E.", "The Next Episode", "Forgot About Dre", "I Need A Doctor", "What's The Difference"],
+  "2pac": ["Hit 'Em Up", "Ambitionz Az A Ridah", "California Love", "Changes", "All Eyez On Me"],
+  "nipsey-hussle": ["Racks in the Middle", "Hussle & Motivate", "Double Up", "Grinding All My Life", "Last Time That I Checc'd"],
+  yg: ["Big Bank", "Go Loko", "Toot It And Boot It", "Left, Right", "Who Do You Love?"],
+  blxst: ["Chosen", "Overrated", "Be Alone", "About You", "Keep Calling"],
+  "larry-june": ["Smoothies In 1991", "Watering My Plants", "Let's Drive To Vegas", "Private Valet", "89 Earthquake"],
+  "bad-bunny": ["DtMF", "Tití Me Preguntó", "Me Porto Bonito", "BAILE INoLVIDABLE", "DÁKITI"],
+  "anuel-aa": ["China", "Secreto", "Ella Quiere Beber", "Hasta Que Dios Diga", "Brindemos"],
+  "eladio-carrion": ["Coco Chanel", "Kemba Walker", "Mbappe", "Si La Calle Llama"],
+  "myke-towers": ["LALA", "Bandido", "Diosa", "Girl", "La Curiosidad"],
+  ozuna: ["Se Preparó", "Hey Mor", "Baila Baila Baila", "Caramelo", "Taki Taki"],
+  feid: ["LUNA", "Classy 101", "Normal", "FELIZ CUMPLEAÑOS FERXXO", "PORFA"],
+  "karol-g": ["TQG", "Provenza", "Si Antes Te Hubiera Conocido", "BICHOTA", "Tusa"],
+  "rauw-alejandro": ["Todo de Ti", "Desesperados", "Lokera", "Baby Hello", "Punto 40"],
+  "j-balvin": ["Mi Gente", "Ginza", "Safari", "Rojo", "In Da Getto"],
+  quevedo: ["Quevedo: Bzrp Music Sessions, Vol. 52", "Columbia", "Playa del Inglés", "Punto G", "Vista al Mar"],
+  "peso-pluma": ["Ella Baila Sola", "LADY GAGA", "PRC", "Por las Noches", "QLONA"],
+  "natanael-cano": ["AMG", "Madonna", "PRC", "Amor Tumbado", "Mi Bello Angel"],
+  "junior-h": ["El Azul", "Fin de Semana", "Y LLORO", "LADY GAGA", "Los Botones Azules"],
+  eminem: ["Lose Yourself", "Mockingbird", "Without Me", "Till I Collapse", "The Real Slim Shady"],
+  "jay-z": ["Empire State Of Mind", "99 Problems", "Run This Town", "Big Pimpin'", "Dirt Off Your Shoulder"],
+  nas: ["N.Y. State Of Mind", "If I Ruled The World", "The World Is Yours", "One Mic", "Hate Me Now"],
+  "the-notorious-big": ["Juicy", "Hypnotize", "Big Poppa", "Mo Money Mo Problems", "Notorious Thugs"],
+  "mobb-deep": ["Shook Ones, Pt. II", "Survival of the Fittest", "Quiet Storm", "Hell On Earth", "Got It Twisted"],
+  "50-cent": ["In Da Club", "Many Men", "Candy Shop", "P.I.M.P.", "21 Questions"],
+  "mf-doom": ["Rapp Snitch Knishes", "All Caps", "Accordion", "Doomsday", "One Beer"],
+  "j-dilla": ["Don't Cry", "So Far to Go", "Workinonit", "Time: The Donut of the Heart", "Last Donut of the Night"],
+  "westside-gunn": ["Brossface Brippler", "327", "Michael Irvin", "Steve Behr", "Bubba Chuck"],
+  "freddie-gibbs": ["Thuggin'", "Crime Pays", "Shame", "Scottie Beam", "Gang Signs"],
+};
+
+const plainSong = (song) =>
+  String(song ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s*[([].*$/, "")
+    .replace(/([a-z])!([a-z])/g, "$1i$2") // "FE!N" -> "fein"
+    .replace(/['\u2019!.?]/g, "")
+    .replace(/[^a-z0-9&$]+/g, " ")
+    .trim();
+
+/** "Sicko Mode" -> "sicko mode type beat"; "Passionfruit" by Drake -> "drake passionfruit type beat". */
+export const songTag = (artistName, song) => {
+  const clean = plainSong(song);
+  if (!clean || clean.length > 40) return "";
+  return clean.includes(" ") ? `${clean} type beat` : `${String(artistName).toLowerCase()} ${clean} type beat`;
+};
+
+/** The artist's top songs as tags, best first. */
+export const songTagsFor = (slug) => {
+  const artist = ARTISTS[slug];
+  if (!artist) return [];
+  const out = [];
+  (TOP_SONGS[slug] || []).forEach((song) => {
+    const tag = songTag(artist.name, song);
+    if (tag && !out.includes(tag)) out.push(tag);
+  });
+  return out;
+};
+
+// How many song tags go in the 500-character set; the rest are offered as swaps.
+const SONG_TAGS_IN_SET = 3;
+
 // What buyers type into YouTube search for each indexed tag set, from YouTube's search
 // suggestions on the date below, cleaned of video ids, producer names and song titles.
 // "{year}" stands for the current year. "results" is YouTube's own count of videos for
@@ -1218,7 +1410,9 @@ export const tagsFor = (slug, year) => {
   if (!set) return [];
   const n = set.name.toLowerCase();
   const curated = curatedTags(slug, year);
-  if (curated.length) return fitTags([`${n} type beat`, ...curated]);
+  const songs = songTagsFor(slug).slice(0, SONG_TAGS_IN_SET);
+  // The artist's own core tags first (name, free, year), then their top songs, then the rest.
+  if (curated.length) return fitTags([`${n} type beat`, ...curated.slice(0, 4), ...songs, ...curated.slice(4)]);
   const rel = (set.related || []).map((r) => (ARTISTS[r] ? ARTISTS[r].name.toLowerCase() : "")).filter(Boolean);
   // What buyers actually search comes first; "no tags" and "no copyright" describe the audio,
   // not the beat, so they stay out of the tag box.
@@ -1226,7 +1420,9 @@ export const tagsFor = (slug, year) => {
   if (set.kind === "artist") {
     return fitTags([
       `${n} type beat`,
-      ...searched,
+      ...searched.slice(0, 3),
+      ...songs,
+      ...searched.slice(3),
       `${n} type beat ${year}`,
       `free ${n} type beat`,
       `${n} type beat free`,
@@ -1263,12 +1459,12 @@ export const tagsFor = (slug, year) => {
   ]);
 };
 
-// Researched tags that didn't fit in the 500-character set: swaps for a beat that leans
-// another way. Empty for sets without researched tags.
+// Researched tags and top songs that didn't fit in the 500-character set: swaps for a beat
+// that leans another way. Empty for sets with neither.
 export const moreTagsFor = (slug, year) => {
   const used = new Set(tagsFor(slug, year));
   const out = [];
-  curatedTags(slug, year).forEach((raw) => {
+  [...curatedTags(slug, year), ...songTagsFor(slug)].forEach((raw) => {
     const t = raw.toLowerCase().replace(/\s+/g, " ").trim();
     if (t && !used.has(t) && !out.includes(t)) out.push(t);
   });
