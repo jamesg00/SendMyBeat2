@@ -225,6 +225,19 @@
 .mup-addtag { display: flex; gap: 8px; }
 .mup-addtag input { flex: 1; min-width: 0; }
 .mup-select { height: 44px; font-size: 15px; }
+/* "Add top 3 tags as hashtags" under the description. */
+.mup-autotags { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mup-autotags .ftl-hint { overflow-wrap: anywhere; }
+.mup-check { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; cursor: pointer; }
+.mup-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--c-acc, currentColor);
+  cursor: pointer;
+}
+.mup-check input[type="checkbox"]:focus-visible { outline: 2px solid var(--c-accline); outline-offset: 2px; }
 .mup-submit { align-self: flex-start; }
 .mup-link { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; }
 

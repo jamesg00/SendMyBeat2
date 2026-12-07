@@ -10,10 +10,12 @@ import { useRequest } from '@/api/use-request';
 import { DescriptionEditor, TagEditor } from '@/components/editors';
 import { usePlan } from '@/components/pros';
 import { useT } from '@/i18n';
+import { syncHashtagLine, topHashtags } from '@/lib/descriptionHashtags';
 import { Button, ListGroup, ListRow, Pill, SectionLabel, Segmented, TopLight } from '@/components/ui';
+import { setAutoHashtags, useAutoHashtags } from '@/state/auto-hashtags';
 import { openPaywall, requirePro, useSubscription } from '@/state/billing';
 import { useDraft } from '@/state/draft';
-import { FIT, clampTransform, scheduleProblem, useStudio, type FileSlot, type Transform } from '@/state/studio';
+import { FIT, clampTransform, scheduleProblem, useStudio, type FileSlot, type JobDetails, type Transform } from '@/state/studio';
 import {
   COLOURS,
   COLOURS_2,
@@ -121,6 +123,19 @@ export function DetailsTab() {
   const text = studio.descText ?? description.content;
   const privacy = PRIVACY.find((p) => p.value === studio.privacy) ?? PRIVACY[0];
   const { locked } = studio;
+  const autoTags = useAutoHashtags();
+  const plan = hashtagPlan(run, autoTags);
+  const addedTags = addedHashtags(text, studio.hashtagLine, autoTags);
+
+  // Picking tags (here or on the Workflow tab) or flipping the switch puts the run's top hashtags
+  // at the end of the description; so does another template (the studio clears hashtagKey). Typing
+  // doesn't, as the key stays the same, so hand edits aren't undone. Nothing changes once the
+  // details are going to YouTube.
+  useEffect(() => {
+    if (studio.detailsLocked || plan.key === studio.hashtagKey) return;
+    const res = syncHashtagLine(text, plan.tags, studio.hashtagLine);
+    studio.set(res.text !== text ? { descText: res.text, hashtagLine: res.line, hashtagKey: plan.key } : { hashtagLine: res.line, hashtagKey: plan.key });
+  }, [studio, text, plan.key, plan.tags]);
 
   return (
     <>
@@ -204,6 +219,9 @@ export function DetailsTab() {
           accessibilityLabel={t('studio.thisVideoDesc')}
         />
       </Field>
+      <Locked on={studio.detailsLocked}>
+        <AutoHashtagsRow on={autoTags} added={addedTags} onChange={setAutoHashtags} />
+      </Locked>
       {run ? <BuildDescription runId={run.id} beatName={beatNameOf(studio.audio?.name)} templateId={description.saved ? description.id : null} /> : null}
 
       <View style={s.two}>
@@ -279,6 +297,7 @@ export function JobDetailsCard() {
   const studio = useStudio();
   const history = useRequest(api.tagHistory);
   const [pickRun, setPickRun] = useState(false);
+  const autoTags = useAutoHashtags();
   const details = studio.jobDetails;
   if (!details) return null;
   const off = studio.detailsLocked;
@@ -295,9 +314,24 @@ export function JobDetailsCard() {
             ? t('studio.detailsSaveFailed')
             : null;
   const run = details.run;
+  const description = details.description;
+  // Same as on Details, but only on a pick or the switch: the job's description gets the new
+  // run's top hashtags in place of the ones added last time.
+  const withHashtags = (r: TagRun | null, on: boolean): Partial<JobDetails> => {
+    if (off) return {};
+    const plan = hashtagPlan(r, on);
+    const res = syncHashtagLine(description, plan.tags, studio.hashtagLine);
+    studio.set({ hashtagLine: res.line, hashtagKey: plan.key });
+    return res.text !== description ? { description: res.text } : {};
+  };
   const choose = (r: TagRun | null) => {
-    studio.editJobDetails({ run: r });
+    studio.editJobDetails({ run: r, ...withHashtags(r, autoTags) });
     setPickRun(false);
+  };
+  const flipAutoTags = (on: boolean) => {
+    setAutoHashtags(on);
+    const patch = withHashtags(run, on);
+    if (patch.description !== undefined) studio.editJobDetails(patch);
   };
 
   return (
@@ -338,9 +372,33 @@ export function JobDetailsCard() {
             </Text>
           )}
         </Field>
+        <Locked on={off}>
+          <AutoHashtagsRow on={autoTags} added={addedHashtags(description, studio.hashtagLine, autoTags)} onChange={flipAutoTags} />
+        </Locked>
       </View>
     </View>
   );
+}
+
+// ---------------------------------------------------------------- Hashtags from the picked tags
+
+/**
+ * The hashtags the picked tags put in the description (their top 3, while the switch is on) and a
+ * key for them: the description is only re-synced when the key changes.
+ */
+function hashtagPlan(run: TagRun | null, on: boolean) {
+  const tags = on && run ? topHashtags(run.tags, run.scored_tags) : [];
+  return { tags, key: `${on ? 'on' : 'off'}|${run?.id ?? ''}|${tags.join(' ')}` };
+}
+
+/** The hashtag line that was added, while it's still in the description. */
+function addedHashtags(text: string, line: string, on: boolean) {
+  return on && line && text.includes(line) ? line : '';
+}
+
+function AutoHashtagsRow({ on, added, onChange }: { on: boolean; added: string; onChange: (on: boolean) => void }) {
+  const t = useT();
+  return <ToggleRow label={t('studio.autoHashtags')} sub={added ? t('studio.autoHashtagsAdded', { tags: added }) : t('studio.autoHashtagsHint')} value={on} onChange={onChange} />;
 }
 
 // ---------------------------------------------------------------- Tag run picker
