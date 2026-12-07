@@ -1360,6 +1360,8 @@ fieldset.us-lock:disabled > * { opacity: 0.5; pointer-events: none; }
 .us-row-text { display: grid; gap: 2px; min-width: 0; }
 .us-row-text b { font-size: 14px; font-weight: 600; }
 .us-row-text span { font-size: 12px; color: var(--c-t3); }
+/* The hashtag hint can hold long tags: let it wrap anywhere so a phone never scrolls sideways. */
+.us-hashtag-row .us-row-text span { overflow-wrap: anywhere; }
 
 /* old card bits inside the new sections */
 .us-body .bg-secondary\/50, .us-body .bg-secondary\/20 { background: var(--c-card2) !important; border-radius: 12px !important; }

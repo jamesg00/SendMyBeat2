@@ -14,8 +14,9 @@ import { getAuthToken, setReturnTo, takeReturnTo } from "@/lib/auth";
 import { ARTISTS, FREE_TAG_PAGE, STYLES, TAG_HUB_PATH, TAG_SETS, tagSetLink, tagsFor } from "@/lib/seoModel";
 import { TAG_MAX_LENGTH, YOUTUBE_TAG_LIMIT, YOUTUBE_TITLE_LIMIT, charLength, parseTags, tagListChars } from "@/lib/seoTools";
 import { t as tNow, useI18n } from "@/lib/i18n";
-import { Field, fillExampleOnTab, richText } from "@/pages/tools/toolKit";
+import { Field, richText } from "@/pages/tools/toolKit";
 import { MAX_TAG_SETS, mixTagSets } from "@/pages/tools/tagMix";
+import { AUTO_HASHTAG_STATES, applyAutoHashtags, isDescriptionEmpty, readAutoHashtags, saveAutoHashtags } from "@/pages/tools/autoHashtags";
 
 // The free MP3 to YouTube uploader (TOOL_PAGES "upload" in lib/seoModel.js): an audio file
 // plus a still image or animated GIF becomes a video on the producer's own channel. No
@@ -47,6 +48,14 @@ const GIF_FPS = [
   ["10", "tools.gifFps10"],
 ];
 const WATERMARK_TEXT = "Upload your beats online: https://sendmybeat.com";
+// What the "Add top 3 tags as hashtags" hint says for each state (see autoHashtags.js).
+const AUTO_HASHTAG_HINTS = {
+  [AUTO_HASHTAG_STATES.added]: "tools.autoHashtagsAdded",
+  [AUTO_HASHTAG_STATES.noTags]: "tools.autoHashtagsNoTags",
+  [AUTO_HASHTAG_STATES.present]: "tools.autoHashtagsPresent",
+  [AUTO_HASHTAG_STATES.full]: "tools.autoHashtagsFull",
+  [AUTO_HASHTAG_STATES.tooLong]: "tools.autoHashtagsTooLong",
+};
 
 // Every tag set, artists first, for the searchable picker.
 const TAG_SET_OPTIONS = [
@@ -416,6 +425,12 @@ const UploadForm = ({ status, refreshStatus }) => {
   const [tags, setTags] = useState([]);
   const [tagInput, setTagInput] = useState("");
   const [description, setDescription] = useState("");
+  // The top 3 tags go at the end of the description as hashtags. autoLineRef is the line added
+  // last time, so a tag change swaps it instead of adding another.
+  const [autoHashtags, setAutoHashtags] = useState(() => readAutoHashtags());
+  const [autoResult, setAutoResult] = useState({ line: "", hashtags: [], state: AUTO_HASHTAG_STATES.noTags });
+  const autoLineRef = useRef("");
+  const descriptionRef = useRef(description);
   const [privacy, setPrivacy] = useState("public");
   const [gifFps, setGifFps] = useState("15");
   const [submitting, setSubmitting] = useState(false);
@@ -428,6 +443,44 @@ const UploadForm = ({ status, refreshStatus }) => {
   const imageUrl = useObjectUrl(imageFile);
 
   useEffect(() => setLeftToday(status.left_today), [status.left_today]);
+
+  useEffect(() => {
+    descriptionRef.current = description;
+  }, [description]);
+
+  // Only when the tags or the switch change, never while typing, so hand edits stay put.
+  useEffect(() => {
+    const next = applyAutoHashtags({
+      description: descriptionRef.current,
+      tags,
+      enabled: autoHashtags,
+      previousLine: autoLineRef.current,
+      limit: DESCRIPTION_LIMIT,
+    });
+    autoLineRef.current = next.line;
+    setAutoResult(next);
+    if (next.text !== descriptionRef.current) setDescription(next.text);
+  }, [tags, autoHashtags]);
+
+  const toggleAutoHashtags = (on) => {
+    setAutoHashtags(on);
+    saveAutoHashtags(on);
+  };
+
+  // Tab in a description that holds nothing but the hashtag line fills in the example, with the
+  // hashtag line kept at the end (toolKit's fillExampleOnTab only fills a box that's empty).
+  const fillDescriptionExample = (event) => {
+    if (event.key !== "Tab" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    const box = event.currentTarget;
+    const example = noAngles(box.placeholder || "");
+    if (!example || !isDescriptionEmpty(description, autoLineRef.current)) return;
+    event.preventDefault();
+    const next = applyAutoHashtags({ description: example, tags, enabled: autoHashtags, limit: DESCRIPTION_LIMIT });
+    autoLineRef.current = next.line;
+    setAutoResult(next);
+    setDescription(next.text);
+    window.requestAnimationFrame(() => box.setSelectionRange(example.length, example.length));
+  };
 
   const isGif = Boolean(imageFile && (String(imageFile.type).toLowerCase() === "image/gif" || hasExtension(imageFile.name, [".gif"])));
 
@@ -881,16 +934,37 @@ const UploadForm = ({ status, refreshStatus }) => {
           id="mup-description"
           label={t("tools.descriptionLabel")}
           wide
-          hint={`${t("tools.descHint", { count: descLength, limit: DESCRIPTION_LIMIT })}${description.trim() ? "" : ` ${t("tools.tabFillsExample")}`}`}
+          hint={`${t("tools.descHint", { count: descLength, limit: DESCRIPTION_LIMIT })}${
+            isDescriptionEmpty(description, autoResult.line) ? ` ${t("tools.tabFillsExample")}` : ""
+          }`}
         >
           <Textarea
             id="mup-description"
             value={description}
             onChange={(e) => setDescription(noAngles(e.target.value))}
-            onKeyDown={fillExampleOnTab((example) => setDescription(noAngles(example)))}
+            onKeyDown={fillDescriptionExample}
             placeholder={t("tools.descPlaceholder")}
             rows={6}
           />
+          <div className="mup-autotags">
+            <label className="mup-check" htmlFor="mup-autotags">
+              <input
+                id="mup-autotags"
+                type="checkbox"
+                checked={autoHashtags}
+                onChange={(e) => toggleAutoHashtags(e.target.checked)}
+              />
+              <span>{t("tools.autoHashtagsLabel")}</span>
+            </label>
+            {autoHashtags && AUTO_HASHTAG_HINTS[autoResult.state] ? (
+              <p className="ftl-hint" aria-live="polite">
+                {t(AUTO_HASHTAG_HINTS[autoResult.state], {
+                  hashtags: autoResult.hashtags.join(" "),
+                  limit: DESCRIPTION_LIMIT,
+                })}
+              </p>
+            ) : null}
+          </div>
         </Field>
 
         <Field id="mup-privacy" label={t("tools.whoCanSee")}>

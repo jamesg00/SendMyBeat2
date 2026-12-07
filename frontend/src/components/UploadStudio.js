@@ -72,7 +72,7 @@ const pickUploadDetails = (latest, pressed) => {
 
 
 import UploadDashboard from "./upload-studio/UploadDashboard";
-import MetadataEditor from "./upload-studio/MetadataEditor";
+import MetadataEditor, { useAutoHashtags } from "./upload-studio/MetadataEditor";
 import { scheduleError } from "./upload-studio/PublishOptions";
 import AIToolsPanel from "./upload-studio/AIToolsPanel";
 import VisualizerSettings from "./upload-studio/VisualizerSettings";
@@ -360,6 +360,14 @@ const UploadStudio = ({
   studioLockedRef.current = studioLocked;
   const detailsLockedRef = useRef(detailsLocked);
   detailsLockedRef.current = detailsLocked;
+  // The picked tag run's top 3 tags go at the end of the description as hashtags.
+  const autoHashtags = useAutoHashtags({
+    tagHistory,
+    selectedTagsId,
+    description: uploadDescriptionText,
+    setDescription: setUploadDescriptionText,
+    locked: detailsLocked,
+  });
   // The newest details, read when the job is created and when an edit is sent.
   const latestDetailsRef = useRef(null);
   latestDetailsRef.current = {
@@ -470,7 +478,7 @@ const UploadStudio = ({
         include_chapters: false,
       });
       if (detailsLockedRef.current) return null; // the details went to YouTube while it was building
-      setUploadDescriptionText(upsertBeatMetaInDescription(response.data.content || "", uploadBeatBpm, uploadBeatKey));
+      setUploadDescriptionText(autoHashtags.withHashtags(upsertBeatMetaInDescription(response.data.content || "", uploadBeatBpm, uploadBeatKey)));
       return response.data;
     } catch (error) {
       toast.error(getApiErrorMessage(error, t("studio.errBuildDescription")));
@@ -689,9 +697,11 @@ const UploadStudio = ({
     return () => window.removeEventListener("resize", updateDims);
   }, [videoAspectRatio]);
 
+  // A template (or none) replaces the description; the tag run's hashtags go back on the end.
   useEffect(() => {
+    if (detailsLockedRef.current) return; // the details are already going to YouTube
     if (!selectedDescriptionId) {
-      setUploadDescriptionText("");
+      setUploadDescriptionText(autoHashtags.withHashtags(""));
       return;
     }
     const selectedDesc = descriptions.find(d => d.id === selectedDescriptionId);
@@ -700,7 +710,7 @@ const UploadStudio = ({
       uploadBeatBpm,
       uploadBeatKey
     );
-    setUploadDescriptionText(next);
+    setUploadDescriptionText(autoHashtags.withHashtags(next));
   }, [selectedDescriptionId, descriptions]);
 
   // Which extras this channel can use: playlists need an extra YouTube permission, and
@@ -1978,6 +1988,7 @@ const UploadStudio = ({
           setPrivacyStatus={whenUnlocked(setPrivacyStatus)}
           beatName={(audioFile?.name || "").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim()}
           onBuildDescription={buildDescriptionFromTags}
+          autoHashtags={autoHashtags}
           publishOptions={{
             publishAt,
             setPublishAt: whenUnlocked(setPublishAt),

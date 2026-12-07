@@ -1,20 +1,97 @@
-import React, { useId, useState } from "react";
+import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Globe, Link2, Tags, Type, Wand2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import StudioSection, { StudioSeg } from "@/components/upload-studio/StudioSection";
+import StudioSection, { StudioSeg, StudioSwitch } from "@/components/upload-studio/StudioSection";
 import TitleHelper from "@/components/workflow/TitleHelper";
 import PublishOptions from "@/components/upload-studio/PublishOptions";
 import TagSetPicker from "@/components/upload-studio/TagSetPicker";
 import { useI18n } from "@/lib/i18n";
+import { syncHashtagLine, topHashtags } from "@/lib/descriptionHashtags";
 
 // Details: what YouTube shows for the video. Title, description template, tags and privacy.
 // While a video renders, `locked` turns off visibility and the publishing options; the title,
 // description and tags stay editable until `detailsLocked` (the video is going to YouTube).
 
 const TITLE_LIMIT = 100; // YouTube's title limit
+
+// "Add top 3 tags as hashtags": the picked tag run's 3 best tags go on the last line of the
+// description. On by default, remembered per browser.
+const AUTO_HASHTAGS_KEY = "smb.studio.autoHashtags";
+const readAutoHashtagsPref = () => {
+  try {
+    return window.localStorage.getItem(AUTO_HASHTAGS_KEY) !== "off";
+  } catch {
+    return true;
+  }
+};
+const saveAutoHashtagsPref = (on) => {
+  try {
+    window.localStorage.setItem(AUTO_HASHTAGS_KEY, on ? "on" : "off");
+  } catch {
+    // Storage blocked (private window): the choice lasts for this visit only.
+  }
+};
+
+/**
+ * Keeps the top 3 hashtags of the picked tag run on the last line of the description.
+ * It runs when the tag run (or its tags) or the switch changes, never on a keystroke, so a
+ * hand edit of the line stays; `syncHashtagLine` only replaces the exact line added last time.
+ * Text that replaces the whole description (a template, a build from tags) goes through
+ * `withHashtags` so the line comes back. Nothing changes while `locked`.
+ * The state lives with the caller (Upload Studio), because this editor unmounts with the phone drawer.
+ */
+export const useAutoHashtags = ({ tagHistory = [], selectedTagsId = "", description = "", setDescription, locked = false }) => {
+  const [enabled, setEnabledState] = useState(readAutoHashtagsPref);
+  const [line, setLine] = useState("");
+  const entry = selectedTagsId ? (tagHistory || []).find((run) => run.id === selectedTagsId) : null;
+  const hashtagKey = entry ? topHashtags(entry.tags, entry.scored_tags).join(" ") : "";
+  const hashtags = hashtagKey ? hashtagKey.split(" ") : [];
+
+  // Read by the effect and by withHashtags, which may run from an older render (an async build).
+  const latest = useRef({});
+  latest.current = { hashtags, enabled, locked, description, setDescription };
+  const lineRef = useRef("");
+
+  const place = (text, previousLine) => {
+    const { hashtags: tags, enabled: on } = latest.current;
+    const result = syncHashtagLine(text, on ? tags : [], previousLine);
+    lineRef.current = result.line;
+    setLine(result.line);
+    return result.text;
+  };
+
+  // New text with none of our line in it yet.
+  const withHashtags = (text) => place(text, "");
+
+  // Before paint, so the hint never flashes a stale state for a frame.
+  useLayoutEffect(() => {
+    const { locked: isLocked, description: current, setDescription: write } = latest.current;
+    if (isLocked) return;
+    const next = place(current, lineRef.current);
+    latest.current.description = next;
+    if (next !== current) write?.(next);
+    // Only the tag run's hashtags and the switch start this; the text is read from the ref.
+  }, [hashtagKey, enabled]);
+
+  const setEnabled = (on) => {
+    if (latest.current.locked) return;
+    saveAutoHashtagsPref(on);
+    setEnabledState(Boolean(on));
+  };
+
+  const shown = Boolean(line) && String(description || "").includes(line);
+  return {
+    enabled,
+    setEnabled,
+    withHashtags,
+    hashtags,
+    added: shown ? line.split(" ") : [],
+    edited: Boolean(line) && !shown,
+  };
+};
 
 const MetadataEditor = ({
   uploadTitle,
@@ -37,6 +114,7 @@ const MetadataEditor = ({
   locked = false,
   detailsLocked = false,
   notice = null,
+  autoHashtags = null,
 }) => {
   const { t } = useI18n();
   const tagsLabelId = useId();
@@ -157,6 +235,26 @@ const MetadataEditor = ({
           {(buildNotes.warnings || []).map((w) => (
             <span key={w} className="db-warn">{w}</span>
           ))}
+        </div>
+      ) : null}
+
+      {autoHashtags ? (
+        <div className="us-row us-hashtag-row">
+          <div className="us-row-text">
+            <b>{t("studio.autoHashtags")}</b>
+            <span role="status" aria-live="polite">
+              {!autoHashtags.enabled
+                ? t("studio.autoHashtagsOff")
+                : autoHashtags.added.length
+                  ? t("studio.autoHashtagsAdded", { hashtags: autoHashtags.added.join(" ") })
+                  : autoHashtags.edited
+                    ? t("studio.autoHashtagsEdited")
+                    : autoHashtags.hashtags.length
+                      ? t("studio.autoHashtagsAlready")
+                      : t("studio.autoHashtagsPick")}
+            </span>
+          </div>
+          <StudioSwitch checked={autoHashtags.enabled} onChange={autoHashtags.setEnabled} label={t("studio.autoHashtags")} disabled={detailsLocked} />
         </div>
       ) : null}
 

@@ -48,6 +48,10 @@ export type StudioSettings = {
   /** Added to the end of the description as "BPM: 140 | Key: F minor". */
   bpm: string;
   musicKey: string;
+  /** The hashtag line the picked tags last added to the description (see syncHashtagLine), so a new pick swaps it. */
+  hashtagLine: string;
+  /** Which tag run and hashtags that line was made for, so it's only redone when they change. */
+  hashtagKey: string;
   /** A picture for the middle of the visualizer instead of the artwork (on this phone only). */
   logo: { uri: string; name: string } | null;
   /** Publish later (ISO time); null publishes as soon as it's uploaded. */
@@ -70,7 +74,7 @@ export type JobDetails = { title: string; description: string; run: TagRun | nul
 type SyncedDetails = { title: string; description: string; tagsId: string };
 export type DetailsSync = 'saving' | 'saved' | 'invalid' | 'error' | null;
 /** Settings that stay editable while the video renders (they only change the details). */
-const DETAIL_KEYS: (keyof StudioSettings)[] = ['title', 'descText', 'bpm', 'musicKey'];
+const DETAIL_KEYS: (keyof StudioSettings)[] = ['title', 'descText', 'bpm', 'musicKey', 'hashtagLine', 'hashtagKey'];
 /** Job stages where the details are already going to YouTube. */
 const DETAILS_SENT_STAGES = ['youtube_upload', 'cleanup'];
 const TITLE_LIMIT = 100;
@@ -127,6 +131,8 @@ const DEFAULTS: StudioSettings = {
   descText: null,
   bpm: '',
   musicKey: '',
+  hashtagLine: '',
+  hashtagKey: '',
   logo: null,
   publishAt: null,
   playlist: false,
@@ -280,7 +286,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     }
     if (templateId.current === draft.description.id) return;
     templateId.current = draft.description.id;
-    setSettings((cur) => (cur.descText === null ? cur : { ...cur, descText: null }));
+    // A cleared hashtagKey has Details put the picked tags' hashtags back on the new text.
+    setSettings((cur) => (cur.descText === null && !cur.hashtagKey ? cur : { ...cur, descText: null, hashtagKey: '' }));
   }, [draft.description.id]);
 
   useEffect(() => {
