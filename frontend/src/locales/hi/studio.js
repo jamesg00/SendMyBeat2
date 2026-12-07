@@ -276,10 +276,10 @@ const studio = {
   styleBlurbMonstercat: "नीचे बार, गिरती कैप्स के साथ",
   styleBlurbSpectrum: "स्पेक्ट्रम की एक साफ़ लाइन",
   styleBlurbProximity: "बीट की ओर मुड़ती लाइनें",
-  styleBlurbBlob: "आपके लोगो के चारों ओर रंगीन धब्बा",
-  styleBlurbWave: "लहराते रिबन",
+  styleBlurbHalo: "आपके लोगो के चारों ओर फूलती एक भरी रिंग",
+  styleBlurbLens: "एक भरा लेंस जो बेस के साथ फूलता है",
   styleBlurbMirror: "ऊपर और नीचे बार",
-  styleBlurbDots: "डॉट्स की किरणें",
+  styleBlurbScatter: "आपके लोगो के चारों ओर डॉट्स, जो किक पर बाहर उछलते हैं",
   styleBlurbRidgeline: "स्पेक्ट्रम की परत-दर-परत लाइनें",
   styleBlurbRingRidges: "आपके लोगो के चारों ओर स्पेक्ट्रम रिंग",
   styleBlurbAnalyzerDots: "गिरती चोटियों वाले डॉट्स के कॉलम",
@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "टेम्पलेट देखें",
   errTemplateAdd: "{name} टेम्पलेट नहीं जोड़ा जा सका। फिर से कोशिश करें।",
   templatesYear: "{year} के लिए रिसर्च किए गए टैग",
-  templateAdding: "जोड़ा जा रहा है…"
+  templateAdding: "जोड़ा जा रहा है…",
+  vizPosition: "जगह",
+  vizMoveOnVideo: "वीडियो पर खिसकाएँ",
+  vizMoveDone: "हो गया",
+  vizMoveAria: "विज़ुअलाइज़र को खिसकाएँ, साइज़ बदलें और घुमाएँ",
+  vizPositionHint: "इसे प्रीव्यू पर कहीं भी ड्रैग करें, साइज़ के लिए कोना खींचें, घुमाने के लिए नॉब घुमाएँ। Shift 15° पर टिकाता है, और 0° व 90° के पास यह सीधा हो जाता है।",
+  hintVizMove: "विज़ुअलाइज़र: खिसकाने के लिए ड्रैग करें • कोने साइज़ बदलते हैं • नॉब घुमाता है • Shift 15° पर टिकाता है"
 };
 
 export default studio;

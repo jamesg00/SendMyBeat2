@@ -7,6 +7,7 @@ import { canExportOffline, exportVisualizerVideo } from "@/lib/visualizerExport"
 import { openAnimatedGif } from "@/lib/gifFrames";
 import { prepareWatermark } from "@/lib/watermark";
 import { buildBeatTrack } from "@/lib/viz2/track";
+import { currentMode } from "@/lib/viz2";
 
 // The visualizer for the mobile app. The app opens this page in a WebView, so phones draw and
 // render exactly what the website does: same styles, same beat analysis, same video export.
@@ -53,11 +54,16 @@ const APP_KEYS = {
   opacity: "vizOpacity",
   thickness: "vizThickness",
   size: "vizSize",
+  x: "vizX",
+  y: "vizY",
+  rot: "vizRot",
 };
 
 /** Website settings from the app's choices: the style's preset, then whatever the app set. */
 function settingsFrom(app = {}) {
-  const style = VISUALIZER_STYLES.find((item) => item.mode === app.mode) || VISUALIZER_STYLES[0];
+  // An older phone app may still ask for a retired style; it gets the one that replaced it.
+  const mode = currentMode(app.mode);
+  const style = VISUALIZER_STYLES.find((item) => item.mode === mode) || VISUALIZER_STYLES[0];
   const out = {
     ...DEFAULT_VISUALIZER_SETTINGS,
     ...(VISUALIZER_PRESETS[style.preset] || {}),

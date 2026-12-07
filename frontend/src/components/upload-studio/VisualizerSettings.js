@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import { ChevronDown, ImageUp, Lock, Music } from "lucide-react";
+import { ChevronDown, Crosshair, ImageUp, Lock, Move, Music, RefreshCcw, Unlock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import StudioSection, { StudioSeg, StudioSwitch } from "@/components/upload-studio/StudioSection";
 import { VISUALIZER_STYLES, canUsePremiumVisualizers } from "@/lib/constants";
 import { STYLE_KIND } from "@/lib/visualizerStyles";
-import { isPremiumMode, isV2Mode, v2HasCover } from "@/lib/viz2";
+import { VIZ_POS_LIMIT, VIZ_SIZE_MAX, VIZ_SIZE_MIN, currentMode, isPremiumMode, isV2Mode, v2HasCover } from "@/lib/viz2";
 import { useI18n } from "@/lib/i18n";
 
 // Visualizer: pick a style, then tune its look and the effects around it.
@@ -32,33 +32,12 @@ const GLYPHS = {
     </g>
   )),
   proximity: [2, 4, 7, 10, 12, 10, 7, 4, 2].map((h, i) => <line key={i} x1={8 + i * 4} y1={15 - h} x2={8 + i * 4} y2={15 + h} />),
-  blob: (
-    <>
-      <path d="M24 3c7 0 13 4 13 12s-5 13-13 12S10 23 11 15 17 3 24 3z" fill="currentColor" opacity="0.3" stroke="none" />
-      <circle cx="24" cy="15" r="6" fill="currentColor" stroke="none" />
-    </>
-  ),
-  wave: (
-    <>
-      <path d="M2 15c5-12 9 12 14 0s9 12 14 0 9 10 16 0" fill="none" />
-      <path d="M2 15c5-7 9 7 14 0s9 7 14 0 9 6 16 0" fill="none" opacity="0.4" />
-    </>
-  ),
   mirror: [5, 8, 6, 9, 7, 9, 6, 8, 5].map((h, i) => (
     <g key={i}>
       <rect x={5 + i * 4.3} y={0} width="3" height={h} fill="currentColor" stroke="none" />
       <rect x={5 + i * 4.3} y={30 - h} width="3" height={h} fill="currentColor" stroke="none" />
     </g>
   )),
-  dots: (
-    <>
-      <circle cx="24" cy="15" r="4.5" fill="currentColor" opacity="0.35" stroke="none" />
-      {Array.from({ length: 10 }, (_, i) => {
-        const a = (i / 10) * Math.PI * 2;
-        return [8, 11, 14].slice(0, 1 + (i % 3)).map((r) => <circle key={`${i}-${r}`} cx={24 + Math.cos(a) * r} cy={15 + Math.sin(a) * r} r="1" fill="currentColor" stroke="none" />);
-      })}
-    </>
-  ),
 };
 
 // Style names stay as they are (they're names); the one-line blurbs are translated by mode.
@@ -148,13 +127,17 @@ const VisualizerSettings = ({
   centerVisualizerImageName,
   centerVisualizerImageInputRef,
   subscriptionStatus,
+  vizMoveOpen = false,
+  setVizMoveOpen = () => {},
+  vizPosLocked = false,
+  setVizPosLocked = () => {},
   locked = false,
 }) => {
   const { t, lang } = useI18n();
   const s = visualizerSettings;
   const set = (patch) => setVisualizerSettings((prev) => ({ ...prev, ...patch }));
   const [advanced, setAdvanced] = useState(false);
-  const style = VISUALIZER_STYLES.find((item) => item.mode === s.mode) || VISUALIZER_STYLES[0];
+  const style = VISUALIZER_STYLES.find((item) => item.mode === currentMode(s.mode)) || VISUALIZER_STYLES[0];
   // New styles (the Pro ones and the redrawn NCS, Monstercat, Spectrum, Proximity) draw from the
   // beat engine and only use colours, Reactivity and the logo; the old bar controls don't apply.
   const v2 = isV2Mode(s.mode);
@@ -230,10 +213,7 @@ const VisualizerSettings = ({
                   <Slider label={t("studio.glow")} value={s.vizGlow ?? 0} min={0} max={1} step={0.05} onChange={(v) => set({ vizGlow: v })} format={(v) => (v ? pct(v) : off)} />
                   <Slider label={t("studio.opacity")} value={s.vizOpacity ?? 1} min={0.2} max={1} step={0.05} onChange={(v) => set({ vizOpacity: v })} format={pct} />
                 </div>
-                <div className="vz-two">
-                  <Slider label={t("studio.lineThickness")} value={s.vizThickness ?? 1} min={0.5} max={3} step={0.1} onChange={(v) => set({ vizThickness: v })} format={(v) => `${v.toFixed(1)}×`} />
-                  <Slider label={t("studio.size")} value={s.vizSize ?? 1} min={0.5} max={1.5} step={0.05} onChange={(v) => set({ vizSize: v })} format={pct} />
-                </div>
+                <Slider label={t("studio.lineThickness")} value={s.vizThickness ?? 1} min={0.5} max={3} step={0.1} onChange={(v) => set({ vizThickness: v })} format={(v) => `${v.toFixed(1)}×`} />
               </>
             ) : null}
             {ring ? (
@@ -254,6 +234,46 @@ const VisualizerSettings = ({
                 <Slider label={t("studio.gapBetweenBars")} value={s.monstercatSpacing} min={0} max={12} step={0.5} onChange={(v) => set({ monstercatSpacing: v })} format={(v) => v.toFixed(1)} />
               </div>
             ) : null}
+          </Group>
+
+          {/* Any style: move it anywhere on the video, size it and turn it, like the picture. */}
+          <Group title={t("studio.vizPosition")}>
+            <div className="vz-place-actions">
+              <button
+                type="button"
+                className={`smb-btn smb-btn--sm ${vizMoveOpen ? "smb-btn--pri" : "smb-btn--sec"}`}
+                onClick={() => setVizMoveOpen(!vizMoveOpen)}
+                aria-pressed={vizMoveOpen}
+              >
+                <Move className="h-4 w-4" aria-hidden="true" /> {vizMoveOpen ? t("studio.vizMoveDone") : t("studio.vizMoveOnVideo")}
+              </button>
+              <button
+                type="button"
+                className={`smb-btn smb-btn--sm ${vizPosLocked ? "smb-btn--pri" : "smb-btn--sec"}`}
+                onClick={() => setVizPosLocked(!vizPosLocked)}
+                aria-pressed={vizPosLocked}
+              >
+                {vizPosLocked ? <Lock className="h-4 w-4" aria-hidden="true" /> : <Unlock className="h-4 w-4" aria-hidden="true" />}
+                {vizPosLocked ? t("studio.positionLocked") : t("studio.lockPosition")}
+              </button>
+            </div>
+            <div className="vz-two">
+              <Slider label="X" value={Math.round((s.vizX || 0) * 50)} min={-VIZ_POS_LIMIT * 50} max={VIZ_POS_LIMIT * 50} step={1} onChange={(v) => !vizPosLocked && set({ vizX: v / 50 })} format={(v) => `${v}%`} />
+              <Slider label="Y" value={Math.round((s.vizY || 0) * 50)} min={-VIZ_POS_LIMIT * 50} max={VIZ_POS_LIMIT * 50} step={1} onChange={(v) => !vizPosLocked && set({ vizY: v / 50 })} format={(v) => `${v}%`} />
+            </div>
+            <div className="vz-two">
+              <Slider label={t("studio.size")} value={s.vizSize ?? 1} min={VIZ_SIZE_MIN} max={VIZ_SIZE_MAX} step={0.05} onChange={(v) => !vizPosLocked && set({ vizSize: v })} format={pct} />
+              <Slider label={t("studio.rotate")} value={Math.round(s.vizRot || 0)} min={-180} max={180} step={1} onChange={(v) => !vizPosLocked && set({ vizRot: Math.abs(v % 90) <= 2 || Math.abs(v % 90) >= 88 ? Math.round(v / 90) * 90 : v })} format={(v) => `${v}°`} />
+            </div>
+            <div className="ft-summary">
+              <button type="button" className="us-pill-btn" disabled={vizPosLocked} onClick={() => set({ vizX: 0, vizY: 0 })}>
+                <Crosshair className="h-3.5 w-3.5" aria-hidden="true" /> {t("studio.toolCenter")}
+              </button>
+              <button type="button" className="us-pill-btn" disabled={vizPosLocked} onClick={() => set({ vizX: 0, vizY: 0, vizRot: 0, vizSize: 1 })}>
+                <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" /> {t("studio.toolReset")}
+              </button>
+            </div>
+            <p className="us-hint">{t("studio.vizPositionHint")}</p>
           </Group>
 
           {hasLogo ? (

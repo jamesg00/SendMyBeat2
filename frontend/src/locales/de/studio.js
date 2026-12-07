@@ -276,10 +276,10 @@ const studio = {
   styleBlurbMonstercat: "Balken unten mit fallenden Kappen",
   styleBlurbSpectrum: "Eine saubere Linie des Spektrums",
   styleBlurbProximity: "Linien, die sich zum Beat biegen",
-  styleBlurbBlob: "Farbklecks um dein Logo",
-  styleBlurbWave: "Wellende Bänder",
+  styleBlurbHalo: "Ein voller Ring, der um dein Logo anschwillt",
+  styleBlurbLens: "Eine volle Linse, die mit dem Bass anschwillt",
   styleBlurbMirror: "Balken oben und unten",
-  styleBlurbDots: "Strahlen aus Punkten",
+  styleBlurbScatter: "Punkte um dein Logo, die beim Kick nach außen fliegen",
   styleBlurbRidgeline: "Gestapelte Linien des Spektrums",
   styleBlurbRingRidges: "Spektrum-Ringe um dein Logo",
   styleBlurbAnalyzerDots: "Punkt-Säulen mit fallenden Spitzen",
@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "Vorlagen ansehen",
   errTemplateAdd: "Die Vorlage {name} konnte nicht hinzugefügt werden. Versuch es noch einmal.",
   templatesYear: "Recherchierte Tags für {year}",
-  templateAdding: "Wird hinzugefügt…"
+  templateAdding: "Wird hinzugefügt…",
+  vizPosition: "Position",
+  vizMoveOnVideo: "Im Video verschieben",
+  vizMoveDone: "Fertig",
+  vizMoveAria: "Visualizer verschieben, skalieren und drehen",
+  vizPositionHint: "Zieh ihn an eine beliebige Stelle der Vorschau, zieh an einer Ecke für die Größe und dreh am Knopf zum Drehen. Shift rastet in 15°-Schritten ein, nahe 0° und 90° rastet er gerade ein.",
+  hintVizMove: "Visualizer: ziehen zum Verschieben • Ecken skalieren • Knopf dreht • Shift rastet in 15° ein"
 };
 
 export default studio;

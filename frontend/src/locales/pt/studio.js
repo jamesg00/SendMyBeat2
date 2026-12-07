@@ -276,10 +276,10 @@ const studio = {
   styleBlurbMonstercat: "Barras embaixo com topos que caem",
   styleBlurbSpectrum: "Uma linha limpa do espectro",
   styleBlurbProximity: "Linhas que se curvam com o beat",
-  styleBlurbBlob: "Mancha de cor em volta do seu logo",
-  styleBlurbWave: "Fitas ondulando",
+  styleBlurbHalo: "Um anel cheio que incha ao redor do seu logo",
+  styleBlurbLens: "Uma lente cheia que incha com o grave",
   styleBlurbMirror: "Barras em cima e embaixo",
-  styleBlurbDots: "Raios de pontos",
+  styleBlurbScatter: "Pontos ao redor do seu logo, lançados para fora no kick",
   styleBlurbRidgeline: "Linhas do espectro empilhadas",
   styleBlurbRingRidges: "Anéis de espectro em volta do seu logo",
   styleBlurbAnalyzerDots: "Colunas de pontos com picos caindo",
@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "Ver modelos",
   errTemplateAdd: "Não foi possível adicionar o modelo de {name}. Tente de novo.",
   templatesYear: "Tags pesquisadas para {year}",
-  templateAdding: "Adicionando…"
+  templateAdding: "Adicionando…",
+  vizPosition: "Posição",
+  vizMoveOnVideo: "Mover no vídeo",
+  vizMoveDone: "Pronto",
+  vizMoveAria: "Mova, redimensione e gire o visualizador",
+  vizPositionHint: "Arraste pra qualquer lugar da prévia, puxe um canto pra mudar o tamanho e gire o botão pra rotacionar. Shift encaixa em 15°, e ele fica reto perto de 0° e 90°.",
+  hintVizMove: "Visualizador: arraste pra mover • os cantos mudam o tamanho • o botão gira • Shift encaixa em 15°"
 };
 
 export default studio;

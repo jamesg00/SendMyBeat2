@@ -276,10 +276,10 @@ const studio = {
   styleBlurbMonstercat: "下部のバー、落ちるキャップ付き",
   styleBlurbSpectrum: "すっきりしたスペクトラムライン",
   styleBlurbProximity: "ビートに向かって曲がるライン",
-  styleBlurbBlob: "ロゴを囲むカラフルなブロブ",
-  styleBlurbWave: "波打つリボン",
+  styleBlurbHalo: "ロゴの周りで膨らむリング",
+  styleBlurbLens: "ベースに合わせて膨らむレンズ",
   styleBlurbMirror: "上下のバー",
-  styleBlurbDots: "ドットの光線",
+  styleBlurbScatter: "ロゴの周りのドットがキックで外へ飛び出す",
   styleBlurbRidgeline: "重なったスペクトラムライン",
   styleBlurbRingRidges: "ロゴを囲むスペクトラムリング",
   styleBlurbAnalyzerDots: "ピークが落ちるドットの柱",
@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "テンプレートを見る",
   errTemplateAdd: "{name} のテンプレートを追加できませんでした。もう一度お試しください。",
   templatesYear: "{year}年向けに調査したタグ",
-  templateAdding: "追加中…"
+  templateAdding: "追加中…",
+  vizPosition: "位置",
+  vizMoveOnVideo: "動画上で移動",
+  vizMoveDone: "完了",
+  vizMoveAria: "ビジュアライザーの移動・サイズ変更・回転",
+  vizPositionHint: "プレビュー上の好きな場所へドラッグ、角を引いてサイズ変更、ノブで回転。Shiftで15°ごとにスナップし、0°と90°の近くではまっすぐに揃います。",
+  hintVizMove: "ビジュアライザー：ドラッグで移動 • 角でサイズ変更 • ノブで回転 • Shiftで15°スナップ"
 };
 
 export default studio;

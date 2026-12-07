@@ -27,7 +27,7 @@ import { canDecodeGifFrames, isGifFile, openAnimatedGif } from "@/lib/gifFrames"
 import { prepareWatermark } from "@/lib/watermark";
 import { uploadVisualizer, visualizerBitrate } from "@/lib/visualizerUpload";
 import { buildBeatTrack } from "@/lib/viz2/track";
-import { isPremiumMode, isV2Mode } from "@/lib/viz2";
+import { VIZ_SIZE_MAX, VIZ_SIZE_MIN, isPremiumMode, isV2Mode, vizBox } from "@/lib/viz2";
 import { buildVisualizerOptions, designSizeFor, outputDimsFor } from "@/lib/visualizerOptions";
 import {
   AUDIO_EXTENSIONS,
@@ -195,6 +195,9 @@ const UploadStudio = ({
   const [imageFlipH, setImageFlipH] = useState(false);
   const [imageFlipV, setImageFlipV] = useState(false);
   const [imageSettingsOpen, setImageSettingsOpen] = useState(false);
+  // Moving the visualizer on the preview (drag, corner to size, knob to turn), and its position lock.
+  const [vizMoveOpen, setVizMoveOpen] = useState(false);
+  const [vizPosLocked, setVizPosLocked] = useState(false);
   const [centerLockEnabled, setCenterLockEnabled] = useState(false);
   const [imageMeta, setImageMeta] = useState({ width: 0, height: 0, ratio: 1 });
   const [imagePreviewUrl, setImagePreviewUrl] = useState("");
@@ -657,8 +660,41 @@ const UploadStudio = ({
     if (visualizerEnabled) setVideoRenderFps((fps) => (String(fps) === "2" ? "30" : fps));
   }, [visualizerEnabled]);
 
+  // One editor on the preview at a time: the picture's or the visualizer's.
+  useEffect(() => {
+    if (imageSettingsOpen) setVizMoveOpen(false);
+  }, [imageSettingsOpen]);
+  useEffect(() => {
+    if (!visualizerEnabled) setVizMoveOpen(false);
+  }, [visualizerEnabled]);
+  const openVizMove = (open) => {
+    setVizMoveOpen(open);
+    if (open) {
+      setImageSettingsOpen(false);
+      // On a phone the settings cover the preview; close them so the visualizer can be moved.
+      if (isMobile) setMobileDrawerOpen(false);
+    }
+  };
+  const vizPlaceValue = {
+    posX: visualizerSettings.vizX || 0,
+    posY: visualizerSettings.vizY || 0,
+    sx: visualizerSettings.vizSize ?? 1,
+    sy: visualizerSettings.vizSize ?? 1,
+    rot: visualizerSettings.vizRot || 0,
+    flipH: false,
+    flipV: false,
+  };
+  const setVizPlace = (v) =>
+    setVisualizerSettings((s) => ({
+      ...s,
+      vizX: Math.round(v.posX * 1000) / 1000,
+      vizY: Math.round(v.posY * 1000) / 1000,
+      vizSize: Math.min(VIZ_SIZE_MAX, Math.max(VIZ_SIZE_MIN, Math.round(v.sx * 1000) / 1000)),
+      vizRot: Math.round(v.rot * 10) / 10,
+    }));
+
   const handlePreviewClick = () => {
-    if (previewDraggedRef.current || imageSettingsOpen) {
+    if (previewDraggedRef.current || imageSettingsOpen || vizMoveOpen) {
       previewDraggedRef.current = false;
       return;
     }
@@ -1114,6 +1150,11 @@ const UploadStudio = ({
       fxZoomPulse: 0,
       fxFlash: false,
       fxVignette: false,
+      // A new style starts back in its own place; bars along the bottom and a ring in the middle
+      // don't share one.
+      vizX: 0,
+      vizY: 0,
+      vizRot: 0,
       ...values,
       ...(values.fillCenter ? null : { spectrumBorderEnabled: s.fillCenter !== "transparent" && s.spectrumBorderEnabled }),
     }));
@@ -2061,6 +2102,10 @@ const UploadStudio = ({
               handleCenterVisualizerImageUpload={handleCenterVisualizerImageUpload}
               centerVisualizerImageName={centerVisualizerImageName}
               centerVisualizerImageInputRef={centerVisualizerImageInputRef}
+              vizMoveOpen={vizMoveOpen}
+              setVizMoveOpen={whenUnlocked(openVizMove)}
+              vizPosLocked={vizPosLocked}
+              setVizPosLocked={whenUnlocked(setVizPosLocked)}
             />
 
             <AIToolsPanel
@@ -2333,6 +2378,27 @@ const UploadStudio = ({
                     onRedo={redoTransform}
                   />
                ) : null}
+               {vizMoveOpen && visualizerEnabled && !imageSettingsOpen ? (
+                  <FreeTransform
+                    frameW={previewDims.width}
+                    frameH={previewDims.height}
+                    pad={40}
+                    box={vizBox(visualizerSettings.mode, previewDims.width, previewDims.height, { radius: visualizerSettings.radius, reach: visualizerSettings.maxBarLength })}
+                    uniform
+                    rotMagnet
+                    scaleMin={VIZ_SIZE_MIN}
+                    scaleMax={VIZ_SIZE_MAX}
+                    value={vizPlaceValue}
+                    locked={studioLocked || vizPosLocked}
+                    ariaLabel={t("studio.vizMoveAria")}
+                    onChange={setVizPlace}
+                  />
+               ) : null}
+               {vizMoveOpen && visualizerEnabled ? (
+                  <button type="button" className="viz-move-done" onClick={() => setVizMoveOpen(false)}>
+                     {t("studio.done")}
+                  </button>
+               ) : null}
             </div>
 
             <div className={`
@@ -2370,7 +2436,7 @@ const UploadStudio = ({
                 {outputDimsFor(videoAspectRatio).join(" × ")} · {videoAspectRatio} · {visualizerEnabled ? `${Number(videoRenderFps) === 60 ? 60 : 30} fps` : `${videoRenderFps} fps`}
               </span>
             ) : null}
-            <p className={`text-[10px] text-muted-foreground mt-2 text-center lg:mb-0 ${isMobile ? "hidden" : ""}`}>{imageSettingsOpen ? t("studio.hintTransform") : t("studio.hintPreview")}</p>
+            <p className={`text-[10px] text-muted-foreground mt-2 text-center lg:mb-0 ${isMobile ? "hidden" : ""}`}>{imageSettingsOpen ? t("studio.hintTransform") : vizMoveOpen ? t("studio.hintVizMove") : t("studio.hintPreview")}</p>
 
             {/* Mobile Toggle Button */}
             {isMobile && (

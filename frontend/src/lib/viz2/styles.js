@@ -252,6 +252,240 @@ function gravityPeaks(S, vals, dt, g, hold = 0.12) {
 }
 
 
+// ---- round 7: the new free styles, picked from round 7 of the design rounds (65 Scatter, 70 Lens), plus 73 Halo from round 8.
+// One colour (the user's U), alpha only, no glow, no text.
+// Shared pieces for the around-the-logo styles. Logo at radius m * 0.19 (pulses a little on the kick), drawn last;
+// bass at the bottom, left and right mirrored; everything stays inside about m * 0.45 of the centre.
+/** Kick punch shared by these styles: jumps on the hit, springs back. */
+function r7aKick(S, A, dt, k = 320, d = 20) {
+  S.kp = S.kp || { x: 0, v: 0 };
+  return clamp(punch(S.kp, A.kickHit, 0.5 + A.kickStrength * 0.5, dt, k, d), -0.3, 1.2);
+}
+/** 1 while the music plays, eases to 0 when it stops so the shape settles instead of freezing. */
+function r7aLive(S, A, dt) {
+  const tgt = A.live ? 1 : 0;
+  S.lv = S.lv == null ? tgt : S.lv + (tgt - S.lv) * (1 - Math.exp(-Math.min(dt, 0.1) / 0.35));
+  return S.lv;
+}
+/** Reusable Float32Array on S. */
+function r7aBuf(S, key, n) {
+  let b = S[key];
+  if (!b || b.length !== n) b = S[key] = new Float32Array(n);
+  return b;
+}
+/** `n` levels from bass (0) up, instant rise and a smooth `rel`-second fall; the lowest few share their peak. */
+function r7aBands(S, key, src, n, b0, b1, rel, dt, gain = 1, hold = 0.08) {
+  const out = r7aBuf(S, key, n), raw = r7aBuf(S, key + "_r", n);
+  for (let i = 0; i < n; i += 1) raw[i] = clamp(sampleRange(src, b0, b1, n === 1 ? 0 : i / (n - 1)) * gain);
+  let mx = 0;
+  for (let i = Math.min(n - 1, Math.max(1, Math.floor(n * hold))); i >= 0; i -= 1) { mx = Math.max(mx, raw[i]); raw[i] = mx; }
+  const kr = 1 - Math.exp(-Math.min(dt, 0.1) / rel);
+  for (let i = 0; i < n; i += 1) { const v = raw[i], o = out[i]; out[i] = v > o ? v : o + (v - o) * kr; }
+  return out;
+}
+/** In-place [1 2 1] blur, wrapping around (a closed loop). */
+function r7aBlur(S, arr, n, passes) {
+  const t = r7aBuf(S, "_blur" + n, n);
+  for (let p = 0; p < passes; p += 1) {
+    for (let i = 0; i < n; i += 1) t[i] = arr[i];
+    for (let i = 0; i < n; i += 1) arr[i] = t[(i + n - 1) % n] * 0.25 + t[i] * 0.5 + t[(i + 1) % n] * 0.25;
+  }
+}
+/** Mirrored loop: `half` holds bass..treble; returns the value for loop point j of N (bottom = 0, top = N/2). */
+function r7aMirror(half, j, N) {
+  const n = half.length;
+  return sampleRange(half, 0, n - 1, 1 - Math.abs((j / N) * 2 - 1));
+}
+/** Smooth closed curve through the points (xs[i], ys[i]) into a context or Path2D. */
+function r7aLoop(p, xs, ys, n) {
+  p.moveTo((xs[n - 1] + xs[0]) / 2, (ys[n - 1] + ys[0]) / 2);
+  for (let i = 0; i < n; i += 1) {
+    const q = (i + 1) % n;
+    p.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[q]) / 2, (ys[i] + ys[q]) / 2);
+  }
+  p.closePath();
+}
+/** Fill xs/ys for a loop of N points around (cx, cy) with radius rad[j], starting at the bottom. */
+function r7aPlace(S, key, cx, cy, rad, N) {
+  const xs = r7aBuf(S, key + "x", N), ys = r7aBuf(S, key + "y", N);
+  for (let j = 0; j < N; j += 1) {
+    const a = Math.PI / 2 + (j / N) * TAU, r = Math.max(0, rad[j]);
+    xs[j] = cx + Math.cos(a) * r; ys[j] = cy + Math.sin(a) * r;
+  }
+  return [xs, ys];
+}
+
+// Shared pieces for the across-the-frame styles. Counts and heights follow the frame's shape so 16:9, 9:16 and 1:1 all read.
+/** dt clamped so a hitch can't throw the springs. */
+function r7bDt(dt) { return dt > 0 ? Math.min(dt, 0.1) : 0; }
+/** Kick punch: jumps on the hit, springs back to 0. */
+function r7bKick(S, A, dt, key = "kp", k = 300, d = 20) {
+  S[key] = S[key] || { x: 0, v: 0 };
+  return clamp(punch(S[key], A.live && A.kickHit, 0.5 + A.kickStrength * 0.5, dt, k, d), -0.4, 1.4);
+}
+/** Count that scales with the frame's aspect: `port` at 9:16, `land` at 16:9 (square sits between). */
+function r7bCount(w, h, land, port) {
+  const a = clamp((w / h - 0.5625) / (1.7778 - 0.5625));
+  return Math.max(2, Math.round(port + (land - port) * a));
+}
+/** A row of springs kept in S under `key`, resized when the count changes. */
+function r7bSprings(S, key, n) {
+  let o = S[key];
+  if (!o || o.x.length !== n) o = S[key] = { x: new Float32Array(n), v: new Float32Array(n), p: new Float32Array(n) };
+  return o;
+}
+/** Step every spring in `o` toward its target; returns positions. With `att` (s) a rise snaps up that fast so it lands
+ *  on the hit (only while the music is rising), and `carry` keeps some of that rise as upward speed so the spring overshoots before it settles. */
+function r7bStep(o, tgt, k, d, dt, att = 0, carry = 0) {
+  const x = o.x, v = o.v, n = x.length, steps = Math.max(1, Math.ceil(dt / 0.004)), hs = dt / steps;
+  for (let s = 0; s < steps; s += 1) for (let i = 0; i < n; i += 1) { v[i] += (-k * (x[i] - tgt[i]) - d * v[i]) * hs; x[i] += v[i] * hs; }
+  if (att > 0 && dt > 0) {
+    const a = 1 - Math.exp(-dt / att);
+    for (let i = 0; i < n; i += 1) if (tgt[i] > x[i] && tgt[i] > o.p[i] + 0.003) {
+      const nx = x[i] + (tgt[i] - x[i]) * a;
+      v[i] = carry > 0 ? Math.min(((nx - x[i]) / dt) * carry, 3.5) : Math.max(v[i], 0);
+      x[i] = nx;
+    }
+  }
+  o.p.set(tgt);
+  return x;
+}
+/** 1-2-1 blur in place, `passes` times (edges keep their value). */
+function r7bBlur(v, passes) {
+  const n = v.length;
+  for (let p = 0; p < passes; p += 1) { let prev = v[0]; for (let i = 0; i < n; i += 1) { const cur = v[i], nx = v[Math.min(n - 1, i + 1)]; v[i] = prev * 0.25 + cur * 0.5 + nx * 0.25; prev = cur; } }
+  return v;
+}
+/** Spectrum targets: `n` values bass first, zero when stopped. */
+function r7bRow(A, src, n, b0, b1, hold = 0.1, blur = 1) {
+  const v = bandRow(src, n, b0, b1, hold);
+  if (!A.live) v.fill(0);
+  return r7bBlur(v, blur);
+}
+/** Peak line: jumps to the value, holds `hold` s, then falls under gravity `g` (per s^2); falls fast when stopped. */
+function r7bHold(S, key, vals, g, dt, A, hold = 0.12) {
+  const n = vals.length;
+  let o = S[key];
+  if (!o || o.x.length !== n) o = S[key] = { x: new Float32Array(n), v: new Float32Array(n), t: new Float32Array(n) };
+  const gg = A.live ? g : g * 4;
+  for (let i = 0; i < n; i += 1) {
+    if (vals[i] >= o.x[i]) { o.x[i] = vals[i]; o.v[i] = 0; o.t[i] = hold; }
+    else if (o.t[i] > 0) o.t[i] -= dt;
+    else { o.v[i] += gg * dt; o.x[i] = Math.max(vals[i], o.x[i] - o.v[i] * dt); }
+  }
+  return o.x;
+}
+/** Value at x in 0..1 across a row mirrored round the centre (bass in the middle). */
+function r7bMirror(vals, x) { return sampleRange(vals, 0, vals.length - 1, Math.abs(x * 2 - 1)); }
+/** Smooth open curve through (xs[i], ys[i]) into a path or context. */
+function r7bCurve(p, xs, ys, n, move = true) {
+  if (move) p.moveTo(xs[0], ys[0]); else p.lineTo(xs[0], ys[0]);
+  for (let i = 1; i < n - 1; i += 1) p.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[i + 1]) / 2, (ys[i] + ys[i + 1]) / 2);
+  p.lineTo(xs[n - 1], ys[n - 1]);
+}
+/** Reusable coordinate buffers. */
+function r7bBuf(S, key, n) { if (!S[key] || S[key].length !== n) S[key] = new Float32Array(n); return S[key]; }
+
+// Shared pieces for Halo (evolved from Scatter and Lens in round 8).
+function r8Dt(dt) { return dt > 0 ? Math.min(dt, 0.1) : 0; }
+/** Kick punch: jumps on the hit, springs back to 0. */
+function r8Kick(S, A, dt, k = 300, d = 20) {
+  S.kp = S.kp || { x: 0, v: 0 };
+  return clamp(punch(S.kp, A.live && A.kickHit, 0.5 + A.kickStrength * 0.5, dt, k, d), -0.3, 1.2);
+}
+/** 1 while the music plays, eases to 0 when it stops so the shape settles instead of freezing. */
+function r8Live(S, A, dt) {
+  const tgt = A.live ? 1 : 0;
+  S.lv = S.lv == null ? tgt : S.lv + (tgt - S.lv) * (1 - Math.exp(-dt / 0.35));
+  return S.lv;
+}
+/** Reusable Float32Array on S. */
+function r8Buf(S, key, n) { if (!S[key] || S[key].length !== n) S[key] = new Float32Array(n); return S[key]; }
+/** Count that follows the frame's shape: `port` at 9:16, `land` at 16:9, square in between. */
+function r8Count(w, h, land, port) {
+  const a = clamp((w / h - 0.5625) / (1.7778 - 0.5625));
+  return Math.max(2, Math.round(port + (land - port) * a));
+}
+/** `n` spectrum targets, bass first: the lowest few share their peak, treble gets a gentle lift (`tilt`),
+ *  then a 1-2-1 blur `blur` times. Zero when the music is stopped. Written into a buffer on S (no allocation). */
+function r8Row(S, key, A, src, n, b0, b1, hold, blur, tilt = 0) {
+  const v = r8Buf(S, key, n);
+  for (let i = 0; i < n; i += 1) { const x = n === 1 ? 0 : i / (n - 1); v[i] = A.live ? clamp(sampleRange(src, b0, b1, x) * (1 + tilt * x)) : 0; }
+  let mx = 0;
+  for (let i = Math.max(1, Math.floor(n * hold)); i >= 0; i -= 1) { mx = Math.max(mx, v[i]); v[i] = mx; }
+  for (let p = 0; p < blur; p += 1) { let prev = v[0]; for (let i = 0; i < n; i += 1) { const cur = v[i], nx = v[Math.min(n - 1, i + 1)]; v[i] = prev * 0.25 + cur * 0.5 + nx * 0.25; prev = cur; } }
+  return v;
+}
+/** A row of springs on S, resized when the count changes. */
+function r8Springs(S, key, n) {
+  let o = S[key];
+  if (!o || o.x.length !== n) o = S[key] = { x: new Float32Array(n), v: new Float32Array(n), p: new Float32Array(n) };
+  return o;
+}
+/** Step the springs toward their targets; a rise snaps up within `att` seconds so it lands on the hit, the fall springs back. */
+function r8Step(o, tgt, k, d, dt, att = 0) {
+  const x = o.x, v = o.v, n = x.length, steps = Math.max(1, Math.ceil(dt / 0.004)), hs = dt / steps;
+  for (let s = 0; s < steps; s += 1) for (let i = 0; i < n; i += 1) { v[i] += (-k * (x[i] - tgt[i]) - d * v[i]) * hs; x[i] += v[i] * hs; }
+  if (att > 0 && dt > 0) {
+    const a = 1 - Math.exp(-dt / att);
+    for (let i = 0; i < n; i += 1) if (tgt[i] > x[i] && tgt[i] > o.p[i] + 0.003) { x[i] += (tgt[i] - x[i]) * a; v[i] = Math.max(v[i], 0); }
+  }
+  o.p.set(tgt);
+  return x;
+}
+/** Peak line: jumps to the value, holds `hold` s, then falls under gravity `g`; falls fast when stopped. */
+function r8Hold(S, key, vals, g, dt, A, hold = 0.12) {
+  const n = vals.length;
+  let o = S[key];
+  if (!o || o.x.length !== n) o = S[key] = { x: new Float32Array(n), v: new Float32Array(n), t: new Float32Array(n) };
+  const gg = A.live ? g : g * 4;
+  for (let i = 0; i < n; i += 1) {
+    if (vals[i] >= o.x[i]) { o.x[i] = vals[i]; o.v[i] = 0; o.t[i] = hold; }
+    else if (o.t[i] > 0) o.t[i] -= dt;
+    else { o.v[i] += gg * dt; o.x[i] = Math.max(vals[i], o.x[i] - o.v[i] * dt); }
+  }
+  return o.x;
+}
+/** Around the logo: value of a bass..treble row at fraction `u` of the way round (0 bottom, 0.5 top, 1 bottom again). */
+function r8Round(vals, u) { return sampleRange(vals, 0, vals.length - 1, 1 - Math.abs(u * 2 - 1)); }
+/** Across the frame: value at x in 0..1, mirrored round the centre (bass in the middle). */
+function r8Across(vals, x) { return sampleRange(vals, 0, vals.length - 1, Math.abs(x * 2 - 1)); }
+/** Smooth closed loop of N points around (cx, cy), radius rad[j], starting at the bottom, into a Path2D. */
+function r8Loop(p, S, key, cx, cy, rad, N) {
+  const xs = r8Buf(S, key + "x", N), ys = r8Buf(S, key + "y", N);
+  for (let j = 0; j < N; j += 1) {
+    const a = Math.PI / 2 + (j / N) * TAU, r = Math.max(0, rad[j]);
+    xs[j] = cx + Math.cos(a) * r; ys[j] = cy + Math.sin(a) * r;
+  }
+  p.moveTo((xs[N - 1] + xs[0]) / 2, (ys[N - 1] + ys[0]) / 2);
+  for (let i = 0; i < N; i += 1) { const q = (i + 1) % N; p.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[q]) / 2, (ys[i] + ys[q]) / 2); }
+  p.closePath();
+}
+/** Smooth open curve through (xs[i], ys[i]) into a Path2D. */
+function r8Curve(p, xs, ys, n, move = true) {
+  if (move) p.moveTo(xs[0], ys[0]); else p.lineTo(xs[0], ys[0]);
+  for (let i = 1; i < n - 1; i += 1) p.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[i + 1]) / 2, (ys[i] + ys[i + 1]) / 2);
+  p.lineTo(xs[n - 1], ys[n - 1]);
+}
+/** Per-dot kick offsets on S: `D` springs plus a fixed per-dot spread (mirrored so left and right match). */
+function r8Dots(S, D, seed) {
+  if (!S.off || S.off.length !== D) {
+    S.off = new Float32Array(D); S.vel = new Float32Array(D); S.jit = new Float32Array(D);
+    const r = rng(seed), h = D / 2;
+    for (let i = 0; i < h; i += 1) S.jit[i] = S.jit[i + h] = 0.7 + r() * 0.6;
+  }
+  return S;
+}
+/** Move dot `i` on its spring (fine steps so a hitch can't blow it up), kept between lo and hi. */
+function r8DotStep(S, i, tgt, dt, lo, hi, k = 42, d = 9) {
+  const off = S.off, vel = S.vel, steps = Math.max(1, Math.ceil(dt / 0.004)), hs = dt / steps;
+  for (let s = 0; s < steps; s += 1) { vel[i] += (-k * (off[i] - tgt) - d * vel[i]) * hs; off[i] += vel[i] * hs; }
+  if (off[i] > hi) { off[i] = hi; if (vel[i] > 0) vel[i] = 0; }
+  if (off[i] < lo) { off[i] = lo; if (vel[i] < 0) vel[i] = 0; }
+  return off[i];
+}
+
+
 export const STYLES = {
   "ridgeline": {
     n: 11, name: "Ridgeline Deep", line: "From 2. More lines fading from mint to blue with depth. Each kick leaves a bright line that rolls back through the stack.",
@@ -600,6 +834,94 @@ export const STYLES = {
       c.fillStyle = rgba(U, 0.75 + A.hat * 0.25); c.fill(ends);
       const ext = span * (0.5 + k * 0.08);
       c.fillStyle = rgba(U, 0.2 + k * 0.6); c.fillRect(w / 2 - ext, mid - 0.5, ext * 2, 1);
+    },
+  },
+  "scatter": {
+    n: 65, name: "Scatter", line: "Two rings of small dots around your logo get flung outward on every kick, farther where the music is loudest, then drift back into place.",
+    draw(c, w, h, A, S, dt) {
+      const cx = w / 2, cy = h / 2, m = Math.min(w, h), n = 30, rows = 2, D = n * 2 * rows;
+      const lv = r7aLive(S, A, dt), k = r7aKick(S, A, dt);
+      const R = m * (OPTS.radius || 0.19) * (1 + k * 0.04);
+      const v = r7aBands(S, "v", A.specFast, n, 3, 54, 0.1, dt);
+      if (!S.off || S.off.length !== D) {
+        S.off = new Float32Array(D); S.vel = new Float32Array(D); S.jit = new Float32Array(D);
+        const r = rng(6501); for (let i = 0; i < D; i += 1) S.jit[i] = 0.7 + r() * 0.6;
+      }
+      const off = S.off, vel = S.vel, jit = S.jit, maxOff = m * 0.2;
+      const steps = Math.max(1, Math.ceil(Math.min(dt, 0.1) / 0.004)), hstep = Math.min(dt, 0.1) / steps;
+      const buckets = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+      const alphas = [0.95, 0.7, 0.45, 0.22];
+      let idx = 0;
+      for (let row = 0; row < rows; row += 1) {
+        const base = R + m * (0.032 + row * 0.03), fling = (row === 0 ? 1.7 : 2.4) * m;
+        for (let side = -1; side <= 1; side += 2) for (let i = 0; i < n; i += 1, idx += 1) {
+          const vi = v[i];
+          if (A.kickHit && lv > 0.05) vel[idx] += fling * (0.15 + vi * 0.85) * (0.4 + A.kickStrength * 0.6) * jit[idx] * lv;
+          const tgt = vi * m * 0.018 * lv;
+          for (let s = 0; s < steps; s += 1) {
+            vel[idx] += (-42 * (off[idx] - tgt) - 9 * vel[idx]) * hstep;
+            off[idx] += vel[idx] * hstep;
+          }
+          if (off[idx] > maxOff) { off[idx] = maxOff; if (vel[idx] > 0) vel[idx] = 0; }
+          if (off[idx] < -m * 0.01) { off[idx] = -m * 0.01; if (vel[idx] < 0) vel[idx] = 0; }
+          const u = clamp(off[idx] / maxOff);
+          const a = Math.PI / 2 + side * ((i + 0.5 + row * 0.5) / (n + 0.5)) * Math.PI;
+          const rr = base + off[idx], x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+          const dr = Math.max(0.8, m * (row === 0 ? 0.0075 : 0.006) * (1 - u * 0.45));
+          const b = Math.min(3, Math.floor(u * 4));
+          buckets[b].moveTo(x + dr, y); buckets[b].arc(x, y, dr, 0, TAU);
+        }
+      }
+      for (let b = 3; b >= 0; b -= 1) { c.fillStyle = rgba(U, alphas[b]); c.fill(buckets[b]); }
+      coverDisc(c, cx, cy, R, k);
+    },
+  },
+  "lens": {
+    n: 70, name: "Lens", line: "Two smooth curves mirrored from a centre line, filled solid like a lens that tapers to points at both ends, bass swelling the middle, with a thin outline that marks the last peak.",
+    draw(c, w, h, A, S, dt) {
+      dt = r7bDt(dt);
+      const half = r7bCount(w, h, 26, 14), M = r7bCount(w, h, 80, 44), span = w * 0.92, left = (w - span) / 2, mid = h * 0.5;
+      const maxHalf = Math.min(h * 0.2, w * 0.26), k = r7bKick(S, A, dt);
+      const tgt = r7bRow(A, A.specFast, half, 2, 50, 0.12, 2);
+      const v = r7bStep(r7bSprings(S, "s", half), tgt, 220, 26, dt, 0.012);
+      const pk = r7bHold(S, "hold", v, 1.2, dt, A, 0.12);
+      const xs = r7bBuf(S, "xs", M), yt = r7bBuf(S, "yt", M), yb = r7bBuf(S, "yb", M), ot = r7bBuf(S, "ot", M), ob = r7bBuf(S, "ob", M);
+      const amp = maxHalf * (1 + k * 0.1);
+      for (let i = 0; i < M; i += 1) {
+        const x = i / (M - 1), wnd = Math.pow(Math.sin(Math.PI * x), 0.6);
+        const a = (1 + clamp(r7bMirror(v, x), 0, 1.2) * amp) * wnd, o = (4 + clamp(r7bMirror(pk, x), 0, 1.2) * amp) * wnd;
+        xs[i] = left + x * span; yt[i] = mid - a; yb[i] = mid + a; ot[i] = mid - o; ob[i] = mid + o;
+      }
+      const shape = new Path2D(); r7bCurve(shape, xs, yt, M);
+      const xr = r7bBuf(S, "xr", M), yr = r7bBuf(S, "yr", M), orr = r7bBuf(S, "or", M);
+      for (let i = 0; i < M; i += 1) { xr[i] = xs[M - 1 - i]; yr[i] = yb[M - 1 - i]; orr[i] = ob[M - 1 - i]; }
+      r7bCurve(shape, xr, yr, M, false); shape.closePath();
+      const out = new Path2D(); r7bCurve(out, xs, ot, M); r7bCurve(out, xr, orr, M, false); out.closePath();
+      c.lineJoin = "round"; c.lineWidth = 1.25; c.strokeStyle = rgba(U, 0.45); c.stroke(out);
+      c.fillStyle = rgba(U, 0.95); c.fill(shape);
+    },
+  },
+  "halo": {
+    n: 73, name: "Halo", line: "A solid ring floats around your logo and swells inward and outward at once like a lens, bass at the bottom, with a thin outline that marks the last peak.",
+    draw(c, w, h, A, S, dt) {
+      dt = r8Dt(dt);
+      const cx = w / 2, cy = h / 2, m = Math.min(w, h), n = 24, N = 120;
+      const k = r8Kick(S, A, dt), R = m * (OPTS.radius || 0.19) * (1 + k * 0.04);
+      const tgt = r8Row(S, "tg", A, A.specFast, n, 2, 50, 0.12, 2, 0.5);
+      const v = r8Step(r8Springs(S, "s", n), tgt, 220, 26, dt, 0.012);
+      const pk = r8Hold(S, "pk", v, 1.2, dt, A, 0.12);
+      const Rc = R + m * (0.072 + k * 0.006), amp = m * 0.044 * (1 + k * 0.1), rest = Math.max(0.6, m * 0.003), gap = Math.max(1.5, m * 0.006);
+      const lo = R + m * 0.004;
+      const ro = r8Buf(S, "ro", N), ri = r8Buf(S, "ri", N), po = r8Buf(S, "po", N);
+      for (let j = 0; j < N; j += 1) {
+        const u = j / N, t = rest + clamp(r8Round(v, u), 0, 1.2) * amp, tp = rest + gap + clamp(r8Round(pk, u), 0, 1.2) * amp;
+        ro[j] = Rc + t; ri[j] = Math.max(lo, Rc - t); po[j] = Rc + tp;
+      }
+      const ring = new Path2D(); r8Loop(ring, S, "o", cx, cy, ro, N); r8Loop(ring, S, "i", cx, cy, ri, N);
+      const out = new Path2D(); r8Loop(out, S, "po", cx, cy, po, N); // outer edge only, so nothing crowds the logo
+      c.lineJoin = "round"; c.lineWidth = 1.25; c.strokeStyle = rgba(U, 0.45); c.stroke(out);
+      c.fillStyle = rgba(U, 0.95); c.fill(ring, "evenodd");
+      coverDisc(c, cx, cy, R, k);
     },
   },
 };

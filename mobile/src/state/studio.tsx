@@ -9,7 +9,7 @@ import { ApiError } from '@/api/client';
 import type { PickedFile, TagRun, UploadJob, YouTubeUploadOptions } from '@/api/endpoints';
 import { t, useLanguage } from '@/i18n';
 import { getSubscription, openPaywall, requireCredit } from '@/state/billing';
-import { VIZ_DEFAULTS, getBaker, isProStyle, pickStyle, type BakeProgress, type VizSettings } from '@/state/visualizer';
+import { VIZ_DEFAULTS, currentMode, getBaker, isProStyle, pickStyle, type BakeProgress, type VizSettings } from '@/state/visualizer';
 import { useDraft, type DraftDescription } from '@/state/draft';
 
 // Upload Studio lives here instead of in the screen, so closing the studio keeps the draft and
@@ -247,7 +247,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   useLanguage();
   const draft = useDraft();
   const [saved] = useState(loadSaved);
-  const [settings, setSettings] = useState<StudioSettings>(() => ({ ...DEFAULTS, ...saved, viz: { ...VIZ_DEFAULTS, ...saved?.viz } }));
+  const [settings, setSettings] = useState<StudioSettings>(() => {
+    const viz = { ...VIZ_DEFAULTS, ...saved?.viz };
+    // A saved retired style comes back as the one that replaced it.
+    return { ...DEFAULTS, ...saved, viz: { ...viz, mode: currentMode(viz.mode) } };
+  });
   const [bake, setBake] = useState<BakeProgress | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [audio, setAudio] = useState<FileSlot | null>(saved?.audio ?? null);

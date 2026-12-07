@@ -1,6 +1,8 @@
 // One place that turns the Upload Studio visualizer settings into drawing options, used by the
 // live preview and by the video export so the two can't drift apart.
 
+import { currentMode } from "@/lib/viz2";
+
 export const OUTPUT_DIMS = {
   "16:9": [1920, 1080],
   "1:1": [1080, 1080],
@@ -37,7 +39,7 @@ export const buildVisualizerOptions = (s, { imagePreviewUrl = "", centerVisualiz
   maxSpawnRate: Math.round(120 * s.particleIntensity),
   baseSpawnRate: Math.round(10 * Math.max(0.5, s.particleIntensity)),
   particleSpeed: 72 * s.particleIntensity,
-  mode: s.mode,
+  mode: currentMode(s.mode),
   shakeIntensity: (s.shakeIntensity || 0) * 0.7,
   multiColorReactive: s.multiColorReactive,
   spectrumStyle: s.mode === "circle" ? "fill" : s.spectrumStyle,
@@ -76,4 +78,8 @@ export const buildVisualizerOptions = (s, { imagePreviewUrl = "", centerVisualiz
   vizOpacity: s.vizOpacity ?? 1,
   vizThickness: s.vizThickness ?? 1,
   vizSize: s.vizSize ?? 1,
+  // Any style: where it sits on the frame (see vizPlacement in AudioVisualizer).
+  vizX: s.vizX ?? 0,
+  vizY: s.vizY ?? 0,
+  vizRot: s.vizRot ?? 0,
 });

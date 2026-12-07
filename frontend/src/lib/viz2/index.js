@@ -1,5 +1,5 @@
-// The new visualizers: 13 premium styles (Plus and Pro plans) and the redrawn NCS, Monstercat, Spectrum and
-// Proximity, which stay free. All of them draw from the beat engine's frame (engine.js).
+// The new visualizers: 13 premium styles (Plus and Pro plans), and the free ones: the redrawn NCS,
+// Monstercat, Spectrum and Proximity, plus Halo, Lens and Scatter, which replace Trap, Wave and Dots. All of them draw from the beat engine's frame (engine.js).
 
 import { STYLES, applyRuntime } from "./styles";
 
@@ -21,7 +21,12 @@ export const PREMIUM_MODES = [
 const PREMIUM_SET = new Set(PREMIUM_MODES);
 
 /** Styles with the cover (logo or artwork) in the middle. */
-const COVER_SET = new Set(["ring-ridges", "dot-record", "dot-rings", "jelly-dots", "jelly", "groove", "turntable", "terrain-sun", "circle"]);
+const COVER_SET = new Set(["ring-ridges", "dot-record", "dot-rings", "jelly-dots", "jelly", "groove", "turntable", "terrain-sun", "circle", "scatter", "halo"]);
+
+// Free styles that were retired, and the style that took each one's place. A saved setting or an older
+// phone app that still asks for one gets its replacement.
+export const RETIRED_MODES = { blob: "halo", dots: "scatter", wave: "lens" };
+export const currentMode = (mode) => RETIRED_MODES[mode] || mode;
 
 export const isV2Mode = (mode) => Object.prototype.hasOwnProperty.call(STYLES, mode);
 export const isPremiumMode = (mode) => PREMIUM_SET.has(mode);
@@ -39,3 +44,33 @@ export function drawV2(ctx, mode, w, h, frame, state, dt, runtime) {
   applyRuntime(runtime);
   STYLES[mode].draw(ctx, w, h, frame, state, dt);
 }
+
+// Where each style sits on the frame at its normal size, as fractions of the frame: centre (cx, cy)
+// and size (w, h). Moving, rotating and resizing a visualizer happens around this box, and the
+// preview's move handles draw it. Styles not listed fill the whole frame.
+const BOXES = {
+  monstercat: { cx: 0.5, cy: 0.685, w: 1, h: 0.45 },
+  spectrum: { cx: 0.5, cy: 0.515, w: 0.8, h: 0.55 },
+  proximity: { cx: 0.5, cy: 0.5, w: 0.72, h: 0.56 },
+  mirror: { cx: 0.5, cy: 0.5, w: 1, h: 1 },
+  lens: { cx: 0.5, cy: 0.5, w: 0.92, h: 0.46 },
+};
+const RING_MODES = COVER_SET;
+
+/**
+ * The style's box at size 1 in frame fractions. Ring styles are a square around the middle, as big
+ * as the logo plus the bars' reach (radius and reach are fractions of the frame's short side).
+ */
+export function vizBox(mode, w = 16, h = 9, { radius = 0.19, reach = 0.2 } = {}) {
+  mode = currentMode(mode);
+  if (BOXES[mode]) return BOXES[mode];
+  if (RING_MODES.has(mode)) {
+    const side = Math.min(w, h) * Math.min(1, 2 * (radius + reach) + 0.06);
+    return { cx: 0.5, cy: 0.5, w: Math.min(1, side / w), h: Math.min(1, side / h) };
+  }
+  return { cx: 0.5, cy: 0.5, w: 1, h: 1 };
+}
+
+export const VIZ_SIZE_MIN = 0.3;
+export const VIZ_SIZE_MAX = 2.5;
+export const VIZ_POS_LIMIT = 1.5;

@@ -276,10 +276,10 @@ const studio = {
   styleBlurbMonstercat: "Barras abajo con topes que caen",
   styleBlurbSpectrum: "Una línea limpia del espectro",
   styleBlurbProximity: "Líneas que se doblan con el beat",
-  styleBlurbBlob: "Mancha de color alrededor de tu logo",
-  styleBlurbWave: "Cintas ondulantes",
+  styleBlurbHalo: "Un anillo sólido que se hincha alrededor de tu logo",
+  styleBlurbLens: "Una lente sólida que se hincha con el bajo",
   styleBlurbMirror: "Barras arriba y abajo",
-  styleBlurbDots: "Rayos de puntos",
+  styleBlurbScatter: "Puntos alrededor de tu logo que salen disparados con el kick",
   styleBlurbRidgeline: "Líneas del espectro apiladas",
   styleBlurbRingRidges: "Anillos de espectro alrededor de tu logo",
   styleBlurbAnalyzerDots: "Columnas de puntos con picos que caen",
@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "Ver plantillas",
   errTemplateAdd: "No se pudo añadir la plantilla de {name}. Inténtalo de nuevo.",
   templatesYear: "Tags investigados para {year}",
-  templateAdding: "Añadiendo…"
+  templateAdding: "Añadiendo…",
+  vizPosition: "Posición",
+  vizMoveOnVideo: "Mover en el video",
+  vizMoveDone: "Listo",
+  vizMoveAria: "Mueve, ajusta el tamaño y gira el visualizador",
+  vizPositionHint: "Arrástralo a cualquier parte de la vista previa, tira de una esquina para cambiar el tamaño y gira la perilla para rotarlo. Shift ajusta a 15°, y se endereza cerca de 0° y 90°.",
+  hintVizMove: "Visualizador: arrastra para mover • las esquinas cambian el tamaño • la perilla lo gira • Shift ajusta a 15°"
 };
 
 export default studio;
