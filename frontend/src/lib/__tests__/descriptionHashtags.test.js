@@ -1,4 +1,4 @@
-import { rankedTags, syncHashtagLine, topHashtags } from "@/lib/descriptionHashtags";
+import { rankedTags, stripHashtags, syncHashtagLine, topHashtags } from "@/lib/descriptionHashtags";
 
 describe("topHashtags", () => {
   it("takes the highest scored tags first", () => {
@@ -36,15 +36,26 @@ describe("syncHashtagLine", () => {
     expect(syncHashtagLine(edited, ["#bbb"], first.line).text).toBe("Intro\nThanks for listening\n\n#bbb");
   });
 
-  it("doesn't repeat hashtags the description already has", () => {
-    const res = syncHashtagLine("Beat #DrakeTypeBeat", ["#draketypebeat", "#trap"]);
-    expect(res.text).toBe("Beat #DrakeTypeBeat\n\n#trap");
+  it("replaces hashtags a saved description already has with the picked tags' ones", () => {
+    const saved = "Beat #DrakeTypeBeat #oldtag\nBuy: link\n\n#typebeat #freebeat";
+    const res = syncHashtagLine(saved, ["#draketypebeat", "#trap"]);
+    expect(res.text).toBe("Beat\nBuy: link\n\n#draketypebeat #trap");
+    expect(res.line).toBe("#draketypebeat #trap");
   });
 
-  it("stays under YouTube's 15 hashtag limit", () => {
-    const many = Array.from({ length: 14 }, (_, i) => `#tag${i}x`).join(" ");
-    const res = syncHashtagLine(many, ["#one", "#two", "#three"]);
-    expect(res.line).toBe("#one");
+  it("keeps the producer's own hashtags when no tags are picked", () => {
+    expect(syncHashtagLine("Beat #mytag", []).text).toBe("Beat #mytag");
+    const first = syncHashtagLine("Beat", ["#aaa"]);
+    expect(syncHashtagLine(first.text, [], first.line).text).toBe("Beat");
+  });
+
+  it("swaps 15 saved hashtags for the picked ones", () => {
+    const many = Array.from({ length: 15 }, (_, i) => `#tag${i}x`).join(" ");
+    expect(syncHashtagLine(`Intro\n${many}`, ["#one", "#two", "#three"]).text).toBe("Intro\n\n#one #two #three");
+  });
+
+  it("leaves links and numbers alone", () => {
+    expect(stripHashtags("Track #2 out now\nsite.com/#top\nC# minor #dark")).toBe("Track #2 out now\nsite.com/#top\nC# minor");
   });
 
   it("works on an empty description", () => {

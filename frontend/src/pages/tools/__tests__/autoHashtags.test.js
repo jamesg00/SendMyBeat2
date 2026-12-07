@@ -68,15 +68,15 @@ describe("applyAutoHashtags (free uploader)", () => {
     expect(r.text).toBe("x".repeat(4960));
   });
 
-  test("says so when the hashtags are already in the description", () => {
-    const r = applyAutoHashtags({ description: "#draketypebeat #futuretypebeat #trapbeat", tags: TAGS });
-    expect(r).toMatchObject({ line: "", state: S.present });
+  test("hashtags already in the description are replaced by the picked tags' ones", () => {
+    const r = applyAutoHashtags({ description: "My beat #oldtag\n#typebeat #freebeat", tags: TAGS });
+    expect(r).toMatchObject({ text: "My beat\n\n#draketypebeat #futuretypebeat #trapbeat", state: S.added });
   });
 
-  test("says so when the description already has YouTube's 15 hashtags", () => {
+  test("15 saved hashtags make way for the picked ones", () => {
     const desc = Array.from({ length: 15 }, (_, i) => `#tag${i}`).join(" ");
     const r = applyAutoHashtags({ description: desc, tags: TAGS });
-    expect(r).toMatchObject({ text: desc, line: "", state: S.full });
+    expect(r).toMatchObject({ text: "#draketypebeat #futuretypebeat #trapbeat", state: S.added });
   });
 });
 
@@ -92,7 +92,8 @@ describe("Tab-fill with the hashtag line", () => {
   test("filling the example keeps the hashtag line at the end", () => {
     const example = "Purchase / download link\nBPM and key\nContact\n#typebeat";
     const r = applyAutoHashtags({ description: example, tags: TAGS, limit: 5000 });
-    expect(r.text.startsWith(example)).toBe(true);
+    expect(r.text.startsWith("Purchase / download link\nBPM and key\nContact")).toBe(true);
+    expect(r.text).not.toContain("#typebeat");
     expect(r.text.endsWith(r.line)).toBe(true);
     expect(r.line).toBe("#draketypebeat #futuretypebeat #trapbeat");
   });

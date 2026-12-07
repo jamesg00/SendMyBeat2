@@ -125,7 +125,7 @@ test("a new template keeps the hashtags at the end", () => {
   expect(desc()).toBe(`A new template\n\n${T2_LINE}`);
 });
 
-test("a hand edit of the line is left alone", () => {
+test("a hand edit of the line stays until the next pick, which replaces every hashtag", () => {
   render(<Harness />);
   fireEvent.click(screen.getByText("pick t1"));
   fireEvent.click(screen.getByRole("button", { name: "Edit description" }));
@@ -135,9 +135,9 @@ test("a hand edit of the line is left alone", () => {
   expect(desc()).toBe("My template text\n\n#draketypebeat #mytag");
   expect(screen.getByText(/You changed the hashtag line/)).toBeInTheDocument();
 
-  // Switching runs only adds the new run's missing hashtags; the edited line stays.
+  // Picking another run puts its hashtags in place of every hashtag in the description.
   fireEvent.click(screen.getByText("pick t2"));
-  expect(desc()).toBe(`My template text\n\n#draketypebeat #mytag\n\n${T2_LINE}`);
+  expect(desc()).toBe(`My template text\n\n${T2_LINE}`);
 });
 
 test("nothing changes while the details are locked", () => {

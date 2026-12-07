@@ -71,15 +71,37 @@ const removeLine = (text: string, line: string) => {
   return before ? `${before}\n${after}` : after;
 };
 
+// A hashtag the producer typed: a # at the start of a line or after a space, with at least one
+// letter ('#2' in 'Track #2' is a number, and 'site.com/#top' is part of a link).
+const TYPED_HASHTAG = /(^|[ \t])#\S*[A-Za-z\u00C0-\uFFFF]\S*/g;
+
+/** The description without the hashtags in it; lines that held only hashtags go too. */
+export const stripHashtags = (text: string) =>
+  text
+    .split('\n')
+    .map((row) => {
+      const cleaned = row.replace(TYPED_HASHTAG, '$1');
+      if (cleaned === row) return row;
+      return cleaned.trim() ? cleaned.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+$/, '') : null;
+    })
+    .filter((row): row is string => row !== null)
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/^\s*\n/, '')
+    .replace(/\s+$/, '');
+
 /**
  * Puts the hashtag line for the picked tags at the end of the description.
  * `previousLine` is the line this added last time: it is replaced (or removed when no tags are
- * picked) if it is still there, so switching tag sets doesn't pile up hashtags. Hashtags already
- * in the description are not added again, and none are added past YouTube's limit of 15.
+ * picked) if it is still there, so switching tag sets doesn't pile up hashtags. When tags are
+ * picked, hashtags already in the description (from a saved description, say) are replaced by
+ * theirs, so the description's hashtags always match its tags. With none picked, the
+ * producer's own hashtags stay. None are added past YouTube's limit of 15.
  * Returns { text, line } where `line` is what to pass as `previousLine` next time.
  */
 export const syncHashtagLine = (description: string | null | undefined, hashtags: readonly string[] | null | undefined = [], previousLine = '') => {
-  const base = removeLine(String(description ?? ''), previousLine);
+  const own = removeLine(String(description ?? ''), previousLine);
+  const base = (hashtags || []).length ? stripHashtags(own) : own;
   const present = hashtagsIn(base);
   const room = Math.max(0, YOUTUBE_HASHTAG_LIMIT - countHashtags(base));
   const fresh = (hashtags || []).filter((h) => !present.has(hashtagWord(h))).slice(0, room);
