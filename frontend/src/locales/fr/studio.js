@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "Voir les modèles",
   errTemplateAdd: "Impossible d'ajouter le modèle {name}. Réessaie.",
   templatesYear: "Tags étudiés pour {year}",
-  templateAdding: "Ajout…"
+  templateAdding: "Ajout…",
+  vizPosition: "Position",
+  vizMoveOnVideo: "Déplacer sur la vidéo",
+  vizMoveDone: "Terminé",
+  vizMoveAria: "Déplace, redimensionne et fais pivoter le visualiseur",
+  vizPositionHint: "Glisse-le n'importe où sur l'aperçu, tire un coin pour le redimensionner, tourne le bouton pour le faire pivoter. Shift aimante à 15°, et il se remet droit près de 0° et 90°.",
+  hintVizMove: "Visualiseur : glisse pour déplacer • les coins redimensionnent • le bouton fait pivoter • Shift aimante à 15°"
 };
 
 export default studio;

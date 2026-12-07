@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "Ver modelos",
   errTemplateAdd: "Não foi possível adicionar o modelo de {name}. Tente de novo.",
   templatesYear: "Tags pesquisadas para {year}",
-  templateAdding: "Adicionando…"
+  templateAdding: "Adicionando…",
+  vizPosition: "Posição",
+  vizMoveOnVideo: "Mover no vídeo",
+  vizMoveDone: "Pronto",
+  vizMoveAria: "Mova, redimensione e gire o visualizador",
+  vizPositionHint: "Arraste pra qualquer lugar da prévia, puxe um canto pra mudar o tamanho e gire o botão pra rotacionar. Shift encaixa em 15°, e ele fica reto perto de 0° e 90°.",
+  hintVizMove: "Visualizador: arraste pra mover • os cantos mudam o tamanho • o botão gira • Shift encaixa em 15°"
 };
 
 export default studio;

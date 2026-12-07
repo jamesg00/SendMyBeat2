@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "टेम्पलेट देखें",
   errTemplateAdd: "{name} टेम्पलेट नहीं जोड़ा जा सका। फिर से कोशिश करें।",
   templatesYear: "{year} के लिए रिसर्च किए गए टैग",
-  templateAdding: "जोड़ा जा रहा है…"
+  templateAdding: "जोड़ा जा रहा है…",
+  vizPosition: "जगह",
+  vizMoveOnVideo: "वीडियो पर खिसकाएँ",
+  vizMoveDone: "हो गया",
+  vizMoveAria: "विज़ुअलाइज़र को खिसकाएँ, साइज़ बदलें और घुमाएँ",
+  vizPositionHint: "इसे प्रीव्यू पर कहीं भी ड्रैग करें, साइज़ के लिए कोना खींचें, घुमाने के लिए नॉब घुमाएँ। Shift 15° पर टिकाता है, और 0° व 90° के पास यह सीधा हो जाता है।",
+  hintVizMove: "विज़ुअलाइज़र: खिसकाने के लिए ड्रैग करें • कोने साइज़ बदलते हैं • नॉब घुमाता है • Shift 15° पर टिकाता है"
 };
 
 export default studio;

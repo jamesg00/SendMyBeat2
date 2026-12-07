@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "Vorlagen ansehen",
   errTemplateAdd: "Die Vorlage {name} konnte nicht hinzugefügt werden. Versuch es noch einmal.",
   templatesYear: "Recherchierte Tags für {year}",
-  templateAdding: "Wird hinzugefügt…"
+  templateAdding: "Wird hinzugefügt…",
+  vizPosition: "Position",
+  vizMoveOnVideo: "Im Video verschieben",
+  vizMoveDone: "Fertig",
+  vizMoveAria: "Visualizer verschieben, skalieren und drehen",
+  vizPositionHint: "Zieh ihn an eine beliebige Stelle der Vorschau, zieh an einer Ecke für die Größe und dreh am Knopf zum Drehen. Shift rastet in 15°-Schritten ein, nahe 0° und 90° rastet er gerade ein.",
+  hintVizMove: "Visualizer: ziehen zum Verschieben • Ecken skalieren • Knopf dreht • Shift rastet in 15° ein"
 };
 
 export default studio;

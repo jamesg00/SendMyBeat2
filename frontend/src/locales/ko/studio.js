@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "템플릿 둘러보기",
   errTemplateAdd: "{name} 템플릿을 추가하지 못했어요. 다시 시도해 주세요.",
   templatesYear: "{year}년용으로 조사한 태그",
-  templateAdding: "추가하는 중…"
+  templateAdding: "추가하는 중…",
+  vizPosition: "위치",
+  vizMoveOnVideo: "영상에서 이동",
+  vizMoveDone: "완료",
+  vizMoveAria: "비주얼라이저 이동, 크기 조절, 회전",
+  vizPositionHint: "미리보기 어디로든 드래그하고, 모서리를 당겨 크기를 바꾸고, 노브로 회전하세요. Shift는 15° 단위로 맞추고, 0°와 90° 근처에서는 똑바로 맞춰집니다.",
+  hintVizMove: "비주얼라이저: 드래그로 이동 • 모서리로 크기 조절 • 노브로 회전 • Shift로 15° 맞춤"
 };
 
 export default studio;

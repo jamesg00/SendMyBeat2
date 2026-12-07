@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "Browse templates",
   errTemplateAdd: "Couldn't add the {name} template. Try again.",
   templatesYear: "Researched tags for {year}",
-  templateAdding: "Adding…"
+  templateAdding: "Adding…",
+  vizPosition: "Position",
+  vizMoveOnVideo: "Move on video",
+  vizMoveDone: "Done moving",
+  vizMoveAria: "Move, size and turn the visualizer",
+  vizPositionHint: "Drag it anywhere on the preview, pull a corner to size it, turn the knob to rotate. Shift snaps to 15°, and it clicks straight near 0° and 90°.",
+  hintVizMove: "Visualizer: drag to move • corners size it • knob turns it • Shift snaps to 15°"
 };
 
 export default studio;

@@ -31,8 +31,13 @@ export type VizLook = {
   opacity: number;
   /** New styles only: line thickness, 0.5x to 3x. */
   thickness: number;
-  /** New styles only: size, 0.5x to 1.5x. */
+  /** Any style: size, 0.3x to 2.5x. */
   size: number;
+  /** Any style: where it sits, in half-frames from its usual place (1 = its centre on the right or bottom edge). */
+  x: number;
+  y: number;
+  /** Any style: turned this many degrees, -180 to 180. */
+  rot: number;
 };
 
 export type VizSettings = Partial<VizLook> & {
@@ -104,6 +109,9 @@ const BASE_LOOK: VizLook = {
   opacity: 1,
   thickness: 1,
   size: 1,
+  x: 0,
+  y: 0,
+  rot: 0,
 };
 const PRO_LOOK: Partial<VizLook> = { center: 'image', outline: true, stars: false, shake: 0, flash: false, rainbow: false };
 const STYLE_LOOK: Record<string, Partial<VizLook>> = {

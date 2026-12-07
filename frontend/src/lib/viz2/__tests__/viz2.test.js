@@ -186,7 +186,7 @@ describe("visualizer effects (shadow, glow, opacity, thickness, size)", () => {
     expect(v2Effects({ vizSize: 1.2 }).layered).toBe(false);
     expect(v2Effects({ vizShadow: 0.5 }).layered).toBe(true);
     const fx = v2Effects({ vizShadow: 9, vizGlow: -1, vizOpacity: 0, vizThickness: 10, vizSize: 0 });
-    expect(fx).toMatchObject({ shadow: 1, glow: 0, opacity: 0.1, thickness: 3, size: 0.5 });
+    expect(fx).toMatchObject({ shadow: 1, glow: 0, opacity: 0.1, thickness: 3, size: 0.3 });
   });
 
   it("draws every effect over a beat without NaN", async () => {

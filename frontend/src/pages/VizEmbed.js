@@ -53,6 +53,9 @@ const APP_KEYS = {
   opacity: "vizOpacity",
   thickness: "vizThickness",
   size: "vizSize",
+  x: "vizX",
+  y: "vizY",
+  rot: "vizRot",
 };
 
 /** Website settings from the app's choices: the style's preset, then whatever the app set. */

@@ -76,4 +76,8 @@ export const buildVisualizerOptions = (s, { imagePreviewUrl = "", centerVisualiz
   vizOpacity: s.vizOpacity ?? 1,
   vizThickness: s.vizThickness ?? 1,
   vizSize: s.vizSize ?? 1,
+  // Any style: where it sits on the frame (see vizPlacement in AudioVisualizer).
+  vizX: s.vizX ?? 0,
+  vizY: s.vizY ?? 0,
+  vizRot: s.vizRot ?? 0,
 });

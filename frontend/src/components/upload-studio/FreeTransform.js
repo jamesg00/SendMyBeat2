@@ -45,7 +45,11 @@ const HANDLE = 9; // handle square size (px)
 const HIT = 12; // hit radius around handles
 const KNOB_GAP = 30; // rotate knob distance above the top edge
 
-const FreeTransform = ({ frameW, frameH, imageRatio, imageUrl, pad = 0, value, lockAspect = true, locked = false, onChange, onGestureStart, onUndo, onRedo }) => {
+// `box` (frame fractions: cx, cy, w, h) sets the layer's size-1 rectangle and pivot instead of the
+// fitted picture; the visualizer uses it. `uniform` keeps width and height in step (no side handles)
+// and `rotMagnet` pulls rotation onto 0°, 90°, 180° and -90° when it comes within a few degrees, so a
+// finger can find straight again without Shift.
+const FreeTransform = ({ frameW, frameH, imageRatio, imageUrl, pad = 0, value, lockAspect = true, locked = false, box = null, uniform = false, rotMagnet = false, scaleMin = SCALE_MIN, scaleMax = SCALE_MAX, ariaLabel, onChange, onGestureStart, onUndo, onRedo }) => {
   const { t } = useI18n();
   const rootRef = useRef(null);
   const dragRef = useRef(null);
@@ -54,27 +58,38 @@ const FreeTransform = ({ frameW, frameH, imageRatio, imageUrl, pad = 0, value, l
   const [guides, setGuides] = useState([]);
   const [hud, setHud] = useState("");
 
-  const [fitW, fitH] = fitSize(frameW, frameH, imageRatio);
+  const [fitW, fitH] = box ? [box.w * frameW, box.h * frameH] : fitSize(frameW, frameH, imageRatio);
+  const ox = box ? box.cx * frameW : frameW / 2;
+  const oy = box ? box.cy * frameH : frameH / 2;
   const toPx = useCallback(
     (v) => ({
-      cx: frameW / 2 + (v.posX * frameW) / 2,
-      cy: frameH / 2 + (v.posY * frameH) / 2,
+      cx: ox + (v.posX * frameW) / 2,
+      cy: oy + (v.posY * frameH) / 2,
       hw: (fitW * Math.abs(v.sx)) / 2,
       hh: (fitH * Math.abs(v.sy)) / 2,
       rot: v.rot,
     }),
-    [frameW, frameH, fitW, fitH],
+    [frameW, frameH, fitW, fitH, ox, oy],
   );
   const fromPx = useCallback(
-    (p, base) => ({
-      ...base,
-      posX: clamp((p.cx - frameW / 2) / (frameW / 2), -POS_LIMIT, POS_LIMIT),
-      posY: clamp((p.cy - frameH / 2) / (frameH / 2), -POS_LIMIT, POS_LIMIT),
-      sx: clamp((2 * p.hw) / fitW, SCALE_MIN, SCALE_MAX),
-      sy: clamp((2 * p.hh) / fitH, SCALE_MIN, SCALE_MAX),
-      rot: wrapDeg(p.rot),
-    }),
-    [frameW, frameH, fitW, fitH],
+    (p, base) => {
+      const sx = clamp((2 * p.hw) / fitW, scaleMin, scaleMax);
+      const sy = clamp((2 * p.hh) / fitH, scaleMin, scaleMax);
+      let rot = wrapDeg(p.rot);
+      if (rotMagnet) {
+        const near = Math.round(rot / 90) * 90;
+        if (Math.abs(rot - near) <= 3) rot = wrapDeg(near);
+      }
+      return {
+        ...base,
+        posX: clamp((p.cx - ox) / (frameW / 2), -POS_LIMIT, POS_LIMIT),
+        posY: clamp((p.cy - oy) / (frameH / 2), -POS_LIMIT, POS_LIMIT),
+        sx,
+        sy: uniform ? sx : sy,
+        rot,
+      };
+    },
+    [frameW, frameH, fitW, fitH, ox, oy, scaleMin, scaleMax, rotMagnet, uniform],
   );
 
   const px = toPx(value);
@@ -97,6 +112,7 @@ const FreeTransform = ({ frameW, frameH, imageRatio, imageUrl, pad = 0, value, l
     for (let hx = -1; hx <= 1; hx += 1) {
       for (let hy = -1; hy <= 1; hy += 1) {
         if (!hx && !hy) continue;
+        if (uniform && !(hx && hy)) continue;
         const p = layerPt(hx * px.hw, hy * px.hh);
         if (Math.abs(p[0] - x) <= HIT && Math.abs(p[1] - y) <= HIT) return { k: "scale", hx, hy };
       }
@@ -131,7 +147,7 @@ const FreeTransform = ({ frameW, frameH, imageRatio, imageUrl, pad = 0, value, l
     const l = toLocal(x, y, p0);
     // Corners follow the proportions lock (Shift flips it); side handles stretch or squash their
     // own side, and Shift makes them scale evenly instead.
-    const prop = hx && hy ? lockAspect !== shift : shift;
+    const prop = uniform || (hx && hy ? lockAspect !== shift : shift);
     const ax = alt ? 0 : -hx * p0.hw;
     const ay = alt ? 0 : -hy * p0.hh;
     const w0 = 2 * p0.hw;
@@ -243,12 +259,12 @@ const FreeTransform = ({ frameW, frameH, imageRatio, imageUrl, pad = 0, value, l
       let r = p0.rot + (a1 - a0);
       if (mods.shift) r = Math.round(r / 15) * 15;
       emit({ ...p0, rot: r }, base);
-      setHud(`${wrapDeg(r).toFixed(1)}°`);
+      setHud(`${fromPx({ ...p0, rot: r }, base).rot.toFixed(1)}°`);
     } else if (d.k === "scale") {
       const next = scaleGesture(p0, d.h.hx, d.h.hy, pt[0], pt[1], mods);
       emit(next, base);
       const v = fromPx(next, base);
-      setHud(`W ${Math.round(v.sx * 100)}%  ·  H ${Math.round(v.sy * 100)}%`);
+      setHud(uniform ? `${Math.round(v.sx * 100)}%` : `W ${Math.round(v.sx * 100)}%  ·  H ${Math.round(v.sy * 100)}%`);
     }
   };
 
@@ -297,7 +313,7 @@ const FreeTransform = ({ frameW, frameH, imageRatio, imageUrl, pad = 0, value, l
   const topMid = layerPt(0, -px.hh);
   const knob = layerPt(0, -px.hh - KNOB_GAP);
   const handles = [];
-  for (let hx = -1; hx <= 1; hx += 1) for (let hy = -1; hy <= 1; hy += 1) if (hx || hy) handles.push({ hx, hy, p: layerPt(hx * px.hw, hy * px.hh) });
+  for (let hx = -1; hx <= 1; hx += 1) for (let hy = -1; hy <= 1; hy += 1) if ((hx || hy) && !(uniform && !(hx && hy))) handles.push({ hx, hy, p: layerPt(hx * px.hw, hy * px.hh) });
   const activeKind = dragRef.current?.k;
 
   return (
@@ -307,7 +323,7 @@ const FreeTransform = ({ frameW, frameH, imageRatio, imageUrl, pad = 0, value, l
       style={{ cursor: cursorFor(dragRef.current ? dragRef.current.h : hover), left: -pad, top: -pad, width: frameW + 2 * pad, height: frameH + 2 * pad }}
       tabIndex={0}
       role="application"
-      aria-label={t("studio.transformAria")}
+      aria-label={ariaLabel || t("studio.transformAria")}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endPointer}

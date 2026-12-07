@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "Ver plantillas",
   errTemplateAdd: "No se pudo añadir la plantilla de {name}. Inténtalo de nuevo.",
   templatesYear: "Tags investigados para {year}",
-  templateAdding: "Añadiendo…"
+  templateAdding: "Añadiendo…",
+  vizPosition: "Posición",
+  vizMoveOnVideo: "Mover en el video",
+  vizMoveDone: "Listo",
+  vizMoveAria: "Mueve, ajusta el tamaño y gira el visualizador",
+  vizPositionHint: "Arrástralo a cualquier parte de la vista previa, tira de una esquina para cambiar el tamaño y gira la perilla para rotarlo. Shift ajusta a 15°, y se endereza cerca de 0° y 90°.",
+  hintVizMove: "Visualizador: arrastra para mover • las esquinas cambian el tamaño • la perilla lo gira • Shift ajusta a 15°"
 };
 
 export default studio;

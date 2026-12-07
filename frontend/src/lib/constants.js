@@ -75,6 +75,10 @@ export const DEFAULT_VISUALIZER_SETTINGS = {
   vizOpacity: 1,
   vizThickness: 1,
   vizSize: 1,
+  // Where the visualizer sits: moved in half-frames and turned in degrees, around its own box.
+  vizX: 0,
+  vizY: 0,
+  vizRot: 0,
 };
 
 export const VISUALIZER_PRESETS = {

@@ -1187,8 +1187,32 @@ export function VizTab() {
                 <SliderField label={t('studio.glow')} value={look.glow} display={look.glow ? `${Math.round(look.glow * 100)}%` : t('studio.off')} min={0} max={1} step={0.05} onChange={(glow) => setViz({ glow })} />
                 <SliderField label={t('studio.opacity')} value={look.opacity} display={`${Math.round(look.opacity * 100)}%`} min={0.2} max={1} step={0.05} onChange={(opacity) => setViz({ opacity })} />
                 <SliderField label={t('studio.thickness')} value={look.thickness} display={`${look.thickness.toFixed(1)}×`} min={0.5} max={3} step={0.1} onChange={(thickness) => setViz({ thickness })} />
-                <SliderField label={t('studio.size')} value={look.size} display={`${Math.round(look.size * 100)}%`} min={0.5} max={1.5} step={0.05} onChange={(size) => setViz({ size })} />
               </>
+            ) : null}
+          </Group>
+
+          {/* Any style: move, size and turn it on the video, like the artwork. */}
+          <Group title={t('studio.vizPosition')}>
+            <View style={s.two}>
+              <SliderField half label={t('studio.leftRight')} value={look.x} display={`${Math.round(look.x * 50)}%`} min={-1.5} max={1.5} step={0.01} onChange={(x) => setViz({ x })} />
+              <SliderField half label={t('studio.downUp')} value={-look.y} display={`${Math.round(-look.y * 50)}%`} min={-1.5} max={1.5} step={0.01} onChange={(v) => setViz({ y: -v })} />
+            </View>
+            <SliderField label={t('studio.size')} value={look.size} display={`${Math.round(look.size * 100)}%`} min={0.3} max={2.5} step={0.05} onChange={(size) => setViz({ size })} />
+            <SliderField
+              label={t('studio.rotation')}
+              value={look.rot}
+              display={`${Math.round(look.rot)}°`}
+              min={-180}
+              max={180}
+              step={1}
+              onChange={(v) => {
+                // Clicks straight near 0°, 90°, 180° and -90°, like the website.
+                const near = Math.round(v / 90) * 90;
+                setViz({ rot: Math.abs(v - near) <= 3 ? near : v });
+              }}
+            />
+            {look.x || look.y || look.rot || look.size !== 1 ? (
+              <Button title={t('studio.vizResetPlace')} variant="plain" size="sm" onPress={() => setViz({ x: 0, y: 0, rot: 0, size: 1 })} />
             ) : null}
           </Group>
 

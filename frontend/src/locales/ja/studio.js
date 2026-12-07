@@ -391,7 +391,13 @@ const studio = {
   tagSetsBrowseTemplates: "テンプレートを見る",
   errTemplateAdd: "{name} のテンプレートを追加できませんでした。もう一度お試しください。",
   templatesYear: "{year}年向けに調査したタグ",
-  templateAdding: "追加中…"
+  templateAdding: "追加中…",
+  vizPosition: "位置",
+  vizMoveOnVideo: "動画上で移動",
+  vizMoveDone: "完了",
+  vizMoveAria: "ビジュアライザーの移動・サイズ変更・回転",
+  vizPositionHint: "プレビュー上の好きな場所へドラッグ、角を引いてサイズ変更、ノブで回転。Shiftで15°ごとにスナップし、0°と90°の近くではまっすぐに揃います。",
+  hintVizMove: "ビジュアライザー：ドラッグで移動 • 角でサイズ変更 • ノブで回転 • Shiftで15°スナップ"
 };
 
 export default studio;
