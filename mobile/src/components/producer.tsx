@@ -2,8 +2,7 @@ import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-au
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { Linking, Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useAuth } from '@/api/auth';
 import type { PickedFile, Producer, TopBeat as TopBeatData } from '@/api/endpoints';
@@ -50,6 +49,8 @@ export function openWebLink(url: string | null | undefined) {
 }
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+/** 1.2K, 3.4M: counts in small spaces. */
+export const formatCount = (n: number) => compact.format(n);
 
 // Heart with the in-app like count. Your own profile shows the count without the button.
 export function LikeButton({ producer, size = 'sm' }: { producer: Producer; size?: 'sm' | 'md' }) {
@@ -118,8 +119,14 @@ export function Avatar({ producer, size, ring }: { producer: Producer; size: num
     return <Image source={{ uri: producer.avatar_url! }} style={[s.avatar, box]} contentFit="cover" accessibilityLabel={producer.username} />;
   }
   return (
-    <View style={[s.avatar, box]} accessibilityLabel={t('spotlight.noPictureA11y', { name: producer.username })} accessibilityRole="image">
-      <DefaultPerson size={size} />
+    <View
+      accessible
+      style={[s.initials, box, { backgroundColor: avatarColor(producer.user_id || producer.username || '') }]}
+      accessibilityLabel={t('spotlight.noPictureA11y', { name: producer.username })}
+      accessibilityRole="image">
+      <Text style={[s.initialsText, { fontSize: Math.round(size * 0.38) }]} allowFontScaling={false} importantForAccessibility="no">
+        {initialsOf(producer.username)}
+      </Text>
     </View>
   );
 }
@@ -127,15 +134,23 @@ export function Avatar({ producer, size, ring }: { producer: Producer; size: num
 // The server fills in a generated SVG for producers without a picture; uploads are always JPEG/WebP.
 const hasOwnPicture = (p: Producer) => !!p.avatar_url && !p.avatar_url.startsWith('data:image/svg');
 
-/** A plain grey person, until the producer adds their own picture. */
-function DefaultPerson({ size }: { size: number }) {
-  const C = useColors();
-  return (
-    <Svg width={size} height={size} viewBox="0 0 40 40" accessibilityElementsHidden importantForAccessibility="no">
-      <Circle cx={20} cy={15.5} r={7} fill={C.t3} />
-      <Path d="M6 38c1.8-7.6 7.4-11.6 14-11.6S32.2 30.4 34 38" fill={C.t3} />
-    </Svg>
-  );
+// Producers without a picture get their initials on a color of their own: the same producer
+// always lands on the same color, picked from their id.
+const AVATAR_COLORS = ['#7c5cff', '#ff5c8a', '#22c1c3', '#f5a623', '#3fb950', '#e05d44', '#4f8cff', '#c86bfa', '#14b8a6', '#f97316'];
+
+function avatarColor(key: string) {
+  let h = 5381;
+  for (let i = 0; i < key.length; i++) h = ((h * 33) ^ key.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+
+/** Up to two letters: the first of each of the first two words (alx.made -> AM), or the first two of one word (nightshift -> NI). */
+function initialsOf(name: string | null | undefined) {
+  const parts = (name ?? '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (parts.length === 0) return '?';
+  const first = (word: string) => Array.from(word)[0] ?? '';
+  if (parts.length >= 2) return (first(parts[0]) + first(parts[1])).toUpperCase();
+  return Array.from(parts[0]).slice(0, 2).join('').toUpperCase();
 }
 
 export function VerifiedBadge({ size = 14 }: { size?: number }) {
@@ -151,6 +166,9 @@ export function VerifiedBadge({ size = 14 }: { size?: number }) {
 
 const isYouTube = (url: string) => /(?:youtube\.com|youtu\.be)\//i.test(url);
 const isAudioFile = (url: string) => /\.(mp3|m4a|wav|aac|ogg|flac)(\?|$)/i.test(url);
+
+/** Uploaded audio plays inside the app; YouTube and other links open outside it. */
+const playsHere = (beat: TopBeatData) => beat.kind === 'audio' && (isAudioFile(beat.url) || !!beat.file_id || /\/top-beat\/audio/.test(beat.url));
 
 /** The producer's top beat, from the structured field or, for older profiles, the plain link. */
 export function topBeatOf(p: Producer): TopBeatData | null {
@@ -169,7 +187,7 @@ function clock(sec: number) {
 export function TopBeat({ beat }: { beat: TopBeatData }) {
   const s = useStyles();
   const t = useT();
-  if (beat.kind === 'audio' && (isAudioFile(beat.url) || beat.file_id || /\/top-beat\/audio/.test(beat.url))) {
+  if (playsHere(beat)) {
     return <PlayableBeat url={beat.url} title={beat.title || t('spotlight.topBeat')} />;
   }
   return (
@@ -241,6 +259,59 @@ function PlayableBeat({ url, title }: { url: string; title: string }) {
   );
 }
 
+/** The top beat as one full-width button: uploaded audio plays right here, anything else opens like TopBeat. */
+export function PlayBeatButton({ beat, style }: { beat: TopBeatData; style?: StyleProp<ViewStyle> }) {
+  const t = useT();
+  const title = beat.title || t('spotlight.topBeat');
+  if (playsHere(beat)) return <PlayHereButton url={beat.url} title={title} style={style} />;
+  return (
+    <BeatButton
+      playing={false}
+      onPress={() => openWebLink(beat.url)}
+      a11y={t(beat.kind === 'youtube' ? 'spotlight.opensYoutubeA11y' : 'spotlight.opensLinkA11y', { title })}
+      style={style}
+    />
+  );
+}
+
+function PlayHereButton({ url, title, style }: { url: string; title: string; style?: StyleProp<ViewStyle> }) {
+  const t = useT();
+  const player = useAudioPlayer(url);
+  const status = useAudioPlayerStatus(player);
+  const duration = status.duration || 0;
+
+  useEffect(() => {
+    void setAudioModeAsync({ playsInSilentMode: true });
+  }, []);
+
+  const toggle = () => {
+    if (status.playing) return player.pause();
+    if (duration > 0 && status.currentTime >= duration - 0.2) void player.seekTo(0);
+    player.play();
+  };
+
+  return <BeatButton playing={status.playing} onPress={toggle} a11y={t(status.playing ? 'spotlight.pauseA11y' : 'spotlight.playA11y', { title })} style={style} />;
+}
+
+function BeatButton({ playing, onPress, a11y, style }: { playing: boolean; onPress: () => void; a11y: string; style?: StyleProp<ViewStyle> }) {
+  const C = useColors();
+  const s = useStyles();
+  const t = useT();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      style={({ pressed }) => [s.beatButton, { backgroundColor: C.gradB }, pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }, style]}>
+      <UltraFill radius={10} sheen={false} />
+      <PlayPauseIcon playing={playing} size={11} color={C.onGrad} />
+      <Text style={[s.beatButtonText, { color: C.onGrad }]} numberOfLines={1}>
+        {playing ? t('spotlight.pauseBeat') : t('spotlight.playBeat')}
+      </Text>
+    </Pressable>
+  );
+}
+
 const useStyles = makeStyles((C) => ({
   pill: {
     flexDirection: 'row',
@@ -257,6 +328,8 @@ const useStyles = makeStyles((C) => ({
   follow: { height: 34, paddingHorizontal: 14, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   followText: { fontSize: 13, ...font('600') },
   avatar: { backgroundColor: C.card2, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  initials: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  initialsText: { color: '#FFFFFF', includeFontPadding: false, ...font('700') },
   badge: { backgroundColor: C.text, alignItems: 'center', justifyContent: 'center' },
   beat: {
     flexDirection: 'row',
@@ -275,4 +348,6 @@ const useStyles = makeStyles((C) => ({
   playIcon: { color: C.text, fontSize: 12, ...font('700') },
   beatTitle: { color: C.text, fontSize: 13, ...font('500') },
   beatMeta: { color: C.t3, fontSize: 11.5, fontFamily: F.mono },
+  beatButton: { height: 38, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 12, overflow: 'hidden' },
+  beatButtonText: { fontSize: 13.5, flexShrink: 1, ...font('600') },
 }));

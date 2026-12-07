@@ -422,7 +422,21 @@ const spotlight = {
   beatOfWeekShoutout: "{name} को शाबाशी! SendMyBeat टीम ने इस बीट को ख़ास तौर पर इस हफ़्ते की बीट के रूप में चुना है।",
   playBeat: "बीट चलाएँ",
   watchOnYouTube: "YouTube पर देखें",
-  seeTheirProfile: "उनकी प्रोफ़ाइल देखें"
+  seeTheirProfile: "उनकी प्रोफ़ाइल देखें",
+  menuBeat: "बीट",
+  menuUnder: "अंडर",
+  tapToOpen: "आँकड़े देखने के लिए किसी प्रोड्यूसर पर टैप करें",
+  showMore: "और दिखाएँ",
+  noProducersYet: "यहाँ अभी कोई प्रोड्यूसर नहीं है।",
+  yourSpot: "आपकी जगह",
+  edit: "बदलें",
+  onSendMyBeat: "SendMyBeat पर",
+  notRankedYet: "रैंक पाने के लिए अपनी प्रोफ़ाइल पूरी करें।",
+  statDays: "दिन",
+  topBeats: "टॉप बीट्स",
+  subsShort: "{subs} YouTube सब्सक्राइबर",
+  daysOnSmb: "SendMyBeat पर {days} दिन",
+  fullProfile: "पूरी प्रोफ़ाइल"
 };
 
 export default spotlight;

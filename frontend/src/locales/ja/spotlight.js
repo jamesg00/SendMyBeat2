@@ -422,7 +422,21 @@ const spotlight = {
   beatOfWeekShoutout: "{name}さんにシャウトアウト！SendMyBeatチームがこのビートを今週のビートとして特別に選びました。",
   playBeat: "ビートを再生",
   watchOnYouTube: "YouTubeで見る",
-  seeTheirProfile: "プロフィールを見る"
+  seeTheirProfile: "プロフィールを見る",
+  menuBeat: "ビート",
+  menuUnder: "アンダー",
+  tapToOpen: "プロデューサーをタップすると統計が見られます",
+  showMore: "もっと見る",
+  noProducersYet: "まだプロデューサーがいません。",
+  yourSpot: "あなたの順位",
+  edit: "編集",
+  onSendMyBeat: "SendMyBeat内",
+  notRankedYet: "プロフィールを完成させるとランキングに入ります。",
+  statDays: "日数",
+  topBeats: "人気ビート",
+  subsShort: "YouTube登録者 {subs}人",
+  daysOnSmb: "SendMyBeat {days}日目",
+  fullProfile: "プロフィール全体"
 };
 
 export default spotlight;

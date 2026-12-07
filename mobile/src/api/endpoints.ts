@@ -157,6 +157,20 @@ export type Spotlight = {
   all_producers?: Producer[];
   /** Admin-made profiles for underground producers, shown first in Spotlight. */
   underground_producers?: UndergroundCard[];
+  /** The admin's pick of one producer's YouTube video, shown at the top of Spotlight. */
+  beat_of_week?: BeatOfWeek | null;
+};
+/** Beat of the Week, as backend/services/beat_of_week.py public_view sends it. */
+export type BeatOfWeek = {
+  id?: string;
+  user_id?: string | null;
+  username: string;
+  avatar_url?: string | null;
+  title: string;
+  note?: string;
+  video_id: string;
+  youtube_url: string;
+  thumbnail_url?: string;
 };
 /** A producer profile the admin made before the producer had an account. The real producer can claim it. */
 export type UndergroundCard = Producer & {

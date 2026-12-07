@@ -422,7 +422,21 @@ const spotlight = {
   beatOfWeekShoutout: "{name}님께 박수를! SendMyBeat 팀이 이 비트를 이번 주의 비트로 특별히 선정했어요.",
   playBeat: "비트 재생",
   watchOnYouTube: "YouTube에서 보기",
-  seeTheirProfile: "프로필 보기"
+  seeTheirProfile: "프로필 보기",
+  menuBeat: "비트",
+  menuUnder: "언더",
+  tapToOpen: "프로듀서를 누르면 통계를 볼 수 있어요",
+  showMore: "더 보기",
+  noProducersYet: "아직 프로듀서가 없어요.",
+  yourSpot: "내 순위",
+  edit: "편집",
+  onSendMyBeat: "SendMyBeat 순위",
+  notRankedYet: "프로필을 완성하면 순위에 올라요.",
+  statDays: "일수",
+  topBeats: "인기 비트",
+  subsShort: "YouTube 구독자 {subs}명",
+  daysOnSmb: "SendMyBeat {days}일째",
+  fullProfile: "전체 프로필"
 };
 
 export default spotlight;
