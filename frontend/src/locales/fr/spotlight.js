@@ -422,7 +422,21 @@ const spotlight = {
   beatOfWeekShoutout: "Big up à {name} ! L'équipe SendMyBeat a choisi ce beat spécialement pour le mettre en avant comme Beat de la semaine.",
   playBeat: "Écouter le beat",
   watchOnYouTube: "Voir sur YouTube",
-  seeTheirProfile: "Voir son profil"
+  seeTheirProfile: "Voir son profil",
+  menuBeat: "Beat",
+  menuUnder: "Under",
+  tapToOpen: "Touchez un producteur pour voir ses stats",
+  showMore: "Voir plus",
+  noProducersYet: "Aucun producteur ici pour l'instant.",
+  yourSpot: "Votre place",
+  edit: "Modifier",
+  onSendMyBeat: "sur SendMyBeat",
+  notRankedYet: "Complétez votre profil pour être classé.",
+  statDays: "Jours",
+  topBeats: "Meilleurs beats",
+  subsShort: "{subs} abonnés YouTube",
+  daysOnSmb: "{days} jours sur SendMyBeat",
+  fullProfile: "Profil complet"
 };
 
 export default spotlight;

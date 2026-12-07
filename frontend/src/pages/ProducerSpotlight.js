@@ -3,12 +3,11 @@ import axios from "axios";
 import { API } from "@/App";
 import BrandLogo from "@/components/BrandLogo";
 import { useNavigate } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import { Trophy, Star, TrendingUp, User, Globe, Youtube, Crown, BadgeCheck, Shield, Flame, Eye, BarChart3, Gem, Award } from "lucide-react";
+import { Trophy, TrendingUp, User, Globe, Youtube, Crown, BadgeCheck, Shield, Flame, Eye, BarChart3, Gem, Award, ChevronRight } from "lucide-react";
 import { getAuthToken } from "@/lib/auth";
 import AppShell from "@/components/AppShell";
 import SpotlightParticles from "@/components/SpotlightParticles";
@@ -16,10 +15,12 @@ import ProsGallery from "@/components/pros/ProsGallery";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { undergroundPath } from "@/lib/underground";
-import SpotlightCard, { playableBeatUrl, spotlightRoleLabel } from "@/components/profile/SpotlightCard";
+import { playableBeatUrl, spotlightRoleLabel } from "@/components/profile/SpotlightCard";
 import SpotlightProfileEditor from "@/components/profile/SpotlightProfileEditor";
 import BeatOfWeek, { beatOfWeekVideo } from "@/components/spotlight/BeatOfWeek";
-import SpotlightShelf from "@/components/spotlight/SpotlightShelf";
+import SpotlightLeaderboard from "@/components/spotlight/SpotlightLeaderboard";
+import ProducerAvatar from "@/components/spotlight/ProducerAvatar";
+import "@/styles/spotlight-board.css";
 import { DEFAULT_AVATAR_URL } from "@/components/profile/avatarChoices";
 import {
   SOCIAL_PLATFORMS,
@@ -40,6 +41,21 @@ const TIER_CLASS_MAP = {
   Platinum: "spotlight-tier-tag spotlight-tier-tag--platinum",
   Diamond: "spotlight-tier-tag spotlight-tier-tag--diamond",
 };
+
+// The views in the captioned menu. Trending, New and Streaks are leaderboards.
+const VIEWS = [
+  ["trending", TrendingUp, "spotlight.tabTrending"],
+  ["new", SparklesIcon, "spotlight.tabNew"],
+  ["streaks", Flame, "spotlight.tabStreaks"],
+  ["network", Globe, "spotlight.tabNetwork"],
+  ["pros", Crown, "spotlight.tabPros"],
+];
+const LEADERBOARD_VIEWS = {
+  trending: { title: "spotlight.trendingNow" },
+  new: { title: "spotlight.newUsers" },
+  streaks: { title: "spotlight.streakLeaders" },
+};
+const ROWS_STEP = 8;
 
 const EMPTY_LINKS = Object.fromEntries(SOCIAL_PLATFORMS.map((p) => [p.key, ""]));
 
@@ -137,6 +153,11 @@ export default function ProducerSpotlight() {
   const [producerStatsOpen, setProducerStatsOpen] = useState(false);
   const [activeView, setActiveView] = useState(() => (new URLSearchParams(window.location.search).get("view") === "pros" ? "pros" : "trending"));
   const [showAllOpen, setShowAllOpen] = useState(false);
+  // The leaderboard row that is open in place, how many rows show, and the side lists' length.
+  const [openRowId, setOpenRowId] = useState(null);
+  const [rowStatsLoading, setRowStatsLoading] = useState(false);
+  const [rowsShown, setRowsShown] = useState(ROWS_STEP);
+  const [sideUgShown, setSideUgShown] = useState(6);
   const [verificationForm, setVerificationForm] = useState({
     stage_name: "",
     main_platform_url: "",
@@ -433,6 +454,31 @@ export default function ProducerSpotlight() {
     }
   };
 
+  // Tapping a leaderboard row opens it in place and loads that producer's numbers once.
+  const toggleRow = async (producer) => {
+    if (producer?.underground) {
+      navigate(undergroundPath(producer));
+      return;
+    }
+    const id = producer?.user_id;
+    if (!id) return;
+    if (openRowId === id) {
+      setOpenRowId(null);
+      return;
+    }
+    setOpenRowId(id);
+    if (producerStatsCache[id]) return;
+    setRowStatsLoading(true);
+    try {
+      const response = await axios.get(`${API}/producers/${id}/stats`);
+      setProducerStatsCache((prev) => ({ ...prev, [id]: response.data }));
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || t("spotlight.errLoadStats"));
+    } finally {
+      setRowStatsLoading(false);
+    }
+  };
+
   const allProducers = useMemo(() => spotlightData?.all_producers || [], [spotlightData]);
   const streakLeaders = useMemo(
     () => [...allProducers]
@@ -459,6 +505,12 @@ export default function ProducerSpotlight() {
     }
     return null;
   }, [spotlightData, myProfile?.user_id]);
+  const boardProducers = useMemo(() => {
+    if (activeView === "trending") return spotlightData?.trending_producers || [];
+    if (activeView === "new") return spotlightData?.new_producers || [];
+    if (activeView === "streaks") return streakLeaders;
+    return [];
+  }, [activeView, spotlightData, streakLeaders]);
   const profileDirty = useMemo(
     () => Boolean(myProfile) && JSON.stringify(editForm) !== JSON.stringify(formFromProfile(myProfile)),
     [editForm, myProfile]
@@ -472,26 +524,6 @@ export default function ProducerSpotlight() {
     );
   }
 
-  const beatOfWeekUserId = spotlightData?.beat_of_week?.user_id || null;
-
-  // Shelf tile for curated rails (Featured / Trending / New / …).
-  const ProducerCard = ({ producer, badge }) => {
-    const id = producer.user_id || producer.id;
-    const active = beatPlayer.id === id;
-    const shelfBadge = beatOfWeekUserId && id === beatOfWeekUserId ? "bow" : badge;
-    return (
-      <SpotlightCard
-        producer={producer}
-        badge={shelfBadge}
-        layout="shelf"
-        onOpen={openProducerStats}
-        beatActive={active}
-        beatLoading={active && beatPlayer.state === "loading"}
-        onBeat={toggleTopBeat}
-      />
-    );
-  };
-
   // Full-width browse row — names wrap cleanly, no cramped ellipsis chips.
   const NetworkRow = ({ producer, closeAll = false }) => (
     <button
@@ -502,7 +534,7 @@ export default function ProducerSpotlight() {
         openProducerStats(producer);
       }}
     >
-      <img src={producer.avatar_url || DEFAULT_AVATAR_URL} alt="" className="sp-net-avatar" loading="lazy" />
+      <ProducerAvatar producer={producer} size={40} className="sp-net-avatar" />
       <span className="sp-net-main">
         <span className="sp-net-name">{producer.username}</span>
         <span className="sp-net-meta">
@@ -522,6 +554,20 @@ export default function ProducerSpotlight() {
 
   const MiniProducerCard = ({ producer }) => <NetworkRow producer={producer} closeAll />;
 
+  // A short row in the side column (Underground, Featured).
+  const SideRow = ({ producer, note }) => (
+    <button type="button" className="sp2-row" onClick={() => openProducerStats(producer)}>
+      <ProducerAvatar producer={producer} size={36} />
+      <span className="sp2-row-id">
+        <b>{producer.username}</b>
+        <span>{note}</span>
+      </span>
+      <ChevronRight className="sp2-row-chev" aria-hidden="true" />
+    </button>
+  );
+
+  const showSide = (isAuthenticated && Boolean(myProfile)) || undergroundProducers.length > 0 || isAdmin || (spotlightData?.featured_producers || []).length > 0;
+
   const handleShellSelect = (id) => {
     if (id === "spotlight") return;
     navigate(`/dashboard?tab=${id}`);
@@ -534,7 +580,7 @@ export default function ProducerSpotlight() {
         <span className="spotlight-hero-glow" aria-hidden="true" />
         <div className="sp-hero-copy">
           <p className="smb-eyebrow">{t("spotlight.network")}</p>
-          <h1 className="spotlight-hero-title sp-rainbow-text" data-text={t("spotlight.producerSpotlight")}>{t("spotlight.producerSpotlight")}</h1>
+          <h1 className="spotlight-hero-title sp2-title">{t("spotlight.producerSpotlight")}</h1>
           <p className="smb-t2">
             {!isAuthenticated
               ? t("spotlight.heroSignedOut")
@@ -663,20 +709,18 @@ export default function ProducerSpotlight() {
         )}
       </div>
 
-      {/* Beat of the Week: the admin's pick, above everything else. Admins also see it when it's empty, with a Set button. */}
+      {/* Beat of the Week: the admin's pick, slim above the leaderboard. Admins also see it when it's empty, with a Set button. */}
       {(beatOfWeekVideo(spotlightData?.beat_of_week) || isAdmin) && (
-        <section aria-labelledby="sp-bow-title">
-          <div className="usx-sec-head flex items-center gap-2">
-            <Award className="h-5 w-5 bow-gold" aria-hidden="true" />
-            <h2 id="sp-bow-title" className="sp-sec-title">{t("spotlight.beatOfWeek")}</h2>
-            {isAdmin && (
+        <section id="sp-bow" aria-label={t("spotlight.beatOfWeek")} className="sp2-bow">
+          {isAdmin && (
+            <div className="sp2-admin">
               <Button onClick={() => navigate("/admin/beat-of-week")} className="smb-btn smb-btn--sec smb-btn--sm">
-                {spotlightData?.beat_of_week ? "Change" : "Set Beat of the Week"}
+                {spotlightData?.beat_of_week ? "Change Beat of the Week" : "Set Beat of the Week"}
               </Button>
-            )}
-          </div>
+            </div>
+          )}
           {beatOfWeekVideo(spotlightData?.beat_of_week) ? (
-            <BeatOfWeek feature={spotlightData.beat_of_week} onOpenProducer={openProducerStats} />
+            <BeatOfWeek feature={spotlightData.beat_of_week} onOpenProducer={openProducerStats} slim />
           ) : (
             // Admin only (visitors don't see an empty section), so this stays English.
             <p className="smb-t2">No Beat of the Week right now, so visitors don't see this section. Pick a producer and their YouTube video and it shows here for everyone.</p>
@@ -684,166 +728,185 @@ export default function ProducerSpotlight() {
         </section>
       )}
 
-      {/* Underground: producers we found and verified, always first whatever the tab */}
-      {/* Hidden from visitors until the admin adds someone; the admin always sees it, with an Add button. */}
-      {(undergroundProducers.length > 0 || isAdmin) && (
-        <section aria-labelledby="sp-underground-title">
-          <div className="usx-sec-head flex items-center gap-2">
-            <Gem className="h-5 w-5" aria-hidden="true" />
-            <h2 id="sp-underground-title" className="sp-sec-title">{t("spotlight.underground")}</h2>
-            {isAdmin && (
-              <Button onClick={() => navigate("/admin/underground")} className="smb-btn smb-btn--sec smb-btn--sm">
-                Add producer
-              </Button>
-            )}
-          </div>
+      <div className={`sp2-grid${showSide ? "" : " sp2-grid--noside"}`}>
+        <nav className="sp2-menu" role="tablist" aria-label={t("spotlight.views")}>
+          {beatOfWeekVideo(spotlightData?.beat_of_week) ? (
+            <button type="button" className="sp2-menu-jump" onClick={() => document.getElementById("sp-bow")?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+              <Award aria-hidden="true" />
+              <span>{t("spotlight.menuBeat")}</span>
+            </button>
+          ) : null}
           {undergroundProducers.length > 0 ? (
-            <>
-              <p className="smb-t2 sp-sec-lead">{t("spotlight.undergroundLead")}</p>
-              <SpotlightShelf>
-                {undergroundProducers.map((p) => (
-                  <ProducerCard key={p.underground_id || p.user_id} producer={p} />
-                ))}
-              </SpotlightShelf>
-            </>
-          ) : (
-            // Admin only (visitors don't see an empty section), so this stays English.
-            <p className="smb-t2 mb-6">
-              No Underground producers yet, so visitors don't see this section. Add your first one and it shows here for everyone.
-            </p>
-          )}
-        </section>
-      )}
-
-      <section className="space-y-4">
-        <div className="pro-seg" role="tablist" aria-label={t("spotlight.views")}>
-          {[
-            ["trending", t("spotlight.tabTrending")],
-            ["new", t("spotlight.tabNew")],
-            ["streaks", t("spotlight.tabStreaks")],
-            ["network", t("spotlight.tabNetwork")],
-            ["pros", t("spotlight.tabPros")],
-          ].map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={activeView === id} className={`${activeView === id ? "is-active" : ""} ${id === "pros" ? "sp-gold-tab" : ""}`} onClick={() => setActiveView(id)}>
-              {label}
+            <button type="button" className="sp2-menu-jump" onClick={() => document.getElementById("sp-underground")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+              <Gem aria-hidden="true" />
+              <span>{t("spotlight.menuUnder")}</span>
+            </button>
+          ) : null}
+          {VIEWS.map(([id, Icon, labelKey]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={activeView === id}
+              className={`${activeView === id ? "is-active" : ""}${id === "pros" ? " sp2-menu-gold" : ""}`}
+              onClick={() => { setActiveView(id); setOpenRowId(null); setRowsShown(ROWS_STEP); }}
+            >
+              <Icon aria-hidden="true" />
+              <span>{t(labelKey)}</span>
             </button>
           ))}
-        </div>
-      </section>
+        </nav>
 
-      {/* Featured Producers — curated tabs only; Network stays a clean browse list. */}
-      {spotlightData?.featured_producers.length > 0 && activeView !== "network" && activeView !== "pros" && (
-        <section>
-          <div className="usx-sec-head flex items-center gap-2">
-            <Trophy className="h-5 w-5" />
-            <h2 className="sp-sec-title">{t("spotlight.featuredProducers")}</h2>
-          </div>
-          <SpotlightShelf className="usx-featured">
-            {spotlightData.featured_producers.map((p) => (
-              <ProducerCard key={p.user_id} producer={p} badge="featured" />
-            ))}
-          </SpotlightShelf>
-        </section>
-      )}
-
-      {activeView === "pros" && (
-        isAuthenticated ? (
-          <ProsGallery />
-        ) : (
-          <section className="smb-card">
-            <h2 className="smb-card-title">{t("spotlight.signInToSeePros")}</h2>
-            <p className="smb-t2">{t("spotlight.signInToSeeProsLead")}</p>
-            <Button onClick={() => navigate("/")} className="smb-btn smb-btn--pri">{t("spotlight.logIn")}</Button>
-          </section>
-        )
-      )}
-
-      {activeView === "trending" && (
-        <section>
-          <div className="usx-sec-head flex items-center gap-2">
-            <TrendingUp className="h-6 w-6 text-blue-500" />
-            <h2 className="sp-sec-title">{t("spotlight.trendingNow")}</h2>
-          </div>
-          {spotlightData?.trending_producers.length > 0 ? (
-            <SpotlightShelf>
-              {spotlightData.trending_producers.map((p) => (
-                <ProducerCard key={p.user_id} producer={p} badge="trending" />
-              ))}
-            </SpotlightShelf>
-          ) : (
-            <p className="text-center text-muted-foreground py-10">
-              {t("spotlight.noTrending")}
-            </p>
+        <div className="sp2-main">
+          {LEADERBOARD_VIEWS[activeView] && (
+            <section aria-labelledby="sp-lb-title" className="sp2-section">
+              <div className="sp2-head">
+                <h2 id="sp-lb-title" className="sp-sec-title">{t(LEADERBOARD_VIEWS[activeView].title)}</h2>
+                <span className="sp2-lead">{t("spotlight.tapToOpen")}</span>
+              </div>
+              {boardProducers.length > 0 ? (
+                <div className="sp2-card sp2-card--flush">
+                  <SpotlightLeaderboard
+                    producers={boardProducers.slice(0, rowsShown)}
+                    openId={openRowId}
+                    onToggle={toggleRow}
+                    stats={openRowId ? producerStatsCache[openRowId] : null}
+                    statsLoading={rowStatsLoading}
+                    beatPlayer={beatPlayer}
+                    onBeat={toggleTopBeat}
+                    onFullProfile={openProducerStats}
+                    meId={myProfile?.user_id}
+                    metric={activeView === "streaks" ? "days" : "streak"}
+                  />
+                  {boardProducers.length > rowsShown ? (
+                    <button type="button" className="sp2-more" onClick={() => setRowsShown((n) => n + ROWS_STEP)}>
+                      {t("spotlight.showMore")}
+                    </button>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="text-center text-muted-foreground py-10">
+                  {activeView === "trending" ? t("spotlight.noTrending") : t("spotlight.noProducersYet")}
+                </p>
+              )}
+            </section>
           )}
-        </section>
-      )}
 
-      {activeView === "new" && (
-        <section>
-          <div className="usx-sec-head flex items-center gap-2">
-            <Sparkles className="h-6 w-6 text-purple-500" />
-            <h2 className="sp-sec-title">{t("spotlight.newUsers")}</h2>
-          </div>
-          <SpotlightShelf>
-            {(spotlightData?.new_producers || []).map((p) => (
-              <ProducerCard key={p.user_id} producer={p} badge="new" />
-            ))}
-          </SpotlightShelf>
-        </section>
-      )}
+          {activeView === "pros" && (
+            isAuthenticated ? (
+              <ProsGallery />
+            ) : (
+              <section className="smb-card">
+                <h2 className="smb-card-title">{t("spotlight.signInToSeePros")}</h2>
+                <p className="smb-t2">{t("spotlight.signInToSeeProsLead")}</p>
+                <Button onClick={() => navigate("/")} className="smb-btn smb-btn--pri">{t("spotlight.logIn")}</Button>
+              </section>
+            )
+          )}
 
-      {activeView === "streaks" && (
-        <section>
-          <div className="usx-sec-head flex items-center gap-2">
-            <Flame className="h-6 w-6 text-orange-500" />
-            <h2 className="sp-sec-title">{t("spotlight.streakLeaders")}</h2>
-          </div>
-          <SpotlightShelf>
-            {streakLeaders.map((p) => (
-              <ProducerCard key={`streak-${p.user_id}`} producer={p} />
-            ))}
-          </SpotlightShelf>
-        </section>
-      )}
+          {activeView === "network" && (
+            <section className="sp-net sp2-section">
+              <div className="sp2-head">
+                <h2 className="sp-sec-title">{t("spotlight.producerNetwork")}</h2>
+              </div>
+              <div className="sp-net-tools">
+                <input
+                  type="search"
+                  value={networkQuery}
+                  onChange={(e) => setNetworkQuery(e.target.value)}
+                  placeholder={t("spotlight.searchProducers")}
+                  aria-label={t("spotlight.searchProducers")}
+                  className="sp-net-search"
+                />
+                <span className="sp-net-count">
+                  {networkMatches.length}
+                  {networkMatches.length !== allProducers.length ? ` / ${allProducers.length}` : ""}
+                </span>
+                <Button variant="outline" onClick={() => setShowAllOpen(true)}>
+                  {t("spotlight.showAll")}
+                </Button>
+              </div>
+              <div className="sp-net-list" role="list">
+                {visibleNetwork.map((p) => (
+                  <NetworkRow key={`all-${p.user_id}`} producer={p} />
+                ))}
+                {!visibleNetwork.length ? (
+                  <p className="sp-net-empty">{t("spotlight.noProducerCalled", { query: networkQuery.trim() })}</p>
+                ) : null}
+              </div>
+              {networkMatches.length > visibleNetwork.length ? (
+                <Button variant="outline" onClick={() => setShowAllOpen(true)} className="justify-self-start">
+                  {t("spotlight.showAll")} ({networkMatches.length})
+                </Button>
+              ) : null}
+            </section>
+          )}
+        </div>
 
-      {activeView === "network" && (
-        <section className="sp-net">
-          <div className="usx-sec-head flex items-center gap-2">
-            <Globe className="h-5 w-5" />
-            <h2 className="sp-sec-title">{t("spotlight.producerNetwork")}</h2>
-          </div>
-          <div className="sp-net-tools">
-            <input
-              type="search"
-              value={networkQuery}
-              onChange={(e) => setNetworkQuery(e.target.value)}
-              placeholder={t("spotlight.searchProducers")}
-              aria-label={t("spotlight.searchProducers")}
-              className="sp-net-search"
-            />
-            <span className="sp-net-count">
-              {networkMatches.length}
-              {networkMatches.length !== allProducers.length ? ` / ${allProducers.length}` : ""}
-            </span>
-            <Button variant="outline" onClick={() => setShowAllOpen(true)}>
-              {t("spotlight.showAll")}
-            </Button>
-          </div>
-          <div className="sp-net-list" role="list">
-            {visibleNetwork.map((p) => (
-              <NetworkRow key={`all-${p.user_id}`} producer={p} />
-            ))}
-            {!visibleNetwork.length ? (
-              <p className="sp-net-empty">{t("spotlight.noProducerCalled", { query: networkQuery.trim() })}</p>
+        {showSide ? (
+          <aside className="sp2-side">
+            {isAuthenticated && myProfile ? (
+              <section className="sp2-card sp2-you" aria-label={t("spotlight.yourSpot")}>
+                <div className="sp2-you-top">
+                  <ProducerAvatar producer={myProfile} size={44} />
+                  <span className="sp2-you-id">
+                    <b>{myProfile.username}</b>
+                    <span>{t("spotlight.tierLower", { tier: myListing?.spotlight_tier || "Bronze" })} · {spotlightRoleLabel(myProfile.role_tag)}</span>
+                  </span>
+                  <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={() => setIsEditing(true)}>
+                    {t("spotlight.edit")}
+                  </button>
+                </div>
+                {myPlacement?.networkRank ? (
+                  <p className="sp2-you-rank"><b>#{myPlacement.networkRank}</b> {t("spotlight.onSendMyBeat")}</p>
+                ) : (
+                  <p className="sp2-you-rank sp2-you-rank--none">{t("spotlight.notRankedYet")}</p>
+                )}
+              </section>
             ) : null}
-          </div>
-          {networkMatches.length > visibleNetwork.length ? (
-            <Button variant="outline" onClick={() => setShowAllOpen(true)} className="justify-self-start">
-              {t("spotlight.showAll")} ({networkMatches.length})
-            </Button>
-          ) : null}
-        </section>
-      )}
+
+            {(undergroundProducers.length > 0 || isAdmin) && (
+              <section id="sp-underground" className="sp2-card sp2-list" aria-labelledby="sp-underground-title">
+                <div className="sp2-list-head">
+                  <Gem aria-hidden="true" />
+                  <h2 id="sp-underground-title">{t("spotlight.underground")}</h2>
+                  {isAdmin && (
+                    <Button onClick={() => navigate("/admin/underground")} className="smb-btn smb-btn--sec smb-btn--sm">
+                      Add producer
+                    </Button>
+                  )}
+                </div>
+                {undergroundProducers.length > 0 ? (
+                  <>
+                    <p className="sp2-list-lead">{t("spotlight.undergroundLead")}</p>
+                    {undergroundProducers.slice(0, sideUgShown).map((p) => (
+                      <SideRow key={p.underground_id || p.user_id} producer={p} note={String(p.bio || "").split("\n")[0] || t("spotlight.undergroundVerified")} />
+                    ))}
+                    {undergroundProducers.length > sideUgShown ? (
+                      <button type="button" className="sp2-more" onClick={() => setSideUgShown((n) => n + 6)}>{t("spotlight.showMore")}</button>
+                    ) : null}
+                  </>
+                ) : (
+                  // Admin only (visitors don't see an empty section), so this stays English.
+                  <p className="sp2-list-lead">No Underground producers yet, so visitors don't see this section. Add your first one and it shows here for everyone.</p>
+                )}
+              </section>
+            )}
+
+            {(spotlightData?.featured_producers || []).length > 0 && (
+              <section className="sp2-card sp2-list" aria-labelledby="sp-featured-title">
+                <div className="sp2-list-head">
+                  <Trophy aria-hidden="true" />
+                  <h2 id="sp-featured-title">{t("spotlight.featuredProducers")}</h2>
+                </div>
+                {spotlightData.featured_producers.slice(0, 6).map((p) => (
+                  <SideRow key={`f-${p.user_id}`} producer={p} note={`${t("spotlight.tierLower", { tier: p.spotlight_tier || "Bronze" })} · ${spotlightRoleLabel(p.role_tag)}`} />
+                ))}
+              </section>
+            )}
+          </aside>
+        ) : null}
+      </div>
 
       <Dialog open={showAllOpen} onOpenChange={setShowAllOpen}>
         <DialogContent className="sp-all w-[calc(100vw-1rem)] sm:max-w-4xl max-h-[85vh] overflow-hidden bg-[var(--card-bg)] border border-[var(--border-color)] p-0">
@@ -1025,8 +1088,8 @@ export default function ProducerSpotlight() {
   );
 }
 
-// Icon for the component
-function Sparkles(props) {
+// Icon for the New view
+function SparklesIcon(props) {
   return (
     <svg
       {...props}

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Award, ExternalLink, Play, UserRound } from "lucide-react";
-import { DEFAULT_AVATAR_URL } from "@/components/profile/avatarChoices";
+import ProducerAvatar from "@/components/spotlight/ProducerAvatar";
 import { useI18n } from "@/lib/i18n";
 import "@/styles/beat-of-week.css";
 
@@ -45,7 +45,9 @@ export function beatOfWeekVideo(feature) {
 
 // The admin's pick for the week: the producer's video plays right here, with a shout-out to them.
 // The video loads only once someone presses play, so Spotlight stays fast.
-export default function BeatOfWeek({ feature, onOpenProducer, preview = false }) {
+// `slim` shows a short gold-edged row (thumbnail, title, buttons) that opens up to the
+// full player once someone presses play.
+export default function BeatOfWeek({ feature, onOpenProducer, preview = false, slim = false }) {
   const { t } = useI18n();
   const [playing, setPlaying] = useState(false);
   const video = beatOfWeekVideo(feature);
@@ -58,7 +60,7 @@ export default function BeatOfWeek({ feature, onOpenProducer, preview = false })
   };
 
   return (
-    <article className="bow-card" aria-label={t("spotlight.beatOfWeek")}>
+    <article className={`bow-card${slim && !playing ? " bow-card--slim" : ""}`} aria-label={t("spotlight.beatOfWeek")}>
       <div className="bow-player">
         {playing && !preview ? (
           <iframe
@@ -94,7 +96,7 @@ export default function BeatOfWeek({ feature, onOpenProducer, preview = false })
         </p>
         {title ? <h3 className="bow-title">{title}</h3> : null}
         <button type="button" className="bow-producer" onClick={openProducer} disabled={preview || !feature.user_id}>
-          <img src={feature.avatar_url || DEFAULT_AVATAR_URL} alt="" className="bow-avatar" />
+          <ProducerAvatar producer={{ user_id: feature.user_id, username: name, avatar_url: feature.avatar_url }} size={36} className="bow-avatar" />
           <span className="min-w-0">
             <span className="bow-by">{t("spotlight.beatOfWeekProducedBy")}</span>
             <b className="bow-name">{name}</b>
