@@ -97,9 +97,9 @@ function BannerCropperModal({ source, onDone }: { source: CropSource | null; onD
   const view = useRef<View3>({ z: 1, cx: 0, cy: 0 });
   const gesture = useRef<Gesture>({ mode: 'none' });
   const origin = useRef({ x: 0, y: 0 }); // the stage's top-left on screen
-  const tx = useRef(new Animated.Value(0)).current;
-  const ty = useRef(new Animated.Value(0)).current;
-  const sc = useRef(new Animated.Value(1 / RENDER)).current;
+  const [tx] = useState(() => new Animated.Value(0));
+  const [ty] = useState(() => new Animated.Value(0));
+  const [sc] = useState(() => new Animated.Value(1 / RENDER));
 
   // Latest geometry for the responder callbacks, which are created once.
   const geo = useRef({ cover, frame, natural });
@@ -138,7 +138,9 @@ function BannerCropperModal({ source, onDone }: { source: CropSource | null; onD
     apply({ z: v.z * r, cx: v.cx * r, cy: v.cy * r });
   }, [apply]);
 
-  const responder = useMemo(() => {
+  // The handlers only read the refs during touches, never while rendering (apply is stable).
+  // eslint-disable-next-line react-hooks/refs
+  const [responder] = useState(() => {
     const move = (e: GestureResponderEvent) => {
       const touches = e.nativeEvent.touches;
       const v = view.current;
@@ -193,7 +195,7 @@ function BannerCropperModal({ source, onDone }: { source: CropSource | null; onD
       onPanResponderRelease: end,
       onPanResponderTerminate: end,
     });
-  }, [apply]);
+  });
 
   const save = () => {
     const { cover: c, frame: f, natural: n } = geo.current;
