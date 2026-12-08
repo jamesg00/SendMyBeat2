@@ -60,3 +60,36 @@ def test_left_part_stays_red():
 def test_bad_file_is_rejected():
     with pytest.raises(banner_crop.BannerCropError):
         banner_crop.cropped_banner_data_url(b"not an image", (0, 0, 1, 0.25))
+
+
+def test_upload_route_crops_and_old_clients_still_work(monkeypatch):
+    import asyncio
+    import os
+    from unittest.mock import AsyncMock, MagicMock
+
+    for key, value in {
+        "MONGO_URL": "mongodb://localhost:27017", "JWT_SECRET_KEY": "test_secret", "JWT_ALGORITHM": "HS256",
+        "JWT_EXPIRATION_MINUTES": "60", "STRIPE_SECRET_KEY": "sk_test_123", "GOOGLE_CLIENT_ID": "x",
+        "GOOGLE_CLIENT_SECRET": "y", "DB_NAME": "test_db",
+    }.items():
+        os.environ.setdefault(key, value)
+    try:
+        from backend import server
+    except ImportError:
+        import server
+    from starlette.datastructures import Headers, UploadFile
+
+    fake_db = MagicMock()
+    fake_db.producer_profiles.update_one = AsyncMock()
+    fake_db.producer_stats_cache.delete_many = AsyncMock()
+    monkeypatch.setattr(server, "db", fake_db)
+    monkeypatch.setattr(server, "_patch_spotlight_cache_profile", AsyncMock())
+
+    def upload():
+        return UploadFile(BytesIO(_png(2000, 1000)), filename="b.png", headers=Headers({"content-type": "image/png"}))
+
+    user = {"id": "u1"}
+    cropped = asyncio.run(server.upload_producer_banner(upload(), 0.5, 0.0, 0.5, 0.25, user))
+    assert _decode(cropped["banner_url"]).size == banner_crop.BANNER_SIZE
+    old = asyncio.run(server.upload_producer_banner(upload(), None, None, None, None, user))
+    assert _decode(old["banner_url"]).size == (720, 360)  # old shrink-to-fit keeps the photo's shape
