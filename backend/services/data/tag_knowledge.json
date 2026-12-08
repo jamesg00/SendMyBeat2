@@ -5905,6 +5905,7 @@
     "yhaposobased type beat"
    ]
   },
+<<<<<<< HEAD
   "snow-strippers": {
    "name": "Snow Strippers",
    "kind": "artist",
@@ -5967,6 +5968,8 @@
     "snow strippers x lil uzi vert type beat"
    ]
   },
+=======
+>>>>>>> c41420543b950cf45a813d738417e87605fed60c
   "jid": {
    "name": "JID",
    "kind": "artist",
