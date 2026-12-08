@@ -170,3 +170,33 @@ class TestProducerPageRoute(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_placeholder_top_beat_title_takes_the_real_title():
+    page = pp.build_page(
+        profile={
+            "user_id": "u1",
+            "username": "alx",
+            "top_beat": {"kind": "youtube", "url": "https://www.youtube.com/watch?v=YbwkO9a6dFQ", "title": "Top beat"},
+        },
+        stats_payload={"top_beats": [{"title": "Kilos", "url": "https://youtu.be/YbwkO9a6dFQ"}]},
+        history=[],
+        member_since=None,
+        rank=1,
+    )
+    assert page["profile"]["top_beat"]["title"] == "Kilos"
+
+
+def test_real_top_beat_title_is_kept():
+    page = pp.build_page(
+        profile={
+            "user_id": "u1",
+            "username": "alx",
+            "top_beat": {"kind": "youtube", "url": "https://www.youtube.com/watch?v=YbwkO9a6dFQ", "title": "My pick"},
+        },
+        stats_payload={"top_beats": [{"title": "Kilos", "url": "https://www.youtube.com/watch?v=YbwkO9a6dFQ"}]},
+        history=[],
+        member_since=None,
+        rank=1,
+    )
+    assert page["profile"]["top_beat"]["title"] == "My pick"

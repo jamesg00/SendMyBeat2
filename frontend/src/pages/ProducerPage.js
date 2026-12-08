@@ -303,6 +303,11 @@ export default function ProducerPage() {
     load();
   }, [load]);
 
+  // Opened from a scrolled Spotlight list, the page kept that scroll and hid its own header.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [name]);
+
   useEffect(() => {
     if (!isAuthenticated) return undefined;
     let alive = true;

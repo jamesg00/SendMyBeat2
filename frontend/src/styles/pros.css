@@ -30,12 +30,14 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--c-card2) 40%, transparent) 0%, transparent 32%, color-mix(in srgb, var(--c-card2) 20%, transparent) 52%, var(--c-card2) 100%);
+  /* Darker from the middle down so the name and blurb stay readable on light photos (Taz Taylor's chrome logo). */
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--c-card2) 40%, transparent) 0%, transparent 26%, color-mix(in srgb, var(--c-card2) 55%, transparent) 46%, color-mix(in srgb, var(--c-card2) 90%, transparent) 64%, var(--c-card2) 100%);
 }
 .pro-hero-mono { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-size: 120px; color: var(--c-t3); }
 .pro-hero-chips { position: absolute; z-index: 1; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
 .pro-hero-chips span { padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--c-bg) 82%, transparent); font: 11px var(--font-mono); color: var(--c-text); }
 .pro-hero-body { position: absolute; z-index: 1; left: 16px; right: 16px; bottom: 16px; display: grid; gap: 6px; color: var(--c-text); }
+.pro-hero-body .pro-card-name, .pro-hero-body .pro-card-why { text-shadow: 0 1px 10px var(--c-card2), 0 0 2px var(--c-card2); }
 .pro-card-name { margin: 0; font-family: var(--font-display); font-size: 32px; line-height: 1.05; letter-spacing: -0.03em; }
 .pro-hero-name { margin: 0; font-family: var(--font-display); font-size: clamp(34px, 5vw, 48px); line-height: 1.02; letter-spacing: -0.035em; }
 .pro-card-why { margin: 0; font-size: 14px; line-height: 1.45; opacity: 0.92; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
