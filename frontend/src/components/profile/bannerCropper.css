@@ -20,7 +20,10 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  max-width: none;
+  /* The site-wide img rule (max-width: 100% !important) would shrink the photo to the stage and
+     leave empty edges inside the frame, so the saved crop wouldn't match what was shown. */
+  max-width: none !important;
+  max-height: none !important;
   pointer-events: none;
   will-change: transform;
 }

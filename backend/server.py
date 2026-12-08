@@ -11181,7 +11181,7 @@ async def _apply_top_beat_url_from_profile_form(user_id: str, url: str) -> None:
             "video_id": video_id,
             "url": f"https://www.youtube.com/watch?v={video_id}",
             "thumbnail": f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg",
-            "title": "Top beat",
+            "title": await asyncio.to_thread(_youtube_video_title, video_id) or "Top beat",
         }
     else:
         # Any other https page (BeatStars, SoundCloud…) is shown as a link to open.

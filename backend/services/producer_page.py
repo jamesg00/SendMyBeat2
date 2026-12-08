@@ -158,6 +158,32 @@ def spotlight_rank(spotlight_payload: Optional[dict], user_id: str) -> Optional[
     return None
 
 
+GENERIC_TOP_BEAT_TITLES = {"", "top beat"}
+
+
+def _video_key(url: Any) -> str:
+    """A YouTube video id, or the plain URL, so two links to the same video match."""
+    raw = str(url or "").strip()
+    m = re.search(r"(?:[?&]v=|youtu\.be/|/shorts/)([\w-]{11})", raw)
+    return m.group(1) if m else raw.lower()
+
+
+def fill_top_beat_title(card: dict, *beat_lists: list) -> dict:
+    """Older saves kept the placeholder "Top beat" as the title. Use the real title from the
+    channel's own beats when one of them is the same video."""
+    top_beat = card.get("top_beat")
+    if not top_beat or str(top_beat.get("title") or "").strip().lower() not in GENERIC_TOP_BEAT_TITLES:
+        return card
+    key = _video_key(top_beat.get("url"))
+    for beats in beat_lists:
+        for item in beats or []:
+            title = str(item.get("title") or "").strip()
+            if title and title.lower() != "untitled" and _video_key(item.get("url")) == key:
+                card["top_beat"] = {**top_beat, "title": title[:140]}
+                return card
+    return card
+
+
 def build_page(
     *,
     profile: dict,
@@ -173,6 +199,8 @@ def build_page(
         url = _https(item.get("url"))
         if url:
             beats.append({"title": (item.get("title") or "")[:140], "url": url})
+    youtube = youtube_section(profile, stats_payload, history)
+    fill_top_beat_title(card, beats, (youtube or {}).get("uploads") or [])
     return {
         "profile": card,
         "page_path": page_path(card["username"]),
@@ -180,5 +208,5 @@ def build_page(
         "rank": rank,
         "underground_path": f"/underground/{underground_slug}" if underground_slug else None,
         "top_beats": beats,
-        "youtube": youtube_section(profile, stats_payload, history),
+        "youtube": youtube,
     }
