@@ -67,6 +67,11 @@ class TestPremiumVisualizerGate(unittest.IsolatedAsyncioTestCase):
             error = await self._run("free", style)
             self.assertEqual(error.status_code, 402)
 
+    async def test_lattice_and_the_groove_style_it_replaced_are_premium(self):
+        for style in ("lattice", "groove"):
+            error = await self._run("free", style)
+            self.assertEqual(error.status_code, 402)
+
     async def test_plus_and_max_can_render_pro_styles(self):
         for plan in ("plus", "max"):
             error = await self._run(plan, "terrain-sun")

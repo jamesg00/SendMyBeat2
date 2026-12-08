@@ -595,6 +595,66 @@ function r9bCurve(p, xs, ys, n, move = true) {
 }
 
 
+// ---- round 10: the new premium style picked from round 10 of the design rounds: 94 Lattice (around the logo, in place of
+// 38 Groove).
+// One colour (the user's U), alpha only, no glow, no text. Logo at radius m * 0.19 (pulses a little on the kick), drawn last.
+// Shared pieces for Lattice (round 10a).
+/** dt clamped so a hitch can't throw the springs. */
+function r10aDt(dt) { return dt > 0 ? Math.min(dt, 0.1) : 0; }
+/** Kick punch: jumps on the hit, springs back to 0. */
+function r10aKick(S, A, dt, k = 300, d = 20) {
+  S.kp = S.kp || { x: 0, v: 0 };
+  return clamp(punch(S.kp, A.live && A.kickHit, 0.5 + A.kickStrength * 0.5, dt, k, d), -0.3, 1.2);
+}
+/** 1 while the music plays, eases to 0 when it stops so the shape settles instead of freezing. */
+function r10aLive(S, A, dt) {
+  const tgt = A.live ? 1 : 0;
+  S.lv = S.lv == null ? tgt : S.lv + (tgt - S.lv) * (1 - Math.exp(-dt / 0.35));
+  return S.lv;
+}
+/** Reusable Float32Array on S. */
+function r10aBuf(S, key, n) { if (!S[key] || S[key].length !== n) S[key] = new Float32Array(n); return S[key]; }
+/** `n` spectrum targets, bass first, the lowest few sharing their peak, treble lifted by `tilt`, then a 1-2-1 blur `blur`
+ *  times. Zero when the music is stopped. Written into a buffer on S (no allocation). */
+function r10aRow(S, key, A, src, n, b0, b1, hold, blur, tilt = 0) {
+  const v = r10aBuf(S, key, n);
+  for (let i = 0; i < n; i += 1) { const x = n === 1 ? 0 : i / (n - 1); v[i] = A.live ? clamp(sampleRange(src, b0, b1, x) * (1 + tilt * x)) : 0; }
+  let mx = 0;
+  for (let i = Math.max(1, Math.floor(n * hold)); i >= 0; i -= 1) { mx = Math.max(mx, v[i]); v[i] = mx; }
+  for (let p = 0; p < blur; p += 1) { let prev = v[0]; for (let i = 0; i < n; i += 1) { const cur = v[i], nx = v[Math.min(n - 1, i + 1)]; v[i] = prev * 0.25 + cur * 0.5 + nx * 0.25; prev = cur; } }
+  return v;
+}
+/** A row of springs on S, resized when the count changes. */
+function r10aSprings(S, key, n) {
+  let o = S[key];
+  if (!o || o.x.length !== n) o = S[key] = { x: new Float32Array(n), v: new Float32Array(n), p: new Float32Array(n) };
+  return o;
+}
+/** Step the springs toward their targets; a rise snaps up within `att` seconds so it lands on the hit, the fall springs back. */
+function r10aStep(o, tgt, k, d, dt, att = 0) {
+  const x = o.x, v = o.v, n = x.length, steps = Math.max(1, Math.ceil(dt / 0.004)), hs = dt / steps;
+  for (let s = 0; s < steps; s += 1) for (let i = 0; i < n; i += 1) { v[i] += (-k * (x[i] - tgt[i]) - d * v[i]) * hs; x[i] += v[i] * hs; }
+  if (att > 0 && dt > 0) {
+    const a = 1 - Math.exp(-dt / att);
+    for (let i = 0; i < n; i += 1) if (tgt[i] > x[i] && tgt[i] > o.p[i] + 0.003) { x[i] += (tgt[i] - x[i]) * a; v[i] = Math.max(v[i], 0); }
+  }
+  o.p.set(tgt);
+  return x;
+}
+/** One spring value {x, v} stepped finely so a hitch can't blow it up. */
+function r10aSpring1(s, tgt, k, d, dt) {
+  const steps = Math.max(1, Math.ceil(dt / 0.004)), hs = dt / steps;
+  for (let i = 0; i < steps; i += 1) { s.v += (-k * (s.x - tgt) - d * s.v) * hs; s.x += s.v * hs; }
+  return s.x;
+}
+/** A fresh set of `n` Path2D buckets kept on S (re-made each frame, the array itself is reused). */
+function r10aPaths(S, key, n) {
+  const P = S[key] || (S[key] = new Array(n));
+  for (let i = 0; i < n; i += 1) P[i] = new Path2D();
+  return P;
+}
+
+
 export const STYLES = {
   "ridgeline": {
     n: 11, name: "Ridgeline Deep", line: "From 2. More lines fading from mint to blue with depth. Each kick leaves a bright line that rolls back through the stack.",
@@ -838,18 +898,50 @@ export const STYLES = {
       });
     },
   },
-  "groove": {
-    n: 38, name: "Groove Dots Pro", line: "From 29. A bigger record with finer dot grooves that run to white on the loudest moments, and a tonearm that lights on the kick.",
+  "lattice": {
+    n: 94, name: "Lattice", line: "A ball of evenly spaced dots seen in depth tumbles slowly around your logo, its rows lining up into streaks as it turns; the dots light from the inside out with the music, bass nearest the logo, and every kick sends a shock wave out through the ball.",
     draw(c, w, h, A, S, dt) {
-      const R = Math.min(w, h) * 0.45, rin = R * 0.44, cx = w / 2, cy = h / 2;
-      S.p = S.p || { x: 0, v: 0 };
-      const k = punch(S.p, A.kickHit, 0.5 + A.kickStrength * 0.5, dt, 300, 20);
-      grooveDots(S, A, dt, R, rin, 34, ramp);
-      drawDisc(c, S, cx, cy, R, 1 + k * 0.02);
-      c.strokeStyle = rgba(C.paper, 0.12); c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, rin * 0.98, 0, TAU); c.stroke();
-      coverDisc(c, cx, cy, rin * 0.9, 0);
-      c.strokeStyle = rgba(mix(C.paper, C.mint, k), 0.25 + k * 0.6); c.lineWidth = 1 + k * 1.5; c.beginPath(); c.moveTo(cx, cy - R * 1.02); c.lineTo(cx, cy - rin * 1.02); c.stroke();
-      c.fillStyle = rgba(mix(C.paper, C.mint, k), 0.5 + k * 0.5); c.beginPath(); c.arc(cx, cy - R * 1.02, 2 + k * 2, 0, TAU); c.fill();
+      dt = r10aDt(dt);
+      const cx = w / 2, cy = h / 2, m = Math.min(w, h), nb = 18, RB = 6.3, RI = 2.55;
+      const lv = r10aLive(S, A, dt), k = r10aKick(S, A, dt), R = m * (OPTS.radius || 0.19) * (1 + k * 0.04);
+      const v = r10aStep(r10aSprings(S, "s", nb), r10aRow(S, "tg", A, A.specFast, nb, 2, 56, 0.12, 1, 0.6), 190, 16, dt, 0.012);
+      let o = S.lt;
+      if (!o) {
+        const X = [], Y = [], Z = [];
+        for (let i = -6; i <= 6; i += 1) for (let j = -6; j <= 6; j += 1) for (let q = -6; q <= 6; q += 1) {
+          const r = Math.sqrt(i * i + j * j + q * q);
+          if (r <= RB && r >= RI) { X.push(i); Y.push(j); Z.push(q); }
+        }
+        const n = X.length;
+        o = S.lt = { n, x: new Float32Array(X), y: new Float32Array(Y), z: new Float32Array(Z), r: new Float32Array(n), ax: 0.5, ay: 0.3, sp: { x: 0, v: 0 }, wa: new Float32Array(4).fill(9), ws: new Float32Array(4) };
+        for (let i = 0; i < n; i += 1) o.r[i] = Math.sqrt(o.x[i] * o.x[i] + o.y[i] * o.y[i] + o.z[i] * o.z[i]);
+      }
+      if (A.kickHit && lv > 0.05) {
+        o.sp.v += 2.2 * (0.4 + A.kickStrength * 0.6) * lv;
+        let slot = 0; for (let j = 1; j < 4; j += 1) if (o.wa[j] > o.wa[slot]) slot = j;
+        o.wa[slot] = 0; o.ws[slot] = (0.5 + A.kickStrength * 0.5) * lv;
+      }
+      for (let j = 0; j < 4; j += 1) o.wa[j] = Math.min(9, o.wa[j] + dt);
+      const spin = Math.max(0, r10aSpring1(o.sp, 0, 5, 3.2, dt));
+      o.ay = (o.ay + (0.16 + lv * 0.08 + spin) * dt) % TAU; o.ax = (o.ax + (0.07 + lv * 0.03 + spin * 0.35) * dt) % TAU;
+      const ca = Math.cos(o.ay), sa = Math.sin(o.ay), cb = Math.cos(o.ax), sb = Math.sin(o.ax);
+      const bass = (v[0] + v[1] + v[2]) / 3, sc = (m * 0.385 / RB) * (1 + bass * 0.05 * lv + k * 0.04), F = 15, dr0 = Math.max(0.55, m * 0.0042), R2 = R * R * 0.9;
+      const NB = 5, P = r10aPaths(S, "lp", NB), alphas = [0.95, 0.7, 0.47, 0.28, 0.14];
+      for (let i = 0; i < o.n; i += 1) {
+        const r = o.r[i], f = (r - RI) / (RB - RI), val = clamp(sampleRange(v, 0, nb - 1, f), 0, 1.2);
+        let wv = 0;
+        for (let j = 0; j < 4; j += 1) { const rs = RI + o.wa[j] * 8.5; if (rs < RB + 2.5) { const e = (r - rs) / 0.85; wv += o.ws[j] * Math.exp(-e * e) * Math.max(0, 1 - o.wa[j] * 0.9); } }
+        const g = 1 + Math.min(0.9, wv * 0.6 + val * 0.12) / r;
+        const x = o.x[i] * g, y = o.y[i] * g, z = o.z[i] * g;
+        const x1 = x * ca + z * sa, z1 = -x * sa + z * ca, y2 = y * cb - z1 * sb, z2 = y * sb + z1 * cb, s = F / (F - z2);
+        const px = cx + x1 * sc * s, py = cy + y2 * sc * s, dd = (px - cx) * (px - cx) + (py - cy) * (py - cy);
+        if (dd < R2) continue;
+        const d = clamp((z2 / RB + 1) / 2), b = Math.max(0, Math.min(NB - 1, Math.floor((1 - d) * NB - val * 1.6 - wv * 2.2)));
+        const dr = dr0 * s * s * (0.55 + val * 0.75 + wv * 0.9);
+        P[b].moveTo(px + dr, py); P[b].arc(px, py, dr, 0, TAU);
+      }
+      for (let b = NB - 1; b >= 0; b -= 1) { c.fillStyle = rgba(U, alphas[b]); c.fill(P[b]); }
+      coverDisc(c, cx, cy, R, k);
     },
   },
   "sphere": {

@@ -290,7 +290,7 @@ const studio = {
   styleBlurbWake: "बीच में एक डोरी जो हर किक पर लहराती है",
   styleBlurbDotTerrain: "3D में डॉट्स का मैदान",
   styleBlurbTerrain: "आपकी बीट से बने पहाड़",
-  styleBlurbGroove: "लहराती रिकॉर्ड की नाली",
+  styleBlurbLattice: "आपके लोगो के चारों ओर लुढ़कती बिंदुओं की गेंद, जो संगीत के साथ चमकती है",
   styleBlurbSphere: "आपके लोगो के चारों ओर घूमता बिंदुओं का गोला",
   styleBlurbTerrainSun: "सूरज के नीचे पहाड़",
   styleLockedTitle: "{blurb}। प्रीमियम स्टाइल: Plus या Pro",

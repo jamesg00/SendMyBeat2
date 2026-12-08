@@ -290,7 +290,7 @@ const studio = {
   styleBlurbWake: "Une corde au milieu qui ondule à chaque kick",
   styleBlurbDotTerrain: "Un champ de points en 3D",
   styleBlurbTerrain: "Des montagnes faites de ton beat",
-  styleBlurbGroove: "Un sillon de vinyle qui ondule",
+  styleBlurbLattice: "Une boule de points qui tourne autour de ton logo et s'illumine avec la musique",
   styleBlurbSphere: "Un globe de points qui tourne autour de ton logo",
   styleBlurbTerrainSun: "Des montagnes sous un soleil",
   styleLockedTitle: "{blurb}. Style premium : Plus ou Pro",

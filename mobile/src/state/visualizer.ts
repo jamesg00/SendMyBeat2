@@ -75,13 +75,13 @@ export const VIZ_STYLES: VizStyle[] = [
   { mode: 'wake', name: 'Wake', pro: true, icon: true },
   { mode: 'dot-terrain', name: 'Dot Terrain', pro: true, icon: true },
   { mode: 'terrain', name: 'Terrain', pro: true, icon: true },
-  { mode: 'groove', name: 'Groove', pro: true, icon: true },
+  { mode: 'lattice', name: 'Lattice', pro: true, icon: true },
   { mode: 'sphere', name: 'Sphere', pro: true, icon: true },
   { mode: 'terrain-sun', name: 'Terrain Sun', pro: true, icon: true },
 ];
 
 // Retired styles and the style that took each one's place (RETIRED_MODES in frontend/src/lib/viz2/index.js).
-const RETIRED: Record<string, string> = { blob: 'halo', dots: 'scatter', wave: 'lens', turntable: 'sphere', waterfall: 'wake' };
+const RETIRED: Record<string, string> = { blob: 'halo', dots: 'scatter', wave: 'lens', turntable: 'sphere', waterfall: 'wake', groove: 'lattice' };
 export const currentMode = (mode: string) => RETIRED[mode] ?? mode;
 
 export const isProStyle = (mode: string) => VIZ_STYLES.some((st) => st.mode === mode && st.pro);
@@ -89,7 +89,7 @@ export const isProStyle = (mode: string) => VIZ_STYLES.some((st) => st.mode === 
 // What each style can change, the same split the website's Visualizer section makes
 // (frontend/src/components/upload-studio/VisualizerSettings.js).
 const LEGACY = new Set(['mirror']);
-const COVER = new Set(['ring-ridges', 'dot-record', 'dot-rings', 'jelly-dots', 'jelly', 'groove', 'sphere', 'terrain-sun', 'circle', 'halo', 'scatter']);
+const COVER = new Set(['ring-ridges', 'dot-record', 'dot-rings', 'jelly-dots', 'jelly', 'lattice', 'sphere', 'terrain-sun', 'circle', 'halo', 'scatter']);
 /** The older styles, with stars, shake, flash and rainbow colours. */
 export const isLegacyStyle = (mode: string) => LEGACY.has(mode);
 /** Styles with your logo or artwork in the middle. */
@@ -129,6 +129,7 @@ const STYLE_LOOK: Record<string, Partial<VizLook>> = {
   // Premium styles that change something from PRO_LOOK.
   sphere: { zoom: 0.4 },
   wake: { zoom: 0.4 },
+  lattice: { zoom: 0.4 },
 };
 export function presetLook(mode: string): VizLook {
   return { ...BASE_LOOK, ...(isProStyle(mode) ? PRO_LOOK : null), ...STYLE_LOOK[mode] };

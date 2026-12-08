@@ -290,7 +290,7 @@ const studio = {
   styleBlurbWake: "킥마다 물결치는 가운데를 가로지르는 줄",
   styleBlurbDotTerrain: "3D 점 지형",
   styleBlurbTerrain: "비트로 만든 산",
-  styleBlurbGroove: "물결치는 레코드 홈",
+  styleBlurbLattice: "로고 주위를 구르듯 회전하며 음악에 맞춰 빛나는 점의 공",
   styleBlurbSphere: "로고를 감싸고 회전하는 점의 구체",
   styleBlurbTerrainSun: "태양 아래 산",
   styleLockedTitle: "{blurb}. 프리미엄 스타일: Plus 또는 Pro",

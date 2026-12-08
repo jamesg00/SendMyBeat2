@@ -215,7 +215,8 @@ const PRO_STYLE_LIST = [
   ["wake", "Wake", "A cord across the middle that ripples on every kick", { fxZoomPulse: 0.4 }],
   ["dot-terrain", "Dot Terrain", "A field of dots in 3D"],
   ["terrain", "Terrain", "Mountains made of your beat"],
-  ["groove", "Groove", "A record groove that ripples"],
+  // A tumbling ball of evenly spaced dots around the logo; the dots light from the inside out and each kick sends a shock wave through it.
+  ["lattice", "Lattice", "A tumbling ball of dots around your logo that lights up with the music", { fxZoomPulse: 0.4 }],
   // A slowly turning globe of dots around the logo that swells with the bass and spins on each kick.
   ["sphere", "Sphere", "A turning globe of dots around your logo", { fxZoomPulse: 0.4 }],
   ["terrain-sun", "Terrain Sun", "Mountains under a sun"],

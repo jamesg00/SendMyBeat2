@@ -163,7 +163,7 @@ describe("AudioVisualizer with the new styles", () => {
     };
   });
 
-  it.each(["dot-record", "circle", "terrain-sun", "scatter", "lens", "halo", "sphere", "wake"])("draws %s from a beat track", async (mode) => {
+  it.each(["dot-record", "circle", "terrain-sun", "scatter", "lens", "halo", "sphere", "wake", "lattice"])("draws %s from a beat track", async (mode) => {
     const AudioVisualizer = (await import("../../AudioVisualizer")).default;
     const track = await buildBeatTrack(syntheticBeat(3, 6));
     const { ctx, bad } = mockContext();
@@ -241,5 +241,13 @@ describe("retired styles", () => {
     expect(v2HasCover("wake")).toBe(false);
     expect(buildVisualizerOptions({ mode: "turntable", intensity: 1, particleIntensity: 0 }).mode).toBe("sphere");
     expect(vizBox("waterfall")).toEqual(vizBox("wake"));
+    // Lattice took the place of the premium Groove, and stays premium.
+    expect(currentMode("groove")).toBe("lattice");
+    expect(isV2Mode("lattice")).toBe(true);
+    expect(isV2Mode("groove")).toBe(false);
+    expect(isPremiumMode("lattice") && isPremiumMode("groove")).toBe(true);
+    expect(v2HasCover("lattice")).toBe(true);
+    expect(buildVisualizerOptions({ mode: "groove", intensity: 1, particleIntensity: 0 }).mode).toBe("lattice");
+    expect(vizBox("groove")).toEqual(vizBox("lattice"));
   });
 });

@@ -290,7 +290,7 @@ const studio = {
   styleBlurbWake: "キックのたびに波打つ、中央を横切るコード",
   styleBlurbDotTerrain: "3Dのドット地形",
   styleBlurbTerrain: "ビートでできた山",
-  styleBlurbGroove: "波打つレコードの溝",
+  styleBlurbLattice: "ロゴの周りで転がるように回り、音楽に合わせて光るドットの球",
   styleBlurbSphere: "ロゴを囲んで回るドットの球体",
   styleBlurbTerrainSun: "太陽の下の山",
   styleLockedTitle: "{blurb}。プレミアムスタイル：PlusまたはPro",
