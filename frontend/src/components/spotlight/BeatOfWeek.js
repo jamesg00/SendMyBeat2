@@ -56,7 +56,7 @@ export default function BeatOfWeek({ feature, onOpenProducer, preview = false, s
   const title = (feature.title || "").trim();
 
   const openProducer = () => {
-    if (!preview && feature.user_id) onOpenProducer?.({ user_id: feature.user_id, username: name, avatar_url: feature.avatar_url });
+    if (!preview && feature.user_id) onOpenProducer?.({ user_id: feature.user_id, username: feature.username || "", avatar_url: feature.avatar_url });
   };
 
   return (

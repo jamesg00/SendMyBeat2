@@ -1,0 +1,75 @@
+/* Each producer's own public page (/producer/:name). Builds on the Underground page's ug-* layout. */
+.pp-page .ug-avatar.pp-avatar { width: 96px !important; height: 96px !important; font-size: 34px !important; }
+.pp-sub { color: var(--c-t2); font: 12.5px var(--font-mono); overflow-wrap: anywhere; }
+.pp-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 4px; }
+.pp-like.is-on { color: var(--c-acc); border-color: var(--c-accline); }
+
+.pp-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.pp-tiles--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pp-tile {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--c-line-soft);
+  background: var(--c-card);
+  min-width: 0;
+}
+.pp-tile span { display: inline-flex; align-items: center; gap: 6px; color: var(--c-t2); font-size: 12px; }
+.pp-tile b { font: 600 20px var(--font-mono); color: var(--c-text); overflow-wrap: anywhere; }
+.pp-yt .pp-tile { background: var(--c-card2); }
+
+.pp-yt-title { display: inline-flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.pp-yt-title svg { color: var(--c-acc); flex: none; }
+.pp-chart-block { display: grid; gap: 8px; }
+.pp-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pp-chart-head h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--c-text); }
+.pp-seg { display: inline-flex; padding: 2px; border-radius: 9px; border: 1px solid var(--c-line); background: var(--c-card2); }
+.pp-seg button { border: 0; background: transparent; color: var(--c-t2); font-size: 12px; padding: 5px 10px; border-radius: 7px; cursor: pointer; }
+.pp-seg button.is-on { background: var(--c-card); color: var(--c-text); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
+.pp-chart-wrap { position: relative; }
+.pp-chart { display: block; width: 100%; height: auto; touch-action: pan-y; outline: none; border-radius: 8px; }
+.pp-chart:focus-visible { box-shadow: 0 0 0 2px var(--c-accline); }
+.pp-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(8px);
+  display: grid;
+  gap: 2px;
+  max-width: 220px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--c-line);
+  background: var(--c-card);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  font-size: 12px;
+  color: var(--c-text);
+}
+.pp-tip--left { transform: translateX(calc(-100% - 8px)); }
+.pp-tip b { font: 600 13px var(--font-mono); }
+.pp-tip span { color: var(--c-t2); }
+.pp-tip-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-empty { margin: 0; padding: 14px; border-radius: 10px; border: 1px dashed var(--c-line); }
+
+.pp-uploads { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pp-upload { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; border: 1px solid var(--c-line-soft); background: var(--c-card2); color: var(--c-text); text-decoration: none; min-width: 0; }
+.pp-upload:hover { border-color: var(--c-accline); }
+.pp-upload img, .pp-upload-ph { width: 72px; height: 40px; flex: none; border-radius: 6px; object-fit: cover; background: var(--c-card); display: grid; place-items: center; color: var(--c-t3); }
+.pp-upload-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.pp-upload-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.pp-upload-meta, .pp-upload-num { color: var(--c-t3); font: 11.5px var(--font-mono); white-space: nowrap; }
+
+.pp-topbeat { width: 100%; cursor: pointer; font: inherit; text-align: left; }
+.pp-ug { display: flex !important; flex-direction: row !important; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pp-ug svg { color: var(--c-acc); flex: none; }
+.pp-ug p { margin: 0; flex: 1 1 200px; }
+.pp-foot { text-align: center; margin: 0; }
+
+@media (max-width: 600px) {
+  .pp-page .ug-avatar.pp-avatar { width: 76px !important; height: 76px !important; font-size: 28px !important; }
+  .pp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pp-tiles--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pp-tile b { font-size: 17px; }
+  .pp-acts { width: 100%; }
+}

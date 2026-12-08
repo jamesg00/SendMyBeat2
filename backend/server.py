@@ -69,6 +69,7 @@ try:
     from backend.services import watchdog as watchdog_service  # noqa: F401
     from backend.services import rewards as rewards_service  # noqa: F401
     from backend.services import underground as underground_service  # noqa: F401
+    from backend.services import producer_page as producer_page_service
     from backend.services import beat_of_week as beat_of_week_service
     from backend.services import growth_metrics as growth_metrics_service  # noqa: F401
     from backend.models_spotlight import (
@@ -106,6 +107,7 @@ except ImportError:
     from services import watchdog as watchdog_service
     from services import rewards as rewards_service
     from services import underground as underground_service  # noqa: F401
+    from services import producer_page as producer_page_service
     from services import beat_of_week as beat_of_week_service
     from services import growth_metrics as growth_metrics_service
     from models_spotlight import (
@@ -10626,6 +10628,8 @@ def _fetch_channel_latest_uploads(youtube_url: str, top_k: int = 5) -> tuple[lis
                     "subscriber_count": int(stats.get("subscriberCount", 0) or 0),
                     "total_views": int(stats.get("viewCount", 0) or 0),
                     "total_videos": int(stats.get("videoCount", 0) or 0),
+                    # The channel's public name, for the producer page (never the Google account's name).
+                    "title": str((items[0].get("snippet") or {}).get("title") or "")[:100],
                 }
                 uploads_playlist_id = items[0].get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads", "")
     except Exception:
@@ -10860,6 +10864,10 @@ async def get_producer_stats(user_id: str, request: Request):
     user_doc = await db.users.find_one({"id": user_id, "deleted": {"$ne": True}}, {"_id": 0, "id": 1})
     if not user_doc:
         raise HTTPException(status_code=404, detail="Producer profile not found.")
+    return await _producer_stats_payload_cached(user_id)
+
+
+async def _producer_stats_payload_cached(user_id: str) -> dict:
     cached = await db.producer_stats_cache.find_one({"user_id": user_id}, {"_id": 0, "payload": 1})
     if cached and isinstance(cached.get("payload"), dict) and "email" not in ((cached["payload"].get("channel") or {})):
         return cached["payload"]
@@ -10867,6 +10875,73 @@ async def get_producer_stats(user_id: str, request: Request):
     await _ensure_producer_youtube_channel_id(user_id)
     payload = await _compute_producer_stats_payload(user_id)
     return _serialize_for_cache(payload)
+
+
+async def _find_page_producer(handle: str) -> Optional[dict]:
+    """The account a /producer/<name> address points at: the exact producer name first, then the same
+    name in any case when only one account has it, then an account id. Accounts still on a name
+    they haven't picked yet (Google sign-ups) get no page."""
+    handle = producer_page_service.clean_handle(handle)
+    if not handle:
+        return None
+    fields = {"_id": 0, "id": 1, "username": 1, "created_at": 1, "needs_producer_name": 1}
+    active = {"deleted": {"$ne": True}}
+    user_doc = await db.users.find_one({"username": handle, **active}, fields)
+    if not user_doc:
+        rows = await db.users.find(
+            {"username": producer_page_service.case_insensitive_query(handle), **active}, fields
+        ).to_list(2)
+        user_doc = rows[0] if len(rows) == 1 else None
+    if not user_doc:
+        user_doc = await db.users.find_one({"id": handle, **active}, fields)
+    if not user_doc or user_doc.get("needs_producer_name"):
+        return None
+    return user_doc
+
+
+@api_router.get("/producers/page/{handle}")
+async def get_producer_page(handle: str, request: Request, response: Response):
+    """A producer's public page: their Spotlight profile, rank and, with a YouTube channel, its public
+    numbers, recent uploads and daily totals for a graph. Works signed out; nothing private."""
+    _enforce_action_rate_limit(
+        f"producer_page:{_client_ip(request)}", limit=120, window_seconds=600,
+        detail_message="Too many requests. Please wait a moment.",
+    )
+    user_doc = await _find_page_producer(handle)
+    profile_doc = await db.producer_profiles.find_one({"user_id": user_doc["id"]}, {"_id": 0}) if user_doc else None
+    if not user_doc or not profile_doc:
+        raise HTTPException(status_code=404, detail="Producer not found.")
+    user_id = user_doc["id"]
+
+    growth = await db.growth_streaks.find_one({"user_id": user_id}, {"_id": 0}) or {}
+    built = await _build_spotlight_profiles([profile_doc], {user_id: growth})
+    card = built[0].model_dump() if built else {}
+    profile = {**profile_doc, **card, "social_links": profile_doc.get("social_links") or {}}
+
+    try:
+        stats_payload = await _producer_stats_payload_cached(user_id)
+    except HTTPException:
+        stats_payload = None
+    except Exception as exc:
+        logging.warning(f"Producer page stats failed for {user_id}: {exc}")
+        stats_payload = None
+    history = await db[producer_page_service.HISTORY].find(
+        {"user_id": user_id}, {"_id": 0, "day": 1, "subscribers": 1, "views": 1, "videos": 1}
+    ).sort("day", -1).to_list(producer_page_service.HISTORY_DAYS)
+    cached = await db.spotlight_cache.find_one({"key": "global"}, {"_id": 0, "payload.all_producers.user_id": 1})
+    rank = producer_page_service.spotlight_rank((cached or {}).get("payload"), user_id)
+    claimed = await db[underground_service.PROFILES].find_one(
+        {"claimed_by": user_id, "hidden": {"$ne": True}}, {"_id": 0, "slug": 1}
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return producer_page_service.build_page(
+        profile=profile,
+        stats_payload=stats_payload,
+        history=history,
+        member_since=user_doc.get("created_at"),
+        rank=rank,
+        underground_slug=(claimed or {}).get("slug"),
+    )
 
 @api_router.put("/producers/me", response_model=ProducerProfile)
 async def update_my_producer_profile(
@@ -13949,6 +14024,7 @@ async def _ensure_indexes() -> None:
     specs = [
         (db.producer_likes, [("user_id", 1), ("producer_id", 1)], {"unique": True}),
         (db.producer_follows, [("user_id", 1), ("producer_id", 1)], {"unique": True}),
+        (db.producer_channel_history, [("user_id", 1), ("day", 1)], {"unique": True}),
         (db.users, [("username", 1)], {"unique": True}),
         (db.tag_autocomplete_cache, [("prefix", 1)], {"unique": True}),
         (db.artist_context_cache, [("artist_key", 1)], {"unique": True}),
