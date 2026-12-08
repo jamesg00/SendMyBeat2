@@ -455,6 +455,18 @@ export default function ProducerSpotlight() {
   };
 
   // Tapping a leaderboard row opens it in place and loads that producer's numbers once.
+  // Menu jumps scroll to the section, then flash it so it's clear where you landed.
+  const jumpTo = (id, block) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block });
+    el.classList.remove("sp-flash");
+    void el.offsetWidth; // restart the animation on repeat clicks
+    el.classList.add("sp-flash");
+    window.clearTimeout(el._spFlashTimer);
+    el._spFlashTimer = window.setTimeout(() => el.classList.remove("sp-flash"), 2300);
+  };
+
   const toggleRow = async (producer) => {
     if (producer?.underground) {
       navigate(undergroundPath(producer));
@@ -731,13 +743,13 @@ export default function ProducerSpotlight() {
       <div className={`sp2-grid${showSide ? "" : " sp2-grid--noside"}`}>
         <nav className="sp2-menu" role="tablist" aria-label={t("spotlight.views")}>
           {beatOfWeekVideo(spotlightData?.beat_of_week) ? (
-            <button type="button" className="sp2-menu-jump" onClick={() => document.getElementById("sp-bow")?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+            <button type="button" className="sp2-menu-jump" onClick={() => jumpTo("sp-bow", "center")}>
               <Award aria-hidden="true" />
               <span>{t("spotlight.menuBeat")}</span>
             </button>
           ) : null}
           {undergroundProducers.length > 0 ? (
-            <button type="button" className="sp2-menu-jump" onClick={() => document.getElementById("sp-underground")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+            <button type="button" className="sp2-menu-jump" onClick={() => jumpTo("sp-underground", "start")}>
               <Gem aria-hidden="true" />
               <span>{t("spotlight.menuUnder")}</span>
             </button>
