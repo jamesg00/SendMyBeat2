@@ -55,6 +55,8 @@
 .bow-card.bow-card--slim .bow-actions { grid-column: 2; grid-row: 1 / 4; align-self: center; }
 
 /* ---------- Grid ---------- */
+/* Layout follows the page's own width (the app sidebar takes part of the window). */
+.sp-page { container: sp / inline-size; }
 .sp2-grid {
   display: grid;
   grid-template-columns: 70px minmax(0, 1fr) 290px;
@@ -261,12 +263,12 @@ html[data-palette="light"] .sp-lb-tier--silver, html[data-palette="paper"] .sp-l
 html[data-palette="light"] .sp-lb-tier--bronze, html[data-palette="paper"] .sp-lb-tier--bronze { color: #a0612f; }
 
 /* ---------- Narrower screens ---------- */
-@media (max-width: 1100px) {
+@container sp (max-width: 1040px) {
   .sp2-grid { grid-template-columns: 70px minmax(0, 1fr); }
   .sp2-side { grid-column: 2; position: static; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
 }
 
-@media (max-width: 760px) {
+@container sp (max-width: 720px) {
   /* Phone: calm. Underline text tabs, simple rows, no extra chrome. */
   .sp2-grid, .sp2-grid--noside { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .sp2-side { grid-column: 1; grid-template-columns: minmax(0, 1fr); }
@@ -314,4 +316,112 @@ html[data-palette="light"] .sp-lb-tier--bronze, html[data-palette="paper"] .sp-l
   .bow-card.bow-card--slim .bow-body { grid-column: 2; grid-template-columns: minmax(0, 1fr); }
   .bow-card.bow-card--slim .bow-actions { grid-column: 1; grid-row: auto; }
   .bow-card.bow-card--slim .bow-actions .smb-btn { padding: 6px 10px; font-size: 12px; }
+}
+
+/* ---------- App-wide button and tab rules ----------
+   App.css gives every <button> 24px side padding and 16px text (!important), and console.css
+   turns every [role=tablist] into a grey segmented pill. Spotlight's own controls opt out here. */
+.sp-page .sp2-menu[role="tablist"] {
+  display: flex !important;
+  height: auto !important;
+  padding: 6px !important;
+  border: 1px solid var(--c-line) !important;
+  border-radius: var(--r-card) !important;
+  background: var(--c-card) !important;
+}
+.sp-page .sp2-menu button {
+  padding: 8px 2px 6px !important;
+  font-size: 12px !important;
+  line-height: 1.1 !important;
+  border-radius: 10px !important;
+  color: var(--c-t2) !important;
+  background: transparent !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+}
+.sp-page .sp2-menu button span,
+.sp-page .sp2-menu [role="tab"] span {
+  display: block !important;
+  max-width: 100% !important;
+  font-size: 10px !important;
+  font-weight: 600;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  letter-spacing: -0.01em;
+}
+.sp-page .sp2-menu button:hover { background: var(--c-seg) !important; color: var(--c-text) !important; }
+.sp-page .sp2-menu button.is-active { background: var(--c-accsoft) !important; color: var(--c-acc) !important; box-shadow: inset 3px 0 0 var(--c-acc) !important; }
+.sp-page .sp2-menu button.sp2-menu-gold { color: #f3cf6b !important; }
+.sp-page .sp2-menu button.sp2-menu-gold.is-active { background: rgba(243, 207, 107, 0.12) !important; box-shadow: inset 3px 0 0 #f3cf6b !important; }
+.sp-page .sp2-menu button.sp2-menu-jump { color: var(--c-t3) !important; }
+html[data-palette="light"] .sp-page .sp2-menu button.sp2-menu-gold,
+html[data-palette="paper"] .sp-page .sp2-menu button.sp2-menu-gold { color: #a87a12 !important; }
+
+.sp-page .sp-lb-main { padding: 10px 6px 10px 14px !important; font-size: 15px !important; line-height: 1.3 !important; text-align: left !important; word-break: normal !important; overflow-wrap: normal !important; }
+.sp-page .sp-lb-beat { padding: 6px 10px !important; font-size: 12px !important; line-height: 1 !important; white-space: nowrap !important; }
+.sp-page .sp2-more { padding: 11px !important; font-size: 13px !important; }
+.sp-page .sp2-list .sp2-more { padding: 8px !important; }
+.sp-page .sp2-row { padding: 8px 6px !important; font-size: 14px !important; text-align: left !important; word-break: normal !important; overflow-wrap: normal !important; }
+.sp-page .bow-poster { padding: 0 !important; }
+.sp-page .bow-producer { padding: 0 !important; font-size: 14px !important; text-align: left !important; }
+.sp-page .smb-btn--sm {
+  height: 34px;
+  padding: 0 12px !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+}
+.sp-page .smb-btn--sm span { white-space: nowrap !important; }
+
+/* Your spot + Underground heads never squeeze their buttons. */
+.sp2-you-top .smb-btn { flex: none; }
+.sp2-list-head { flex-wrap: wrap; row-gap: 6px; }
+.sp2-list-head h2 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; word-break: normal !important; overflow-wrap: normal !important; }
+.sp2-list-head .smb-btn { flex: none; height: 30px; padding: 0 10px !important; font-size: 12px !important; }
+
+/* Beat of the Week: buttons drop under the title when the page is not wide. */
+@container sp (max-width: 980px) {
+  .bow-card.bow-card--slim .bow-body { grid-template-columns: minmax(0, 1fr); }
+  .bow-card.bow-card--slim .bow-actions { grid-column: 1; grid-row: auto; }
+}
+
+/* Side column under the board: two cards side by side only when both have room. */
+@container sp (max-width: 1040px) {
+  .sp2-side { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)) !important; }
+}
+
+/* Flash a section after a jump from the menu. */
+@keyframes sp-flash {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(243, 207, 107, 0); }
+  15%, 55% { box-shadow: 0 0 0 3px rgba(243, 207, 107, 0.9), 0 0 32px 4px rgba(243, 207, 107, 0.45); }
+  35%, 75% { box-shadow: 0 0 0 1px rgba(243, 207, 107, 0.3), 0 0 10px 0 rgba(243, 207, 107, 0.15); }
+}
+.sp-flash { animation: sp-flash 1.8s ease-in-out 0.3s 1; border-radius: var(--r-card); }
+.sp2-bow.sp-flash { animation: none; }
+.sp2-bow.sp-flash .bow-card { animation: sp-flash 1.8s ease-in-out 0.3s 1; }
+@media (prefers-reduced-motion: reduce) {
+  .sp-flash, .sp2-bow.sp-flash .bow-card { animation-duration: 0.01s; outline: 3px solid rgba(243, 207, 107, 0.9); outline-offset: 2px; }
+}
+
+/* Narrow pages: the menu is a row of plain underlined text tabs (wins over the rules above). */
+@container sp (max-width: 720px) {
+  .sp-page .sp2-menu[role="tablist"] {
+    gap: 20px;
+    padding: 0 2px !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--c-line) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+  }
+  .sp-page .sp2-menu button { padding: 10px 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+  .sp-page .sp2-menu button span,
+  .sp-page .sp2-menu [role="tab"] span { font-size: 14px !important; font-weight: 500; letter-spacing: 0; }
+  .sp-page .sp2-menu button:hover { background: transparent !important; }
+  .sp-page .sp2-menu button.is-active { background: transparent !important; color: var(--c-text) !important; box-shadow: inset 0 -2px 0 var(--c-acc) !important; }
+  .sp-page .sp2-menu button.sp2-menu-gold.is-active { background: transparent !important; box-shadow: inset 0 -2px 0 #f3cf6b !important; }
 }

@@ -1648,6 +1648,40 @@ fieldset.us-lock:disabled > * { opacity: 0.5; pointer-events: none; }
   .pro-card-actions { grid-template-columns: 1fr; }
 }
 
+/* The card's open area is a <button>; App.css pads every button 24px (!important), which
+   shrank the photo and squeezed the name, blurb and stats. Give the full card width back. */
+.pro-card-open {
+  width: 100%;
+  padding: 0 !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+  text-align: left !important;
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+}
+.pro-card-open * { word-break: normal !important; overflow-wrap: normal !important; }
+.pro-card-name { font-size: clamp(24px, 9.5cqi, 32px); }
+.pro-stats { grid-template-columns: auto auto; justify-content: start; gap: 8px 24px; align-items: end; }
+.pro-stats small { white-space: nowrap; letter-spacing: 0; }
+/* "Known for" gets its own full line so the style name is never cut short. */
+.pro-stats > div:last-child {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 8px;
+}
+.pro-stats > div:last-child small { flex: none; }
+.pro-stats > div:last-child b {
+  min-width: 0;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Upload Studio › Details: title ideas from the tag run, and live title checks */
 .th { display: grid; gap: 12px; margin-top: -4px; }
 .th-label { font-size: 12.5px; color: var(--c-t3); }
