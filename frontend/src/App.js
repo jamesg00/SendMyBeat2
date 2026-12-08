@@ -43,6 +43,7 @@ const AdminSecurity = lazyPage(() => import("@/pages/AdminSecurity"));
 const AdminUnderground = lazyPage(() => import("@/pages/AdminUnderground"));
 const AdminBeatOfWeek = lazyPage(() => import("@/pages/AdminBeatOfWeek"));
 const UndergroundProfile = lazyPage(() => import("@/pages/UndergroundProfile"));
+const ProducerPage = lazyPage(() => import("@/pages/ProducerPage"));
 const ProducerSpotlight = lazyPage(() => import("@/pages/ProducerSpotlight"));
 const ProPage = lazyPage(() => import("@/pages/ProPage"));
 const ProPlanPage = lazyPage(() => import("@/pages/ProPlanPage"));
@@ -220,6 +221,7 @@ function MainApp() {
               element={<ProducerSpotlight />}
             />
             <Route path="/underground/:slug" element={<UndergroundProfile />} />
+            <Route path="/producer/:name" element={<ProducerPage />} />
             <Route
               path="/admin/costs"
               element={adminRoute(<AdminCosts />)}

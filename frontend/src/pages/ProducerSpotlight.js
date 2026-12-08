@@ -6,8 +6,8 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import { Trophy, TrendingUp, User, Globe, Youtube, Crown, BadgeCheck, Shield, Flame, Eye, BarChart3, Gem, Award, ChevronRight } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
+import { Trophy, TrendingUp, User, Globe, Youtube, Crown, BadgeCheck, Shield, Flame, Gem, Award, ChevronRight, Share2, UserRound } from "lucide-react";
 import { getAuthToken } from "@/lib/auth";
 import AppShell from "@/components/AppShell";
 import SpotlightParticles from "@/components/SpotlightParticles";
@@ -15,6 +15,7 @@ import ProsGallery from "@/components/pros/ProsGallery";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { undergroundPath } from "@/lib/underground";
+import { producerPath, shareProducerPage } from "@/lib/producerPage";
 import { playableBeatUrl, spotlightRoleLabel } from "@/components/profile/SpotlightCard";
 import SpotlightProfileEditor from "@/components/profile/SpotlightProfileEditor";
 import BeatOfWeek, { beatOfWeekVideo } from "@/components/spotlight/BeatOfWeek";
@@ -33,14 +34,6 @@ import {
   topBeatStatus,
 } from "@/components/profile/spotlightProfile";
 
-
-const TIER_CLASS_MAP = {
-  Bronze: "spotlight-tier-tag spotlight-tier-tag--bronze",
-  Silver: "spotlight-tier-tag spotlight-tier-tag--silver",
-  Gold: "spotlight-tier-tag spotlight-tier-tag--gold",
-  Platinum: "spotlight-tier-tag spotlight-tier-tag--platinum",
-  Diamond: "spotlight-tier-tag spotlight-tier-tag--diamond",
-};
 
 // The views in the captioned menu. Trending, New and Streaks are leaderboards.
 const VIEWS = [
@@ -146,11 +139,7 @@ export default function ProducerSpotlight() {
   const [applyingVerification, setApplyingVerification] = useState(false);
   const [youtubeConnected, setYouTubeConnected] = useState(false);
   const [connectingYouTube, setConnectingYouTube] = useState(false);
-  const [selectedProducer, setSelectedProducer] = useState(null);
-  const [producerStats, setProducerStats] = useState(null);
   const [producerStatsCache, setProducerStatsCache] = useState({});
-  const [loadingProducerStats, setLoadingProducerStats] = useState(false);
-  const [producerStatsOpen, setProducerStatsOpen] = useState(false);
   const [activeView, setActiveView] = useState(() => (new URLSearchParams(window.location.search).get("view") === "pros" ? "pros" : "trending"));
   const [showAllOpen, setShowAllOpen] = useState(false);
   // The leaderboard row that is open in place, how many rows show, and the side lists' length.
@@ -424,34 +413,16 @@ export default function ProducerSpotlight() {
 
   const getRoleTagLabel = spotlightRoleLabel;
 
-  const getTierClass = (tier) => TIER_CLASS_MAP[tier] || TIER_CLASS_MAP.Bronze;
+  // Every producer has their own page now; Underground producers without an account keep theirs.
+  const openProducerStats = (producer) => {
+    const path = producerPath(producer);
+    if (path) navigate(path);
+  };
 
-  const openProducerStats = async (producer) => {
-    // Underground producers may have no account yet: open their public page instead of stats.
-    if (producer?.underground) {
-      navigate(undergroundPath(producer));
-      return;
-    }
-    if (!producer?.user_id) return;
-    setSelectedProducer(producer);
-    setProducerStatsOpen(true);
-    const cachedStats = producerStatsCache[producer.user_id];
-    if (cachedStats) {
-      setProducerStats(cachedStats);
-      setLoadingProducerStats(false);
-      return;
-    }
-    setLoadingProducerStats(true);
-    setProducerStats(null);
-    try {
-      const response = await axios.get(`${API}/producers/${producer.user_id}/stats`);
-      setProducerStats(response.data);
-      setProducerStatsCache((prev) => ({ ...prev, [producer.user_id]: response.data }));
-    } catch (error) {
-      toast.error(error?.response?.data?.detail || t("spotlight.errLoadStats"));
-    } finally {
-      setLoadingProducerStats(false);
-    }
+  const shareMyPage = async () => {
+    const result = await shareProducerPage(myProfile, { title: `${myProfile?.username} on SendMyBeat` });
+    if (result === "copied") toast.success(t("spotlight.linkCopied"));
+    else if (result === "failed") toast.error(t("spotlight.errCopyAddressBar"));
   };
 
   // Tapping a leaderboard row opens it in place and loads that producer's numbers once.
@@ -874,6 +845,14 @@ export default function ProducerSpotlight() {
                 ) : (
                   <p className="sp2-you-rank sp2-you-rank--none">{t("spotlight.notRankedYet")}</p>
                 )}
+                <div className="sp2-you-page">
+                  <button type="button" className="smb-btn smb-btn--pri smb-btn--sm" onClick={() => openProducerStats(myProfile)} data-testid="sp-your-page">
+                    <UserRound className="h-4 w-4" aria-hidden="true" /> {t("spotlight.ppYourPage")}
+                  </button>
+                  <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={shareMyPage}>
+                    <Share2 className="h-4 w-4" aria-hidden="true" /> {t("spotlight.ppShare")}
+                  </button>
+                </div>
               </section>
             ) : null}
 
@@ -947,126 +926,6 @@ export default function ProducerSpotlight() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={producerStatsOpen} onOpenChange={setProducerStatsOpen}>
-        <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl max-h-[calc(100dvh-1rem)] overflow-hidden bg-[var(--card-bg)] border border-[var(--border-color)] p-0">
-          <div className="flex max-h-[calc(100dvh-1rem)] flex-col">
-            <DialogHeader className="sticky top-0 z-10 border-b border-[var(--border-color)] bg-[var(--card-bg)] px-4 py-4 pr-16 sm:px-6">
-              <DialogTitle>{t("spotlight.producerStats", { name: selectedProducer?.username || t("spotlight.producer") })}</DialogTitle>
-              <DialogDescription>
-                {t("spotlight.statsDesc")}
-              </DialogDescription>
-            </DialogHeader>
-
-            <DialogClose asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="absolute right-4 top-4 z-20"
-              >
-                {t("spotlight.close")}
-              </Button>
-            </DialogClose>
-
-            <div className="overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
-              {loadingProducerStats && (
-                <div className="py-6 text-sm text-muted-foreground">{t("spotlight.loadingStats")}</div>
-              )}
-
-              {!loadingProducerStats && producerStats && (
-                <div className="space-y-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground flex items-center gap-1"><Flame className="h-3 w-3" /> {t("spotlight.statStreak")}</p>
-                  <p className="font-bold text-lg">{producerStats.stats?.current_streak || 0}</p>
-                </div>
-                <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground flex items-center gap-1"><Trophy className="h-3 w-3" /> {t("spotlight.statBest")}</p>
-                  <p className="font-bold text-lg">{producerStats.stats?.longest_streak || 0}</p>
-                </div>
-                <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground flex items-center gap-1"><Eye className="h-3 w-3" /> {t("spotlight.statViews")}</p>
-                  <p className="font-bold text-lg">{producerStats.stats?.views || 0}</p>
-                </div>
-                <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground flex items-center gap-1"><BarChart3 className="h-3 w-3" /> {t("spotlight.statLikes")}</p>
-                  <p className="font-bold text-lg">{producerStats.stats?.likes || 0}</p>
-                </div>
-              </div>
-
-              <div className="rounded-lg border p-3 space-y-2">
-                <p className="text-sm font-semibold">{t("spotlight.spotlightTier")}</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-semibold ${getTierClass(selectedProducer?.spotlight_tier)}`}>
-                    {t("spotlight.tierName", { tier: selectedProducer?.spotlight_tier || "Bronze" })}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {t("spotlight.score", { score: selectedProducer?.spotlight_score || 0 })}
-                  </span>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {t("spotlight.tierExplain")}
-                </p>
-              </div>
-
-              <div className="rounded-lg border p-3 space-y-2">
-                <p className="text-sm font-semibold">{t("spotlight.topBeatSong")}</p>
-                {(producerStats.top_beats || []).length > 0 ? (
-                  <div className="space-y-2">
-                    {producerStats.top_beats.slice(0, 5).map((song, idx) => (
-                      <div key={`song-${idx}`} className="text-sm">
-                        {song?.url ? (
-                          <a
-                            href={/^https?:\/\//i.test(song.url) ? song.url : `https://${song.url}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-blue-500 hover:underline break-all"
-                          >
-                            {song.title || t("spotlight.topBeatN", { n: idx + 1 })}
-                          </a>
-                        ) : (
-                          <span className="text-muted-foreground">{song?.title || t("spotlight.topBeatN", { n: idx + 1 })}</span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : producerStats.top_song ? (
-                  <a
-                    href={/^https?:\/\//i.test(producerStats.top_song) ? producerStats.top_song : `https://${producerStats.top_song}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-sm underline underline-offset-2 break-all"
-                  >
-                    {producerStats.top_song}
-                  </a>
-                ) : (
-                  <p className="text-sm text-muted-foreground">{t("spotlight.noTopBeats")}</p>
-                )}
-              </div>
-
-              <div className="rounded-lg border p-3 space-y-2">
-                <p className="text-sm font-semibold">{t("spotlight.channelActivity")}</p>
-                <p className="text-sm text-muted-foreground">
-                  {t("spotlight.youtubeConnected", { answer: producerStats.channel?.connected ? t("spotlight.yes") : t("spotlight.no") })}
-                </p>
-                {producerStats.channel?.performance && (
-                  <p className="text-sm text-muted-foreground">
-                    {t("spotlight.channelNumbers", { subs: producerStats.channel.performance.subscriber_count || 0, views: producerStats.channel.performance.total_views || 0, videos: producerStats.channel.performance.total_videos || 0 })}
-                  </p>
-                )}
-                <p className="text-sm text-muted-foreground">
-                  {t("spotlight.toolCounts", { descriptions: producerStats.stats?.descriptions_created || 0, tagSets: producerStats.stats?.tag_sets_created || 0 })}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {t("spotlight.uploadCounts", { audio: producerStats.stats?.audio_uploads || 0, image: producerStats.stats?.image_uploads || 0 })}
-                </p>
-              </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
       </div>
   );
 

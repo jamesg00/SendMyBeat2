@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/api/auth';
@@ -9,10 +9,12 @@ import * as api from '@/api/endpoints';
 import type { Producer, ProducerBeat } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
 import { Avatar, followerCount, FollowButton, isVerified, knownProducer, LikeButton, markProfileEdited, openWebLink, pickProfileImage, rememberProducers, TopBeat, topBeatOf, VerifiedBadge } from '@/components/producer';
+import { ProducerChannelCard } from '@/components/producer-channel';
 import { Button, SectionLabel } from '@/components/ui';
 import { UltraFill } from '@/components/ultra';
 import { useT } from '@/i18n';
 import { loadSocial, useSocial } from '@/state/social';
+import { SITE_URL } from '@/state/visualizer';
 import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
@@ -35,6 +37,8 @@ export default function ProducerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const stats = useRequest(() => api.producerStats(id));
+  // The public page: its share link and the channel's growth readings.
+  const page = useRequest(() => api.producerPage(id));
   const social = useSocial();
   const { user } = useAuth();
   const mine = user?.id === id;
@@ -85,6 +89,10 @@ export default function ProducerScreen() {
     );
   }
 
+  const share = () => {
+    const path = page.data?.page_path || `/producer/${encodeURIComponent(p.username || id)}`;
+    void Share.share({ message: `${t('spotlight.profileShareText', { name: p.username })} ${SITE_URL}${path}` }).catch(() => {});
+  };
   const st = stats.data?.stats;
   const perf = stats.data?.channel?.performance;
   const beats: ProducerBeat[] = (stats.data?.channel_top_beats?.length ? stats.data.channel_top_beats : stats.data?.top_beats) ?? [];
@@ -134,6 +142,7 @@ export default function ProducerScreen() {
             ) : null}
           </Pressable>
           <View style={s.actions}>
+            <Button title={t('spotlight.share')} variant="secondary" size="sm" onPress={share} />
             <LikeButton producer={p} size="md" />
             {mine ? (
               <Button title={t('spotlight.editProfile')} variant="secondary" size="sm" onPress={() => router.push('/profile-edit')} />
@@ -178,7 +187,9 @@ export default function ProducerScreen() {
           <Stat label={t('spotlight.best')} value={t('spotlight.days', { count: st?.longest_streak ?? 0 })} mono divider />
         </View>
 
-        {perf?.subscriber_count ? (
+        {page.data?.youtube ? (
+          <ProducerChannelCard channel={page.data.youtube} />
+        ) : perf?.subscriber_count ? (
           <Text style={s.sub}>
             YouTube: <Text style={s.mono}>{compact.format(perf.subscriber_count)}</Text> {t('spotlight.subscribersWord')} ·{' '}
             <Text style={s.mono}>{compact.format(perf.total_views ?? 0)}</Text> {t('spotlight.viewsWord')}

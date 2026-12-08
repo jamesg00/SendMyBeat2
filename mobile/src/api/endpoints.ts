@@ -233,6 +233,19 @@ export const youtubeStatus = () => api<YouTubeStatus>('/youtube/status');
 export const analyzeChannel = (onProgress?: JobProgress) => runJob<ChannelAnalytics>('/youtube/analytics', {}, 3000, onProgress);
 export const spotlight = () => api<Spotlight>('/producers/spotlight');
 export const producerStats = (userId: string) => api<ProducerStats>(`/producers/${userId}/stats`);
+export type ProducerChannel = {
+  connected?: boolean;
+  title?: string | null;
+  url?: string | null;
+  subscribers: number;
+  views: number;
+  videos: number;
+  uploads: ProducerBeat[];
+  history: { day: string; subscribers: number; views: number; videos: number }[];
+};
+/** A producer's public page: share path, rank and their YouTube channel's public numbers. */
+export type ProducerPage = { page_path: string; rank?: number | null; youtube?: ProducerChannel | null };
+export const producerPage = (handle: string) => api<ProducerPage>(`/producers/page/${encodeURIComponent(handle)}`);
 export const underground = () => api<{ producers: UndergroundCard[] }>('/underground');
 export const undergroundProfile = (slug: string) => api<{ profile: UndergroundCard }>(`/underground/${encodeURIComponent(slug)}`);
 /** Your claim on an Underground profile (signed in), and whether you already own it. */
