@@ -17,12 +17,14 @@ import { useI18n } from "@/lib/i18n";
 import { undergroundPath } from "@/lib/underground";
 import { playableBeatUrl, spotlightRoleLabel } from "@/components/profile/SpotlightCard";
 import SpotlightProfileEditor from "@/components/profile/SpotlightProfileEditor";
+import { appendBannerCrop, useBannerCrop } from "@/components/profile/BannerCropper";
 import BeatOfWeek, { beatOfWeekVideo } from "@/components/spotlight/BeatOfWeek";
 import SpotlightLeaderboard from "@/components/spotlight/SpotlightLeaderboard";
 import ProducerAvatar from "@/components/spotlight/ProducerAvatar";
 import "@/styles/spotlight-board.css";
 import { DEFAULT_AVATAR_URL } from "@/components/profile/avatarChoices";
 import {
+  BANNER_MAX_BYTES,
   SOCIAL_PLATFORMS,
   TOP_BEAT_EXTENSIONS,
   TOP_BEAT_MAX_BYTES,
@@ -140,6 +142,7 @@ export default function ProducerSpotlight() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingBanner, setUploadingBanner] = useState(false);
+  const { cropDialog: bannerCropDialog, cropBanner } = useBannerCrop();
   const [uploadingBeat, setUploadingBeat] = useState(false);
   const [spotlightApiMissing, setSpotlightApiMissing] = useState(false);
   const [profileApiMissing, setProfileApiMissing] = useState(false);
@@ -290,14 +293,18 @@ export default function ProducerSpotlight() {
       toast.error(t("spotlight.errBannerType"));
       return;
     }
-    if (file.size > 4 * 1024 * 1024) {
+    if (file.size > BANNER_MAX_BYTES) {
       toast.error(t("spotlight.errBannerSize"));
       return;
     }
+    // They pick which part of the photo shows as the banner, then the server crops it.
+    const crop = await cropBanner(file);
+    if (!crop) return;
     setUploadingBanner(true);
     try {
       const formData = new FormData();
       formData.append("file", file);
+      appendBannerCrop(formData, crop);
       const response = await axios.post(`${API}/producers/banner`, formData, {
         headers: { "Content-Type": "multipart/form-data" }
       });
@@ -702,6 +709,7 @@ export default function ProducerSpotlight() {
                 </>
               ) : null}
             />
+            {bannerCropDialog}
           </DialogContent>
         </Dialog>
 

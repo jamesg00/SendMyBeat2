@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertTriangle, Copy, ExternalLink, Eye, EyeOff, Loader2, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
+import { AlertTriangle, Copy, Crop, ExternalLink, Eye, EyeOff, Loader2, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import SpotlightCard from "@/components/profile/SpotlightCard";
+import { appendBannerCrop, canReposition, fileFromDataUrl, useBannerCrop } from "@/components/profile/BannerCropper";
 import { DEFAULT_AVATAR_URL } from "@/components/profile/avatarChoices";
 import {
   BANNER_MAX_BYTES,
+  UNDERGROUND_AVATAR_MAX_BYTES,
   BIO_MAX,
   IMAGE_TYPES,
   SOCIAL_PLATFORMS,
@@ -110,6 +112,7 @@ function ProfileEditor({ profile, onSaved }) {
   const [saving, setSaving] = useState(false);
   const avatarInput = useRef(null);
   const bannerInput = useRef(null);
+  const { cropDialog, cropBanner } = useBannerCrop();
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
   const setLink = (key, value) => setForm((prev) => ({ ...prev, social_links: { ...prev.social_links, [key]: value } }));
   const setSample = (index, patch) => setForm((prev) => ({ ...prev, samples: prev.samples.map((s, i) => (i === index ? { ...s, ...patch } : s)) }));
@@ -123,16 +126,21 @@ function ProfileEditor({ profile, onSaved }) {
   };
 
   const upload = async (file, kind) => {
-    const problem = fileProblem(file, { types: IMAGE_TYPES, maxBytes: BANNER_MAX_BYTES, label: kind === "avatar" ? "photo" : "banner" });
+    const maxBytes = kind === "avatar" ? UNDERGROUND_AVATAR_MAX_BYTES : BANNER_MAX_BYTES;
+    const problem = fileProblem(file, { types: IMAGE_TYPES, maxBytes, label: kind === "avatar" ? "photo" : "banner" });
     if (problem) {
       toast.error(problem);
       return;
     }
+    // Banners: pick which part of the picture shows, then the server crops it.
+    const crop = kind === "banner" ? await cropBanner(file) : null;
+    if (kind === "banner" && !crop) return;
     setUploading(kind);
     try {
       const data = new FormData();
       data.append("file", file);
       data.append("kind", kind);
+      appendBannerCrop(data, crop);
       const response = await axios.post(`${API}/admin/underground/image`, data, { headers: { "Content-Type": "multipart/form-data" } });
       set(kind === "avatar" ? { avatar_url: response.data?.url || "" } : { banner_url: response.data?.url || "" });
     } catch (err) {
@@ -259,6 +267,11 @@ function ProfileEditor({ profile, onSaved }) {
                       {uploading === "banner" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="h-4 w-4" aria-hidden="true" />}
                       {uploading === "banner" ? "Uploading…" : form.banner_url ? "Change banner" : "Upload banner"}
                     </button>
+                    {canReposition(form.banner_url) ? (
+                      <button type="button" className="smb-btn smb-btn--ghost smb-btn--sm pe-btn" onClick={() => upload(fileFromDataUrl(form.banner_url), "banner")} disabled={uploading === "banner"}>
+                        <Crop className="h-4 w-4" aria-hidden="true" />Reposition
+                      </button>
+                    ) : null}
                     {form.banner_url ? (
                       <button type="button" className="smb-btn smb-btn--ghost smb-btn--sm pe-btn" onClick={() => set({ banner_url: "" })}>
                         <Trash2 className="h-4 w-4" aria-hidden="true" />Remove
@@ -266,6 +279,7 @@ function ProfileEditor({ profile, onSaved }) {
                     ) : null}
                   </div>
                   <HiddenFileInput inputRef={bannerInput} onFile={(file) => upload(file, "banner")} />
+                  {cropDialog}
                 </div>
               </div>
             </section>

@@ -312,7 +312,7 @@ function ClaimForm({ slug, name, rejected, onSent }: { slug: string; name: strin
 const useStyles = makeStyles((C) => ({
   root: { flex: 1, backgroundColor: C.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
-  banner: { height: 150, backgroundColor: C.card2, borderBottomWidth: 1, borderBottomColor: C.lineSoft },
+  banner: { aspectRatio: 4, backgroundColor: C.card2, borderBottomWidth: 1, borderBottomColor: C.lineSoft },
   grabberHit: { position: 'absolute', top: 0, left: 0, right: 0, height: 28, alignItems: 'center', justifyContent: 'center' },
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.85)', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   body: { paddingHorizontal: 20, gap: 18 },

@@ -4,7 +4,8 @@
 .ug-profile { padding: 0 !important; overflow: hidden; gap: 0 !important; background: var(--c-card) !important; }
 .ug-banner {
   position: relative;
-  height: clamp(120px, 24vw, 220px);
+  /* 4:1 like the banner cropper, so the part the producer picked shows at every width. */
+  aspect-ratio: 4 / 1;
   background: linear-gradient(135deg, var(--c-accsoft), var(--c-card2) 60%);
   flex: none;
 }

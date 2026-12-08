@@ -1,0 +1,46 @@
+/* Banner cropper: photo under a 4:1 frame, dimmed outside it. */
+.bc-dialog { max-width: min(720px, calc(100vw - 24px)) !important; width: 100%; color: var(--c-text, var(--text-primary)); }
+.bc-wrap { display: grid; gap: 14px; min-width: 0; }
+.bc-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--c-card2, #111);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  outline: none;
+}
+.bc-stage:active { cursor: grabbing; }
+.bc-stage:focus-visible { box-shadow: 0 0 0 2px var(--c-acc, #7c5cff); }
+.bc-stage.is-loading { cursor: progress; }
+.bc-img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  pointer-events: none;
+  will-change: transform;
+}
+.bc-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 6px;
+  outline: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.62);
+  pointer-events: none;
+}
+.bc-third { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, 0.22); }
+.bc-third--v1 { left: 33.333%; }
+.bc-third--v2 { left: 66.666%; }
+.bc-zoom { display: flex; align-items: center; gap: 10px; }
+.bc-zoom-btn { flex: none; width: 34px; padding: 0 !important; justify-content: center; }
+.bc-range { flex: 1; min-width: 0; accent-color: var(--c-acc, #7c5cff); }
+.bc-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 600px) {
+  .bc-stage { aspect-ratio: 4 / 3; }
+}

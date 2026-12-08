@@ -8,7 +8,8 @@ import { useAuth } from '@/api/auth';
 import * as api from '@/api/endpoints';
 import type { Producer, ProducerBeat } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
-import { Avatar, followerCount, FollowButton, isVerified, knownProducer, LikeButton, markProfileEdited, openWebLink, pickProfileImage, rememberProducers, TopBeat, topBeatOf, VerifiedBadge } from '@/components/producer';
+import { Avatar, followerCount, FollowButton, isVerified, knownProducer, LikeButton, markProfileEdited, openWebLink, pickBannerImage, pickProfileImage, rememberProducers, TopBeat, topBeatOf, VerifiedBadge } from '@/components/producer';
+import { useBannerCropper } from '@/components/banner-cropper';
 import { Button, SectionLabel } from '@/components/ui';
 import { UltraFill } from '@/components/ultra';
 import { useT } from '@/i18n';
@@ -40,6 +41,7 @@ export default function ProducerScreen() {
   const mine = user?.id === id;
   const [editing, setEditing] = useState<'banner' | 'avatar' | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+  const { cropper, cropBanner } = useBannerCropper();
 
   useEffect(() => {
     void loadSocial();
@@ -58,11 +60,21 @@ export default function ProducerScreen() {
   const changeImage = async (which: 'banner' | 'avatar') => {
     setEditError(null);
     try {
-      const file = await pickProfileImage(which === 'banner' ? [4, 1] : [1, 1]);
-      if (!file) return;
-      setEditing(which);
-      const patch =
-        which === 'banner' ? { banner_url: (await api.uploadBanner(file)).banner_url } : { avatar_url: (await api.uploadAvatar(file)).avatar_url };
+      let patch: Partial<Producer>;
+      if (which === 'banner') {
+        // Pick the photo, then choose the 4:1 part in the cropper; cancelling either uploads nothing.
+        const file = await pickBannerImage();
+        if (!file) return;
+        const crop = await cropBanner(file);
+        if (!crop) return;
+        setEditing(which);
+        patch = { banner_url: (await api.uploadBanner(file, crop)).banner_url };
+      } else {
+        const file = await pickProfileImage([1, 1]);
+        if (!file) return;
+        setEditing(which);
+        patch = { avatar_url: (await api.uploadAvatar(file)).avatar_url };
+      }
       setStats((cur) => {
         if (!cur) return cur as never;
         rememberProducers([{ ...cur.profile, ...patch }]);
@@ -243,6 +255,7 @@ export default function ProducerScreen() {
           )}
         </View>
       </View>
+      {cropper}
     </ScrollView>
   );
 }
@@ -260,7 +273,7 @@ function Stat({ label, value, mono, divider }: { label: string; value: string; m
 const useStyles = makeStyles((C) => ({
   root: { flex: 1, backgroundColor: C.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
-  banner: { height: 150, backgroundColor: C.card2, borderBottomWidth: 1, borderBottomColor: C.lineSoft },
+  banner: { aspectRatio: 4, backgroundColor: C.card2, borderBottomWidth: 1, borderBottomColor: C.lineSoft },
   grabberHit: { position: 'absolute', top: 0, left: 0, right: 0, height: 28, alignItems: 'center', justifyContent: 'center' },
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.85)', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   body: { paddingHorizontal: 20, gap: 18 },
@@ -269,7 +282,8 @@ const useStyles = makeStyles((C) => ({
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 4 },
   editPill: {
     position: 'absolute',
-    left: 16,
+    // Right side: the picture overlaps the banner's lower left corner.
+    right: 12,
     bottom: 10,
     height: 28,
     paddingHorizontal: 10,
