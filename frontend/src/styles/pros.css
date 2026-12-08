@@ -864,6 +864,17 @@ button.sp-rainbow-btn.sp-rainbow-btn:hover { transform: translateY(-1px); }
   transition: opacity 0.25s var(--ease);
 }
 .sp-rainbow-btn:hover::after { opacity: 0.6; }
+/* The main button style (.smb-btn--pri) uses this same ::after for its sliding shine, with a
+   40% width, a translateX(-120%) offset and its own animation. Undo those here, or the glow
+   becomes a blurred box that drifts off the button's left edge. */
+button.sp-rainbow-btn.sp-rainbow-btn::after,
+button.sp-rainbow-btn.sp-rainbow-btn:hover:not(:disabled)::after {
+  inset: -5px; width: auto; height: auto; transform: none;
+  animation: sp-aura 8s linear infinite;
+}
+/* The main button style brightens with a filter on hover; a filter puts the glow on top of the
+   button face (and iPhone Safari draws it as a dark box), so keep it off. */
+button.sp-rainbow-btn.sp-rainbow-btn:hover:not(:disabled) { filter: none; }
 /* Liquid-glass face: a faint rainbow sheen and a light band across the top. */
 .sp-rainbow-btn::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
@@ -873,7 +884,7 @@ button.sp-rainbow-btn.sp-rainbow-btn:hover { transform: translateY(-1px); }
   background-size: 200% 100%, 100% 100%;
   animation: sp-sheen 7s linear infinite;
 }
-.sp-rainbow-btn:disabled::after { animation: none; opacity: 0.15; }
+button.sp-rainbow-btn.sp-rainbow-btn:disabled::after { animation: none; opacity: 0.15; }
 
 /* Pros tab: gold ring, gold text and a slow shine; brighter when picked. */
 .pro-seg button.sp-gold-tab { position: relative; color: #f3cf6b !important; box-shadow: inset 0 0 0 1px rgba(243, 207, 107, 0.55), 0 0 14px -4px rgba(243, 190, 70, 0.55); background-image: linear-gradient(100deg, transparent 30%, rgba(255, 230, 150, 0.18) 50%, transparent 70%) !important; background-size: 200% 100% !important; background-repeat: no-repeat !important; animation: sp-shine 3.5s ease-in-out infinite; }
