@@ -2552,6 +2552,363 @@ ROUNDS.push({
   ],
 });
 
+// ---- round 12: the new premium styles picked from round 12 of the design rounds: 98 Dust (across the frame, in place of
+// 27 Analyzer Dots) and 119 Silk (across the frame, in place of 40 Terrain Sun). One colour (the user's U), alpha only, no logo.
+// Shared pieces for Dust (round 12b).
+// ---- round 12b: a third pass at 98 Dust for the premium across-the-frame slot, plus one alternative balance.
+// The owner liked the original 98 Dust (round 10a) but said the middle shot up too high; the calm rework (round 11b) went
+// too far: "dust isn't good anymore it needs to be more reactive, i just meant i didn't want the middle to be going up all
+// the way but we can still make it go up". So both styles here keep the original's look and physics (a thin cord across
+// the frame carrying a bed of fine grains seen in depth, waves along the cord toss grains up and they rain back down) at the
+// original's punch or more, but spread the energy across the width:
+//   - the cord's lift and every grain's toss pass through a soft-knee cap that is lower in the middle, so the bass in the
+//     middle still jumps clearly but tops out at roughly 60% of the original's height instead of towering;
+//   - the kick hits harder, so the two halves of its wave still toss grains well up as they run out to the edges;
+//   - mids and highs are lifted at the sides, and a sudden rise in any band flicks the cord where that band sits, so the
+//     snare, hats and melody make the sides jump too;
+//   - the bed is spread evenly (no clumps) and the grains drop back fast, so it reads tidy between kicks.
+//   98 Dust   - the balanced one: one wave from the middle per kick, side flicks from the music.
+//   115 Grit  - punchier: each kick strikes the cord in three places at once (middle and both sides), so the whole width
+//               leaps together, with snappier gravity and a slightly lower middle.
+// One colour (the user's U), alpha only, no glow, no gradients, no text. Works at 16:9, 9:16 and 1:1. Every style settles to
+// a calm resting state when the music stops. Only the page helpers sampleRange, rng, rgba, clamp, TAU and U are used besides
+// the r12b helpers below (copied from round 10a's r10a and round 11b's r11b helpers).
+
+/** dt clamped so a hitch can't throw the springs. */
+function r12bDt(dt) { return dt > 0 ? Math.min(dt, 0.1) : 0; }
+/** 1 while the music plays, eases to 0 when it stops so the shape settles instead of freezing. */
+function r12bLive(S, A, dt) {
+  const tgt = A.live ? 1 : 0;
+  S.lv = S.lv == null ? tgt : S.lv + (tgt - S.lv) * (1 - Math.exp(-dt / 0.35));
+  return S.lv;
+}
+/** Reusable Float32Array on S. */
+function r12bBuf(S, key, n) { if (!S[key] || S[key].length !== n) S[key] = new Float32Array(n); return S[key]; }
+/** Count that follows the frame's shape: `port` at 9:16, `land` at 16:9, in between for square. */
+function r12bCount(w, h, land, port) { return Math.max(2, Math.round(port + (land - port) * r12bLand(w, h))); }
+/** Blend that follows the frame's shape: 0 at 9:16, 1 at 16:9. */
+function r12bLand(w, h) { return clamp((w / h - 0.5625) / (1.7778 - 0.5625)); }
+/** `n` spectrum targets, bass first, the lowest few sharing their peak, treble lifted by `tilt`, then a 1-2-1 blur `blur`
+ *  times. Zero when the music is stopped. Written into a buffer on S (no allocation). */
+function r12bRow(S, key, A, src, n, b0, b1, hold, blur, tilt = 0) {
+  const v = r12bBuf(S, key, n);
+  for (let i = 0; i < n; i += 1) { const x = n === 1 ? 0 : i / (n - 1); v[i] = A.live ? clamp(sampleRange(src, b0, b1, x) * (1 + tilt * x)) : 0; }
+  let mx = 0;
+  for (let i = Math.max(1, Math.floor(n * hold)); i >= 0; i -= 1) { mx = Math.max(mx, v[i]); v[i] = mx; }
+  for (let p = 0; p < blur; p += 1) { let prev = v[0]; for (let i = 0; i < n; i += 1) { const cur = v[i], nx = v[Math.min(n - 1, i + 1)]; v[i] = prev * 0.25 + cur * 0.5 + nx * 0.25; prev = cur; } }
+  return v;
+}
+/** A row of springs on S, resized when the count changes. */
+function r12bSprings(S, key, n) {
+  let o = S[key];
+  if (!o || o.x.length !== n) o = S[key] = { x: new Float32Array(n), v: new Float32Array(n), p: new Float32Array(n) };
+  return o;
+}
+/** Step the springs toward their targets; a rise snaps up within `att` seconds so it lands on the hit, the fall springs back. */
+function r12bStep(o, tgt, k, d, dt, att = 0) {
+  const x = o.x, v = o.v, n = x.length, steps = Math.max(1, Math.ceil(dt / 0.004)), hs = dt / steps;
+  for (let s = 0; s < steps; s += 1) for (let i = 0; i < n; i += 1) { v[i] += (-k * (x[i] - tgt[i]) - d * v[i]) * hs; x[i] += v[i] * hs; }
+  if (att > 0 && dt > 0) {
+    const a = 1 - Math.exp(-dt / att);
+    for (let i = 0; i < n; i += 1) if (tgt[i] > x[i] && tgt[i] > o.p[i] + 0.003) { x[i] += (tgt[i] - x[i]) * a; v[i] = Math.max(v[i], 0); }
+  }
+  o.p.set(tgt);
+  return x;
+}
+/** Across the frame: value at x in 0..1, mirrored round the centre (bass in the middle). */
+function r12bAcross(vals, x) { return sampleRange(vals, 0, vals.length - 1, Math.abs(x * 2 - 1)); }
+/** Soft-knee cap: follows `s` up to `knee`, then bends over smoothly toward `top` and never passes it. */
+function r12bKnee(s, knee, top) { return s <= knee ? s : knee + (top - knee) * Math.tanh((s - knee) / (top - knee)); }
+/** Upward speed `v` (px/s, up is negative) through a soft-knee cap: small flicks pass as they are, hard ones level off at
+ *  `cap`; downward speeds pass untouched. */
+function r12bCapUp(v, cap) { return v >= 0 ? v : -r12bKnee(-v, cap * 0.55, cap); }
+/** Smooth open curve through (xs[i], ys[i]) into a Path2D. */
+function r12bCurve(p, xs, ys, n) {
+  p.moveTo(xs[0], ys[0]);
+  for (let i = 1; i < n - 1; i += 1) p.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[i + 1]) / 2, (ys[i] + ys[i + 1]) / 2);
+  p.lineTo(xs[n - 1], ys[n - 1]);
+}
+/** A fresh set of `n` Path2D buckets kept on S (re-made each frame, the array itself is reused). */
+function r12bPaths(S, key, n) {
+  const P = S[key] || (S[key] = new Array(n));
+  for (let i = 0; i < n; i += 1) P[i] = new Path2D();
+  return P;
+}
+/** A bed of `ng` grains spread evenly (one per cell of an nz-deep grid, jittered inside its cell) so there are no clumps or
+ *  holes. x in 0..1 across, z in -1..1 (far..near), j a per-grain toss strength, q a per-grain size, plus the motion state.
+ *  Kept on S, re-made only when the count changes. */
+function r12bBed(S, key, ng, nz, seed) {
+  let o = S[key];
+  if (o && o.n === ng) return o;
+  const F = () => new Float32Array(ng);
+  o = S[key] = { n: ng, x: F(), z: F(), j: F(), q: F(), y: F(), vy: F() };
+  const r = rng(seed), nx = Math.ceil(ng / nz), off = new Float32Array(nz + 1);
+  for (let k = 0; k <= nz; k += 1) off[k] = r(); // each depth row shifted on its own so no columns line up
+  for (let g = 0; g < ng; g += 1) {
+    const ix = g % nx, iz = Math.floor(g / nx), xx = (ix + off[iz] + 0.15 + r() * 0.7) / nx;
+    o.x[g] = 0.012 + 0.976 * (xx - Math.floor(xx)); o.z[g] = ((iz + 0.1 + r() * 0.8) / nz) * 2 - 1;
+    o.j[g] = 0.7 + 0.6 * r(); o.q[g] = 0.8 + r() * 0.4;
+  }
+  return o;
+}
+
+/** The shared Dust engine. K holds what differs between the two styles:
+ *  ng/np grain counts (landscape/portrait), lift (how far the music lifts the cord), side (extra lift for mids/highs at
+ *  the sides), tilt (treble lift), kick (how hard a kick pushes the cord up), kw (width of that push), three (side pushes
+ *  on the kick, 0 = middle only), snare, flick (side flicks from sudden rises in a band), grav (gravity), toss (how hard
+ *  the cord throws grains) and sb (how much harder toward the sides), capM/capS (top toss speed in the middle / at the
+ *  sides, the soft-knee cap), run (seconds for a wave to run from the middle to an edge), uc (soft cap on how far the cord
+ *  itself bends), damp (how fast the waves die away). */
+function r12bDust(c, w, h, A, S, dt, K) {
+  dt = r12bDt(dt);
+  const N = r12bCount(w, h, 160, 96), NG = r12bCount(w, h, K.ng, K.np), half = 24, m = Math.min(w, h);
+  const span = w * 0.94, left = (w - span) / 2, cx = w / 2, mid = h * 0.52, amp = Math.min(h * 0.18, w * 0.28);
+  const lv = r12bLive(S, A, dt);
+  // the spectrum, bass first: a fast row for the shape and the raw row to spot sudden rises
+  const raw = r12bRow(S, "tg", A, A.specFast, half, 2, 52, 0.1, 2, K.tilt);
+  // a band "hits" when it jumps well above its own recent level, at most once every 0.14 s, so frame-to-frame jitter in
+  // the spectrum doesn't keep the cord twitching
+  const sl = r12bBuf(S, "sl", half), rf = r12bBuf(S, "rf", half), fl = r12bBuf(S, "fl", half), ka = 1 - Math.exp(-dt / 0.16);
+  for (let i = 0; i < half; i += 1) {
+    const jump = raw[i] - sl[i];
+    rf[i] = Math.max(0, rf[i] - dt);
+    fl[i] = 0;
+    if (A.live && dt > 0 && jump > 0.09 && rf[i] <= 0) { fl[i] = Math.min(jump, 0.45); rf[i] = 0.14; }
+    sl[i] += (raw[i] - sl[i]) * ka;
+  }
+  const v = r12bStep(r12bSprings(S, "s", half), raw, 220, 24, dt, 0.01);
+  const u = r12bBuf(S, "u", N), vel = r12bBuf(S, "vel", N), tg = r12bBuf(S, "tgu", N), xs = r12bBuf(S, "xs", N), ys = r12bBuf(S, "ys", N);
+  // the music lifts the cord: bass in the middle, mids and highs lifted toward the sides, all through a soft knee so the
+  // middle can't tower
+  for (let i = 0; i < N; i += 1) {
+    const x = i / (N - 1), ax = Math.abs(x * 2 - 1), win = Math.pow(Math.sin(Math.PI * x), 0.7);
+    xs[i] = left + x * span;
+    tg[i] = -amp * K.lift * r12bKnee(r12bAcross(v, x) * (1 + K.side * ax), 0.35, 0.6 + 0.35 * ax) * win;
+  }
+  // a kick pushes the cord up into a bump over a few frames (the snare into two smaller ones); the cord then splits each bump
+  // into two that run out to the edges, flicking grains up as they pass
+  if (A.live && A.kickHit) S.kq = Math.max(S.kq || 0, 0.4 + 0.6 * A.kickStrength);
+  if (A.live && A.snareHit) S.sq = Math.max(S.sq || 0, 0.4 + 0.6 * A.snareStrength);
+  const ksh = r12bBuf(S, "ksh", N), ssh = r12bBuf(S, "ssh", N);
+  if (S.kshN !== N || S.kshW !== K.kw) {
+    S.kshN = N; S.kshW = K.kw;
+    for (let i = 0; i < N; i += 1) {
+      const x = i / (N - 1), e = (x - 0.5) / K.kw, e1 = (x - 0.25) / 0.05, e2 = (x - 0.75) / 0.05, f1 = (x - 0.3) / 0.055, f2 = (x - 0.7) / 0.055;
+      ksh[i] = Math.exp(-e * e) + K.three * (Math.exp(-e1 * e1) + Math.exp(-e2 * e2)); ssh[i] = Math.exp(-f1 * f1) + Math.exp(-f2 * f2);
+    }
+  }
+  // a sudden rise in a mid or high band flicks the cord where that band sits (both sides), so the sides dance with the music
+  for (let b = 5; b < half; b += 1) {
+    const f = fl[b];
+    if (f <= 0) continue;
+    const xb = 0.5 * (b / (half - 1)), st = amp * K.flick * f;
+    const i0 = Math.max(1, Math.floor((0.5 - xb - 0.06) * (N - 1))), i1 = Math.min(N - 2, Math.ceil((0.5 - xb + 0.06) * (N - 1)));
+    for (let i = i0; i <= i1; i += 1) { const e = (i / (N - 1) - (0.5 - xb)) / 0.022, k = st * Math.exp(-e * e); vel[i] -= k; vel[N - 1 - i] -= k; }
+  }
+  const cN = (N / 2) / K.run, c2 = cN * cN, damp = A.live ? K.damp : 5, ks = 40, steps = Math.max(1, Math.ceil(dt / 0.004)), hs = dt / steps, lim = amp * 2;
+  // extra drag near the ends soaks the waves up there, so they run off the edges instead of bouncing back to clutter the bed
+  const dk = r12bBuf(S, "dk", N);
+  for (let i = 0; i < N; i += 1) { const e = clamp(1 - Math.min(i, N - 1 - i) / ((N - 1) * 0.1)); dk[i] = damp + 22 * e * e; }
+  for (let s = 0; s < steps; s += 1) {
+    const kq = S.kq || 0, sq = S.sq || 0;
+    if (kq > 0.002 || sq > 0.002) {
+      const kr = kq * amp * K.kick * hs, sr = sq * amp * K.snare * hs;
+      for (let i = 1; i < N - 1; i += 1) u[i] -= kr * ksh[i] + sr * ssh[i];
+      S.kq = kq * Math.exp(-hs / 0.028); S.sq = sq * Math.exp(-hs / 0.025);
+    }
+    for (let i = 1; i < N - 1; i += 1) vel[i] += (c2 * (u[i - 1] - 2 * u[i] + u[i + 1]) - dk[i] * vel[i] - ks * (u[i] - tg[i])) * hs;
+    for (let i = 1; i < N - 1; i += 1) { const nu = u[i] + vel[i] * hs; u[i] = nu < -lim ? -lim : nu > lim ? lim : nu; }
+    u[0] = u[N - 1] = 0; vel[0] = vel[N - 1] = 0;
+  }
+  // the cord as seen: its bend passes a soft knee that is lower in the middle; the grains feel this cord and its speed
+  const ud = r12bBuf(S, "ud", N), cvb = r12bBuf(S, "cv", N), up = r12bBuf(S, "up", N), cap = r12bBuf(S, "cap", N), tg2 = r12bBuf(S, "tsg", N), th = r12bBuf(S, "th", N);
+  if (!S.cvInit) { S.cvInit = 1; up.fill(0); }
+  for (let i = 0; i < N; i += 1) {
+    const x = i / (N - 1), ax = Math.abs(x * 2 - 1), cen = Math.exp(-ax * ax / 0.12);
+    const L = amp * K.uc * (1 - 0.25 * cen);
+    ud[i] = u[i] < 0 ? -r12bKnee(-u[i], L * 0.6, L) : r12bKnee(u[i], L * 0.5, L * 0.8);
+    cvb[i] = dt > 0 ? (ud[i] - up[i]) / dt : 0; up[i] = ud[i];
+    cap[i] = amp * (K.capS + (K.capM - K.capS) * cen);
+    // toward the sides a gentler flick is enough to throw grains, and throws them harder, so the whole width dances
+    tg2[i] = K.toss * (1 + K.sb * ax); th[i] = amp * (3 - 1.7 * ax);
+  }
+  const o = r12bBed(S, "bed", NG, 8, 9811);
+  // grains: gravity pulls them down onto the cord, the cord pushes them up and throws them when it stops short; the throw
+  // passes the soft cap (lower in the middle), some grains a little higher than others
+  const grav = amp * K.grav, hmax = amp * 3, xsp = N - 1;
+  for (let g = 0; g < NG; g += 1) {
+    const p = o.x[g] * xsp, i = Math.min(N - 2, Math.floor(p)), t = p - i, cu = ud[i] + (ud[i + 1] - ud[i]) * t, cv = cvb[i] + (cvb[i + 1] - cvb[i]) * t;
+    let y = o.y[g], vy = o.vy[g];
+    vy += grav * dt; y += vy * dt;
+    if (y >= cu) { y = cu; if (vy > cv) vy = cv < -th[i] ? r12bCapUp((cv * o.j[g] + th[i] * 0.66) * tg2[i], cap[i] * (0.35 + 0.65 * o.j[g])) : cv; }
+    if (y < cu - hmax) { y = cu - hmax; if (vy < 0) vy = 0; }
+    o.y[g] = y; o.vy[g] = vy;
+  }
+  // seen from a little above: near grains sit lower and bigger, tossed grains catch the light
+  const depth = Math.min(h * 0.05, w * 0.06), F = depth * 14, dr0 = Math.max(0.7, m * 0.0039), NB = 6, P = r12bPaths(S, "dp", NB);
+  const alphas = [0.97, 0.78, 0.58, 0.4, 0.26, 0.15];
+  for (let g = 0; g < NG; g += 1) {
+    const p = o.x[g] * xsp, i = Math.min(N - 2, Math.floor(p)), t = p - i, cu = ud[i] + (ud[i + 1] - ud[i]) * t;
+    const z = o.z[g] * depth, s = F / (F - z), x = left + o.x[g] * span, air = clamp((cu - o.y[g]) / (amp * 0.35));
+    const px = cx + (x - cx) * s, py = mid + o.y[g] * s + z * 0.55, d = (o.z[g] + 1) / 2, edge = clamp(Math.min(o.x[g], 1 - o.x[g]) / 0.06);
+    const b = Math.max(0, Math.min(NB - 1, Math.floor((1 - d) * NB - air * 1.4 + (1 - edge) * 2.5))), dr = dr0 * s * (0.6 + 0.6 * d) * o.q[g] * (0.5 + 0.5 * edge);
+    P[b].moveTo(px + dr, py); P[b].arc(px, py, dr, 0, TAU);
+  }
+  for (let i = 0; i < N; i += 1) ys[i] = mid + ud[i];
+  const cord = new Path2D(); r12bCurve(cord, xs, ys, N);
+  c.lineJoin = "round"; c.lineCap = "round"; c.lineWidth = Math.max(0.8, m * 0.0024); c.strokeStyle = rgba(U, 0.5 * (0.6 + 0.4 * lv)); c.stroke(cord);
+  for (let b = NB - 1; b >= 0; b -= 1) { c.fillStyle = rgba(U, alphas[b]); c.fill(P[b]); }
+}
+
+// Shared pieces for Silk (round 12a).
+// ---- round 12a: eight PREMIUM spectrum styles (116-123), no logo disc; each fills the frame, centred or across.
+// One colour (the user's U), alpha only, no glow, no gradients, no text, no grids. Each works at 16:9, 9:16 and 1:1,
+// lands on the kick, snaps with the hats, and rests calm when the music stops. Besides the r12a helpers below only the
+// page helpers punch, sampleRange, smoothClosed, rng, rgba, clamp and TAU are used.
+
+/** dt clamped so a hitch can't throw the springs. */
+function r12aDt(dt) { return dt > 0 ? Math.min(dt, 0.05) : 0; }
+/** Reusable Float32Array on S. */
+function r12aBuf(S, key, n) { if (!S[key] || S[key].length !== n) S[key] = new Float32Array(n); return S[key]; }
+/** Reusable array of [x, y] pairs on S (for smoothClosed). */
+function r12aPts(S, key, n) {
+  let p = S[key];
+  if (!p || p.length !== n) { p = S[key] = []; for (let i = 0; i < n; i += 1) p.push([0, 0]); }
+  return p;
+}
+/** 1 while the music plays, eases to 0 when it stops so the shape settles instead of freezing. */
+function r12aLive(S, A, dt) {
+  const tgt = A.live ? 1 : 0;
+  S.lv = S.lv == null ? tgt : S.lv + (tgt - S.lv) * (1 - Math.exp(-dt / 0.35));
+  return S.lv;
+}
+/** Kick punch: jumps on the hit and springs back with a small bounce. */
+function r12aKick(S, A, dt, k = 260, d = 15) {
+  S.kp = S.kp || { x: 0, v: 0 };
+  return clamp(punch(S.kp, A.live && A.kickHit, 0.55 + A.kickStrength * 0.45, dt, k, d), -0.35, 1.2);
+}
+/** Hat flick: a short sharp tick on every hat. */
+function r12aHat(S, A, dt) {
+  S.hp = S.hp || { x: 0, v: 0 };
+  return clamp(punch(S.hp, A.live && A.hatHit, 0.4 + A.hatStrength * 0.6, dt, 900, 60), 0, 1);
+}
+/** Frame shape blend: 0 at 9:16, 1 at 16:9. */
+function r12aLand(w, h) { return clamp((w / h - 0.5625) / (1.7778 - 0.5625)); }
+/** `n` band levels, bass first: mostly the instant-attack spectrum so hits land, treble lifted by `tilt`. */
+function r12aBands(S, key, A, n, b0 = 2, b1 = 55, tilt = 0.4) {
+  const v = r12aBuf(S, key, n), step = (b1 - b0) / Math.max(1, n - 1);
+  for (let i = 0; i < n; i += 1) {
+    const x = n === 1 ? 0 : i / (n - 1);
+    let f = 0, s = 0;
+    for (let q = -1; q <= 1; q += 1) { const xx = clamp(x + (q * step * 0.4) / (b1 - b0)); f += sampleRange(A.specFast, b0, b1, xx); s += sampleRange(A.spec, b0, b1, xx); }
+    const raw = (f * 0.75 + s * 0.25) / 3;
+    v[i] = A.live ? clamp(Math.pow(clamp(raw), 0.85) * (1 + tilt * x)) : 0;
+  }
+  let mx = 0;
+  for (let i = Math.max(1, Math.floor(n * 0.08)); i >= 0; i -= 1) { mx = Math.max(mx, v[i]); v[i] = mx; }
+  return v;
+}
+/** Springs chasing `tgt`; a rise snaps most of the way at once so it lands on the hit, the fall is springy. */
+function r12aSnap(S, key, tgt, k, d, dt, snap = 0.6) {
+  const n = tgt.length, x = r12aBuf(S, key + "_x", n), v = r12aBuf(S, key + "_v", n);
+  for (let i = 0; i < n; i += 1) if (tgt[i] > x[i]) { const dd = (tgt[i] - x[i]) * snap; x[i] += dd; if (v[i] < 0) v[i] = 0; v[i] += dd * 4; }
+  const steps = Math.max(1, Math.ceil(dt / 0.005)), hs = dt / steps;
+  for (let s = 0; s < steps; s += 1) for (let i = 0; i < n; i += 1) { v[i] += (-k * (x[i] - tgt[i]) - d * v[i]) * hs; x[i] += v[i] * hs; }
+  for (let i = 0; i < n; i += 1) x[i] = clamp(x[i], -0.2, 1.4);
+  return x;
+}
+/** Peaks that jump with the value, hold briefly, then fall under gravity. */
+function r12aPeaks(S, key, vals, dt, g = 2.2, hold = 0.1) {
+  const n = vals.length, pk = r12aBuf(S, key + "_pk", n), pv = r12aBuf(S, key + "_pv", n), ph = r12aBuf(S, key + "_ph", n);
+  for (let i = 0; i < n; i += 1) {
+    const val = Math.max(0, vals[i]);
+    if (val >= pk[i]) { pk[i] = val; pv[i] = 0; ph[i] = hold; }
+    else if (ph[i] > 0) ph[i] -= dt;
+    else { pv[i] += g * dt; pk[i] = Math.max(val, pk[i] - pv[i] * dt); }
+  }
+  return pk;
+}
+/** Across the frame: value at x in 0..1, mirrored round the centre (bass in the middle). */
+function r12aAcross(vals, x) { return sampleRange(vals, 0, vals.length - 1, Math.abs(x * 2 - 1)); }
+/** Smooth open curve through (xs[i], ys[i]) into a Path2D. */
+function r12aCurve(p, xs, ys, n, move = true) {
+  if (move) p.moveTo(xs[0], ys[0]); else p.lineTo(xs[0], ys[0]);
+  for (let i = 1; i < n - 1; i += 1) p.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[i + 1]) / 2, (ys[i] + ys[i + 1]) / 2);
+  p.lineTo(xs[n - 1], ys[n - 1]);
+}
+/** Dot into a Path2D. */
+function r12aDot(p, x, y, r) { p.moveTo(x + r, y); p.arc(x, y, r, 0, TAU); }
+/** Particle pool on S: x, y, vx, vy, life (<=0 is free), size. */
+function r12aPool(S, key, n) {
+  let o = S[key];
+  if (!o || o.x.length !== n) o = S[key] = { x: new Float32Array(n), y: new Float32Array(n), vx: new Float32Array(n), vy: new Float32Array(n), l: new Float32Array(n), s: new Float32Array(n), a: new Float32Array(n), i: 0 };
+  return o;
+}
+function r12aSpawn(o, x, y, vx, vy, s, a = 0) {
+  const k = o.i; o.i = (o.i + 1) % o.x.length;
+  o.x[k] = x; o.y[k] = y; o.vx[k] = vx; o.vy[k] = vy; o.l[k] = 1; o.s[k] = s; o.a[k] = a;
+}
+
+ROUNDS.push({
+  round: 12,
+  note: "The new premium styles that replace Analyzer Dots and Terrain Sun (Dust and Silk). One colour, no text or gauges, no logo needed.",
+  styles: [
+    {
+      n: 98, name: "Dust", line: "A thin cord across the frame carries a long bed of fine grains seen in depth, near grains big and far ones small; the music lifts the cord all along its width, bass in the middle and mids and highs toward the sides, and every kick sends a wave out along it that tosses the grains into the air to rain back down, the middle jumping high but never towering over the rest.",
+      draw(c, w, h, A, S, dt) {
+        r12bDust(c, w, h, A, S, dt, { ng: 1300, np: 800, lift: 0.6, side: 0.6, tilt: 0.6, kick: 36, kw: 0.06, three: 0, snare: 12, flick: 7, grav: 72, toss: 1.6, sb: 2.8, capM: 8.5, capS: 11.5, run: 0.4, uc: 1.3, damp: 2.2 });
+      },
+    },
+    {
+      n: 119, name: "Silk",
+      line: "A bundle of fine silk threads stretched across the middle opens into a mirrored spectrum, bass in the centre: the bright threads follow the music tightly while the faint ones lag and sway, so every kick fans the bundle wide like a flicked sheet of silk that ripples back together.",
+      draw(c, w, h, A, S, dt) {
+        dt = r12aDt(dt);
+        const m = Math.min(w, h), lv = r12aLive(S, A, dt), land = r12aLand(w, h);
+        const N = Math.max(40, Math.min(120, Math.round(w / 9))), NS = 15;
+        const span = w * 0.94, left = (w - span) / 2, mid = h * 0.5, amp = Math.min(h * (0.3 + 0.06 * land), w * 0.34);
+        const kp = r12aKick(S, A, dt), hp = r12aHat(S, A, dt);
+        const tg = r12aBands(S, "b", A, 36, 2, 55, 0.6);
+        const tv = r12aSnap(S, "s", tg, 900, 36, dt, 0.8);
+        const T = r12aBuf(S, "T", N), xs = r12aBuf(S, "xs", N), wn = r12aBuf(S, "wn", N);
+        for (let i = 0; i < N; i += 1) { const x = i / (N - 1); xs[i] = left + x * span; wn[i] = Math.pow(Math.sin(Math.PI * x), 0.75); T[i] = clamp(r12aAcross(tv, x), 0, 1.2) * wn[i] * amp; }
+        const u = r12aBuf(S, "u", N * NS), uv = r12aBuf(S, "uv", N * NS);
+        const steps = Math.max(1, Math.ceil(dt / 0.005)), hs = dt / steps;
+        if (A.live && A.kickHit) {
+          const ks = 0.55 + 0.45 * A.kickStrength;
+          for (let j = 0; j < NS; j += 1) for (let i = 0; i < N; i += 1) { const x = (i / (N - 1) - 0.5) / 0.2; uv[j * N + i] += amp * (6 + 10 * j / NS) * ks * Math.exp(-x * x) * wn[i]; }
+        }
+        if (A.live && A.hatHit) {
+          const hsr = 0.4 + 0.6 * A.hatStrength;
+          for (let j = 4; j < NS; j += 1) for (let i = 0; i < N; i += 1) { const x = Math.abs(i / (N - 1) - 0.5) * 2; if (x > 0.55) uv[j * N + i] += amp * 4 * hsr * (x - 0.55) * wn[i] * ((j + i) % 2 ? 1 : -0.6); }
+        }
+        for (let j = 0; j < NS; j += 1) {
+          const q = j / (NS - 1), k = 1100 * Math.pow(0.055, q), d = 2 * Math.sqrt(k) * (0.62 - 0.4 * q), sc = 1 - 0.42 * Math.pow(q, 0.8);
+          const damp = A.live ? d : d + 6;
+          for (let s = 0; s < steps; s += 1) {
+            for (let i = 0; i < N; i += 1) {
+              const id = j * N + i;
+              uv[id] += (-k * (u[id] - T[i] * sc) - damp * uv[id]) * hs;
+              u[id] = clamp(u[id] + uv[id] * hs, -amp * 0.35, amp * 1.35);
+            }
+          }
+        }
+        const ys = r12aBuf(S, "ys", N);
+        c.lineJoin = "round"; c.lineCap = "round";
+        for (let j = NS - 1; j >= 0; j -= 1) {
+          const q = j / (NS - 1), p = new Path2D();
+          for (let i = 0; i < N; i += 1) ys[i] = mid - u[j * N + i];
+          r12aCurve(p, xs, ys, N);
+          for (let i = 0; i < N; i += 1) ys[i] = mid + u[j * N + i];
+          r12aCurve(p, xs, ys, N);
+          c.lineWidth = j === 0 ? Math.max(1.2, m * 0.0034 * (1 + 0.5 * Math.max(0, kp))) : Math.max(0.6, m * 0.0014);
+          c.strokeStyle = rgba(U, j === 0 ? 0.96 : (0.62 - 0.46 * q) * (0.45 + 0.55 * lv)); c.stroke(p);
+        }
+      },
+    },
+  ],
+});
+
 // ---------------------------------------------------------------- page wiring
 const tiles = [];
 const roundsEl = document.getElementById("rounds");

@@ -4535,11 +4535,11 @@ async def _render_youtube_video(
 
 
 # Premium visualizers (paid plans: plus, and max which the app calls Pro). The browser bakes the video, so the server checks the style it declares.
-# Sphere, Wake and Lattice replaced Turntable, Waterfall and Groove; the old names stay premium because an older app still declares them.
+# Sphere, Wake, Lattice, Dust and Silk replaced Turntable, Waterfall, Groove, Analyzer Dots and Terrain Sun; the old names stay premium because an older app still declares them.
 PREMIUM_VISUALIZER_MODES = frozenset({
-    "ridgeline", "ring-ridges", "analyzer-dots", "dot-record", "dot-rings", "jelly-dots", "jelly",
-    "wake", "dot-terrain", "terrain", "lattice", "sphere", "terrain-sun",
-    "waterfall", "turntable", "groove",
+    "ridgeline", "ring-ridges", "dust", "dot-record", "dot-rings", "jelly-dots", "jelly",
+    "wake", "dot-terrain", "terrain", "lattice", "sphere", "silk",
+    "waterfall", "turntable", "groove", "analyzer-dots", "terrain-sun",
 })
 
 

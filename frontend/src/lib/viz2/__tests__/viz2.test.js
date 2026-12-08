@@ -163,7 +163,7 @@ describe("AudioVisualizer with the new styles", () => {
     };
   });
 
-  it.each(["dot-record", "circle", "terrain-sun", "scatter", "lens", "halo", "sphere", "wake", "lattice"])("draws %s from a beat track", async (mode) => {
+  it.each(["dot-record", "circle", "scatter", "lens", "halo", "sphere", "wake", "lattice", "dust", "silk"])("draws %s from a beat track", async (mode) => {
     const AudioVisualizer = (await import("../../AudioVisualizer")).default;
     const track = await buildBeatTrack(syntheticBeat(3, 6));
     const { ctx, bad } = mockContext();
@@ -249,5 +249,14 @@ describe("retired styles", () => {
     expect(v2HasCover("lattice")).toBe(true);
     expect(buildVisualizerOptions({ mode: "groove", intensity: 1, particleIntensity: 0 }).mode).toBe("lattice");
     expect(vizBox("groove")).toEqual(vizBox("lattice"));
+    // Dust and Silk took the places of Analyzer Dots and Terrain Sun, and stay premium.
+    expect(currentMode("analyzer-dots")).toBe("dust");
+    expect(currentMode("terrain-sun")).toBe("silk");
+    expect(isV2Mode("dust") && isV2Mode("silk")).toBe(true);
+    expect(isV2Mode("analyzer-dots") || isV2Mode("terrain-sun")).toBe(false);
+    expect(isPremiumMode("dust") && isPremiumMode("silk") && isPremiumMode("terrain-sun") && isPremiumMode("analyzer-dots")).toBe(true);
+    expect(v2HasCover("dust") || v2HasCover("silk")).toBe(false);
+    expect(buildVisualizerOptions({ mode: "terrain-sun", intensity: 1, particleIntensity: 0 }).mode).toBe("silk");
+    expect(vizBox("analyzer-dots")).toEqual(vizBox("dust"));
   });
 });

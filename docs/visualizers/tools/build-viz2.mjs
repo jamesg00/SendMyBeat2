@@ -16,7 +16,7 @@ const src = scripts.sort((a, b) => b.length - a.length)[0];
 export const PICKS = [
   ["ridgeline", "Ridgeline", 11, false, true],
   ["ring-ridges", "Ring Ridges", 26, true, true],
-  ["analyzer-dots", "Analyzer Dots", 27, false, true],
+  ["dust", "Dust", 98, false, true],
   ["dot-record", "Dot Record", 31, true, true],
   ["dot-rings", "Dot Rings", 32, true, true],
   ["jelly-dots", "Jelly Dots", 33, true, true],
@@ -26,7 +26,7 @@ export const PICKS = [
   ["terrain", "Terrain", 37, false, true],
   ["lattice", "Lattice", 94, true, true],
   ["sphere", "Sphere", 80, true, true],
-  ["terrain-sun", "Terrain Sun", 40, true, true],
+  ["silk", "Silk", 119, false, true],
   ["circle", "NCS", 41, true, false],
   ["monstercat", "Monstercat", 42, false, false],
   ["spectrum", "Spectrum", 43, false, false],
@@ -71,6 +71,7 @@ let r5 = between("// ---- round 5:", "ROUNDS.push({");
 const r7 = between("// ---- round 7:", "ROUNDS.push({");
 const r9 = between("// ---- round 9:", "ROUNDS.push({");
 const r10 = between("// ---- round 10:", "ROUNDS.push({");
+const r12 = between("// ---- round 12:", "ROUNDS.push({");
 
 // The cover: the real logo or artwork (or the colour / see-through choice), not the placeholder.
 const coverStart = r3.indexOf("/** Placeholder disc");
@@ -134,6 +135,7 @@ ${r5}
 ${r7}
 ${r9}
 ${r10}
+${r12}
 export const STYLES = {
 ${styles}
 };

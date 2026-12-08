@@ -67,7 +67,7 @@ export const VIZ_STYLES: VizStyle[] = [
   { mode: 'scatter', name: 'Scatter', pro: false, icon: true },
   { mode: 'ridgeline', name: 'Ridgeline', pro: true, icon: true },
   { mode: 'ring-ridges', name: 'Ring Ridges', pro: true, icon: true },
-  { mode: 'analyzer-dots', name: 'Analyzer Dots', pro: true, icon: true },
+  { mode: 'dust', name: 'Dust', pro: true, icon: true },
   { mode: 'dot-record', name: 'Dot Record', pro: true, icon: true },
   { mode: 'dot-rings', name: 'Dot Rings', pro: true, icon: true },
   { mode: 'jelly-dots', name: 'Jelly Dots', pro: true, icon: true },
@@ -77,11 +77,11 @@ export const VIZ_STYLES: VizStyle[] = [
   { mode: 'terrain', name: 'Terrain', pro: true, icon: true },
   { mode: 'lattice', name: 'Lattice', pro: true, icon: true },
   { mode: 'sphere', name: 'Sphere', pro: true, icon: true },
-  { mode: 'terrain-sun', name: 'Terrain Sun', pro: true, icon: true },
+  { mode: 'silk', name: 'Silk', pro: true, icon: true },
 ];
 
 // Retired styles and the style that took each one's place (RETIRED_MODES in frontend/src/lib/viz2/index.js).
-const RETIRED: Record<string, string> = { blob: 'halo', dots: 'scatter', wave: 'lens', turntable: 'sphere', waterfall: 'wake', groove: 'lattice' };
+const RETIRED: Record<string, string> = { blob: 'halo', dots: 'scatter', wave: 'lens', turntable: 'sphere', waterfall: 'wake', groove: 'lattice', 'analyzer-dots': 'dust', 'terrain-sun': 'silk' };
 export const currentMode = (mode: string) => RETIRED[mode] ?? mode;
 
 export const isProStyle = (mode: string) => VIZ_STYLES.some((st) => st.mode === mode && st.pro);
@@ -89,7 +89,7 @@ export const isProStyle = (mode: string) => VIZ_STYLES.some((st) => st.mode === 
 // What each style can change, the same split the website's Visualizer section makes
 // (frontend/src/components/upload-studio/VisualizerSettings.js).
 const LEGACY = new Set(['mirror']);
-const COVER = new Set(['ring-ridges', 'dot-record', 'dot-rings', 'jelly-dots', 'jelly', 'lattice', 'sphere', 'terrain-sun', 'circle', 'halo', 'scatter']);
+const COVER = new Set(['ring-ridges', 'dot-record', 'dot-rings', 'jelly-dots', 'jelly', 'lattice', 'sphere', 'circle', 'halo', 'scatter']);
 /** The older styles, with stars, shake, flash and rainbow colours. */
 export const isLegacyStyle = (mode: string) => LEGACY.has(mode);
 /** Styles with your logo or artwork in the middle. */

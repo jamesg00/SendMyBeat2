@@ -206,7 +206,8 @@ export const VISUALIZER_PRESETS = {
 const PRO_STYLE_LIST = [
   ["ridgeline", "Ridgeline", "Stacked lines of the spectrum"],
   ["ring-ridges", "Ring Ridges", "Spectrum rings around your logo"],
-  ["analyzer-dots", "Analyzer Dots", "Columns of dots with falling peaks"],
+  // A bed of fine grains along a cord across the frame; every kick tosses the grains up to rain back down.
+  ["dust", "Dust", "A bed of grains across the frame that leaps on every kick"],
   ["dot-record", "Dot Record", "A record of dots that spins"],
   ["dot-rings", "Dot Rings", "Rings of dots around your logo"],
   ["jelly-dots", "Jelly Dots", "A wobbling ring of dots"],
@@ -219,7 +220,8 @@ const PRO_STYLE_LIST = [
   ["lattice", "Lattice", "A tumbling ball of dots around your logo that lights up with the music", { fxZoomPulse: 0.4 }],
   // A slowly turning globe of dots around the logo that swells with the bass and spins on each kick.
   ["sphere", "Sphere", "A turning globe of dots around your logo", { fxZoomPulse: 0.4 }],
-  ["terrain-sun", "Terrain Sun", "Mountains under a sun"],
+  // A bundle of fine threads across the middle that opens into a mirrored spectrum and fans wide on every kick.
+  ["silk", "Silk", "Silk threads that fan open into a mirrored spectrum"],
 ];
 
 for (const [mode, , , extra] of PRO_STYLE_LIST) {
