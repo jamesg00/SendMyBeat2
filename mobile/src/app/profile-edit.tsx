@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as api from '@/api/endpoints';
 import type { Producer, TopBeat as TopBeatData } from '@/api/endpoints';
-import { Avatar, markProfileEdited, pickProfileImage, rememberProducers, TopBeat, topBeatOf } from '@/components/producer';
+import { useBannerCropper } from '@/components/banner-cropper';
+import { Avatar, markProfileEdited, pickBannerImage, pickProfileImage, rememberProducers, TopBeat, topBeatOf } from '@/components/producer';
 import { Button, SectionLabel, Segmented, TopLight, useUiStyles } from '@/components/ui';
 import { UltraFill } from '@/components/ultra';
 import { t as tNow, useT } from '@/i18n';
@@ -36,6 +37,7 @@ export default function ProfileEditScreen() {
   const [links, setLinks] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { cropper, cropBanner } = useBannerCropper();
 
   useEffect(() => {
     api.myProducer().then(
@@ -74,9 +76,11 @@ export default function ProfileEditScreen() {
 
   const changeBanner = () =>
     run('banner', async () => {
-      const f = await pickProfileImage([4, 1]);
+      const f = await pickBannerImage();
       if (!f) return;
-      const { banner_url } = await api.uploadBanner(f);
+      const crop = await cropBanner(f);
+      if (!crop) return;
+      const { banner_url } = await api.uploadBanner(f, crop);
       patchMe({ banner_url });
     });
 
@@ -196,6 +200,7 @@ export default function ProfileEditScreen() {
           </View>
         </View>
       </ScrollView>
+      {cropper}
     </KeyboardAvoidingView>
   );
 }
@@ -322,7 +327,7 @@ const useStyles = makeStyles((C) => ({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 12 },
   topAction: { color: C.t2, fontSize: 16, width: 80, ...font() },
   topTitle: { color: C.text, fontSize: 17, ...display },
-  banner: { height: 120, backgroundColor: C.card2, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.lineSoft },
+  banner: { aspectRatio: 4, backgroundColor: C.card2, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.lineSoft },
   bannerHint: {
     position: 'absolute',
     right: 12,

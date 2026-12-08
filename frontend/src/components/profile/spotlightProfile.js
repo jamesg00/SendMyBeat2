@@ -3,7 +3,8 @@
 // The limits mirror the server (backend/models_spotlight.py and the upload routes).
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-export const BANNER_MAX_BYTES = 4 * 1024 * 1024;
+export const BANNER_MAX_BYTES = 10 * 1024 * 1024;
+export const UNDERGROUND_AVATAR_MAX_BYTES = 4 * 1024 * 1024;
 export const TOP_BEAT_MAX_BYTES = 25 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const TOP_BEAT_EXTENSIONS = ["mp3", "m4a", "wav", "ogg", "flac"];

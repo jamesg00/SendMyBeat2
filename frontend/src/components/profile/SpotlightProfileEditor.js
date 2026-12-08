@@ -1,10 +1,11 @@
 import React, { useMemo, useRef, useState } from "react";
-import { AudioLines, CheckCircle2, Circle, Cloud, ImagePlus, Link2, Loader2, Music, Plus, Star, Trash2, Upload, X, Youtube } from "lucide-react";
+import { AudioLines, CheckCircle2, Circle, Cloud, Crop, ImagePlus, Link2, Loader2, Music, Plus, Star, Trash2, Upload, X, Youtube } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import SpotlightCard from "@/components/profile/SpotlightCard";
+import { canReposition, fileFromDataUrl } from "@/components/profile/BannerCropper";
 import { AVATAR_CHOICES, DEFAULT_AVATAR_URL } from "@/components/profile/avatarChoices";
 import {
   AVATAR_MAX_BYTES,
@@ -309,6 +310,16 @@ export default function SpotlightProfileEditor({
                     {uploading.banner ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="h-4 w-4" aria-hidden="true" />}
                     {uploading.banner ? t("spotlight.uploading") : form.banner_url ? t("spotlight.changeBanner") : t("spotlight.uploadBanner")}
                   </button>
+                  {canReposition(form.banner_url) ? (
+                    <button
+                      type="button"
+                      className="smb-btn smb-btn--ghost smb-btn--sm pe-btn"
+                      onClick={() => onBannerFile(fileFromDataUrl(form.banner_url))}
+                      disabled={uploading.banner || !isAuthenticated}
+                    >
+                      <Crop className="h-4 w-4" aria-hidden="true" />{t("spotlight.cropReposition")}
+                    </button>
+                  ) : null}
                   {form.banner_url ? (
                     <button type="button" className="smb-btn smb-btn--ghost smb-btn--sm pe-btn" onClick={() => set({ banner_url: "" })}>
                       <Trash2 className="h-4 w-4" aria-hidden="true" />{t("spotlight.remove")}

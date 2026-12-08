@@ -26,7 +26,13 @@ export const profileEditCount = () => profileEdits;
 
 export const isVerified = (p: Producer) => p.verification_status === 'approved';
 
-/** Pick and crop a profile picture or banner. */
+// The server takes JPG, PNG or WEBP; anything else is sent as a JPEG.
+function pickedFrom(a: ImagePicker.ImagePickerAsset): PickedFile {
+  const mimeType = a.mimeType === 'image/png' || a.mimeType === 'image/webp' ? a.mimeType : 'image/jpeg';
+  return { uri: a.uri, name: `image.${mimeType.split('/')[1].replace('jpeg', 'jpg')}`, mimeType, file: a.file };
+}
+
+/** Pick and crop a profile picture. */
 export async function pickProfileImage(aspect: [number, number]): Promise<PickedFile | null> {
   const res = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
@@ -37,11 +43,24 @@ export async function pickProfileImage(aspect: [number, number]): Promise<Picked
     preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
   });
   if (res.canceled) return null;
-  const a = res.assets[0];
-  const mimeType = a.mimeType === 'image/png' || a.mimeType === 'image/webp' ? a.mimeType : 'image/jpeg';
-  return { uri: a.uri, name: `image.${mimeType.split('/')[1].replace('jpeg', 'jpg')}`, mimeType, file: a.file };
+  return pickedFrom(res.assets[0]);
 }
 
+export type PickedImage = PickedFile & { width: number; height: number };
+
+/** Pick a banner photo, uncropped, with its size shown upright: the banner cropper picks the part. */
+export async function pickBannerImage(): Promise<PickedImage | null> {
+  const res = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    // The system editor can't crop 4:1 on iOS (it is always square), so useBannerCropper does it.
+    allowsEditing: false,
+    quality: 0.85,
+    preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+  });
+  if (res.canceled) return null;
+  const a = res.assets[0];
+  return { ...pickedFrom(a), width: a.width, height: a.height };
+}
 
 /** Open a link from a producer profile, but only real web pages, never tel:, intent: or app links. */
 export function openWebLink(url: string | null | undefined) {

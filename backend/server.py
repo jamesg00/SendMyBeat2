@@ -69,6 +69,7 @@ try:
     from backend.services import watchdog as watchdog_service  # noqa: F401
     from backend.services import rewards as rewards_service  # noqa: F401
     from backend.services import underground as underground_service  # noqa: F401
+    from backend.services import banner_crop as banner_crop_service
     from backend.services import producer_page as producer_page_service
     from backend.services import beat_of_week as beat_of_week_service
     from backend.services import growth_metrics as growth_metrics_service  # noqa: F401
@@ -107,6 +108,7 @@ except ImportError:
     from services import watchdog as watchdog_service
     from services import rewards as rewards_service
     from services import underground as underground_service  # noqa: F401
+    from services import banner_crop as banner_crop_service
     from services import producer_page as producer_page_service
     from services import beat_of_week as beat_of_week_service
     from services import growth_metrics as growth_metrics_service
@@ -11415,29 +11417,54 @@ async def upload_producer_avatar(
     return {"avatar_url": avatar_data_url}
 
 
+BANNER_MAX_BYTES = 10 * 1024 * 1024
+
+
+def _banner_url_from_bytes(image_bytes: bytes, crop: Optional[tuple[float, float, float, float]]) -> str:
+    """The part of the photo the producer picked as a 4:1 banner, or the old shrink-to-fit
+    when no crop was sent (app builds from before the banner cropper)."""
+    if crop is None:
+        return _image_data_url_from_bytes(image_bytes, max_dimensions=(1440, 360), fit="contain", quality=78)
+    try:
+        return banner_crop_service.cropped_banner_data_url(image_bytes, crop)
+    except banner_crop_service.BannerCropError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _banner_crop_from_form(
+    crop_x: Optional[float], crop_y: Optional[float], crop_w: Optional[float], crop_h: Optional[float]
+) -> Optional[tuple[float, float, float, float]]:
+    try:
+        return banner_crop_service.parse_crop(crop_x, crop_y, crop_w, crop_h)
+    except banner_crop_service.BannerCropError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @api_router.post("/producers/banner")
 async def upload_producer_banner(
     file: UploadFile = File(...),
+    crop_x: Optional[float] = Form(None),
+    crop_y: Optional[float] = Form(None),
+    crop_w: Optional[float] = Form(None),
+    crop_h: Optional[float] = Form(None),
     current_user: dict = Depends(get_current_user)
 ):
-    """Upload a profile banner and return a data URL that can be saved in profile."""
+    """Upload a profile banner and return a data URL that can be saved in profile.
+
+    crop_x/crop_y/crop_w/crop_h are the part of the photo the producer picked in the banner
+    cropper, as fractions of the upright photo."""
     allowed_types = {"image/jpeg", "image/png", "image/webp"}
     if file.content_type not in allowed_types:
         raise HTTPException(status_code=400, detail="Invalid image type. Use JPG, PNG, or WEBP.")
+    crop = _banner_crop_from_form(crop_x, crop_y, crop_w, crop_h)
 
-    MAX_SIZE = 4 * 1024 * 1024
-    image_bytes = await file.read(MAX_SIZE + 1)
+    image_bytes = await file.read(BANNER_MAX_BYTES + 1)
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Empty image file.")
-    if len(image_bytes) > MAX_SIZE:
-        raise HTTPException(status_code=400, detail="Image too large. Max size is 4MB.")
+    if len(image_bytes) > BANNER_MAX_BYTES:
+        raise HTTPException(status_code=400, detail="Image too large. Max size is 10MB.")
 
-    banner_data_url = _image_data_url_from_bytes(
-        image_bytes,
-        max_dimensions=(1440, 360),
-        fit="contain",
-        quality=78,
-    )
+    banner_data_url = _banner_url_from_bytes(image_bytes, crop)
     await db.producer_profiles.update_one(
         {"user_id": current_user["id"]},
         {"$set": {"banner_url": banner_data_url, "updated_at": datetime.now(timezone.utc)}},
@@ -11910,24 +11937,30 @@ async def admin_delete_underground(profile_id: str, current_user: dict = Depends
 async def admin_underground_image(
     file: UploadFile = File(...),
     kind: str = Form("avatar"),
+    crop_x: Optional[float] = Form(None),
+    crop_y: Optional[float] = Form(None),
+    crop_w: Optional[float] = Form(None),
+    crop_h: Optional[float] = Form(None),
     current_user: dict = Depends(get_current_user),
 ):
-    """Shrink a picture for an Underground profile and return it as a data URL (saved with the profile)."""
+    """Shrink a picture for an Underground profile and return it as a data URL (saved with the profile).
+    A banner can carry the crop picked in the banner cropper."""
     _require_admin(current_user)
     if kind not in {"avatar", "banner"}:
         raise HTTPException(status_code=400, detail="kind must be avatar or banner.")
     if file.content_type not in {"image/jpeg", "image/png", "image/webp"}:
         raise HTTPException(status_code=400, detail="Invalid image type. Use JPG, PNG, or WEBP.")
-    max_size = 4 * 1024 * 1024
+    crop = _banner_crop_from_form(crop_x, crop_y, crop_w, crop_h) if kind == "banner" else None
+    max_size = BANNER_MAX_BYTES if kind == "banner" else 4 * 1024 * 1024
     image_bytes = await file.read(max_size + 1)
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Empty image file.")
     if len(image_bytes) > max_size:
-        raise HTTPException(status_code=400, detail="Image too large. Max size is 4MB.")
+        raise HTTPException(status_code=400, detail=f"Image too large. Max size is {max_size // (1024 * 1024)}MB.")
     if kind == "avatar":
         url = _image_data_url_from_bytes(image_bytes, max_dimensions=(256, 256), fit="cover", quality=80)
     else:
-        url = _image_data_url_from_bytes(image_bytes, max_dimensions=(1440, 360), fit="contain", quality=78)
+        url = _banner_url_from_bytes(image_bytes, crop)
     return {"url": url}
 
 

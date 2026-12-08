@@ -304,7 +304,19 @@ export const reviewVerification = (userId: string, action: 'approve' | 'reject',
 export type ProfileUpdate = { bio?: string; tags?: string[]; social_links?: Record<string, string> };
 export const updateMyProducer = (body: ProfileUpdate) => api<Producer>('/producers/me', { method: 'PUT', body });
 export const uploadAvatar = (f: PickedFile) => api<{ avatar_url: string }>('/producers/avatar', { body: fileForm(f) });
-export const uploadBanner = (f: PickedFile) => api<{ banner_url: string }>('/producers/banner', { body: fileForm(f) });
+/** The part of the photo that becomes the banner, as fractions (0..1) of the photo shown upright. */
+export type BannerCrop = { x: number; y: number; w: number; h: number };
+/** Upload a banner; with a crop the server cuts that part out and saves it at 4:1. */
+export function uploadBanner(f: PickedFile, crop?: BannerCrop) {
+  const form = fileForm(f);
+  if (crop) {
+    form.append('crop_x', crop.x.toFixed(6));
+    form.append('crop_y', crop.y.toFixed(6));
+    form.append('crop_w', crop.w.toFixed(6));
+    form.append('crop_h', crop.h.toFixed(6));
+  }
+  return api<{ banner_url: string }>('/producers/banner', { body: form });
+}
 export const setTopBeatLink = (url: string, title?: string) =>
   api<{ top_beat: TopBeat }>('/producers/top-beat', { method: 'PUT', body: { url, title } });
 export function uploadTopBeatAudio(f: PickedFile, title: string) {
