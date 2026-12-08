@@ -150,7 +150,7 @@ export const FREE_TAG_PAGE = {
   ],
   featured: ["drake", "ken-carson", "travis-scott", "future", "playboi-carti", "central-cee"],
   // Quick picks from the underground wave (UNDERGROUND_TAG_SETS), most searched first.
-  underground: ["nettspend", "osamason", "xaviersobased", "fakemink", "esdeekid", "glokk40spaz", "ice-spice", "pinkpantheress", "che", "2hollis", "nine-vicious", "homixide-gang"],
+  underground: ["nettspend", "osamason", "xaviersobased", "fakemink", "esdeekid", "glokk40spaz", "ice-spice", "pinkpantheress", "che", "2hollis", "nine-vicious", "homixide-gang", "snow-strippers"],
   faq: [
     [
       "Is the tag generator really free?",
@@ -910,6 +910,7 @@ export const ARTISTS = {
   "lazer-dim-700": { name: "LAZER DIM 700", aliases: ["lazer dim", "ld7"], styles: ["dark plugg", "jerk"], related: ["glokk40spaz", "bktherula", "yhapojj"], sound: "Chaotic, low-end-heavy beats with distorted 808s and rumbling bass, from dark plugg to jerk hoodtrap and pluggnb.", bpm: "usually 140 to 170 BPM" },
   "1oneam": { name: "1oneam", aliases: [], styles: ["pluggnb", "dark plugg"], related: ["yhapojj"], sound: "Woozy, layered pluggnb that can drift from dreamy to dark, with soft plugg melodies and quirky sound effects.", bpm: "usually 140 to 160 BPM" },
   yhapojj: { name: "Yhapojj", aliases: ["yhapo jj", "yhapo"], styles: ["jerk", "cloud rap"], related: ["xaviersobased", "nettspend", "lazer-dim-700"], sound: "Ghostly, brooding piano-led trap with an angelic, airy feel and room for a warbly, auto-tuned offbeat flow.", bpm: "usually 130 to 160 BPM" },
+  "snow-strippers": { name: "Snow Strippers", aliases: ["snow stripper"], styles: ["electronic", "hyperpop"], related: ["2hollis", "fakemink", "lil-uzi-vert"], sound: "Dark, hazy electroclash and witch house: driving four-on-the-floor kicks, buzzy synths and washed-out, dreamy vocals.", bpm: "usually 130 to 160 BPM" },
 
   // Lyrical and alternative
   jid: { name: "JID", aliases: ["j.i.d"], styles: ["boom bap", "jazz"], related: ["j-cole", "kendrick-lamar", "denzel-curry", "baby-keem"], sound: "Lyrical hip hop: soulful or jazzy samples with bouncy, off-kilter drums.", bpm: "usually 80 to 100 BPM, with faster trap tracks too" },
@@ -1050,6 +1051,11 @@ export const UNDERGROUND_TAG_SETS = [
   "bktherula", "skaiwater", "fimiguerrero", "lucy-bedroque", "ian", "jordan-adetunji", "jane-remover", "lazer-dim-700",
   "1oneam", "yhapojj",
 ];
+
+// Underground sets that Upload Studio and the free uploader offer, but that have no YouTube search
+// data yet, so their pages stay out of search and the sitemap.
+export const UNDERGROUND_UNINDEXED = ["snow-strippers"];
+export const UNDERGROUND_TEMPLATE_SETS = [...UNDERGROUND_TAG_SETS, ...UNDERGROUND_UNINDEXED];
 
 export const FEATURED_TAG_SETS = [
   "drake", "travis-scott", "future", "ken-carson", "playboi-carti", "lil-uzi-vert", "yeat", "gunna",
@@ -1248,6 +1254,7 @@ export const TOP_SONGS = {
   "lazer-dim-700": ["STILL IN THE PAINT", "BLAMMER", "WTM", "Injoyable", "Asian Rock"],
   "1oneam": ["Vogue", "Penthouse", "lotta time", "What You Said", "Want To"],
   yhapojj: ["You Lookin Gud", "JJETLAGG", "Tummy Ache", "1o"],
+  "snow-strippers": ["Under Your Spell", "Just Your Doll", "You Could Be the One", "It's A Dream"],
 };
 
 const plainSong = (song) =>
@@ -1506,6 +1513,13 @@ export const SEARCH_DATA = {
     searches: ["yhapojj type beat", "yhapojj type beat emotional", "yhapojj type beat sample", "yhapojj type beat jerk", "yhapojj type beat {year}", "yhapojj type beat free", "yhapojj type beat hard", "yhapojj type beat ambient", "yhapojj type beat melodic", "free yhapojj type beat"],
     tags: ["yhapojj type beat", "free yhapojj type beat", "yhapojj type beat {year}", "yhapojj type beat free for profit", "yhapojj emotional type beat", "yhapojj sample type beat", "yhapojj jerk type beat", "yhapojj hard type beat", "yhapojj x xaviersobased type beat", "yhapojj x nettspend type beat", "yhapojj ambient type beat", "yhapojj melodic type beat", "yhapojj piano type beat", "yhapojj a new genre type beat", "yhapojj no ceiling type beat", "yhapojj x ilovemakonnen type beat", "yhapojj x lazer dim 700 type beat", "yhaposobased type beat", "yhapojj dark type beat", "yhapojj angelic type beat", "yhapojj underground type beat", "yhapo jj type beat", "yhapoj type beat", "jerk type beat", "yhapojj cloud type beat", "yhapojj sad type beat", "yhapojj before tly type beat", "yhapojj autotune type beat", "yhapojj x lil tony type beat", "yhapojj trap type beat", "cloud rap type beat"],
     insight: "Buyers add \"emotional\", \"ambient\", \"jerk\" and \"melodic\". Ghostly, piano-led beats with an airy feel and room for offbeat auto-tune fit, paired with xaviersobased or Nettspend.",
+  },
+  // No YouTube suggestions for "snow strippers type beat" yet (checked 2026-12-08), so no searches
+  // and the page stays out of search; the tags lean on the sound and the pairings fans use.
+  "snow-strippers": {
+    searches: [],
+    tags: ["snow strippers type beat", "free snow strippers type beat", "snow strippers type beat {year}", "snow strippers type beat free for profit", "snow strippers electroclash type beat", "snow strippers witch house type beat", "snow strippers synth type beat", "snow strippers x 2hollis type beat", "snow strippers x fakemink type beat", "snow strippers x lil uzi vert type beat", "snow strippers x crystal castles type beat", "snow strippers dark type beat", "snow strippers hyperpop type beat", "snow strippers electronic type beat", "snow strippers rave type beat", "snow strippers club type beat", "snow strippers dreamy type beat", "snow strippers x frost children type beat", "snow strippers night killaz type beat", "snow stripper type beat", "electroclash type beat", "witch house type beat"],
+    insight: "Dark, hazy electroclash or witch house with steady club kicks, buzzy synths and room for washed-out vocals fits, paired with 2hollis, fakemink or Crystal Castles.",
   },
   trap: {
     searches: ["trap type beat", "trap type beat {year}", "trap type beat free for profit", "free trap type beat", "free trap type beat instrumental", "free trap type beat no copyright"],
