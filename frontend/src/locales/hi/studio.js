@@ -381,6 +381,7 @@ const studio = {
   searchTemplates: "आर्टिस्ट और स्टाइल खोजें",
   templatesMatchTitle: "आपके टाइटल से मेल खाते हैं",
   templatesAll: "सभी टेम्पलेट",
+  templatesUnderground: "अंडरग्राउंड",
   templateKindArtist: "आर्टिस्ट",
   templateKindStyle: "स्टाइल",
   templatesLoading: "टेम्पलेट लोड हो रहे हैं…",

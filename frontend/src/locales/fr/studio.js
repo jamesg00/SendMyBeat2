@@ -381,6 +381,7 @@ const studio = {
   searchTemplates: "Rechercher des artistes et des styles",
   templatesMatchTitle: "Correspond à ton titre",
   templatesAll: "Tous les modèles",
+  templatesUnderground: "Underground",
   templateKindArtist: "Artiste",
   templateKindStyle: "Style",
   templatesLoading: "Chargement des modèles…",

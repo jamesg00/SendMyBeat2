@@ -145,6 +145,7 @@ const tools = {
   searchArtistStyle: "アーティストやスタイルを検索（例: Drake、dark trap）",
   noTagSet: "まだそのタグセットはありません。下で自分のタグを追加してください。",
   popular: "人気:",
+  underground: "アンダーグラウンド:",
   taggedSets: "タグ付け済み:",
   removeSetAria: "{name}を外す",
   maxSets: "混ぜられるアーティストやスタイルは最大{count}つです。先に上のどれかをタップして外してください。",

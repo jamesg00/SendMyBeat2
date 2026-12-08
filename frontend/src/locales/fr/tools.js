@@ -145,6 +145,7 @@ const tools = {
   searchArtistStyle: "Cherche un artiste ou un style, ex. Drake ou dark trap",
   noTagSet: "Pas encore de set de tags pour ça. Ajoute tes propres tags plus bas.",
   popular: "Populaires :",
+  underground: "Underground :",
   taggedSets: "Tagué :",
   removeSetAria: "Retirer {name}",
   maxSets: "Tu peux mélanger jusqu'à {count} artistes ou styles. Touche-en un au-dessus pour le retirer d'abord.",

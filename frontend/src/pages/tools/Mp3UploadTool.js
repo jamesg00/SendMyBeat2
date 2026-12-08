@@ -403,6 +403,14 @@ const TagSetPicker = ({ value = [], onToggle }) => {
           </button>
         ))}
       </p>
+      <p className="mup-quick">
+        <span className="smb-t3">{t("tools.underground")}</span>
+        {FREE_TAG_PAGE.underground.map((slug) => (
+          <button key={slug} type="button" className={picked.has(slug) ? "is-on" : ""} aria-pressed={picked.has(slug)} onClick={() => pick(slug)}>
+            {TAG_SETS[slug].name}
+          </button>
+        ))}
+      </p>
     </div>
   );
 };
