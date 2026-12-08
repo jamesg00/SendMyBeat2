@@ -1,35 +1,42 @@
-// The new visualizers: 13 premium styles (Plus and Pro plans), and the free ones: the redrawn NCS,
-// Monstercat, Spectrum and Proximity, plus Halo, Lens and Scatter, which replace Trap, Wave and Dots. All of them draw from the beat engine's frame (engine.js).
+// The new visualizers: 14 premium styles (Plus and Pro plans; Contour is the text style), with Sphere, Wake, Lattice, Dust and Silk in place of
+// Turntable, Waterfall, Groove, Analyzer Dots and Terrain Sun, and the free ones: the redrawn NCS, Monstercat, Spectrum and Proximity, plus Halo, Lens and
+// Scatter, which replace Trap, Wave and Dots. All of them draw from the beat engine's frame (engine.js).
 
 import { STYLES, applyRuntime } from "./styles";
+
+// Contour, the premium text style (your producer name in a font you pick, wrapped by the spectrum): its fonts and settings.
+export { TEXT_FONTS, TEXT_PLACEHOLDER, TEXT_MAX_LENGTH, DEFAULT_TEXT_FONT, DEFAULT_TEXT_COLOR_2, loadTextFont, ensureTextFont, textStyleSettings, producerText } from "./fonts";
 
 export const PREMIUM_MODES = [
   "ridgeline",
   "ring-ridges",
-  "analyzer-dots",
+  "dust",
   "dot-record",
   "dot-rings",
   "jelly-dots",
   "jelly",
-  "waterfall",
+  "wake",
   "dot-terrain",
   "terrain",
-  "groove",
-  "turntable",
-  "terrain-sun",
+  "lattice",
+  "sphere",
+  "silk",
+  "contour",
 ];
 const PREMIUM_SET = new Set(PREMIUM_MODES);
 
 /** Styles with the cover (logo or artwork) in the middle. */
-const COVER_SET = new Set(["ring-ridges", "dot-record", "dot-rings", "jelly-dots", "jelly", "groove", "turntable", "terrain-sun", "circle", "scatter", "halo"]);
+const COVER_SET = new Set(["ring-ridges", "dot-record", "dot-rings", "jelly-dots", "jelly", "lattice", "sphere", "circle", "scatter", "halo"]);
 
-// Free styles that were retired, and the style that took each one's place. A saved setting or an older
+// Styles that were retired, and the style that took each one's place. A saved setting or an older
 // phone app that still asks for one gets its replacement.
-export const RETIRED_MODES = { blob: "halo", dots: "scatter", wave: "lens" };
+export const RETIRED_MODES = { blob: "halo", dots: "scatter", wave: "lens", turntable: "sphere", waterfall: "wake", groove: "lattice", "analyzer-dots": "dust", "terrain-sun": "silk" };
 export const currentMode = (mode) => RETIRED_MODES[mode] || mode;
 
 export const isV2Mode = (mode) => Object.prototype.hasOwnProperty.call(STYLES, mode);
-export const isPremiumMode = (mode) => PREMIUM_SET.has(mode);
+// A retired premium style (Turntable, Waterfall, Groove, Analyzer Dots, Terrain Sun) is still premium: it draws as
+// Sphere, Wake, Lattice, Dust or Silk.
+export const isPremiumMode = (mode) => PREMIUM_SET.has(currentMode(mode));
 export const v2HasCover = (mode) => COVER_SET.has(mode);
 
 /** "r, g, b" (the drawing options' colour format) to [r, g, b]. */
@@ -54,6 +61,7 @@ const BOXES = {
   proximity: { cx: 0.5, cy: 0.5, w: 0.72, h: 0.56 },
   mirror: { cx: 0.5, cy: 0.5, w: 1, h: 1 },
   lens: { cx: 0.5, cy: 0.5, w: 0.92, h: 0.46 },
+  contour: { cx: 0.5, cy: 0.5, w: 0.8, h: 0.5 },
 };
 const RING_MODES = COVER_SET;
 

@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import StudioSection, { StudioSeg, StudioSwitch } from "@/components/upload-studio/StudioSection";
 import { VISUALIZER_STYLES, canUsePremiumVisualizers } from "@/lib/constants";
 import { STYLE_KIND } from "@/lib/visualizerStyles";
-import { VIZ_POS_LIMIT, VIZ_SIZE_MAX, VIZ_SIZE_MIN, currentMode, isPremiumMode, isV2Mode, v2HasCover } from "@/lib/viz2";
+import { DEFAULT_TEXT_COLOR_2, DEFAULT_TEXT_FONT, TEXT_FONTS, TEXT_MAX_LENGTH, TEXT_PLACEHOLDER, VIZ_POS_LIMIT, VIZ_SIZE_MAX, VIZ_SIZE_MIN, currentMode, isPremiumMode, isV2Mode, v2HasCover } from "@/lib/viz2";
 import { useI18n } from "@/lib/i18n";
 
 // Visualizer: pick a style, then tune its look and the effects around it.
@@ -146,6 +146,9 @@ const VisualizerSettings = ({
   const ring = kind === "ring";
   const monstercat = kind === "monstercat";
   const hasLogo = v2 ? v2HasCover(s.mode) : ring;
+  // Contour, the text style: your text in a font you pick, solid or a top-to-bottom gradient.
+  const textStyle = currentMode(s.mode) === "contour";
+  const gradient = s.vizTextFill === "gradient";
   const proAllowed = canUsePremiumVisualizers(subscriptionStatus);
   const freeStyles = VISUALIZER_STYLES.filter((item) => !item.premium);
   const proStyles = VISUALIZER_STYLES.filter((item) => item.premium);
@@ -183,6 +186,52 @@ const VisualizerSettings = ({
             </p>
           </Group>
 
+          {textStyle ? (
+            <Group title={t("studio.contourText")}>
+              <label className="us-field">
+                <span className="us-label">
+                  {t("studio.contourText")}
+                  <span className="us-count">{(s.vizText || "").length}/{TEXT_MAX_LENGTH}</span>
+                </span>
+                <Input
+                  className="us-input"
+                  value={s.vizText || ""}
+                  maxLength={TEXT_MAX_LENGTH}
+                  placeholder={TEXT_PLACEHOLDER}
+                  onChange={(e) => set({ vizText: e.target.value.slice(0, TEXT_MAX_LENGTH) })}
+                  aria-label={t("studio.contourText")}
+                />
+                <span className="us-hint">{t("studio.contourTextHint")}</span>
+              </label>
+              <label className="us-field">
+                <span className="us-label">{t("studio.contourFont")}</span>
+                <select className="us-input w-full border px-3 text-sm" value={s.vizFont || DEFAULT_TEXT_FONT} onChange={(e) => set({ vizFont: e.target.value })}>
+                  {TEXT_FONTS.map((f) => (
+                    <option key={f.family} value={f.family}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="us-field">
+                <StudioSeg
+                  label={t("studio.contourFill")}
+                  value={gradient ? "gradient" : "solid"}
+                  onChange={(v) => set({ vizTextFill: v })}
+                  options={[
+                    { value: "solid", label: t("studio.contourSolid") },
+                    { value: "gradient", label: t("studio.contourGradient") },
+                  ]}
+                />
+              </div>
+              {gradient ? (
+                <Row label={t("studio.contourColour2")} hint={t("studio.contourColour2Hint")}>
+                  <Swatch label={t("studio.contourColour2")} value={s.vizTextColor2 || DEFAULT_TEXT_COLOR_2} onChange={(v) => set({ vizTextColor2: v })} />
+                </Row>
+              ) : null}
+            </Group>
+          ) : null}
+
           <Group title={t("studio.look")}>
             {v2 ? (
               <Row label={premium ? t("studio.mainColour") : t("studio.colour")} hint={premium ? t("studio.mainColourHint") : t("studio.colourHintLines")}>
@@ -195,7 +244,7 @@ const VisualizerSettings = ({
                 <StudioSwitch label={t("studio.rainbowColours")} checked={Boolean(s.multiColorReactive)} onChange={(v) => set({ multiColorReactive: v, spectrumRgb: v })} />
               </Row>
             )}
-            {premium ? (
+            {premium && !textStyle ? (
               <Row label={t("studio.secondColour")} hint={t("studio.secondColourHint")}>
                 <Swatch label={t("studio.secondColour")} value={s.particleColor} onChange={(v) => set({ particleColor: v })} />
               </Row>

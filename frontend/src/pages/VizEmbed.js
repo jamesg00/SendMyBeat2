@@ -57,6 +57,11 @@ const APP_KEYS = {
   x: "vizX",
   y: "vizY",
   rot: "vizRot",
+  // Contour, the text style (checked in buildVisualizerOptions).
+  text: "vizText",
+  font: "vizFont",
+  textFill: "vizTextFill",
+  textColor2: "vizTextColor2",
 };
 
 /** Website settings from the app's choices: the style's preset, then whatever the app set. */

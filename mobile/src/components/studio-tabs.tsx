@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
+import { useAuth } from '@/api/auth';
 import * as api from '@/api/endpoints';
 import type { TagRun, YouTubeUploadOptions } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
@@ -19,12 +20,19 @@ import { FIT, clampTransform, scheduleProblem, useStudio, type FileSlot, type Jo
 import {
   COLOURS,
   COLOURS_2,
+  TEXT_COLOURS_2,
+  TEXT_FONTS,
+  TEXT_MAX_LENGTH,
+  TEXT_PLACEHOLDER,
   VIZ_STYLES,
   hasCenter,
   iconUrl,
   isLegacyStyle,
+  isTextStyle,
   lookOf,
+  textSettingsOf,
   type CenterFill,
+  type TextFill,
 } from '@/state/visualizer';
 import { F, R, font, makeStyles, useColors } from '@/theme';
 
@@ -1118,6 +1126,10 @@ export function VizTab() {
   const legacy = isLegacyStyle(viz.mode);
   const look = lookOf(viz);
   const center = hasCenter(viz.mode);
+  // Contour, the text style: your text in a font you pick, solid or a top-to-bottom gradient.
+  const { user } = useAuth();
+  const textStyle = isTextStyle(viz.mode);
+  const text = textSettingsOf(viz, user);
 
   return (
     <>
@@ -1165,6 +1177,47 @@ export function VizTab() {
             {current.pro && !proAllowed ? ` ${t('studio.tryPremium')}` : ''}
           </Text>
 
+          {textStyle ? (
+            <Group title={t('studio.contourText')}>
+              <Field label={t('studio.contourText')} right={`${text.text.length}/${TEXT_MAX_LENGTH}`}>
+                <TextInput
+                  value={text.text}
+                  onChangeText={(v) => setViz({ text: v.slice(0, TEXT_MAX_LENGTH) })}
+                  maxLength={TEXT_MAX_LENGTH}
+                  style={s.input}
+                  placeholder={TEXT_PLACEHOLDER}
+                  placeholderTextColor={C.t3}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  accessibilityLabel={t('studio.contourText')}
+                />
+              </Field>
+              <Text style={s.hint}>{t('studio.contourTextHint')}</Text>
+              <Text style={s.label}>{t('studio.contourFont')}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {TEXT_FONTS.map((f) => (
+                  <Chip key={f.family} label={f.name} on={f.family === text.font} onPress={() => setViz({ font: f.family })} />
+                ))}
+              </View>
+              <Segmented<TextFill>
+                compact
+                value={text.textFill}
+                onChange={(textFill) => setViz({ textFill })}
+                options={[
+                  { value: 'solid', label: t('studio.contourSolid') },
+                  { value: 'gradient', label: t('studio.contourGradient') },
+                ]}
+              />
+              {text.textFill === 'gradient' ? (
+                <>
+                  <Text style={s.label}>{t('studio.contourColour2')}</Text>
+                  <ColourRow colours={TEXT_COLOURS_2} value={text.textColor2} onChange={(textColor2) => setViz({ textColor2 })} />
+                  <Text style={s.hint}>{t('studio.contourColour2Hint')}</Text>
+                </>
+              ) : null}
+            </Group>
+          ) : null}
+
           <Group title={t('studio.look')}>
             {legacy ? <ToggleRow label={t('studio.rainbow')} sub={t('studio.rainbowHint')} value={look.rainbow} onChange={(rainbow) => setViz({ rainbow })} /> : null}
             {!(legacy && look.rainbow) ? (
@@ -1173,7 +1226,7 @@ export function VizTab() {
                 <ColourRow colours={COLOURS} value={viz.color} onChange={(color) => setViz({ color })} />
               </>
             ) : null}
-            {current.pro || legacy ? (
+            {(current.pro && !textStyle) || legacy ? (
               <>
                 <Text style={s.label}>{current.pro ? t('studio.secondColour') : t('studio.glowColour')}</Text>
                 <ColourRow colours={COLOURS_2} value={viz.color2} onChange={(color2) => setViz({ color2 })} />

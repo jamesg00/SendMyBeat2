@@ -62,6 +62,29 @@ class TestPremiumVisualizerGate(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(error.status_code, 402)
         self.assertEqual(error.detail["feature"], "premium_visualizer")
 
+    async def test_sphere_and_wake_and_the_styles_they_replaced_are_premium(self):
+        for style in ("sphere", "wake", "turntable", "waterfall"):
+            error = await self._run("free", style)
+            self.assertEqual(error.status_code, 402)
+
+    async def test_lattice_and_the_groove_style_it_replaced_are_premium(self):
+        for style in ("lattice", "groove"):
+            error = await self._run("free", style)
+            self.assertEqual(error.status_code, 402)
+
+    async def test_dust_silk_and_the_styles_they_replaced_are_premium(self):
+        for style in ("dust", "silk", "analyzer-dots", "terrain-sun"):
+            error = await self._run("free", style)
+            self.assertEqual(error.status_code, 402)
+
+    async def test_contour_the_text_style_is_premium(self):
+        error = await self._run("free", "contour")
+        self.assertEqual(error.status_code, 402)
+        self.assertEqual(error.detail["feature"], "premium_visualizer")
+        for plan in ("plus", "max"):
+            error = await self._run(plan, "contour")
+            self.assertEqual(error.status_code, 400)
+
     async def test_plus_and_max_can_render_pro_styles(self):
         for plan in ("plus", "max"):
             error = await self._run(plan, "terrain-sun")

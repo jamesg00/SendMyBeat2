@@ -1,6 +1,7 @@
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 import AudioVisualizer from "@/lib/AudioVisualizer";
 import { ANALYSIS_STEP_HZ } from "@/lib/offlineAnalysis";
+import { ensureTextFont } from "@/lib/viz2";
 import { visualizerBitrate } from "@/lib/visualizerUpload";
 import { drawWatermark } from "@/lib/watermark";
 import { encoderDequeued, yieldToPage } from "@/lib/yieldToPage";
@@ -98,7 +99,8 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
     fill: (out) => analyser.fillStep(step, out),
   });
   if (beatTrack) viz.setBeatProvider((A) => beatTrack.fillStep(step, A));
-  await Promise.all([waitForImage(viz.centerImage), waitForImage(viz.recordImage)]);
+  // Pictures, and the text style's font, before the first frame, so no frame is drawn without them.
+  await Promise.all([waitForImage(viz.centerImage), waitForImage(viz.recordImage), ensureTextFont(options)]);
 
   const composite = document.createElement("canvas");
   composite.width = width;

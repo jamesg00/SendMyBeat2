@@ -49,7 +49,15 @@ export type VizSettings = Partial<VizLook> & {
   color2: string;
   /** Reactivity, 0.5 to 2. */
   intensity: number;
+  /** Contour (the text style): the text (unset: "PROD. <producer name>"), font family (one of TEXT_FONTS), fill, and
+   *  the gradient's bottom colour. They stay when you switch styles. */
+  text?: string;
+  font?: string;
+  textFill?: TextFill;
+  textColor2?: string;
 };
+
+export type TextFill = 'solid' | 'gradient';
 
 export const VIZ_DEFAULTS: VizSettings = { enabled: false, mode: 'circle', color: '#ffffff', color2: '#4c8dff', intensity: 1 };
 
@@ -67,21 +75,22 @@ export const VIZ_STYLES: VizStyle[] = [
   { mode: 'scatter', name: 'Scatter', pro: false, icon: true },
   { mode: 'ridgeline', name: 'Ridgeline', pro: true, icon: true },
   { mode: 'ring-ridges', name: 'Ring Ridges', pro: true, icon: true },
-  { mode: 'analyzer-dots', name: 'Analyzer Dots', pro: true, icon: true },
+  { mode: 'dust', name: 'Dust', pro: true, icon: true },
   { mode: 'dot-record', name: 'Dot Record', pro: true, icon: true },
   { mode: 'dot-rings', name: 'Dot Rings', pro: true, icon: true },
   { mode: 'jelly-dots', name: 'Jelly Dots', pro: true, icon: true },
   { mode: 'jelly', name: 'Jelly', pro: true, icon: true },
-  { mode: 'waterfall', name: 'Waterfall', pro: true, icon: true },
+  { mode: 'wake', name: 'Wake', pro: true, icon: true },
   { mode: 'dot-terrain', name: 'Dot Terrain', pro: true, icon: true },
   { mode: 'terrain', name: 'Terrain', pro: true, icon: true },
-  { mode: 'groove', name: 'Groove', pro: true, icon: true },
-  { mode: 'turntable', name: 'Turntable', pro: true, icon: true },
-  { mode: 'terrain-sun', name: 'Terrain Sun', pro: true, icon: true },
+  { mode: 'lattice', name: 'Lattice', pro: true, icon: true },
+  { mode: 'sphere', name: 'Sphere', pro: true, icon: true },
+  { mode: 'silk', name: 'Silk', pro: true, icon: true },
+  { mode: 'contour', name: 'Contour', pro: true, icon: true },
 ];
 
-// Retired free styles and the style that took each one's place (RETIRED_MODES in frontend/src/lib/viz2/index.js).
-const RETIRED: Record<string, string> = { blob: 'halo', dots: 'scatter', wave: 'lens' };
+// Retired styles and the style that took each one's place (RETIRED_MODES in frontend/src/lib/viz2/index.js).
+const RETIRED: Record<string, string> = { blob: 'halo', dots: 'scatter', wave: 'lens', turntable: 'sphere', waterfall: 'wake', groove: 'lattice', 'analyzer-dots': 'dust', 'terrain-sun': 'silk' };
 export const currentMode = (mode: string) => RETIRED[mode] ?? mode;
 
 export const isProStyle = (mode: string) => VIZ_STYLES.some((st) => st.mode === mode && st.pro);
@@ -89,7 +98,7 @@ export const isProStyle = (mode: string) => VIZ_STYLES.some((st) => st.mode === 
 // What each style can change, the same split the website's Visualizer section makes
 // (frontend/src/components/upload-studio/VisualizerSettings.js).
 const LEGACY = new Set(['mirror']);
-const COVER = new Set(['ring-ridges', 'dot-record', 'dot-rings', 'jelly-dots', 'jelly', 'groove', 'turntable', 'terrain-sun', 'circle', 'halo', 'scatter']);
+const COVER = new Set(['ring-ridges', 'dot-record', 'dot-rings', 'jelly-dots', 'jelly', 'lattice', 'sphere', 'circle', 'halo', 'scatter']);
 /** The older styles, with stars, shake, flash and rainbow colours. */
 export const isLegacyStyle = (mode: string) => LEGACY.has(mode);
 /** Styles with your logo or artwork in the middle. */
@@ -126,9 +135,14 @@ const STYLE_LOOK: Record<string, Partial<VizLook>> = {
   lens: { stars: false, shake: 0, zoom: 0.4 },
   mirror: { stars: false, shake: 0, zoom: 0.5 },
   scatter: { stars: false, shake: 0, center: 'image', outline: true, zoom: 0.4 },
+  // Premium styles that change something from PRO_LOOK.
+  sphere: { zoom: 0.4 },
+  wake: { zoom: 0.4 },
+  lattice: { zoom: 0.4 },
+  contour: { zoom: 0.4 },
 };
 export function presetLook(mode: string): VizLook {
-  return { ...BASE_LOOK, ...(isProStyle(mode) ? PRO_LOOK : STYLE_LOOK[mode]) };
+  return { ...BASE_LOOK, ...(isProStyle(mode) ? PRO_LOOK : null), ...STYLE_LOOK[mode] };
 }
 /** The look as it will render: your changes over the style's preset. */
 export function lookOf(viz: VizSettings): VizLook {
@@ -147,9 +161,57 @@ export function presetColours(mode: string) {
 /** Picking a style resets it to its recommended look, like the website. */
 export function pickStyle(viz: VizSettings, mode: string): VizSettings {
   // Shadow, glow, opacity, thickness and size are about your artwork, so they stay when you switch.
-  const keep = { shadow: viz.shadow, glow: viz.glow, opacity: viz.opacity, thickness: viz.thickness, size: viz.size };
+  const keep = {
+    shadow: viz.shadow, glow: viz.glow, opacity: viz.opacity, thickness: viz.thickness, size: viz.size,
+    // Contour's text settings are yours too.
+    text: viz.text, font: viz.font, textFill: viz.textFill, textColor2: viz.textColor2,
+  };
   return { enabled: viz.enabled, mode, intensity: 1, ...presetColours(mode), ...keep };
 }
+// ---- Contour, the text style: your text in one of 20 fonts (the website's list, R10FONTS in
+// frontend/src/lib/viz2/styles.js; the page in the WebView loads the font and draws it).
+export const TEXT_FONTS: { name: string; family: string }[] = [
+  { name: 'Clean', family: 'Inter' },
+  { name: 'Condensed', family: 'Anton' },
+  { name: 'Extended', family: 'Syne' },
+  { name: 'Techno', family: 'Orbitron' },
+  { name: 'Old English', family: 'UnifrakturMaguntia' },
+  { name: 'Metal', family: 'Metal Mania' },
+  { name: 'Graffiti', family: 'Sedgwick Ave Display' },
+  { name: 'Street Sign', family: 'Bungee' },
+  { name: 'Luxury Serif', family: 'Playfair Display' },
+  { name: 'Roman', family: 'Cinzel' },
+  { name: 'Rounded', family: 'Fredoka' },
+  { name: 'Brush', family: 'Kaushan Script' },
+  { name: 'Retro Script', family: 'Pacifico' },
+  { name: 'Mono', family: 'Space Mono' },
+  { name: 'Pixel', family: 'Press Start 2P' },
+  { name: 'Stencil', family: 'Black Ops One' },
+  { name: 'Seventies', family: 'Shrikhand' },
+  { name: 'Drip', family: 'Rubik Wet Paint' },
+  { name: 'Slab', family: 'Alfa Slab One' },
+  { name: 'Deco', family: 'Righteous' },
+];
+export const TEXT_MAX_LENGTH = 40;
+export const TEXT_PLACEHOLDER = 'PROD. YOURNAME';
+export const TEXT_COLOURS_2 = ['#7cf5ff', '#4c8dff', '#ff5c8a', '#ffb547', '#b48cff', '#ffffff', '#000000'];
+export const isTextStyle = (mode: string) => currentMode(mode) === 'contour';
+type Producer = { username?: string; needs_producer_name?: boolean } | null | undefined;
+/** "PROD. NAME" from the producer name, or '' before one is picked. */
+export function producerText(user: Producer) {
+  const name = user && !user.needs_producer_name ? (user.username ?? '').trim() : '';
+  return name ? `PROD. ${name.toUpperCase()}`.slice(0, TEXT_MAX_LENGTH) : '';
+}
+/** Contour's settings as the page gets them (the page checks them again). */
+export function textSettingsOf(viz: VizSettings, user: Producer) {
+  return {
+    text: (viz.text ?? producerText(user)).slice(0, TEXT_MAX_LENGTH),
+    font: viz.font && TEXT_FONTS.some((f) => f.family === viz.font) ? viz.font : TEXT_FONTS[0].family,
+    textFill: (viz.textFill === 'gradient' ? 'gradient' : 'solid') as TextFill,
+    textColor2: viz.textColor2 ?? TEXT_COLOURS_2[0],
+  };
+}
+
 export const iconUrl = (mode: string) => `${SITE_URL}/visualizer-icons/${mode}.png`;
 
 /** Colours a tap away (the phone has no colour picker). The first is each style's default. */
