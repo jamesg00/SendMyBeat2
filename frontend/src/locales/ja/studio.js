@@ -381,6 +381,7 @@ const studio = {
   searchTemplates: "アーティストやスタイルを検索",
   templatesMatchTitle: "タイトルに一致",
   templatesAll: "すべてのテンプレート",
+  templatesUnderground: "アンダーグラウンド",
   templateKindArtist: "アーティスト",
   templateKindStyle: "スタイル",
   templatesLoading: "テンプレートを読み込み中…",

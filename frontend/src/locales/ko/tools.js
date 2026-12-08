@@ -145,6 +145,7 @@ const tools = {
   searchArtistStyle: "아티스트나 스타일 검색 (예: Drake, dark trap)",
   noTagSet: "아직 그 태그 세트는 없어요. 아래에 직접 태그를 추가하세요.",
   popular: "인기:",
+  underground: "언더그라운드:",
   taggedSets: "태그됨:",
   removeSetAria: "{name} 빼기",
   maxSets: "아티스트나 스타일은 최대 {count}개까지 섞을 수 있어요. 위에서 하나를 탭해 먼저 빼 주세요.",

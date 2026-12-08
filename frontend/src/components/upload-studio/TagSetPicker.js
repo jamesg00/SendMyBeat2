@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/lib/i18n";
+import { UNDERGROUND_TAG_SETS } from "@/lib/seoModel";
 
 // The Tags field of Upload Studio: pick one of your own tag sets, or a ready-made template
 // (one per artist or style, the same researched tags as the public type beat tag pages).
@@ -29,6 +30,9 @@ const loadTemplates = (api) => {
   }
   return templateCache.get(api);
 };
+
+// The underground wave gets its own group so those templates are easy to find.
+const UNDERGROUND = new Set(UNDERGROUND_TAG_SETS);
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -158,12 +162,17 @@ const TagSetPicker = ({
     if (fine) window.requestAnimationFrame(() => searchRef.current?.focus());
   }, [open, tab, loadState]);
 
-  const { matched, rest } = useMemo(() => {
+  const { matched, underground, rest } = useMemo(() => {
     const list = (templates || []).filter((tpl) => matchesQuery(tpl, query.trim()));
     const text = [uploadTitle, beatName].filter(Boolean).join(" \n ");
     const hit = text ? list.filter((tpl) => templateMatchesText(tpl, text)) : [];
     const hitSlugs = new Set(hit.map((tpl) => tpl.slug));
-    return { matched: hit, rest: list.filter((tpl) => !hitSlugs.has(tpl.slug)) };
+    const others = list.filter((tpl) => !hitSlugs.has(tpl.slug));
+    return {
+      matched: hit,
+      underground: others.filter((tpl) => UNDERGROUND.has(tpl.slug)),
+      rest: others.filter((tpl) => !UNDERGROUND.has(tpl.slug)),
+    };
   }, [templates, query, uploadTitle, beatName]);
 
   const pickMine = (id) => {
@@ -245,7 +254,7 @@ const TagSetPicker = ({
         </div>
       );
     }
-    if (!matched.length && !rest.length) {
+    if (!matched.length && !underground.length && !rest.length) {
       return (
         <div className="us-tagpick-empty" role="status">
           {t("studio.templatesNoMatch", { query: query.trim() })}
@@ -260,9 +269,15 @@ const TagSetPicker = ({
             <ul className="us-tagpick-list" data-testid="template-matches">{matched.map(templateRow)}</ul>
           </div>
         ) : null}
+        {underground.length ? (
+          <div role="group" aria-label={t("studio.templatesUnderground")} className="us-tagpick-group">
+            <div className="us-tagpick-heading" aria-hidden="true">{t("studio.templatesUnderground")}</div>
+            <ul className="us-tagpick-list" data-testid="template-underground">{underground.map(templateRow)}</ul>
+          </div>
+        ) : null}
         {rest.length ? (
           <div role="group" aria-label={t("studio.templatesAll")} className="us-tagpick-group">
-            {matched.length ? (
+            {matched.length || underground.length ? (
               <div className="us-tagpick-heading" aria-hidden="true">{t("studio.templatesAll")}</div>
             ) : null}
             <ul className="us-tagpick-list" data-testid="template-all">{rest.map(templateRow)}</ul>

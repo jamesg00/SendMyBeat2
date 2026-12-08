@@ -381,6 +381,7 @@ const studio = {
   searchTemplates: "아티스트와 스타일 검색",
   templatesMatchTitle: "제목과 일치",
   templatesAll: "모든 템플릿",
+  templatesUnderground: "언더그라운드",
   templateKindArtist: "아티스트",
   templateKindStyle: "스타일",
   templatesLoading: "템플릿 불러오는 중…",

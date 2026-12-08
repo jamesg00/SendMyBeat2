@@ -145,6 +145,7 @@ const tools = {
   searchArtistStyle: "कोई आर्टिस्ट या स्टाइल सर्च करो, जैसे Drake या dark trap",
   noTagSet: "इसके लिए अभी कोई टैग सेट नहीं है। नीचे अपने टैग्स जोड़ो।",
   popular: "पॉपुलर:",
+  underground: "अंडरग्राउंड:",
   taggedSets: "टैग किए गए:",
   removeSetAria: "{name} हटाओ",
   maxSets: "तुम {count} तक आर्टिस्ट या स्टाइल मिला सकते हो। पहले ऊपर किसी एक पर टैप करके उसे हटाओ।",
