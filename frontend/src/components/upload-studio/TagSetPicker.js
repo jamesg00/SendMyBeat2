@@ -6,11 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/lib/i18n";
-<<<<<<< HEAD
 import { UNDERGROUND_TEMPLATE_SETS } from "@/lib/seoModel";
-=======
-import { UNDERGROUND_TAG_SETS } from "@/lib/seoModel";
->>>>>>> c41420543b950cf45a813d738417e87605fed60c
 
 // The Tags field of Upload Studio: pick one of your own tag sets, or a ready-made template
 // (one per artist or style, the same researched tags as the public type beat tag pages).
@@ -36,11 +32,7 @@ const loadTemplates = (api) => {
 };
 
 // The underground wave gets its own group so those templates are easy to find.
-<<<<<<< HEAD
 const UNDERGROUND = new Set(UNDERGROUND_TEMPLATE_SETS);
-=======
-const UNDERGROUND = new Set(UNDERGROUND_TAG_SETS);
->>>>>>> c41420543b950cf45a813d738417e87605fed60c
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
