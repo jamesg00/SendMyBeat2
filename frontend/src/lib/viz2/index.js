@@ -1,5 +1,6 @@
-// The new visualizers: 13 premium styles (Plus and Pro plans), and the free ones: the redrawn NCS,
-// Monstercat, Spectrum and Proximity, plus Halo, Lens and Scatter, which replace Trap, Wave and Dots. All of them draw from the beat engine's frame (engine.js).
+// The new visualizers: 13 premium styles (Plus and Pro plans), with Sphere and Wake in place of Turntable and Waterfall,
+// and the free ones: the redrawn NCS, Monstercat, Spectrum and Proximity, plus Halo, Lens and Scatter, which replace
+// Trap, Wave and Dots. All of them draw from the beat engine's frame (engine.js).
 
 import { STYLES, applyRuntime } from "./styles";
 
@@ -11,25 +12,26 @@ export const PREMIUM_MODES = [
   "dot-rings",
   "jelly-dots",
   "jelly",
-  "waterfall",
+  "wake",
   "dot-terrain",
   "terrain",
   "groove",
-  "turntable",
+  "sphere",
   "terrain-sun",
 ];
 const PREMIUM_SET = new Set(PREMIUM_MODES);
 
 /** Styles with the cover (logo or artwork) in the middle. */
-const COVER_SET = new Set(["ring-ridges", "dot-record", "dot-rings", "jelly-dots", "jelly", "groove", "turntable", "terrain-sun", "circle", "scatter", "halo"]);
+const COVER_SET = new Set(["ring-ridges", "dot-record", "dot-rings", "jelly-dots", "jelly", "groove", "sphere", "terrain-sun", "circle", "scatter", "halo"]);
 
-// Free styles that were retired, and the style that took each one's place. A saved setting or an older
+// Styles that were retired, and the style that took each one's place. A saved setting or an older
 // phone app that still asks for one gets its replacement.
-export const RETIRED_MODES = { blob: "halo", dots: "scatter", wave: "lens" };
+export const RETIRED_MODES = { blob: "halo", dots: "scatter", wave: "lens", turntable: "sphere", waterfall: "wake" };
 export const currentMode = (mode) => RETIRED_MODES[mode] || mode;
 
 export const isV2Mode = (mode) => Object.prototype.hasOwnProperty.call(STYLES, mode);
-export const isPremiumMode = (mode) => PREMIUM_SET.has(mode);
+// A retired premium style (Turntable, Waterfall) is still premium: it draws as Sphere or Wake.
+export const isPremiumMode = (mode) => PREMIUM_SET.has(currentMode(mode));
 export const v2HasCover = (mode) => COVER_SET.has(mode);
 
 /** "r, g, b" (the drawing options' colour format) to [r, g, b]. */

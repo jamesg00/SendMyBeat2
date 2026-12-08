@@ -21,11 +21,11 @@ export const PICKS = [
   ["dot-rings", "Dot Rings", 32, true, true],
   ["jelly-dots", "Jelly Dots", 33, true, true],
   ["jelly", "Jelly", 34, true, true],
-  ["waterfall", "Waterfall", 35, false, true],
+  ["wake", "Wake", 88, false, true],
   ["dot-terrain", "Dot Terrain", 36, false, true],
   ["terrain", "Terrain", 37, false, true],
   ["groove", "Groove", 38, true, true],
-  ["turntable", "Turntable", 39, true, true],
+  ["sphere", "Sphere", 80, true, true],
   ["terrain-sun", "Terrain Sun", 40, true, true],
   ["circle", "NCS", 41, true, false],
   ["monstercat", "Monstercat", 42, false, false],
@@ -69,6 +69,7 @@ let r3 = between("// ---- shared pieces for round 3 on", "ROUNDS.push({");
 let r4 = between("// ---- shared pieces for round 4", "ROUNDS.push({");
 let r5 = between("// ---- round 5:", "ROUNDS.push({");
 const r7 = between("// ---- round 7:", "ROUNDS.push({");
+const r9 = between("// ---- round 9:", "ROUNDS.push({");
 
 // The cover: the real logo or artwork (or the colour / see-through choice), not the placeholder.
 const coverStart = r3.indexOf("/** Placeholder disc");
@@ -106,12 +107,7 @@ const PATCHES = {
   ],
   73: [["R = m * 0.19 * (1 + k * 0.04);", "R = m * (OPTS.radius || 0.19) * (1 + k * 0.04);"]],
   65: [["const R = m * 0.19 * (1 + k * 0.04);", "const R = m * (OPTS.radius || 0.19) * (1 + k * 0.04);"]],
-  39: [
-    [
-      "c.fillStyle = rgba(C.ink, 0.95); c.beginPath(); c.arc(0, 0, rin * 0.9 * sc, 0, TAU); c.fill();\n        c.strokeStyle = rgba(C.paper, 0.4 + k * 0.4); c.lineWidth = 1.25; c.stroke(); c.restore();",
-      "coverDisc(c, 0, 0, rin * 0.9 * sc, k); c.restore();",
-    ],
-  ],
+  80: [["R = m * 0.19 * (1 + k * 0.04);", "R = m * (OPTS.radius || 0.19) * (1 + k * 0.04);"]],
 };
 
 const styles = PICKS.map(([mode, , n]) => {
@@ -134,6 +130,7 @@ ${r3}
 ${r4}
 ${r5}
 ${r7}
+${r9}
 export const STYLES = {
 ${styles}
 };

@@ -486,6 +486,115 @@ function r8DotStep(S, i, tgt, dt, lo, hi, k = 42, d = 9) {
 }
 
 
+// ---- round 9: the new premium styles, picked from round 9 of the design rounds: 80 Sphere (around the logo, in place of
+// 39 Turntable) and 88 Wake (across the frame, in place of 35 Waterfall).
+// One colour (the user's U), alpha only, no glow, no text. Logo at radius m * 0.19 (pulses a little on the kick), drawn last.
+// Shared pieces for Sphere (round 9a).
+/** dt clamped so a hitch can't throw the springs. */
+function r9aDt(dt) { return dt > 0 ? Math.min(dt, 0.1) : 0; }
+/** Kick punch: jumps on the hit, springs back to 0. */
+function r9aKick(S, A, dt, k = 300, d = 20) {
+  S.kp = S.kp || { x: 0, v: 0 };
+  return clamp(punch(S.kp, A.live && A.kickHit, 0.5 + A.kickStrength * 0.5, dt, k, d), -0.3, 1.2);
+}
+/** 1 while the music plays, eases to 0 when it stops so the shape settles instead of freezing. */
+function r9aLive(S, A, dt) {
+  const tgt = A.live ? 1 : 0;
+  S.lv = S.lv == null ? tgt : S.lv + (tgt - S.lv) * (1 - Math.exp(-dt / 0.35));
+  return S.lv;
+}
+/** Reusable Float32Array on S. */
+function r9aBuf(S, key, n) { if (!S[key] || S[key].length !== n) S[key] = new Float32Array(n); return S[key]; }
+/** `n` spectrum targets, bass first: the lowest few share their peak, treble gets a gentle lift (`tilt`), then a 1-2-1 blur
+ *  `blur` times. Zero when the music is stopped. Written into a buffer on S (no allocation). */
+function r9aRow(S, key, A, src, n, b0, b1, hold, blur, tilt = 0) {
+  const v = r9aBuf(S, key, n);
+  for (let i = 0; i < n; i += 1) { const x = n === 1 ? 0 : i / (n - 1); v[i] = A.live ? clamp(sampleRange(src, b0, b1, x) * (1 + tilt * x)) : 0; }
+  let mx = 0;
+  for (let i = Math.max(1, Math.floor(n * hold)); i >= 0; i -= 1) { mx = Math.max(mx, v[i]); v[i] = mx; }
+  for (let p = 0; p < blur; p += 1) { let prev = v[0]; for (let i = 0; i < n; i += 1) { const cur = v[i], nx = v[Math.min(n - 1, i + 1)]; v[i] = prev * 0.25 + cur * 0.5 + nx * 0.25; prev = cur; } }
+  return v;
+}
+/** A row of springs on S, resized when the count changes. */
+function r9aSprings(S, key, n) {
+  let o = S[key];
+  if (!o || o.x.length !== n) o = S[key] = { x: new Float32Array(n), v: new Float32Array(n), p: new Float32Array(n) };
+  return o;
+}
+/** Step the springs toward their targets; a rise snaps up within `att` seconds so it lands on the hit, the fall springs back. */
+function r9aStep(o, tgt, k, d, dt, att = 0) {
+  const x = o.x, v = o.v, n = x.length, steps = Math.max(1, Math.ceil(dt / 0.004)), hs = dt / steps;
+  for (let s = 0; s < steps; s += 1) for (let i = 0; i < n; i += 1) { v[i] += (-k * (x[i] - tgt[i]) - d * v[i]) * hs; x[i] += v[i] * hs; }
+  if (att > 0 && dt > 0) {
+    const a = 1 - Math.exp(-dt / att);
+    for (let i = 0; i < n; i += 1) if (tgt[i] > x[i] && tgt[i] > o.p[i] + 0.003) { x[i] += (tgt[i] - x[i]) * a; v[i] = Math.max(v[i], 0); }
+  }
+  o.p.set(tgt);
+  return x;
+}
+/** One spring value {x, v} stepped finely so a hitch can't blow it up. */
+function r9aSpring1(s, tgt, k, d, dt) {
+  const steps = Math.max(1, Math.ceil(dt / 0.004)), hs = dt / steps;
+  for (let i = 0; i < steps; i += 1) { s.v += (-k * (s.x - tgt) - d * s.v) * hs; s.x += s.v * hs; }
+  return s.x;
+}
+// Shared pieces for Wake (round 9b).
+/** dt clamped so a hitch can't throw the springs. */
+function r9bDt(dt) { return dt > 0 ? Math.min(dt, 0.1) : 0; }
+/** Kick punch: jumps on the hit, springs back to 0. */
+function r9bKick(S, A, dt, k = 300, d = 20) {
+  S.kp = S.kp || { x: 0, v: 0 };
+  return clamp(punch(S.kp, A.live && A.kickHit, 0.5 + A.kickStrength * 0.5, dt, k, d), -0.3, 1.2);
+}
+/** 1 while the music plays, eases to 0 when it stops so the shape settles instead of freezing. */
+function r9bLive(S, A, dt) {
+  const tgt = A.live ? 1 : 0;
+  S.lv = S.lv == null ? tgt : S.lv + (tgt - S.lv) * (1 - Math.exp(-dt / 0.35));
+  return S.lv;
+}
+/** Reusable Float32Array on S. */
+function r9bBuf(S, key, n) { if (!S[key] || S[key].length !== n) S[key] = new Float32Array(n); return S[key]; }
+/** Count that follows the frame's shape: `port` at 9:16, `land` at 16:9, square in between. */
+function r9bCount(w, h, land, port) {
+  const a = clamp((w / h - 0.5625) / (1.7778 - 0.5625));
+  return Math.max(2, Math.round(port + (land - port) * a));
+}
+/** `n` spectrum targets, bass first, the lowest few sharing their peak, treble lifted by `tilt`, then blurred. */
+function r9bRow(S, key, A, src, n, b0, b1, hold, blur, tilt = 0) {
+  const v = r9bBuf(S, key, n);
+  for (let i = 0; i < n; i += 1) { const x = n === 1 ? 0 : i / (n - 1); v[i] = A.live ? clamp(sampleRange(src, b0, b1, x) * (1 + tilt * x)) : 0; }
+  let mx = 0;
+  for (let i = Math.max(1, Math.floor(n * hold)); i >= 0; i -= 1) { mx = Math.max(mx, v[i]); v[i] = mx; }
+  for (let p = 0; p < blur; p += 1) { let prev = v[0]; for (let i = 0; i < n; i += 1) { const cur = v[i], nx = v[Math.min(n - 1, i + 1)]; v[i] = prev * 0.25 + cur * 0.5 + nx * 0.25; prev = cur; } }
+  return v;
+}
+/** A row of springs on S, resized when the count changes. */
+function r9bSprings(S, key, n) {
+  let o = S[key];
+  if (!o || o.x.length !== n) o = S[key] = { x: new Float32Array(n), v: new Float32Array(n), p: new Float32Array(n) };
+  return o;
+}
+/** Step the springs toward their targets; a rise snaps up within `att` seconds so it lands on the hit. */
+function r9bStep(o, tgt, k, d, dt, att = 0) {
+  const x = o.x, v = o.v, n = x.length, steps = Math.max(1, Math.ceil(dt / 0.004)), hs = dt / steps;
+  for (let s = 0; s < steps; s += 1) for (let i = 0; i < n; i += 1) { v[i] += (-k * (x[i] - tgt[i]) - d * v[i]) * hs; x[i] += v[i] * hs; }
+  if (att > 0 && dt > 0) {
+    const a = 1 - Math.exp(-dt / att);
+    for (let i = 0; i < n; i += 1) if (tgt[i] > x[i] && tgt[i] > o.p[i] + 0.003) { x[i] += (tgt[i] - x[i]) * a; v[i] = Math.max(v[i], 0); }
+  }
+  o.p.set(tgt);
+  return x;
+}
+/** Across the frame: value at x in 0..1, mirrored round the centre (bass in the middle). */
+function r9bAcross(vals, x) { return sampleRange(vals, 0, vals.length - 1, Math.abs(x * 2 - 1)); }
+/** Smooth open curve through (xs[i], ys[i]) into a Path2D. */
+function r9bCurve(p, xs, ys, n, move = true) {
+  if (move) p.moveTo(xs[0], ys[0]); else p.lineTo(xs[0], ys[0]);
+  for (let i = 1; i < n - 1; i += 1) p.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[i + 1]) / 2, (ys[i] + ys[i + 1]) / 2);
+  p.lineTo(xs[n - 1], ys[n - 1]);
+}
+
+
 export const STYLES = {
   "ridgeline": {
     n: 11, name: "Ridgeline Deep", line: "From 2. More lines fading from mint to blue with depth. Each kick leaves a bright line that rolls back through the stack.",
@@ -657,28 +766,44 @@ export const STYLES = {
       coverDisc(c, cx, cy, Rc * (1 + kp * 0.05), kp);
     },
   },
-  "waterfall": {
-    n: 35, name: "Waterfall Sized", line: "From 24. The dots grow with loudness as well as brightening, so quiet parts recede and hits stand up off the grid.",
+  "wake": {
+    n: 88, name: "Wake", line: "One thick line across the middle that behaves like a stretched cord: every kick sends a wave rolling out to both edges and back, leaving fading afterimages behind it.",
     draw(c, w, h, A, S, dt) {
-      const cols = 84, rows = 28;
-      const frac = specHistory(S, A, dt, 1 / 30, cols + 1, () => { const col = new Float32Array(rows); for (let j = 0; j < rows; j += 1) col[j] = clamp(sampleRange(A.specFast, 3, 59, j / (rows - 1))); return col; });
-      const cell = Math.min((w * 0.92) / cols, (h * 0.8) / (rows + 1.5));
-      const x1 = (w + cell * cols) / 2 - cell / 2, y0 = (h + cell * (rows + 1.5)) / 2 - cell * 1.5;
-      const L = 7, paths = Array.from({ length: L }, () => new Path2D()), off = new Path2D(), marks = new Path2D();
-      S.hist.forEach((e, i) => {
-        const x = x1 - (i + frac) * cell + cell;
-        if (x < x1 - cell * (cols - 0.5) || x > x1 + cell * 0.5) return;
-        for (let j = 0; j < rows; j += 1) {
-          const v = e.v[j], y = y0 - j * cell;
-          if (v < 0.12) { off.moveTo(x + cell * 0.1, y); off.arc(x, y, cell * 0.1, 0, TAU); continue; }
-          const r = cell * (0.14 + 0.32 * Math.sqrt(v)), lvl = Math.min(L - 1, Math.floor(v * L));
-          paths[lvl].moveTo(x + r, y); paths[lvl].arc(x, y, r, 0, TAU);
-        }
-        if (e.kick) { const r = cell * 0.3; marks.moveTo(x + r, y0 + cell * 1.2); marks.arc(x, y0 + cell * 1.2, r, 0, TAU); }
-      });
-      c.fillStyle = rgba(C.mint, 0.08); c.fill(off);
-      for (let l = 0; l < L; l += 1) { c.fillStyle = rgba(ramp((l + 0.5) / L), 0.5 + (l / (L - 1)) * 0.5); c.fill(paths[l]); }
-      c.fillStyle = rgba(C.mint, 1); c.fill(marks);
+      dt = r9bDt(dt);
+      const N = r9bCount(w, h, 150, 90), half = 20, KH = 8, m = Math.min(w, h);
+      const span = w * 0.94, left = (w - span) / 2, mid = h * 0.5, amp = Math.min(h * 0.2, w * 0.3);
+      const lv = r9bLive(S, A, dt); r9bKick(S, A, dt);
+      const tgt = r9bRow(S, "tg", A, A.specFast, half, 2, 50, 0.12, 2, 0.3);
+      const v = r9bStep(r9bSprings(S, "s", half), tgt, 200, 24, dt, 0.012);
+      const u = r9bBuf(S, "u", N), vel = r9bBuf(S, "vel", N), tg = r9bBuf(S, "tgu", N), xs = r9bBuf(S, "xs", N);
+      for (let i = 0; i < N; i += 1) { const x = i / (N - 1), win = Math.sin(Math.PI * x); xs[i] = left + x * span; tg[i] = -clamp(r9bAcross(v, x), 0, 1.2) * amp * 0.45 * win; }
+      if (A.live && A.kickHit) for (let i = 0; i < N; i += 1) { const x = (i / (N - 1) - 0.5) / 0.045; vel[i] += amp * 22 * (0.4 + 0.6 * A.kickStrength) * Math.exp(-x * x); }
+      if (A.live && A.snareHit) for (let i = 0; i < N; i += 1) { const x1 = (i / (N - 1) - 0.28) / 0.03, x2 = (i / (N - 1) - 0.72) / 0.03; vel[i] -= amp * 10 * (0.4 + 0.6 * A.snareStrength) * (Math.exp(-x1 * x1) + Math.exp(-x2 * x2)); }
+      const cN = (N / 2) / 0.6, c2 = cN * cN, damp = A.live ? 1.4 : 5, ks = 26, steps = Math.max(1, Math.ceil(dt / 0.004)), hs = dt / steps, lim = amp * 1.4;
+      for (let s = 0; s < steps; s += 1) {
+        for (let i = 1; i < N - 1; i += 1) vel[i] += (c2 * (u[i - 1] - 2 * u[i] + u[i + 1]) - damp * vel[i] - ks * (u[i] - tg[i])) * hs;
+        for (let i = 1; i < N - 1; i += 1) { u[i] = clamp(u[i] + vel[i] * hs, -lim, lim); }
+        u[0] = u[N - 1] = 0; vel[0] = vel[N - 1] = 0;
+      }
+      // afterimages: a snapshot of the cord every 1/40 s, kept in a ring
+      const hist = r9bBuf(S, "hist", N * KH);
+      S.ht = (S.ht || 0) + dt;
+      if (S.ht >= 1 / 40) { S.ht %= 1 / 40; S.hi = ((S.hi || 0) + 1) % KH; hist.set(u, S.hi * N); }
+      const ys = r9bBuf(S, "ys", N);
+      c.lineJoin = "round"; c.lineCap = "round"; c.lineWidth = Math.max(1, m * 0.0024);
+      for (let g = KH - 1; g >= 1; g -= 1) {
+        const o = ((S.hi || 0) - g + KH) % KH;
+        for (let i = 0; i < N; i += 1) ys[i] = mid + hist[o * N + i];
+        const p = new Path2D(); r9bCurve(p, xs, ys, N);
+        c.strokeStyle = rgba(U, 0.55 * (1 - g / KH) * (0.3 + 0.7 * lv)); c.stroke(p);
+      }
+      const th0 = Math.max(1.2, m * 0.011), vref = amp * 4, top = r9bBuf(S, "top", N), bot = r9bBuf(S, "bot", N);
+      for (let i = 0; i < N; i += 1) {
+        const x = i / (N - 1), win = Math.pow(Math.sin(Math.PI * x), 0.5), th = th0 * (0.3 + 0.7 * win) * (1 + Math.min(1.2, Math.abs(vel[i]) / vref));
+        top[i] = mid + u[i] - th; bot[N - 1 - i] = mid + u[i] + th; ys[N - 1 - i] = xs[i];
+      }
+      const band = new Path2D(); r9bCurve(band, xs, top, N); r9bCurve(band, ys, bot, N, false); band.closePath();
+      c.fillStyle = rgba(U, 0.95); c.fill(band);
     },
   },
   "dot-terrain": {
@@ -727,23 +852,54 @@ export const STYLES = {
       c.fillStyle = rgba(mix(C.paper, C.mint, k), 0.5 + k * 0.5); c.beginPath(); c.arc(cx, cy - R * 1.02, 2 + k * 2, 0, TAU); c.fill();
     },
   },
-  "turntable": {
-    n: 39, name: "Turntable", line: "Crosses 29 and 25. The dot record seen at an angle, like it's spinning on a deck, with the cover as the label.",
+  "sphere": {
+    n: 80, name: "Sphere", line: "Your logo sits inside a slowly turning globe of dots seen in depth, near dots big and bright, far ones small and faint; the bass swells it from the bottom, the highs raise bumps that turn with it, and every kick sends a swell rolling up it and spins it.",
     draw(c, w, h, A, S, dt) {
-      const R = Math.min(w * 0.42, h * 0.95), rin = R * 0.4, tilt = 0.42, cx = w / 2, cy = h * 0.55;
-      S.p = S.p || { x: 0, v: 0 };
-      const k = punch(S.p, A.kickHit, 0.5 + A.kickStrength * 0.5, dt, 300, 20);
-      grooveDots(S, A, dt, R, rin, 30, grooveDotColor);
-      const sc = 1 + k * 0.015;
-      c.fillStyle = "rgb(8,10,11)"; c.beginPath(); c.ellipse(cx, cy + R * 0.05, R * sc, R * tilt * sc, 0, 0, TAU); c.fill();
-      c.save(); c.translate(cx, cy); c.scale(sc, sc * tilt); c.rotate(-S.theta);
-      c.beginPath(); c.arc(0, 0, R, 0, TAU); c.clip(); c.drawImage(S.disc, -R, -R, R * 2, R * 2); c.restore();
-      c.save(); c.translate(cx, cy); c.scale(1, tilt);
-      coverDisc(c, 0, 0, rin * 0.9 * sc, k); c.restore();
-      const hx = cx, hy = cy - tilt * (R + rin) * 0.5;
-      c.strokeStyle = rgba(mix(C.paper, C.mint, k), 0.35 + k * 0.5); c.lineWidth = 1.5 + k; c.lineCap = "round";
-      c.beginPath(); c.moveTo(cx + R * 1.05, cy - R * tilt * 0.9); c.lineTo(cx + R * 0.55, hy - R * 0.02); c.lineTo(hx + R * 0.05, hy); c.stroke();
-      c.fillStyle = rgba(mix(C.paper, C.mint, k), 0.6 + k * 0.4); c.beginPath(); c.arc(cx + R * 1.05, cy - R * tilt * 0.9, 3, 0, TAU); c.fill();
+      dt = r9aDt(dt);
+      const cx = w / 2, cy = h / 2, m = Math.min(w, h), N = 540, nb = 20, nl = 14;
+      const lv = r9aLive(S, A, dt), k = r9aKick(S, A, dt), R = m * (OPTS.radius || 0.19) * (1 + k * 0.04);
+      const vb = r9aStep(r9aSprings(S, "sb", nb), r9aRow(S, "tb", A, A.specFast, nb, 2, 44, 0.15, 2, 0.4), 150, 13, dt, 0.015);
+      const vh = r9aStep(r9aSprings(S, "sh", nl), r9aRow(S, "th", A, A.specFast, nl, 18, 58, 0, 1, 0.8), 190, 14, dt, 0.012);
+      let o = S.so;
+      if (!o) {
+        o = S.so = { x: new Float32Array(N), y: new Float32Array(N), z: new Float32Array(N), u: new Float32Array(N), lo: new Float32Array(N), sl: new Float32Array(N), ry: 0.4, sp: { x: 0, v: 0 }, wa: new Float32Array(4).fill(9), ws: new Float32Array(4) };
+        const ga = Math.PI * (3 - Math.sqrt(5));
+        for (let i = 0; i < N; i += 1) {
+          const y = 1 - ((i + 0.5) / N) * 2, rr = Math.sqrt(1 - y * y), th = i * ga;
+          o.x[i] = Math.cos(th) * rr; o.y[i] = y; o.z[i] = Math.sin(th) * rr;
+          o.u[i] = (1 - y) / 2; // screen y points down, so y = 1 is the bottom: bass
+          const lf = (Math.atan2(o.z[i], o.x[i]) / TAU + 1) % 1;
+          o.lo[i] = 1 - Math.abs(lf * 2 - 1); o.sl[i] = rr;
+        }
+      }
+      if (A.kickHit && lv > 0.05) {
+        o.sp.v += 3.2 * (0.4 + A.kickStrength * 0.6) * lv;
+        // each kick sends a swell up the globe from the bottom
+        let slot = 0; for (let j = 1; j < 4; j += 1) if (o.wa[j] > o.wa[slot]) slot = j;
+        o.wa[slot] = 0; o.ws[slot] = (0.5 + A.kickStrength * 0.5) * lv;
+      }
+      for (let j = 0; j < 4; j += 1) o.wa[j] = Math.min(9, o.wa[j] + dt);
+      const spin = 0.22 + lv * (0.12 + A.mid * 0.15) + Math.max(0, r9aSpring1(o.sp, 0, 5, 3.2, dt));
+      o.ry = (o.ry + spin * dt) % TAU;
+      const cr = Math.cos(o.ry), sr = Math.sin(o.ry), tl = 0.38, ct = Math.cos(tl), st = Math.sin(tl);
+      const Rs = m * 0.28 * (1 + k * 0.045), F = m * 2.2, dr0 = Math.max(0.6, m * 0.0052);
+      const P = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()], alphas = [0.95, 0.72, 0.48, 0.28, 0.14];
+      for (let i = 0; i < N; i += 1) {
+        const bv = clamp(sampleRange(vb, 0, nb - 1, o.u[i] * 1.6), 0, 1.2) * Math.pow(1 - o.u[i] * 0.55, 1.2);
+        const hv = clamp(sampleRange(vh, 0, nl - 1, o.lo[i]), 0, 1.2) * o.sl[i];
+        let wv = 0;
+        for (let j = 0; j < 4; j += 1) { const pg = o.wa[j] / 0.6; if (pg < 1.25) { const e = (o.u[i] - pg) / 0.09; wv += o.ws[j] * Math.exp(-e * e) * (1 - pg * 0.6); } }
+        const rad = Rs * (1 + bv * 0.3 + hv * 0.2 + wv * 0.16);
+        const x1 = o.x[i] * cr + o.z[i] * sr, z1 = -o.x[i] * sr + o.z[i] * cr;
+        const y2 = o.y[i] * ct - z1 * st, z2 = o.y[i] * st + z1 * ct;
+        const s = F / (F + z2 * rad), px = cx + x1 * rad * s, py = cy + y2 * rad * s;
+        const d = clamp((z2 + 1) / 2), dd = (px - cx) * (px - cx) + (py - cy) * (py - cy);
+        if (dd < R * R * 0.8) continue; // hidden by the logo anyway
+        const b = Math.max(0, Math.min(4, Math.floor(d * 5 - wv * 1.5))), dr = dr0 * s * (1.25 - d * 0.65) * (1 + hv * 0.35 + wv * 0.6);
+        P[b].moveTo(px + dr, py); P[b].arc(px, py, dr, 0, TAU);
+      }
+      for (let b = 4; b >= 0; b -= 1) { c.fillStyle = rgba(U, alphas[b]); c.fill(P[b]); }
+      coverDisc(c, cx, cy, R, k);
     },
   },
   "terrain-sun": {

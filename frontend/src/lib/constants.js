@@ -202,6 +202,7 @@ export const VISUALIZER_PRESETS = {
 };
 
 // The 13 premium styles (paid plans: Plus, and Pro which is the max plan). Each starts in mint and blue with the logo in the middle.
+// The fourth entry, where there is one, is what that style's preset changes from the shared one.
 const PRO_STYLE_LIST = [
   ["ridgeline", "Ridgeline", "Stacked lines of the spectrum"],
   ["ring-ridges", "Ring Ridges", "Spectrum rings around your logo"],
@@ -210,15 +211,17 @@ const PRO_STYLE_LIST = [
   ["dot-rings", "Dot Rings", "Rings of dots around your logo"],
   ["jelly-dots", "Jelly Dots", "A wobbling ring of dots"],
   ["jelly", "Jelly", "A soft ring that wobbles on the beat"],
-  ["waterfall", "Waterfall", "The spectrum scrolling down"],
+  // A thick cord across the middle; each kick sends a wave rolling out to both edges, leaving fading afterimages.
+  ["wake", "Wake", "A cord across the middle that ripples on every kick", { fxZoomPulse: 0.4 }],
   ["dot-terrain", "Dot Terrain", "A field of dots in 3D"],
   ["terrain", "Terrain", "Mountains made of your beat"],
   ["groove", "Groove", "A record groove that ripples"],
-  ["turntable", "Turntable", "A spinning deck with your logo"],
+  // A slowly turning globe of dots around the logo that swells with the bass and spins on each kick.
+  ["sphere", "Sphere", "A turning globe of dots around your logo", { fxZoomPulse: 0.4 }],
   ["terrain-sun", "Terrain Sun", "Mountains under a sun"],
 ];
 
-for (const [mode] of PRO_STYLE_LIST) {
+for (const [mode, , , extra] of PRO_STYLE_LIST) {
   VISUALIZER_PRESETS[`pro-${mode}`] = {
     mode,
     intensity: 1,
@@ -233,6 +236,7 @@ for (const [mode] of PRO_STYLE_LIST) {
     shakeIntensity: 0,
     fxFlash: false,
     centerImageSpin: false,
+    ...extra,
   };
 }
 

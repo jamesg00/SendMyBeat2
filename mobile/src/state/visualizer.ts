@@ -72,16 +72,16 @@ export const VIZ_STYLES: VizStyle[] = [
   { mode: 'dot-rings', name: 'Dot Rings', pro: true, icon: true },
   { mode: 'jelly-dots', name: 'Jelly Dots', pro: true, icon: true },
   { mode: 'jelly', name: 'Jelly', pro: true, icon: true },
-  { mode: 'waterfall', name: 'Waterfall', pro: true, icon: true },
+  { mode: 'wake', name: 'Wake', pro: true, icon: true },
   { mode: 'dot-terrain', name: 'Dot Terrain', pro: true, icon: true },
   { mode: 'terrain', name: 'Terrain', pro: true, icon: true },
   { mode: 'groove', name: 'Groove', pro: true, icon: true },
-  { mode: 'turntable', name: 'Turntable', pro: true, icon: true },
+  { mode: 'sphere', name: 'Sphere', pro: true, icon: true },
   { mode: 'terrain-sun', name: 'Terrain Sun', pro: true, icon: true },
 ];
 
-// Retired free styles and the style that took each one's place (RETIRED_MODES in frontend/src/lib/viz2/index.js).
-const RETIRED: Record<string, string> = { blob: 'halo', dots: 'scatter', wave: 'lens' };
+// Retired styles and the style that took each one's place (RETIRED_MODES in frontend/src/lib/viz2/index.js).
+const RETIRED: Record<string, string> = { blob: 'halo', dots: 'scatter', wave: 'lens', turntable: 'sphere', waterfall: 'wake' };
 export const currentMode = (mode: string) => RETIRED[mode] ?? mode;
 
 export const isProStyle = (mode: string) => VIZ_STYLES.some((st) => st.mode === mode && st.pro);
@@ -89,7 +89,7 @@ export const isProStyle = (mode: string) => VIZ_STYLES.some((st) => st.mode === 
 // What each style can change, the same split the website's Visualizer section makes
 // (frontend/src/components/upload-studio/VisualizerSettings.js).
 const LEGACY = new Set(['mirror']);
-const COVER = new Set(['ring-ridges', 'dot-record', 'dot-rings', 'jelly-dots', 'jelly', 'groove', 'turntable', 'terrain-sun', 'circle', 'halo', 'scatter']);
+const COVER = new Set(['ring-ridges', 'dot-record', 'dot-rings', 'jelly-dots', 'jelly', 'groove', 'sphere', 'terrain-sun', 'circle', 'halo', 'scatter']);
 /** The older styles, with stars, shake, flash and rainbow colours. */
 export const isLegacyStyle = (mode: string) => LEGACY.has(mode);
 /** Styles with your logo or artwork in the middle. */
@@ -126,9 +126,12 @@ const STYLE_LOOK: Record<string, Partial<VizLook>> = {
   lens: { stars: false, shake: 0, zoom: 0.4 },
   mirror: { stars: false, shake: 0, zoom: 0.5 },
   scatter: { stars: false, shake: 0, center: 'image', outline: true, zoom: 0.4 },
+  // Premium styles that change something from PRO_LOOK.
+  sphere: { zoom: 0.4 },
+  wake: { zoom: 0.4 },
 };
 export function presetLook(mode: string): VizLook {
-  return { ...BASE_LOOK, ...(isProStyle(mode) ? PRO_LOOK : STYLE_LOOK[mode]) };
+  return { ...BASE_LOOK, ...(isProStyle(mode) ? PRO_LOOK : null), ...STYLE_LOOK[mode] };
 }
 /** The look as it will render: your changes over the style's preset. */
 export function lookOf(viz: VizSettings): VizLook {

@@ -163,7 +163,7 @@ describe("AudioVisualizer with the new styles", () => {
     };
   });
 
-  it.each(["dot-record", "circle", "terrain-sun", "scatter", "lens", "halo"])("draws %s from a beat track", async (mode) => {
+  it.each(["dot-record", "circle", "terrain-sun", "scatter", "lens", "halo", "sphere", "wake"])("draws %s from a beat track", async (mode) => {
     const AudioVisualizer = (await import("../../AudioVisualizer")).default;
     const track = await buildBeatTrack(syntheticBeat(3, 6));
     const { ctx, bad } = mockContext();
@@ -220,9 +220,9 @@ describe("visualizer effects (shadow, glow, opacity, thickness, size)", () => {
   });
 });
 
-describe("retired free styles", () => {
+describe("retired styles", () => {
   it("draw as the styles that replaced them", async () => {
-    const { currentMode, isV2Mode, vizBox } = await import("../index");
+    const { currentMode, isPremiumMode, isV2Mode, v2HasCover, vizBox } = await import("../index");
     const { buildVisualizerOptions } = await import("../../visualizerOptions");
     expect(currentMode("dots")).toBe("scatter");
     expect(currentMode("wave")).toBe("lens");
@@ -231,5 +231,15 @@ describe("retired free styles", () => {
     expect(isV2Mode(currentMode("dots"))).toBe(true);
     expect(buildVisualizerOptions({ mode: "wave", intensity: 1, particleIntensity: 0 }).mode).toBe("lens");
     expect(vizBox("wave")).toEqual(vizBox("lens"));
+    // Sphere and Wake took the places of the premium Turntable and Waterfall, and stay premium.
+    expect(currentMode("turntable")).toBe("sphere");
+    expect(currentMode("waterfall")).toBe("wake");
+    expect(isV2Mode("sphere") && isV2Mode("wake")).toBe(true);
+    expect(isPremiumMode("sphere") && isPremiumMode("wake")).toBe(true);
+    expect(isPremiumMode("turntable") && isPremiumMode("waterfall")).toBe(true);
+    expect(v2HasCover("sphere")).toBe(true);
+    expect(v2HasCover("wake")).toBe(false);
+    expect(buildVisualizerOptions({ mode: "turntable", intensity: 1, particleIntensity: 0 }).mode).toBe("sphere");
+    expect(vizBox("waterfall")).toEqual(vizBox("wake"));
   });
 });
