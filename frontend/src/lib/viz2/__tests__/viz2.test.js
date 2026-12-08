@@ -130,8 +130,25 @@ describe("styles", () => {
     });
   });
 
-  it("has the 20 styles", () => {
-    expect(Object.keys(STYLES)).toHaveLength(20);
+  it("has the 21 styles", () => {
+    expect(Object.keys(STYLES)).toHaveLength(21);
+  });
+
+  it("draws Contour's text in every font, solid and gradient, without NaN", async () => {
+    const { TEXT_FONTS } = await import("../fonts");
+    const track = await buildBeatTrack(syntheticBeat(2, 4));
+    const A = createFrame();
+    TEXT_FONTS.forEach((font, i) => {
+      applyRuntime({ user: [139, 255, 208], text: i % 3 ? "PROD. KAIROS" : "A LONGER PRODUCER NAME ON THREE LINES", font: font.family, textFill: i % 2 ? "gradient" : "solid", color2: "#ff5c8a" });
+      const { ctx, bad } = mockContext();
+      const S = { dpr: 2 };
+      for (let n = 0; n < 60; n += 1) {
+        track.fillStep(n, A);
+        STYLES.contour.draw(ctx, 540, 960, A, S, 1 / 60);
+      }
+      expect(bad).toEqual([]);
+      expect(S.lay.font).toContain(`"${font.family}"`);
+    });
   });
 
   it.each(Object.keys(STYLES))("%s draws 240 frames of a beat without NaN", async (mode) => {
@@ -151,6 +168,9 @@ describe("styles", () => {
 describe("AudioVisualizer with the new styles", () => {
   beforeEach(() => {
     window.matchMedia = jest.fn().mockImplementation(() => ({ matches: false, addListener: () => {}, removeListener: () => {} }));
+    // Offscreen canvases (Contour draws its word into one) record nothing here.
+    const realCreate = Document.prototype.createElement.bind(document);
+    jest.spyOn(document, "createElement").mockImplementation((tag) => (tag === "canvas" ? { width: 1, height: 1, getContext: () => mockContext().ctx } : realCreate(tag)));
     global.Path2D = class {
       moveTo() {}
       lineTo() {}
@@ -163,7 +183,7 @@ describe("AudioVisualizer with the new styles", () => {
     };
   });
 
-  it.each(["dot-record", "circle", "scatter", "lens", "halo", "sphere", "wake", "lattice", "dust", "silk"])("draws %s from a beat track", async (mode) => {
+  it.each(["dot-record", "circle", "scatter", "lens", "halo", "sphere", "wake", "lattice", "dust", "silk", "contour"])("draws %s from a beat track", async (mode) => {
     const AudioVisualizer = (await import("../../AudioVisualizer")).default;
     const track = await buildBeatTrack(syntheticBeat(3, 6));
     const { ctx, bad } = mockContext();
@@ -258,5 +278,43 @@ describe("retired styles", () => {
     expect(v2HasCover("dust") || v2HasCover("silk")).toBe(false);
     expect(buildVisualizerOptions({ mode: "terrain-sun", intensity: 1, particleIntensity: 0 }).mode).toBe("silk");
     expect(vizBox("analyzer-dots")).toEqual(vizBox("dust"));
+  });
+});
+
+describe("Contour (the text style)", () => {
+  it("is premium, has no logo, and checks its settings", async () => {
+    const { isPremiumMode, isV2Mode, v2HasCover, TEXT_FONTS, DEFAULT_TEXT_FONT, producerText } = await import("../index");
+    const { buildVisualizerOptions } = await import("../../visualizerOptions");
+    expect(isV2Mode("contour") && isPremiumMode("contour")).toBe(true);
+    expect(v2HasCover("contour")).toBe(false);
+    expect(TEXT_FONTS).toHaveLength(20);
+    expect(DEFAULT_TEXT_FONT).toBe("Inter");
+    const o = buildVisualizerOptions({ mode: "contour", intensity: 1, particleIntensity: 1, vizText: "  prod.\n kairos " + "x".repeat(60), vizFont: "Comic Sans", vizTextFill: "rainbow", vizTextColor2: "red" });
+    expect(o.vizText.startsWith("prod. kairos x")).toBe(true);
+    expect(o.vizText).toHaveLength(40);
+    expect(o.vizFont).toBe("Inter");
+    expect(o.vizTextFill).toBe("solid");
+    expect(o.vizTextColor2).toBe("#7cf5ff");
+    const g = buildVisualizerOptions({ mode: "contour", intensity: 1, particleIntensity: 1, vizText: "PROD. KAIROS", vizFont: "Pacifico", vizTextFill: "gradient", vizTextColor2: "#ff5c8a" });
+    expect([g.vizText, g.vizFont, g.vizTextFill, g.vizTextColor2]).toEqual(["PROD. KAIROS", "Pacifico", "gradient", "#ff5c8a"]);
+    expect(producerText({ username: "kairos" })).toBe("PROD. KAIROS");
+    expect(producerText({ username: "user_8f2c", needs_producer_name: true })).toBe("");
+    expect(producerText(null)).toBe("");
+  });
+
+  it("has every font's files in public/fonts/contour", async () => {
+    const fs = require("fs");
+    const path = require("path");
+    const { TEXT_FONTS, fontFileUrl } = await import("../fonts");
+    for (const font of TEXT_FONTS) {
+      const file = path.join(__dirname, "../../../../public", fontFileUrl(font, "latin"));
+      expect(fs.existsSync(file)).toBe(true);
+    }
+  });
+
+  it("loads no font file where the browser can't (and never hangs the export)", async () => {
+    const { ensureTextFont } = await import("../fonts");
+    await expect(ensureTextFont({ mode: "contour", vizFont: "Anton", vizText: "PROD" })).resolves.toBe(false);
+    await expect(ensureTextFont({ mode: "halo" })).resolves.toBe(true);
   });
 });

@@ -27,7 +27,7 @@ import { canDecodeGifFrames, isGifFile, openAnimatedGif } from "@/lib/gifFrames"
 import { prepareWatermark } from "@/lib/watermark";
 import { uploadVisualizer, visualizerBitrate } from "@/lib/visualizerUpload";
 import { buildBeatTrack } from "@/lib/viz2/track";
-import { VIZ_SIZE_MAX, VIZ_SIZE_MIN, isPremiumMode, isV2Mode, vizBox } from "@/lib/viz2";
+import { VIZ_SIZE_MAX, VIZ_SIZE_MIN, ensureTextFont, isPremiumMode, isV2Mode, producerText, vizBox } from "@/lib/viz2";
 import { buildVisualizerOptions, designSizeFor, outputDimsFor } from "@/lib/visualizerOptions";
 import {
   AUDIO_EXTENSIONS,
@@ -214,6 +214,14 @@ const UploadStudio = ({
   // Visualizer
   const [visualizerEnabled, setVisualizerEnabled] = useState(false);
   const [visualizerSettings, setVisualizerSettings] = useState(DEFAULT_VISUALIZER_SETTINGS);
+  // Contour's text starts as "PROD. <producer name>" once the account is known (once only, so a cleared field stays).
+  const producerTextFilled = useRef(false);
+  useEffect(() => {
+    const text = producerText(user);
+    if (!text || producerTextFilled.current) return;
+    producerTextFilled.current = true;
+    setVisualizerSettings((s) => (s.vizText ? s : { ...s, vizText: text }));
+  }, [user]);
   const [spectrumRecordImageUrl, setSpectrumRecordImageUrl] = useState("");
   const [spectrumRecordImageName, setSpectrumRecordImageName] = useState("");
   const [centerVisualizerImageUrl, setCenterVisualizerImageUrl] = useState("");
@@ -1477,6 +1485,8 @@ const UploadStudio = ({
     };
 
     const bakingVizOptions = drawingOptions;
+    // The text style's font, before recording starts.
+    await ensureTextFont(drawingOptions);
 
     let bakingViz = null;
     try {

@@ -1,7 +1,7 @@
 // One place that turns the Upload Studio visualizer settings into drawing options, used by the
 // live preview and by the video export so the two can't drift apart.
 
-import { currentMode } from "@/lib/viz2";
+import { currentMode, textStyleSettings } from "@/lib/viz2";
 
 export const OUTPUT_DIMS = {
   "16:9": [1920, 1080],
@@ -82,4 +82,6 @@ export const buildVisualizerOptions = (s, { imagePreviewUrl = "", centerVisualiz
   vizX: s.vizX ?? 0,
   vizY: s.vizY ?? 0,
   vizRot: s.vizRot ?? 0,
+  // Contour (the text style): text, font, solid or gradient fill and the gradient's bottom colour, checked.
+  ...textStyleSettings(s),
 });

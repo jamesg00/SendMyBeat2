@@ -4,11 +4,12 @@ import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-nativ
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
+import { useAuth } from '@/api/auth';
 import { currentToken } from '@/api/client';
 import type { YouTubeUploadOptions } from '@/api/endpoints';
 import { t as tNow, useT } from '@/i18n';
 import type { FileSlot, Transform } from '@/state/studio';
-import { SITE_URL, lookOf, onPlayer, setBaker, type BakeProgress, type VizSettings } from '@/state/visualizer';
+import { SITE_URL, lookOf, onPlayer, setBaker, textSettingsOf, type BakeProgress, type VizSettings } from '@/state/visualizer';
 import { F, makeStyles } from '@/theme';
 
 // The live visualizer over the preview, drawn by the website's /viz-embed page in a WebView. It
@@ -67,7 +68,9 @@ export function VisualizerPreview({ audio, image, format, bg, layout, viz, logo 
   // Settings and layout, every time they change. The look goes over as resolved values, so the
   // page never has to guess a style's defaults.
   const look = lookOf(viz);
-  const settings = { mode: viz.mode, color: viz.color, color2: viz.color2, intensity: viz.intensity, ...look };
+  // Contour's text, font, fill and gradient colour travel with the other settings (the page ignores them for other styles).
+  const { user } = useAuth();
+  const settings = { mode: viz.mode, color: viz.color, color2: viz.color2, intensity: viz.intensity, ...look, ...textSettingsOf(viz, user) };
   const key = JSON.stringify([settings, format, bg, layout]);
   useEffect(() => {
     if (!ready) return;

@@ -79,6 +79,12 @@ export const DEFAULT_VISUALIZER_SETTINGS = {
   vizX: 0,
   vizY: 0,
   vizRot: 0,
+  // Contour (the text style): the text (filled in with "PROD. <producer name>"), font family, fill and the gradient's
+  // bottom colour. They stay when you switch styles.
+  vizText: "",
+  vizFont: "Inter",
+  vizTextFill: "solid",
+  vizTextColor2: "#7cf5ff",
 };
 
 export const VISUALIZER_PRESETS = {
@@ -201,7 +207,7 @@ export const VISUALIZER_PRESETS = {
   },
 };
 
-// The 13 premium styles (paid plans: Plus, and Pro which is the max plan). Each starts in mint and blue with the logo in the middle.
+// The 14 premium styles (paid plans: Plus, and Pro which is the max plan). Each starts in mint and blue with the logo in the middle.
 // The fourth entry, where there is one, is what that style's preset changes from the shared one.
 const PRO_STYLE_LIST = [
   ["ridgeline", "Ridgeline", "Stacked lines of the spectrum"],
@@ -222,6 +228,8 @@ const PRO_STYLE_LIST = [
   ["sphere", "Sphere", "A turning globe of dots around your logo", { fxZoomPulse: 0.4 }],
   // A bundle of fine threads across the middle that opens into a mirrored spectrum and fans wide on every kick.
   ["silk", "Silk", "Silk threads that fan open into a mirrored spectrum"],
+  // Your producer name in a font you pick, with outline copies of it rising like contour lines with the spectrum.
+  ["contour", "Contour", "Your producer name, wrapped by the spectrum like contour lines", { fxZoomPulse: 0.4 }],
 ];
 
 for (const [mode, , , extra] of PRO_STYLE_LIST) {

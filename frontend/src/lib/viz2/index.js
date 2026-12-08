@@ -1,8 +1,11 @@
-// The new visualizers: 13 premium styles (Plus and Pro plans), with Sphere, Wake, Lattice, Dust and Silk in place of
+// The new visualizers: 14 premium styles (Plus and Pro plans; Contour is the text style), with Sphere, Wake, Lattice, Dust and Silk in place of
 // Turntable, Waterfall, Groove, Analyzer Dots and Terrain Sun, and the free ones: the redrawn NCS, Monstercat, Spectrum and Proximity, plus Halo, Lens and
 // Scatter, which replace Trap, Wave and Dots. All of them draw from the beat engine's frame (engine.js).
 
 import { STYLES, applyRuntime } from "./styles";
+
+// Contour, the premium text style (your producer name in a font you pick, wrapped by the spectrum): its fonts and settings.
+export { TEXT_FONTS, TEXT_PLACEHOLDER, TEXT_MAX_LENGTH, DEFAULT_TEXT_FONT, DEFAULT_TEXT_COLOR_2, loadTextFont, ensureTextFont, textStyleSettings, producerText } from "./fonts";
 
 export const PREMIUM_MODES = [
   "ridgeline",
@@ -18,6 +21,7 @@ export const PREMIUM_MODES = [
   "lattice",
   "sphere",
   "silk",
+  "contour",
 ];
 const PREMIUM_SET = new Set(PREMIUM_MODES);
 
@@ -57,6 +61,7 @@ const BOXES = {
   proximity: { cx: 0.5, cy: 0.5, w: 0.72, h: 0.56 },
   mirror: { cx: 0.5, cy: 0.5, w: 1, h: 1 },
   lens: { cx: 0.5, cy: 0.5, w: 0.92, h: 0.46 },
+  contour: { cx: 0.5, cy: 0.5, w: 0.8, h: 0.5 },
 };
 const RING_MODES = COVER_SET;
 

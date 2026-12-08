@@ -4540,6 +4540,8 @@ PREMIUM_VISUALIZER_MODES = frozenset({
     "ridgeline", "ring-ridges", "dust", "dot-record", "dot-rings", "jelly-dots", "jelly",
     "wake", "dot-terrain", "terrain", "lattice", "sphere", "silk",
     "waterfall", "turntable", "groove", "analyzer-dots", "terrain-sun",
+    # Contour, the text style (added; it replaced nothing). Its text, font and fill are drawn in the browser and never sent here.
+    "contour",
 })
 
 

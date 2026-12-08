@@ -1,6 +1,6 @@
 import { STYLE_KIND, drawBlob, drawDotRing, drawMirrorBars, drawNcsRing, drawProximity, drawWave } from "@/lib/visualizerStyles";
 import { BeatEngine, createFrame, fillFromAnalyser } from "@/lib/viz2/engine";
-import { VIZ_POS_LIMIT, VIZ_SIZE_MAX, VIZ_SIZE_MIN, drawV2, isV2Mode, rgbArray, vizBox } from "@/lib/viz2";
+import { VIZ_POS_LIMIT, VIZ_SIZE_MAX, VIZ_SIZE_MIN, drawV2, ensureTextFont, isV2Mode, rgbArray, vizBox } from "@/lib/viz2";
 const IS_MOBILE = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 768px)").matches;
 
 // Magic Number Constants for better maintainability and readability
@@ -283,6 +283,7 @@ export default class AudioVisualizer {
 
     this.resize = this.resize.bind(this);
     this.loop = this.loop.bind(this);
+    this.loadTextFont();
     this.buildBinMap();
     this.resize();
     window.addEventListener("resize", this.resize);
@@ -306,6 +307,23 @@ export default class AudioVisualizer {
     if (typeof next.bars === "number" || typeof next.minHz === "number" || typeof next.maxHz === "number") {
       this.buildBinMap();
     }
+    if ("vizFont" in next || "vizText" in next || "mode" in next) this.loadTextFont();
+  }
+
+  /**
+   * Contour (the text style): fetch the picked font, then lay the text out again in it straight away. Until it has
+   * loaded the style draws in its fallback font. The video export waits for the font before its first frame.
+   */
+  loadTextFont() {
+    const o = this.options;
+    if (o.mode !== "contour") return;
+    const key = `${o.vizFont}|${o.vizText}`;
+    if (this.textFontKey === key) return;
+    this.textFontKey = key;
+    ensureTextFont(o).then((ok) => {
+      const state = this.v2State && this.v2State.contour;
+      if (ok && state) state.fpF = null; // re-measure in the new font on the next frame
+    });
   }
 
   /** Seeded random (mulberry32), so particles and shake repeat exactly from the same seed. */
@@ -1196,6 +1214,10 @@ export default class AudioVisualizer {
       ring: o.spectrumBorderEnabled !== false,
       radius: o.radius,
       reach: o.maxBarLength,
+      text: o.vizText,
+      font: o.vizFont,
+      textFill: o.vizTextFill,
+      color2: o.vizTextColor2,
     });
     target.restore();
     target.globalCompositeOperation = "source-over";

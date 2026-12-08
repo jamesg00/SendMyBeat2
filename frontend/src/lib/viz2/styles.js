@@ -4,7 +4,7 @@
 
 // Runtime knobs, set by applyRuntime() before each frame.
 const COVER = { image: null, fill: "image", color: [255, 255, 255], ring: true };
-const OPTS = { radius: 0.19, reach: 0.2 };
+const OPTS = { radius: 0.19, reach: 0.2, text: "PROD. YOURNAME", font: "Inter", fill: "solid", color2: "#7cf5ff" };
 const DEFAULTS = { mint: [139, 255, 208], blue: [76, 141, 255], deep: [22, 46, 104], brand: [46, 229, 157] };
 
 // ---------------------------------------------------------------- palette + helpers
@@ -953,6 +953,233 @@ function r12aSpawn(o, x, y, vx, vy, s, a = 0) {
 }
 
 
+// ---- round 11 text: the text style picked from round 11 of the design rounds: 105 Contour (added, replaces nothing).
+// The producer's text (OPTS.text) in the font they picked (OPTS.font, a family from R10FONTS) sits solid in the middle,
+// and thin outline copies of it rise from it like contour lines that spread with the spectrum and jump on the kick, with
+// a faint reflection below. No box behind it. OPTS.fill "solid" (U) or "gradient" (U at the top of the word to
+// OPTS.color2 at the bottom). One colour (the user's U) unless the gradient is on, alpha only, no glow.
+// Helpers used: punch, sampleRange, rgba, clamp, makeCanvas, U.
+/**
+ * Twenty fonts for type-beat / music video text, all on Google Fonts under the SIL Open Font License.
+ * `css` is the fragment for https://fonts.googleapis.com/css2?family=...
+ */
+export const R10FONTS = [
+  { name: "Clean", family: "Inter", weight: 800, css: "Inter:wght@800" },
+  { name: "Condensed", family: "Anton", weight: 400, css: "Anton:wght@400" },
+  { name: "Extended", family: "Syne", weight: 800, css: "Syne:wght@800" },
+  { name: "Techno", family: "Orbitron", weight: 900, css: "Orbitron:wght@900" },
+  { name: "Old English", family: "UnifrakturMaguntia", weight: 400, css: "UnifrakturMaguntia:wght@400" },
+  { name: "Metal", family: "Metal Mania", weight: 400, css: "Metal+Mania:wght@400" },
+  { name: "Graffiti", family: "Sedgwick Ave Display", weight: 400, css: "Sedgwick+Ave+Display:wght@400" },
+  { name: "Street Sign", family: "Bungee", weight: 400, css: "Bungee:wght@400" },
+  { name: "Luxury Serif", family: "Playfair Display", weight: 900, css: "Playfair+Display:wght@900" },
+  { name: "Roman", family: "Cinzel", weight: 900, css: "Cinzel:wght@900" },
+  { name: "Rounded", family: "Fredoka", weight: 700, css: "Fredoka:wght@700" },
+  { name: "Brush", family: "Kaushan Script", weight: 400, css: "Kaushan+Script:wght@400" },
+  { name: "Retro Script", family: "Pacifico", weight: 400, css: "Pacifico:wght@400" },
+  { name: "Mono", family: "Space Mono", weight: 700, css: "Space+Mono:wght@700" },
+  { name: "Pixel", family: "Press Start 2P", weight: 400, css: "Press+Start+2P:wght@400" },
+  { name: "Stencil", family: "Black Ops One", weight: 400, css: "Black+Ops+One:wght@400" },
+  { name: "Seventies", family: "Shrikhand", weight: 400, css: "Shrikhand:wght@400" },
+  { name: "Drip", family: "Rubik Wet Paint", weight: 400, css: "Rubik+Wet+Paint:wght@400" },
+  { name: "Slab", family: "Alfa Slab One", weight: 400, css: "Alfa+Slab+One:wght@400" },
+  { name: "Deco", family: "Righteous", weight: 400, css: "Righteous:wght@400" },
+];
+
+/** The font list the page offers (the existing R10FONTS constant; not redefined here), or a one-entry fallback. */
+const R11C_FALLBACK_FONT = { name: "Clean", family: "Inter", weight: 800, css: "Inter:wght@800" };
+function r11cFonts() { return (typeof R10FONTS !== "undefined" && Array.isArray(R10FONTS) && R10FONTS.length) ? R10FONTS : [R11C_FALLBACK_FONT]; }
+/** The font the producer picked (OPTS.font is a family from R10FONTS), else the first. */
+function r11cFont() {
+  const list = r11cFonts();
+  if (typeof OPTS !== "undefined" && OPTS && OPTS.font) { const f = list.find((x) => x && x.family === OPTS.font); if (f) return f; }
+  return list[0];
+}
+/** The text to show: whatever the producer typed, or a sample name in the prototype. */
+function r11cText() { return (typeof OPTS !== "undefined" && OPTS && OPTS.text) ? String(OPTS.text) : "PROD. KAIROS"; }
+/** CSS font string for font entry `f` at `px`, with a sans fallback. */
+function r11cFontStr(f, px) { return `${f.weight} ${px}px "${f.family}", "Inter", "Helvetica Neue", Arial, sans-serif`; }
+/** dt clamped so a hitch can't throw the springs. */
+function r11cDt(dt) { return dt > 0 ? Math.min(dt, 0.1) : 0; }
+/** 1 while the music plays, eases to 0 when it stops. */
+function r11cLive(S, A, dt) {
+  const tgt = A.live ? 1 : 0;
+  S.lv = S.lv == null ? tgt : S.lv + (tgt - S.lv) * (1 - Math.exp(-dt / 0.35));
+  return S.lv;
+}
+/** Kick punch: jumps on the hit, springs back to 0. */
+function r11cKick(S, A, dt, k = 300, d = 20) {
+  S.kp = S.kp || { x: 0, v: 0 };
+  return clamp(punch(S.kp, A.live && A.kickHit, 0.5 + A.kickStrength * 0.5, dt, k, d), -0.3, 1.2);
+}
+/** Reusable Float32Array on S. */
+function r11cBuf(S, key, n) { n = Math.max(1, n | 0); if (!S[key] || S[key].length !== n) S[key] = new Float32Array(n); return S[key]; }
+/**
+ * `n` smoothed spectrum values from bass (index 0) up, kept on S under `key`: quick rise, softer fall, a gentle tilt so
+ * the highs are not always empty, and the first few take the strongest of their neighbours so the bass is one peak.
+ */
+function r11cBands(S, A, dt, key, n, b0 = 2, b1 = 54) {
+  const v = r11cBuf(S, key, n), up = 1 - Math.exp(-dt / 0.03), dn = 1 - Math.exp(-dt / 0.17);
+  let hold = 0;
+  for (let i = 0; i < n; i += 1) {
+    const x = n === 1 ? 0 : i / (n - 1);
+    let s = A.live ? Math.pow(clamp(sampleRange(A.specFast, b0, b1, x) * (0.9 + 0.55 * x)), 0.78) : 0;
+    if (i < n * 0.08) { hold = Math.max(hold, s); }
+    if (!Number.isFinite(s)) s = 0;
+    v[i] += (s - v[i]) * (s > v[i] ? up : dn);
+  }
+  for (let i = Math.floor(n * 0.08); i >= 0; i -= 1) v[i] = Math.max(v[i], Math.min(hold, v[i] + 0.5 * (hold - v[i])));
+  return v;
+}
+
+/**
+ * Lay the text out in the picked font once per text/size/font and keep it on S. The font size is fitted to `fw` of
+ * the width, `fh` of the height and at most `capMax` px; the text wraps onto two or three lines at spaces when that
+ * makes it clearly bigger. Rows are centred; `step` is the baseline-to-baseline distance in em. Cap height, ascent
+ * and descent are measured from the font itself. The font is re-measured twice a second so a web font that finishes
+ * loading after the first frame gets a fresh layout.
+ */
+function r11cLayout(c, S, w, h, fw, fh, capMax, step, dt) {
+  const t = r11cText().replace(/\s+/g, " ").trim();
+  const F = r11cFont(), f100 = r11cFontStr(F, 100);
+  S.fpT = (S.fpT || 0) + (dt || 0);
+  if (S.fpF !== f100 || S.fpS !== t || S.fpT > 0.5) {
+    c.font = f100;
+    const mv = t ? c.measureText(t).width : 0;
+    S.fpW = Number.isFinite(mv) ? Math.round(mv * 4) / 4 : 0; S.fpF = f100; S.fpS = t; S.fpT = 0;
+  }
+  const key = t + "|" + w + "|" + h + "|" + fw + "|" + fh + "|" + capMax + "|" + step + "|" + f100 + "|" + S.fpW;
+  if (S.lay && S.lay.key === key) return S.lay;
+  const L = { key, empty: true, px: 0, font: r11cFontStr(F, 10), rows: [], rowX: [], rowY: [], rowW: [], cap: 0.72, asc: 0.72, desc: 0.22, top: h / 2, bot: h / 2, left: w / 2, right: w / 2, cx: w / 2, cy: h / 2 };
+  S.lay = L;
+  if (!t || !(w > 0) || !(h > 0)) return L;
+  c.font = f100;
+  const mw = (s) => { const v = c.measureText(s).width; return Number.isFinite(v) && v > 0 ? v : 0; };
+  const mH = c.measureText("H");
+  const cap = clamp(mH && mH.actualBoundingBoxAscent > 0 ? mH.actualBoundingBoxAscent / 100 : 0.72, 0.35, 1.2);
+  const words = t.split(" "), nw = words.length;
+  const join = (a, b) => words.slice(a, b).join(" ");
+  const cands = [[t]];
+  if (nw >= 2) {
+    let best = null, bw = Infinity;
+    for (let i = 1; i < nw; i += 1) { const mx = Math.max(mw(join(0, i)), mw(join(i, nw))); if (mx < bw) { bw = mx; best = [join(0, i), join(i, nw)]; } }
+    if (best) cands.push(best);
+  }
+  if (nw >= 3) {
+    let best = null, bw = Infinity;
+    for (let i = 1; i < nw - 1; i += 1) for (let j = i + 1; j < nw; j += 1) {
+      const mx = Math.max(mw(join(0, i)), mw(join(i, j)), mw(join(j, nw)));
+      if (mx < bw) { bw = mx; best = [join(0, i), join(i, j), join(j, nw)]; }
+    }
+    if (best) cands.push(best);
+  }
+  let rows = cands[0], px = 0;
+  for (let ci = 0; ci < cands.length; ci += 1) {
+    const r = cands[ci], nl = r.length;
+    let mx = 0; for (let i = 0; i < nl; i += 1) mx = Math.max(mx, mw(r[i]));
+    const p = Math.max(1, Math.min((fw * w * 100) / Math.max(1, mx), (fh * h * (1 + 0.6 * (nl - 1))) / (cap + (nl - 1) * step), capMax));
+    if (ci === 0 || p > px * 1.18) { rows = r; px = p; }
+  }
+  let asc = cap, desc = 0;
+  for (let i = 0; i < rows.length; i += 1) {
+    const mt = c.measureText(rows[i]);
+    if (mt && mt.actualBoundingBoxAscent > 0) asc = Math.max(asc, mt.actualBoundingBoxAscent / 100);
+    if (mt && mt.actualBoundingBoxDescent != null && Number.isFinite(mt.actualBoundingBoxDescent)) desc = Math.max(desc, mt.actualBoundingBoxDescent / 100);
+    else desc = 0.22;
+  }
+  asc = clamp(asc, cap, cap * 1.6); desc = clamp(desc, 0, 0.6);
+  const nl = rows.length, blockH = (cap + (nl - 1) * step) * px, top = h / 2 - blockH / 2;
+  px = Math.round(px * 10) / 10;
+  L.empty = false; L.px = px; L.font = r11cFontStr(F, px); L.cap = cap; L.asc = asc; L.desc = desc;
+  L.top = top - (asc - cap) * px; L.left = w; L.right = 0;
+  for (let i = 0; i < nl; i += 1) {
+    const base = top + cap * px + i * step * px, lw = (mw(rows[i]) * px) / 100;
+    L.rows.push(rows[i]); L.rowX.push(w / 2); L.rowY.push(base); L.rowW.push(lw);
+    L.left = Math.min(L.left, w / 2 - lw / 2); L.right = Math.max(L.right, w / 2 + lw / 2);
+    L.bot = base + desc * px;
+  }
+  if (L.right < L.left) { L.left = L.right = w / 2; }
+  L.cx = w / 2; L.cy = top + blockH / 2;
+  return L;
+}
+/** The laid-out text drawn once into an offscreen canvas in solid U: the plain word and the mask for every effect. */
+function r11cMask(S, L) {
+  const dpr = S.dpr || 1, col = rgba(U, 1), key = L.key + "|" + dpr + "|" + col;
+  if (S.bm && S.bm.key === key) return S.bm;
+  const pad = Math.ceil(L.px * 0.42) + 3;
+  const bx = Math.floor(L.left - pad), by = Math.floor(L.top - pad);
+  const W = Math.max(1, Math.min(8192, Math.ceil((L.right - L.left + pad * 2) * dpr))), H = Math.max(1, Math.min(8192, Math.ceil((L.bot - L.top + pad * 2) * dpr)));
+  const cv = S.bm && S.bm.cv ? S.bm.cv : makeCanvas(W, H);
+  cv.width = W; cv.height = H;
+  const g = cv.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  g.setTransform(dpr, 0, 0, dpr, -bx * dpr, -by * dpr);
+  g.font = L.font; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = col;
+  for (let i = 0; i < L.rows.length; i += 1) g.fillText(L.rows[i], L.rowX[i], L.rowY[i]);
+  S.bm = { key, cv, bx, by, W, H, dpr, pad };
+  return S.bm;
+}
+/**
+ * A thin outline ring just outside the letters (the mask spread in 16 directions minus the mask itself), cached.
+ * Built from the mask, so script fonts with overlapping strokes don't show their inner seams.
+ */
+function r11cRing(S, B, rw, slot = "rg") {
+  const key = B.key + "|" + rw;
+  if (S[slot] && S[slot].key === key) return S[slot];
+  const cv = S[slot] && S[slot].cv ? S[slot].cv : makeCanvas(B.W, B.H);
+  cv.width = B.W; cv.height = B.H;
+  const g = cv.getContext("2d"), r = Math.max(1, rw * B.dpr);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, B.W, B.H); g.globalCompositeOperation = "source-over";
+  for (let i = 0; i < 16; i += 1) { const a = (i / 16) * Math.PI * 2; g.drawImage(B.cv, Math.cos(a) * r, Math.sin(a) * r); }
+  g.globalCompositeOperation = "destination-out"; g.drawImage(B.cv, 0, 0); g.globalCompositeOperation = "source-over";
+  S[slot] = { key, cv };
+  return S[slot];
+}
+
+/** Fill mode from OPTS.fill: "gradient" or "solid" (default, also when OPTS is missing). */
+function r11cFillMode() {
+  const f = typeof OPTS !== "undefined" && OPTS ? OPTS.fill : null;
+  return typeof f === "string" && f.trim().toLowerCase() === "gradient" ? "gradient" : "solid";
+}
+/** Second gradient colour from OPTS.color2 (hex like "#7cf5ff", or an [r, g, b] array like U), else "#7cf5ff". */
+function r11cColor2() {
+  const v = typeof OPTS !== "undefined" && OPTS ? OPTS.color2 : null;
+  if (typeof v === "string") { const s = v.trim(); if (/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s)) return s; }
+  if (Array.isArray(v) && v.length >= 3 && v.slice(0, 3).every((x) => Number.isFinite(x))) return rgba(v.map((x) => clamp(x, 0, 255)), 1);
+  return "#7cf5ff";
+}
+/**
+ * Vertical gradient U -> color2, straight from the top of the word (U) to its bottom (color2) over the word's own
+ * height, so every row of letters runs through the range and its echoes take the colour of the part of the word they
+ * rise from. Built for context `g` in the mask canvas's device pixels (the mask and the outline ring share that frame).
+ * (The approved prototype ran it at 24 degrees, lower left to upper right; James asked for top to bottom.)
+ */
+function r11cGrad(g, B, L, c1, c2) {
+  const y0 = (L.top - B.by) * B.dpr, y1 = Math.max(y0 + 1, (L.bot - B.by) * B.dpr);
+  const gr = g.createLinearGradient(0, y0, 0, y1);
+  gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+  return gr;
+}
+/**
+ * A copy of the mask-sized canvas `src` (the solid word or its outline ring, drawn in U) recoloured with the gradient,
+ * alpha kept ("source-in"). Cached on S under `slot` until the layout, the source or a colour changes, so gradient mode
+ * costs nothing extra per frame.
+ */
+function r11cTint(S, B, L, src, srcKey, c2, slot) {
+  const c1 = rgba(U, 1), key = srcKey + "|" + c1 + "|" + c2;
+  if (S[slot] && S[slot].key === key) return S[slot].cv;
+  const cv = S[slot] && S[slot].cv ? S[slot].cv : makeCanvas(B.W, B.H);
+  cv.width = B.W; cv.height = B.H;
+  const g = cv.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, B.W, B.H);
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = "source-in"; g.fillStyle = r11cGrad(g, B, L, c1, c2); g.fillRect(0, 0, B.W, B.H);
+  g.globalCompositeOperation = "source-over";
+  S[slot] = { key, cv };
+  return cv;
+}
+
+
 export const STYLES = {
   "ridgeline": {
     n: 11, name: "Ridgeline Deep", line: "From 2. More lines fading from mint to blue with depth. Each kick leaves a bright line that rolls back through the stack.",
@@ -1319,6 +1546,65 @@ export const STYLES = {
       }
     },
   },
+  "contour": {
+    n: 105, name: "Contour", line: "Your text sits solid in the middle while thin outline copies of it rise from its top edge like contour lines, spreading apart where the music is loud and jumping on the kick, bass in the centre, with a faint reflection below, so the echoes trace a mirrored spectrum growing out of the word.",
+    draw(c, w, h, A, S, dt) {
+      dt = r11cDt(dt);
+      const m = Math.min(w, h), L = r11cLayout(c, S, w, h, 0.72, 0.24, m * 0.22, 1.7, dt);
+      if (L.empty) return;
+      const lv = r11cLive(S, A, dt), B = r11cMask(S, L), px = L.px, dpr = B.dpr, nl = L.rows.length;
+      const bands = r11cBands(S, A, dt, "cb", 40), k = r11cKick(S, A, dt, 260, 18), kk = clamp(k, 0, 1);
+      const grad = r11cFillMode() === "gradient", c2 = grad ? r11cColor2() : "";
+      const K = 3, gapMax = px * 0.3;
+      if (lv > 0.002) {
+        const R = r11cRing(S, B, Math.max(1, px * 0.02));
+        const ring = grad ? r11cTint(S, B, L, R.cv, R.key, c2, "tr") : R.cv;
+        for (let li = 0; li < nl; li += 1) {
+          const y0 = L.rowY[li] - L.asc * px - px * 0.1, y1 = L.rowY[li] + Math.max(0.05, L.desc) * px + px * 0.1;
+          const a0 = clamp(Math.round((y0 - B.by) * dpr), 0, B.H), a1 = clamp(Math.round((y1 - B.by) * dpr), 0, B.H);
+          if (a1 - a0 < 1) continue;
+          const sx0 = L.rowX[li] - L.rowW[li] / 2 - px * 0.25, span = L.rowW[li] + px * 0.5;
+          const ns = Math.round(clamp(span / (px * 0.035), 16, 160)), sw = span / ns;
+          const off = r11cBuf(S, "co" + li, ns), av = r11cBuf(S, "ca" + li, ns);
+          // on a second or third row the echoes shrink to fit the gap under the row above instead of being cut off
+          const room = li === 0 ? Infinity : (L.rowY[li] - L.cap * px) - (L.rowY[li - 1] + L.desc * px);
+          const fit = clamp(room / (K * gapMax * 1.45), 0.15, 1);
+          for (let j = 0; j < ns; j += 1) {
+            const u = (j + 0.5) / ns, v = clamp(sampleRange(bands, 0, 39, Math.pow(Math.abs(u * 2 - 1), 1.3)));
+            off[j] = gapMax * fit * (0.08 + 0.92 * Math.pow(v, 0.85)) * (1 + 0.45 * kk);
+            av[j] = clamp((v - 0.05) * 3.2);
+          }
+          // soften neighbour steps so the bent outlines read as one curve
+          for (let pass = 0; pass < 2; pass += 1) { let prev = off[0]; for (let j = 1; j < ns - 1; j += 1) { const cur = off[j]; off[j] = (prev + cur * 2 + off[j + 1]) / 4; prev = cur; } }
+          // echoes rise like contour lines; the bottom row also hangs a fainter reflection below (other rows leave
+          // that gap to the echoes of the row under them). Nothing is clipped: they run behind the letters.
+          const sides = li === nl - 1 ? 2 : 1;
+          for (let side = 0; side < sides; side += 1) {
+            const sg = side ? 0.7 : -1;
+            for (let q = K; q >= 1; q -= 1) {
+              const la = lv * (side ? 0.42 : 0.85) * Math.pow(1 - (q - 1) / K, 1.1);
+              if (la < 0.01) continue;
+              for (let j = 0; j < ns; j += 1) {
+                const a = la * av[j];
+                if (a < 0.01) continue;
+                const sx = clamp(Math.round((sx0 + j * sw - B.bx) * dpr), 0, B.W), ex = clamp(Math.round((sx0 + (j + 1) * sw - B.bx) * dpr), 0, B.W);
+                if (ex - sx < 1) continue;
+                c.globalAlpha = a;
+                c.drawImage(ring, sx, a0, ex - sx, a1 - a0, B.bx + sx / dpr, B.by + a0 / dpr + sg * q * off[j], (ex - sx) / dpr, (a1 - a0) / dpr);
+              }
+            }
+          }
+        }
+        c.globalAlpha = 1;
+      }
+      // the solid word on top, fully opaque so its own letter shapes (not a box) hide the lines that pass behind them
+      const word = grad ? r11cTint(S, B, L, B.cv, B.key, c2, "tw") : B.cv;
+      const s = 1 + kk * 0.035 * lv;
+      c.save(); c.translate(L.cx, L.cy); c.scale(s, s); c.translate(-L.cx, -L.cy);
+      c.globalAlpha = 1; c.drawImage(word, 0, 0, B.W, B.H, B.bx, B.by, B.W / dpr, B.H / dpr);
+      c.restore();
+    },
+  },
   "circle": {
     n: 41, name: "NCS", line: "Bars around your logo. Thin, square-ended bars from a hairline ring, with a small tick that marks each bar's peak and falls back.",
     draw(c, w, h, A, S, dt) {
@@ -1486,7 +1772,7 @@ export const STYLES = {
 };
 
 /** Colours, cover and sizes for the next draw calls. */
-export function applyRuntime({ primary, secondary, user, cover, fill, fillColor, ring, radius, reach } = {}) {
+export function applyRuntime({ primary, secondary, user, cover, fill, fillColor, ring, radius, reach, text, font, textFill, color2 } = {}) {
   C.mint = primary || DEFAULTS.mint;
   C.blue = secondary || DEFAULTS.blue;
   C.deep = secondary ? [secondary[0] * 0.3, secondary[1] * 0.33, secondary[2] * 0.41] : DEFAULTS.deep;
@@ -1498,4 +1784,10 @@ export function applyRuntime({ primary, secondary, user, cover, fill, fillColor,
   COVER.ring = ring !== false;
   OPTS.radius = radius || 0.19;
   OPTS.reach = reach || 0.2;
+  // The text style (Contour): its text, font family (one of R10FONTS), "solid" or "gradient" fill and the gradient's
+  // bottom colour. The text colour (and the gradient's top colour) is the user colour U.
+  OPTS.text = text || "PROD. YOURNAME";
+  OPTS.font = font || "Inter";
+  OPTS.fill = textFill === "gradient" ? "gradient" : "solid";
+  OPTS.color2 = color2 || "#7cf5ff";
 }
