@@ -69,11 +69,8 @@ try:
     from backend.services import watchdog as watchdog_service  # noqa: F401
     from backend.services import rewards as rewards_service  # noqa: F401
     from backend.services import underground as underground_service  # noqa: F401
-<<<<<<< HEAD
     from backend.services import banner_crop as banner_crop_service
-=======
     from backend.services import producer_page as producer_page_service
->>>>>>> origin/main
     from backend.services import beat_of_week as beat_of_week_service
     from backend.services import growth_metrics as growth_metrics_service  # noqa: F401
     from backend.models_spotlight import (
@@ -111,11 +108,8 @@ except ImportError:
     from services import watchdog as watchdog_service
     from services import rewards as rewards_service
     from services import underground as underground_service  # noqa: F401
-<<<<<<< HEAD
     from services import banner_crop as banner_crop_service
-=======
     from services import producer_page as producer_page_service
->>>>>>> origin/main
     from services import beat_of_week as beat_of_week_service
     from services import growth_metrics as growth_metrics_service
     from models_spotlight import (
