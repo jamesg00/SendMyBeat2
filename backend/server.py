@@ -1926,6 +1926,7 @@ class YouTubeConnectionStatus(BaseModel):
     name: Optional[str] = None
     playlists_allowed: bool = False
     custom_thumbnails_allowed: Optional[bool] = None  # None until the first try
+    upload_allowed: bool = True  # False when Google's grant has no upload access
 
 class YouTubeAnalyticsResponse(BaseModel):
     channel_name: str
@@ -4622,6 +4623,11 @@ async def _build_youtube_upload_job_payload(
     or a GIF, the visualizer and publish extras are off, and the watermark follows the plan.
     """
     free_uploader = bool(free_uploader)
+    connection = await db.youtube_connections.find_one(
+        {"user_id": current_user["id"]}, {"_id": 0, "scopes": 1}
+    )
+    if connection and _youtube_upload_scope_missing(connection.get("scopes")):
+        raise HTTPException(status_code=400, detail=YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE)
     safe_title = str(title or "").strip()
     if not safe_title:
         raise HTTPException(status_code=400, detail="Title is required.")
@@ -5237,6 +5243,9 @@ async def _process_youtube_upload_job(job: dict) -> None:
         elif "ffmpeg" in lowered or failed_stage == "ffmpeg_render":
             error_code = "FFMPEG_RENDER_FAILED"
             failed_stage = "ffmpeg_render"
+        elif _is_youtube_scope_error(error_message):
+            error_code = "YOUTUBE_PERMISSION_MISSING"
+            error_message = YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE
         elif "youtube" in lowered or failed_stage == "youtube_upload":
             error_code = "YOUTUBE_UPLOAD"
         await _release_free_upload_for_job(job)
@@ -6714,6 +6723,30 @@ YOUTUBE_BASE_SCOPES = (
     "https://www.googleapis.com/auth/userinfo.email",
 )
 YOUTUBE_PLAYLIST_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
+YOUTUBE_UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+# Shown when Google gave us a YouTube connection without upload access (the producer unticked it).
+YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE = (
+    "SendMyBeat doesn't have permission to upload to your YouTube channel. Connect YouTube again "
+    "and leave the box for managing your YouTube videos ticked on Google's screen."
+)
+
+
+def _youtube_upload_scope_missing(scopes: Any) -> bool:
+    """True only when the saved grant is known and has no upload access.
+
+    Connections saved before scopes were recorded have no list; those are left alone, since
+    many of them upload fine.
+    """
+    if scopes is None:
+        return False
+    if isinstance(scopes, str):
+        scopes = scopes.split()
+    return YOUTUBE_UPLOAD_SCOPE not in set(scopes or [])
+
+
+def _is_youtube_scope_error(message: str) -> bool:
+    lowered = (message or "").lower()
+    return "insufficientpermissions" in lowered or "insufficient authentication scopes" in lowered
 
 
 @api_router.get("/youtube/auth-url")
@@ -6807,6 +6840,12 @@ async def connect_youtube(
         oauth2_service = await asyncio.to_thread(build, 'oauth2', 'v2', credentials=credentials)
         user_info = await asyncio.to_thread(oauth2_service.userinfo().get().execute)
         
+        if _youtube_upload_scope_missing(str(tokens.get("scope") or "").split()):
+            # Google lets people untick scopes. Without upload access every upload would fail at
+            # the very end, after the render, so the connection isn't saved.
+            logging.warning("YouTube connect without upload scope for user_id=%s", current_user['id'])
+            raise HTTPException(status_code=400, detail=YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE)
+
         await _save_youtube_connection(current_user['id'], tokens, user_info)
 
         return {
@@ -6816,6 +6855,8 @@ async def connect_youtube(
             "name": user_info.get('name')
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         logging.error(f"YouTube connection error: {str(e)}")
         raise HTTPException(status_code=400, detail="Failed to connect YouTube account. Please try again.")
@@ -7008,6 +7049,7 @@ async def get_youtube_status(current_user: dict = Depends(get_current_user)):
             name=connection.get('name'),
             playlists_allowed=publish_extras_service.has_playlist_scope(connection.get('scopes')),
             custom_thumbnails_allowed=connection.get('custom_thumbnails_allowed'),
+            upload_allowed=not _youtube_upload_scope_missing(connection.get('scopes')),
         )
     return YouTubeConnectionStatus(connected=False)
 
@@ -13796,6 +13838,38 @@ async def get_admin_costs(current_user: dict = Depends(get_current_user)):
     }
 
 
+async def _admin_job_users(jobs: list[dict]) -> dict[str, dict]:
+    """Producer name and email for each user who started one of these jobs (admin pages only)."""
+    user_ids = sorted({str(job.get("user_id")) for job in jobs if job.get("user_id")})
+    if not user_ids:
+        return {}
+    users = await db.users.find(
+        {"id": {"$in": user_ids}}, {"_id": 0, "id": 1, "username": 1, "email": 1}
+    ).to_list(len(user_ids))
+    return {
+        str(u["id"]): {"id": u["id"], "username": u.get("username"), "email": u.get("email")}
+        for u in users
+    }
+
+
+def _admin_job_row(job: dict, job_users: dict[str, dict]) -> dict:
+    row = _sanitize_upload_job_doc(job) or {}
+    user_id = str(job.get("user_id") or "")
+    row["user"] = job_users.get(user_id) or ({"id": user_id, "username": None, "email": None} if user_id else None)
+    return row
+
+
+@api_router.get("/admin/ops/job/{job_id}")
+async def get_admin_ops_job(job_id: str, current_user: dict = Depends(get_current_user)):
+    """One job with its error and the account that started it, for the admin Ops page."""
+    if not _is_admin_user(current_user):
+        raise HTTPException(status_code=403, detail="Admin access only")
+    job = await db.upload_jobs.find_one({"id": job_id}, {"_id": 0})
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return {"job": _admin_job_row(job, await _admin_job_users([job]))}
+
+
 @api_router.get("/admin/ops")
 async def get_admin_ops(current_user: dict = Depends(get_current_user)):
     if not _is_admin_user(current_user):
@@ -13810,9 +13884,10 @@ async def get_admin_ops(current_user: dict = Depends(get_current_user)):
         ]
     ).to_list(None)
 
+    job_users = await _admin_job_users(recent_jobs)
     return {
         "health": health,
-        "recent_jobs": [_sanitize_upload_job_doc(job) for job in recent_jobs],
+        "recent_jobs": [_admin_job_row(job, job_users) for job in recent_jobs],
         "jobs_by_type": [
             {
                 "type": row.get("_id", {}).get("type"),

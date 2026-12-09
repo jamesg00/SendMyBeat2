@@ -227,6 +227,7 @@ export default function AdminCosts() {
                       <thead>
                         <tr>
                           <th>Type</th>
+                          <th>User</th>
                           <th>Status</th>
                           <th>Stage</th>
                           <th className="is-num">Progress</th>
@@ -239,8 +240,15 @@ export default function AdminCosts() {
                         {jobs.map((job) => (
                           <tr key={job.id}>
                             <td className="capitalize">{label(job.type)}</td>
-                            <td><span className={`smb-pill ${STATUS_PILL[job.status] || ""}`}>{job.status}</span></td>
-                            <td className="smb-t2">{job.stage || "–"}</td>
+                            <td className="min-w-0">
+                              <div className="truncate">{job.user?.username || "–"}</div>
+                              {job.user?.email ? <div className="smb-t3 text-xs truncate">{job.user.email}</div> : null}
+                            </td>
+                            <td><span className={`smb-pill ${STATUS_PILL[job.status] || ""}`} title={job.error || undefined}>{job.status}</span></td>
+                            <td className="smb-t2">
+                              <div>{job.stage || "–"}</div>
+                              {job.status === "failed" && job.error_code ? <div className="smb-t3 text-xs smb-mono" title={job.error || undefined}>{job.error_code}</div> : null}
+                            </td>
                             <td className="is-num">
                               <span className="adm-progress"><i style={{ width: `${Math.max(0, Math.min(100, job.progress || 0))}%` }} /></span>
                               <span className="smb-mono">{job.progress ?? 0}%</span>
