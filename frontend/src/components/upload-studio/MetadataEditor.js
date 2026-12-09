@@ -2,13 +2,12 @@ import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Globe, Link2, Tags, Type, Wand2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import StudioSection, { StudioSeg, StudioSwitch } from "@/components/upload-studio/StudioSection";
 import TitleHelper from "@/components/workflow/TitleHelper";
 import PublishOptions from "@/components/upload-studio/PublishOptions";
 import TagSetPicker from "@/components/upload-studio/TagSetPicker";
-import DescriptionTemplateSelect from "@/components/upload-studio/DescriptionTemplateSelect";
-import { savedDescriptionId } from "@/lib/descriptionChoices";
 import { useI18n } from "@/lib/i18n";
 import { syncHashtagLine, topHashtags } from "@/lib/descriptionHashtags";
 
@@ -116,8 +115,6 @@ const MetadataEditor = ({
   detailsLocked = false,
   notice = null,
   autoHashtags = null,
-  typedTags = [], // tags typed on the quick upload card; sent when no tag run is picked
-  onClearTypedTags,
 }) => {
   const { t } = useI18n();
   const tagsLabelId = useId();
@@ -146,12 +143,7 @@ const MetadataEditor = ({
   const selectedTagEntry = tagHistory.find((entry) => entry.id === selectedTagsId);
   const selectedTagList = (selectedTagEntry?.tags || []).filter(Boolean);
   const titleLength = (uploadTitle || "").length;
-  const selectedDescription = descriptions.find((d) => d.id === savedDescriptionId(selectedDescriptionId));
-  // Picking a description (saved, built-in or blank) opens the box so it can be edited right away.
-  const pickDescription = (value) => {
-    setSelectedDescriptionId(value);
-    setShowDescription(true);
-  };
+  const selectedDescription = descriptions.find((d) => d.id === selectedDescriptionId);
 
   return (
     <StudioSection icon={Type} tone="blue" title={t("studio.details")} summary={t("studio.detailsSummary")}>
@@ -172,12 +164,18 @@ const MetadataEditor = ({
       <div className="us-grid2">
         <div className="us-field">
           <span className="us-label">{t("studio.description")}</span>
-          <DescriptionTemplateSelect
-            value={selectedDescriptionId}
-            onChange={pickDescription}
-            descriptions={descriptions}
-            disabled={detailsLocked}
-          />
+          <Select value={selectedDescriptionId} onValueChange={setSelectedDescriptionId} disabled={detailsLocked}>
+            <SelectTrigger className="us-input">
+              <SelectValue placeholder={t("studio.pickTemplate")} />
+            </SelectTrigger>
+            <SelectContent>
+              {descriptions.map((d) => (
+                <SelectItem key={d.id} value={d.id}>
+                  {d.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="us-field">
           <span className="us-label" id={tagsLabelId}>{t("studio.tags")}</span>
@@ -196,9 +194,9 @@ const MetadataEditor = ({
         </div>
       </div>
 
-      {selectedDescriptionId || selectedTagList.length || uploadDescriptionText ? (
+      {selectedDescription || selectedTagList.length || uploadDescriptionText ? (
         <div className="us-pills">
-          {selectedDescriptionId || uploadDescriptionText ? (
+          {selectedDescription || uploadDescriptionText ? (
             <button type="button" className="us-pill-btn" onClick={() => setShowDescription((v) => !v)} aria-expanded={showDescription}>
               {showDescription ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               {showDescription ? t("studio.hideDescription") : t("studio.editDescription")}
@@ -208,20 +206,6 @@ const MetadataEditor = ({
             <button type="button" className="us-pill-btn" onClick={() => setTagsPreviewOpen(true)}>
               <Tags className="h-3.5 w-3.5" />
               {t("studio.tagCount", { count: selectedTagList.length })}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {typedTags.length ? (
-        <div className="us-pills" role="status">
-          <span className="us-pill-btn">
-            <Tags className="h-3.5 w-3.5" />
-            {t("studio.quickTypedTagsInStudio", { count: typedTags.length })}
-          </span>
-          {onClearTypedTags ? (
-            <button type="button" className="us-pill-btn" onClick={onClearTypedTags} disabled={detailsLocked}>
-              {t("studio.quickClearTypedTags")}
             </button>
           ) : null}
         </div>

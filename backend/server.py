@@ -3915,10 +3915,8 @@ def _youtube_watermark_geometry(target_w: int, target_h: int) -> dict[str, Any]:
 
 
 def _watermark_scrolls(payload: dict[str, Any] | None = None) -> bool:
-    """Upload Studio scrolls the watermark line. The free MP3→YouTube tool, and a quick upload
-    whose visual is a still image (set at render time as watermark_still), keep it still."""
-    payload = payload or {}
-    return not (bool(payload.get("free_uploader")) or bool(payload.get("watermark_still")))
+    """Upload Studio scrolls the watermark line; the free MP3→YouTube tool keeps it still."""
+    return not bool((payload or {}).get("free_uploader"))
 
 
 def _build_youtube_watermark_graph(
@@ -4094,26 +4092,6 @@ def _build_render_filter(payload: dict[str, Any]) -> str:
     else:
         filter_chain += f";[{composite_label}]null[vout]"
     return filter_chain
-
-
-def _probe_audio_codec(audio_path: Path) -> str:
-    """The first audio stream's codec name (e.g. "mp3"), or "" when it can't be read."""
-    try:
-        completed = subprocess.run(
-            [_resolve_ffprobe_binary(), "-v", "error", "-select_streams", "a:0",
-             "-show_entries", "stream=codec_name", "-of", "default=noprint_wrappers=1:nokey=1", str(audio_path)],
-            capture_output=True, text=True, timeout=5, check=False,
-        )
-    except Exception:
-        return ""
-    if completed.returncode != 0:
-        return ""
-    return (completed.stdout or "").strip().splitlines()[0].strip().lower() if (completed.stdout or "").strip() else ""
-
-
-# Audio codecs an MP4 can carry as-is, so a still-image render can copy the beat instead of
-# re-encoding it (most of a still render's time). YouTube takes MP3 and AAC in MP4.
-MP4_COPYABLE_AUDIO_CODECS = frozenset({"mp3", "aac"})
 
 
 def _probe_audio_duration_seconds(audio_path: Path) -> float:
@@ -4320,9 +4298,6 @@ async def _render_youtube_video(
                 visualizer_payload = render_payload.get("visualizer") if isinstance(render_payload.get("visualizer"), dict) else {}
                 visualizer_enabled = bool(visualizer_payload.get("enabled"))
                 static_still = visual_kind == "image" and not is_gif_visual and not visualizer_enabled
-                if static_still and render_payload.get("quick_upload"):
-                    # Quick upload of a still image: keep the watermark still so the render stays fast.
-                    render_payload["watermark_still"] = True
                 static_encode_capped = _apply_render_mux_fps(
                     render_payload,
                     user_render_fps=user_render_fps,
@@ -4397,12 +4372,6 @@ async def _render_youtube_video(
                 render_payload["audio_input_index"] = audio_input_index
                 # Finished browser videos keep sharper settings; artwork/GIF paths stay on the
                 # cheaper defaults so long still/GIF jobs do not time out on small hosts.
-                # Image-only fast paths (free uploader, quick upload card) copy an MP3/AAC beat as-is:
-                # no quality loss, and the render finishes several times faster.
-                copy_audio = False
-                if static_still and (render_payload.get("free_uploader") or render_payload.get("quick_upload")):
-                    copy_audio = (await asyncio.to_thread(_probe_audio_codec, audio_path)) in MP4_COPYABLE_AUDIO_CODECS
-                audio_options = ["-c:a", "copy"] if copy_audio else ["-c:a", "aac", "-b:a", "192k"]
                 encode_preset = YOUTUBE_RENDER_VIDEO_PRESET if video_matches_output else YOUTUBE_RENDER_PRESET
                 encode_crf = YOUTUBE_RENDER_VIDEO_CRF if video_matches_output else YOUTUBE_RENDER_CRF
                 video_options = ["-map", "0:v:0", "-c:v", "copy"] if copy_video else [
@@ -4419,7 +4388,10 @@ async def _render_youtube_video(
                         *video_options,
                         "-map",
                         f"{audio_input_index}:a",
-                        *audio_options,
+                        "-c:a",
+                        "aac",
+                        "-b:a",
+                        "192k",
                         "-movflags",
                         "+faststart",
                         "-t",
@@ -4564,7 +4536,7 @@ async def _render_youtube_video(
                     "video_layout_skipped": video_matches_output,
                     "watermark_baked": watermark_baked,
                     **({"watermark_check": watermark_check} if watermark_check else {}),
-                    "audio_codec": "copy" if copy_audio else "aac",
+                    "audio_codec": "aac",
                     "preset": None if copy_video else encode_preset,
                     "crf": None if copy_video else encode_crf,
                     "render_duration_seconds": round(render_duration_seconds, 3),
@@ -4667,19 +4639,14 @@ async def _build_youtube_upload_job_payload(
     free_uploader: bool = False,
     tag_set: str | None = None,
     gif_fps: Any = None,
-    quick_upload: bool = False,
 ) -> dict[str, Any]:
     """Validate an upload request and build the job payload.
 
     free_uploader=True is the free "upload MP3 to YouTube" tool: no upload credit is needed, the
     tags come in directly (`tags`), the description may be empty, the visual must be a still image
     or a GIF, the visualizer and publish extras are off, and the watermark follows the plan.
-
-    quick_upload=True is the dashboard's quick upload card on the credit path: the description may
-    be empty, and a still image keeps the watermark still (fast render). It still takes a credit.
     """
     free_uploader = bool(free_uploader)
-    quick_upload = bool(quick_upload) and not free_uploader
     connection = await db.youtube_connections.find_one(
         {"user_id": current_user["id"]}, {"_id": 0, "scopes": 1}
     )
@@ -4754,7 +4721,7 @@ async def _build_youtube_upload_job_payload(
 
     safe_description_override = str(description_override or "").strip()
     description_doc = None
-    if safe_description_override or free_uploader or (quick_upload and not str(description_id or "").strip()):
+    if safe_description_override or free_uploader:
         description_content = safe_description_override
     else:
         safe_description_id = str(description_id or "").strip()
@@ -4768,7 +4735,7 @@ async def _build_youtube_upload_job_payload(
             raise HTTPException(status_code=404, detail="Referenced description not found.")
         description_content = str(description_doc.get("content") or "").strip()
 
-    if not description_content and not free_uploader and not quick_upload:
+    if not description_content and not free_uploader:
         raise HTTPException(status_code=400, detail="Description content cannot be empty.")
 
     safe_audio_file_id = str(audio_file_id or "").strip()
@@ -4841,8 +4808,6 @@ async def _build_youtube_upload_job_payload(
             # Only matters when the visual is a GIF; stills still encode as before.
             "gif_fps": _parse_free_uploader_gif_fps(gif_fps),
         }
-    elif quick_upload:
-        free_fields = {"quick_upload": True}
 
     return {
         "title": safe_title,
@@ -12663,10 +12628,8 @@ async def youtube_watermark_spec(width: int, height: int):
 @api_router.post("/youtube/upload")
 async def upload_to_youtube(
     title: str = Form(...),
-    description_id: Optional[str] = Form(None),
+    description_id: str = Form(...),
     tags_id: str = Form(None),
-    tags: Optional[str] = Form(None),
-    quick_upload: bool = Form(False),
     privacy_status: str = Form("public"),
     audio_file_id: str = Form(...),
     image_file_id: str = Form(...),
@@ -12717,7 +12680,7 @@ async def upload_to_youtube(
         payload = await _build_youtube_upload_job_payload(
             current_user=current_user,
             title=title,
-            description_id=description_id or "",
+            description_id=description_id,
             tags_id=tags_id,
             privacy_status=privacy_status,
             audio_file_id=audio_file_id,
@@ -12743,9 +12706,6 @@ async def upload_to_youtube(
             playlist_mode=playlist_mode,
             thumbnail_file_id=thumbnail_file_id,
             default_language=default_language,
-            # Typed tags (JSON array) when no saved tag run is picked; the quick card sends these.
-            tags=None if str(tags_id or "").strip() else (_parse_free_uploader_tags(tags) or None),
-            quick_upload=quick_upload,
         )
         job_doc = await _create_youtube_upload_job(current_user=current_user, payload=payload)
         logger.info(
@@ -12827,7 +12787,7 @@ async def update_youtube_upload_job_details(
         updates["payload.title"] = safe_title
     if "description" in sent and request.description is not None:
         safe_description = request.description.strip()
-        if not safe_description and not payload.get("free_uploader") and not payload.get("quick_upload"):
+        if not safe_description and not payload.get("free_uploader"):
             raise HTTPException(status_code=400, detail="Description content cannot be empty.")
         updates["payload.description"] = safe_description
     if "tags_id" in sent and request.tags_id is not None:
