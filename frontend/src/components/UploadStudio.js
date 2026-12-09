@@ -73,7 +73,6 @@ const pickUploadDetails = (latest, pressed) => {
 
 import UploadDashboard from "./upload-studio/UploadDashboard";
 import MetadataEditor, { useAutoHashtags } from "./upload-studio/MetadataEditor";
-import { descriptionContentFor, savedDescriptionId } from "@/lib/descriptionChoices";
 import { scheduleError } from "./upload-studio/PublishOptions";
 import AIToolsPanel from "./upload-studio/AIToolsPanel";
 import VisualizerSettings from "./upload-studio/VisualizerSettings";
@@ -96,8 +95,7 @@ const UploadStudio = ({
   onTagRunAdded,
   onUpgrade,
   onDisconnectYouTube,
-  onConnectYouTube,
-  handoff = null, // files and details from the quick upload card's "Make it move" ({ key, ... })
+  onConnectYouTube
 }) => {
   const { t } = useI18n();
   const [showFirstUploadPlus, setShowFirstUploadPlus] = useState(false);
@@ -149,10 +147,6 @@ const UploadStudio = ({
   const [showBeatMetaDialog, setShowBeatMetaDialog] = useState(false);
   const [beatMetaPromptShown, setBeatMetaPromptShown] = useState(false);
   const [selectedTagsId, setSelectedTagsId] = useState("");
-  // Tags typed on the quick upload card, used when no tag run is picked here.
-  const [handoffTags, setHandoffTags] = useState([]);
-  // A hand-off's own description text, kept when its template choice lands (see the template effect).
-  const handoffTextRef = useRef(null);
   // Tag runs copied from a template in this session. The dashboard also gets them through
   // onTagRunAdded; keeping them here too means the pick works even before its list refreshes.
   const [addedTagRuns, setAddedTagRuns] = useState([]);
@@ -390,7 +384,7 @@ const UploadStudio = ({
   latestDetailsRef.current = {
     title: uploadTitle,
     description: buildUploadDescriptionWithMetadata(),
-    descriptionId: savedDescriptionId(selectedDescriptionId),
+    descriptionId: selectedDescriptionId || "",
     tagsId: selectedTagsId || "",
   };
   const liveDescription = latestDetailsRef.current.description;
@@ -491,7 +485,7 @@ const UploadStudio = ({
       const response = await axios.post(`${API}/descriptions/generate`, {
         tag_id: selectedTagsId,
         beat_name: (audioFile?.name || "").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").replace(/\b\d{2,3}\s?bpm\b/gi, "").trim(),
-        template_id: savedDescriptionId(selectedDescriptionId) || null,
+        template_id: selectedDescriptionId || null,
         include_chapters: false,
       });
       if (detailsLockedRef.current) return null; // the details went to YouTube while it was building
@@ -750,19 +744,13 @@ const UploadStudio = ({
   // A template (or none) replaces the description; the tag run's hashtags go back on the end.
   useEffect(() => {
     if (detailsLockedRef.current) return; // the details are already going to YouTube
-    if (handoffTextRef.current !== null) {
-      // The quick card's text, edits included, rather than the template it started from.
-      setUploadDescriptionText(handoffTextRef.current);
-      handoffTextRef.current = null;
-      return;
-    }
     if (!selectedDescriptionId) {
       setUploadDescriptionText(autoHashtags.withHashtags(""));
       return;
     }
-    // A saved description, a built-in template, or blank ("New").
+    const selectedDesc = descriptions.find(d => d.id === selectedDescriptionId);
     const next = upsertBeatMetaInDescription(
-      descriptionContentFor(selectedDescriptionId, descriptions),
+      selectedDesc?.content || "",
       uploadBeatBpm,
       uploadBeatKey
     );
@@ -1089,46 +1077,6 @@ const UploadStudio = ({
       setUploadingImage(false);
     }
   };
-
-  // "Make it move" on the quick upload card: take its files (already uploaded) and details, and open.
-  const appliedHandoffKey = useRef(null);
-  useEffect(() => {
-    if (!handoff?.key || appliedHandoffKey.current === handoff.key) return;
-    appliedHandoffKey.current = handoff.key;
-    if (studioLockedRef.current) {
-      notifyLocked();
-      return;
-    }
-    if (handoff.audioFile && handoff.audioFileId) {
-      setAudioFile(handoff.audioFile);
-      setAudioFileId(handoff.audioFileId);
-      setAudioPreviewUrl(URL.createObjectURL(handoff.audioFile));
-    }
-    if (handoff.imageFile && handoff.imageFileId) {
-      const file = handoff.imageFile;
-      setImageFile(file);
-      setImageFileId(handoff.imageFileId);
-      setSelectedImageLabel(file.name || t("studio.uploadedImageFallback"));
-      const url = URL.createObjectURL(file);
-      setImagePreviewUrl(url);
-      const img = new Image();
-      img.onload = () => setImageMeta({ width: img.width, height: img.height, ratio: img.width / img.height });
-      img.src = url;
-      fitImageToFrame();
-      setCenterLockEnabled(false);
-      if (handoff.isGif) setVideoRenderFps("30");
-    }
-    setBeatMetaPromptShown(true); // the producer already filled the details on the card
-    if (handoff.title) setUploadTitle(handoff.title);
-    const choice = handoff.descriptionChoice || "";
-    if (choice !== selectedDescriptionId) handoffTextRef.current = handoff.description || "";
-    setSelectedDescriptionId(choice);
-    setUploadDescriptionText(handoff.description || "");
-    setSelectedTagsId(handoff.tagsId || "");
-    setHandoffTags(handoff.tagsId ? [] : handoff.typedTags || []);
-    setStudioDismissed(false);
-    setStudioOpen(true);
-  }, [handoff]);
 
   async function toggleAudioPlayback() {
     const audioEl = audioPlayerRef.current;
@@ -1644,7 +1592,7 @@ const UploadStudio = ({
   if (process.env.NODE_ENV === "development") window.__smbBakeVisualizer = bakeVisualizerToVideo;
 
   const handleYouTubeUpload = async () => {
-    if (!uploadTitle || !(savedDescriptionId(selectedDescriptionId) || uploadDescriptionText.trim()) || !audioFileId || !imageFileId) {
+    if (!uploadTitle || !(selectedDescriptionId || uploadDescriptionText.trim()) || !audioFileId || !imageFileId) {
       toast.error(t("studio.errFillRequired"));
       return;
     }
@@ -1660,7 +1608,7 @@ const UploadStudio = ({
 
     const formData = new FormData();
     formData.append('title', uploadTitle);
-    formData.append('description_id', savedDescriptionId(selectedDescriptionId));
+    formData.append('description_id', selectedDescriptionId);
     formData.append('tags_id', selectedTagsId || '');
     formData.append('privacy_status', privacyStatus);
     appendPublishExtras(formData);
@@ -1767,13 +1715,12 @@ const UploadStudio = ({
     setUploadBeatBpm("");
     setUploadBeatKey("");
     setBeatMetaPromptShown(false);
-    setHandoffTags([]);
     setMobileDrawerOpen(false);
     setStudioOpen(false);
   };
 
   const handleYouTubeUploadAsync = async () => {
-    if (!uploadTitle || !(savedDescriptionId(selectedDescriptionId) || uploadDescriptionText.trim()) || !audioFileId || !imageFileId) {
+    if (!uploadTitle || !(selectedDescriptionId || uploadDescriptionText.trim()) || !audioFileId || !imageFileId) {
       toast.error(t("studio.errFillRequired"));
       return;
     }
@@ -1840,7 +1787,6 @@ const UploadStudio = ({
     formData.append('title', details.title);
     formData.append('description_id', details.descriptionId);
     formData.append('tags_id', details.tagsId);
-    if (!details.tagsId && handoffTags.length) formData.append('tags', JSON.stringify(handoffTags));
     formData.append('privacy_status', privacyStatus);
     appendPublishExtras(formData);
     formData.append('audio_file_id', audioFileId);
@@ -2012,7 +1958,7 @@ const UploadStudio = ({
   // --- Controls Markup ---
   const uploadChecklist = [
     { label: t("studio.checkTitle"), ok: Boolean(uploadTitle?.trim()) && uploadTitle.length <= 100 },
-    { label: t("studio.checkDescription"), ok: Boolean(savedDescriptionId(selectedDescriptionId) || uploadDescriptionText.trim()) },
+    { label: t("studio.checkDescription"), ok: Boolean(selectedDescriptionId || uploadDescriptionText.trim()) },
     ...(publishAt ? [{ label: t("studio.checkSchedule"), ok: !scheduleError(publishAt) }] : []),
     { label: t("studio.checkTags"), ok: Boolean(selectedTagsId), optional: true },
   ];
@@ -2094,8 +2040,6 @@ const UploadStudio = ({
           beatName={(audioFile?.name || "").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim()}
           onBuildDescription={buildDescriptionFromTags}
           autoHashtags={autoHashtags}
-          typedTags={selectedTagsId ? [] : handoffTags}
-          onClearTypedTags={() => setHandoffTags([])}
           publishOptions={{
             publishAt,
             setPublishAt: whenUnlocked(setPublishAt),

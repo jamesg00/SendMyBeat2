@@ -2,9 +2,7 @@ import { Button } from "@/components/ui/button";
 import { AlertCircle, Sparkles, Youtube } from "lucide-react";
 import TagsSection from "@/components/workflow/TagsSection";
 import DescriptionsSection from "@/components/workflow/DescriptionsSection";
-import { useRef, useState } from "react";
 import UploadStudio from "@/components/UploadStudio";
-import QuickUpload from "@/components/upload-studio/QuickUpload";
 import { useI18n } from "@/lib/i18n";
 
 const PublishWorkflow = ({
@@ -21,16 +19,8 @@ const PublishWorkflow = ({
   tagsSectionProps,
   descriptionsSectionProps,
   uploadStudioProps,
-  onDescriptionSaved,
 }) => {
   const { t } = useI18n();
-  // "Make it move" on the quick card: its files and details go to Upload Studio below.
-  const [studioHandoff, setStudioHandoff] = useState(null);
-  const studioRef = useRef(null);
-  const openStudioWith = (handoff) => {
-    setStudioHandoff(handoff);
-    window.requestAnimationFrame(() => studioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
   return (
     <div className="space-y-5">
       <div className="workflow-toolbar-strip">
@@ -60,18 +50,6 @@ const PublishWorkflow = ({
       </div>
 
       <div className="space-y-4 sm:space-y-6">
-        <QuickUpload
-          API={uploadStudioProps?.API}
-          youtubeConnected={youtubeConnected}
-          descriptions={uploadStudioProps?.descriptions || []}
-          tagHistory={uploadStudioProps?.tagHistory || []}
-          onTagRunAdded={uploadStudioProps?.onTagRunAdded}
-          onDescriptionSaved={onDescriptionSaved}
-          onConnectYouTube={onConnectYouTube}
-          onUpgrade={onOpenUpgrade}
-          onOpenStudio={openStudioWith}
-        />
-
         <div className="terminal-workflow-grid ucr-rise">
           <div className="terminal-workflow-column" data-tour="tags">
             <TagsSection {...tagsSectionProps} mode="editor" showInlineOutput={false} />
@@ -95,7 +73,7 @@ const PublishWorkflow = ({
           </div>
         </div>
 
-        <section className="workflow-results-shell up-shell" data-tour="upload" ref={studioRef}>
+        <section className="workflow-results-shell up-shell" data-tour="upload">
         <div className="workflow-results-shell__header up-head">
           <div className="min-w-0">
             <p className="workflow-section-kicker">{t("workflow.upload")}</p>
@@ -125,7 +103,7 @@ const PublishWorkflow = ({
         </div>
 
         <div className="up-shell-body">
-          <UploadStudio {...uploadStudioProps} handoff={studioHandoff} />
+          <UploadStudio {...uploadStudioProps} />
         </div>
         </section>
       </div>
