@@ -3,7 +3,17 @@ import { File } from 'expo-file-system';
 import { api, runJob, type JobProgress } from './client';
 
 // Shapes follow the Pydantic models in backend/server.py and backend/models_spotlight.py.
-export type User = { id: string; username: string; is_admin?: boolean; email?: string | null; created_at?: string | null; needs_producer_name?: boolean };
+export type User = {
+  id: string;
+  username: string;
+  is_admin?: boolean;
+  email?: string | null;
+  created_at?: string | null;
+  needs_producer_name?: boolean;
+  /** Marketing email consent: true / false, or null when never asked (counts as no). */
+  email_opt_in?: boolean | null;
+  email_opt_in_at?: string | null;
+};
 export type TokenResponse = { access_token: string; token_type: string; user: User };
 
 export type SubscriptionStatus = {
@@ -190,6 +200,9 @@ export const login = (username: string, password: string) =>
 export const register = (username: string, password: string) =>
   api<TokenResponse>('/auth/register', { body: { username, password } });
 export const me = () => api<User>('/auth/me');
+export type EmailPreferences = { success: boolean; email_opt_in: boolean; email_opt_in_at: string | null };
+export const setEmailPreferences = (emailOptIn: boolean) =>
+  api<EmailPreferences>('/auth/email-preferences', { method: 'PUT', body: { email_opt_in: emailOptIn } });
 
 export const subscriptionStatus = () => api<SubscriptionStatus>('/subscription/status');
 export const syncSubscription = () => api<SubscriptionStatus>('/subscription/sync', { method: 'POST' });

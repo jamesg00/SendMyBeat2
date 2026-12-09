@@ -29,8 +29,8 @@ const settings = {
   email: "ईमेल",
   saved: "सेव्ड",
   notSet: "सेट नहीं",
-  emailUsedFor: "सिर्फ़ पासवर्ड भूलने पर उसे रीसेट करने के लिए इस्तेमाल होता है।",
-  emailAddHint: "ईमेल जोड़ें ताकि पासवर्ड भूलने पर उसे रीसेट कर सकें। हम इसे सिर्फ़ इसी के लिए इस्तेमाल करते हैं।",
+  emailUsedFor: "पासवर्ड भूलने पर उसे रीसेट करने के लिए इस्तेमाल होता है, और न्यूज़ ईमेल के लिए सिर्फ़ तब जब आप उन्हें नीचे चालू करें।",
+  emailAddHint: "ईमेल जोड़ें ताकि पासवर्ड भूलने पर उसे रीसेट कर सकें। न्यूज़ ईमेल हम सिर्फ़ तब भेजते हैं जब आप उन्हें नीचे चालू करें।",
   saving: "सेव हो रहा है...",
   save: "सेव करें",
   emailSaved: "ईमेल सेव हो गया।",
@@ -124,7 +124,16 @@ const settings = {
   contact: "संपर्क",
   privacyPolicy: "प्राइवेसी पॉलिसी",
   terms: "शर्तें",
-  logOut: "लॉग आउट"
+  logOut: "लॉग आउट",
+  emailPrefsTitle: "SendMyBeat से ईमेल",
+  emailPrefsBody: "इस हफ़्ते की बीट के चुनाव, नए फ़ीचर और कभी-कभार की खबरें।",
+  emailPrefsAccountNote: "अकाउंट वाले ईमेल, जैसे पासवर्ड रीसेट, हमेशा भेजे जाते हैं।",
+  emailPrefsNeedEmail: "ये पाने के लिए ऊपर ईमेल जोड़ें।",
+  emailPrefsOn: "चालू",
+  emailPrefsOff: "बंद",
+  emailPrefsSavedOn: "आपको SendMyBeat से ईमेल मिलेंगे।",
+  emailPrefsSavedOff: "SendMyBeat के ईमेल बंद हैं।",
+  emailPrefsFailed: "आपकी ईमेल पसंद सेव नहीं हो पाई। फिर कोशिश करें।"
 };
 
 export default settings;

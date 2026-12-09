@@ -29,8 +29,8 @@ const settings = {
   email: "Email",
   saved: "Salvo",
   notSet: "Não definido",
-  emailUsedFor: "Usado só para redefinir sua senha se você esquecer.",
-  emailAddHint: "Adicione um email para redefinir sua senha se esquecer. Só usamos para isso.",
+  emailUsedFor: "Usado para redefinir sua senha se você esquecer, e para emails de novidades só se você ativar abaixo.",
+  emailAddHint: "Adicione um email para redefinir sua senha se esquecer. Só mandamos novidades se você ativar abaixo.",
   saving: "Salvando...",
   save: "Salvar",
   emailSaved: "Email salvo.",
@@ -124,7 +124,16 @@ const settings = {
   contact: "Contato",
   privacyPolicy: "Política de privacidade",
   terms: "Termos",
-  logOut: "Sair"
+  logOut: "Sair",
+  emailPrefsTitle: "Emails do SendMyBeat",
+  emailPrefsBody: "Os escolhidos do Beat da semana, recursos novos e uma novidade de vez em quando.",
+  emailPrefsAccountNote: "Emails da conta, como os de redefinir senha, sempre são enviados.",
+  emailPrefsNeedEmail: "Adicione um email acima para receber.",
+  emailPrefsOn: "Ativado",
+  emailPrefsOff: "Desativado",
+  emailPrefsSavedOn: "Você vai receber emails do SendMyBeat.",
+  emailPrefsSavedOff: "Os emails do SendMyBeat estão desativados.",
+  emailPrefsFailed: "Não deu pra salvar sua escolha de emails. Tente de novo."
 };
 
 export default settings;

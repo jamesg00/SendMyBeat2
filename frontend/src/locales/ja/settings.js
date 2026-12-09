@@ -29,8 +29,8 @@ const settings = {
   email: "メール",
   saved: "保存済み",
   notSet: "未設定",
-  emailUsedFor: "パスワードを忘れたときの再設定にだけ使います。",
-  emailAddHint: "メールを追加すると、パスワードを忘れたときに再設定できます。それ以外には使いません。",
+  emailUsedFor: "パスワードを忘れたときの再設定に使います。お知らせメールは、下でオンにしたときだけ送ります。",
+  emailAddHint: "メールを追加すると、パスワードを忘れたときに再設定できます。お知らせメールは、下でオンにしたときだけ送ります。",
   saving: "保存中...",
   save: "保存",
   emailSaved: "メールを保存しました。",
@@ -124,7 +124,16 @@ const settings = {
   contact: "お問い合わせ",
   privacyPolicy: "プライバシーポリシー",
   terms: "利用規約",
-  logOut: "ログアウト"
+  logOut: "ログアウト",
+  emailPrefsTitle: "SendMyBeatからのメール",
+  emailPrefsBody: "今週のビートの選出、新機能、ときどきのお知らせ。",
+  emailPrefsAccountNote: "パスワード再設定などのアカウントに関するメールは常に届きます。",
+  emailPrefsNeedEmail: "受け取るには、上でメールを追加してください。",
+  emailPrefsOn: "オン",
+  emailPrefsOff: "オフ",
+  emailPrefsSavedOn: "SendMyBeatからのメールが届くようになりました。",
+  emailPrefsSavedOff: "SendMyBeatからのメールをオフにしました。",
+  emailPrefsFailed: "メールの設定を保存できませんでした。もう一度お試しください。"
 };
 
 export default settings;

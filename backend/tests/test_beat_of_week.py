@@ -95,11 +95,12 @@ class TestRoutes(unittest.IsolatedAsyncioTestCase):
         server._invalidate_beat_of_week_cache()
         self.admin = {"id": "admin_1", "username": "admin"}
         self.email = "ghost@example.com"
+        self.opt_in = True
 
     async def _user(self, query, *_args, **_kwargs):
         if query.get("id") != "u1":
             return None
-        return {"id": "u1", "username": "lilghost", "email": self.email}
+        return {"id": "u1", "username": "lilghost", "email": self.email, "email_opt_in": self.opt_in}
 
     async def test_requires_admin(self):
         with patch("backend.server._is_admin_user", return_value=False):
@@ -126,6 +127,21 @@ class TestRoutes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(to, self.email)
         self.assertIn("Midnight", subject)
         self.assertIn("<html", html)
+        self.assertIn("/api/email/unsubscribe?token=", send.await_args.kwargs["unsubscribe_url"])
+        self.assertIn("/unsubscribe?token=", html)
+
+    async def test_no_congrats_email_without_a_yes_to_emails(self):
+        send = AsyncMock(return_value=True)
+        for choice in (None, False):
+            self.opt_in = choice
+            with patch("backend.server._is_admin_user", return_value=True), \
+                    patch("backend.server._email_sending_configured", return_value=True), \
+                    patch("backend.server._send_account_email", new=send):
+                out = await server.admin_set_beat_of_week(
+                    BeatOfWeekRequest(user_id="u1", youtube_url=f"https://youtu.be/{VID}"), current_user=self.admin
+                )
+            self.assertEqual(out["email_status"], "not_opted_in")
+        send.assert_not_awaited()
 
     async def test_no_email_when_unchecked_or_missing(self):
         send = AsyncMock(return_value=True)

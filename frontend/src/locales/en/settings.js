@@ -30,8 +30,8 @@ const settings = {
   email: "Email",
   saved: "Saved",
   notSet: "Not set",
-  emailUsedFor: "Used only to reset your password if you forget it.",
-  emailAddHint: "Add an email so you can reset your password if you forget it. We only use it for that.",
+  emailUsedFor: "Used to reset your password if you forget it, and for news emails only if you turn them on below.",
+  emailAddHint: "Add an email so you can reset your password if you forget it. We only send news emails if you turn them on below.",
   saving: "Saving...",
   save: "Save",
   emailSaved: "Email saved.",
@@ -125,7 +125,16 @@ const settings = {
   contact: "Contact",
   privacyPolicy: "Privacy policy",
   terms: "Terms",
-  logOut: "Log out"
+  logOut: "Log out",
+  emailPrefsTitle: "Emails from SendMyBeat",
+  emailPrefsBody: "Beat of the Week picks, new features and the occasional news.",
+  emailPrefsAccountNote: "Account emails, like password resets, always send.",
+  emailPrefsNeedEmail: "Add an email above to get these.",
+  emailPrefsOn: "On",
+  emailPrefsOff: "Off",
+  emailPrefsSavedOn: "You'll get emails from SendMyBeat.",
+  emailPrefsSavedOff: "Emails from SendMyBeat are off.",
+  emailPrefsFailed: "Couldn't save your email choice. Try again."
 };
 
 export default settings;

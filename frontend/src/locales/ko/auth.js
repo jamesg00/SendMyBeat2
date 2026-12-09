@@ -65,7 +65,24 @@ const auth = {
   pnNeedName: "쓰고 있는 이름을 입력하세요.",
   pnMin: "{count}자 이상이어야 해요.",
   pnMax: "최대 {count}자예요.",
-  pnSaveFailed: "이름을 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요."
+  pnSaveFailed: "이름을 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.",
+  pnEmailOptIn: "이번 주의 비트 선정이나 새 기능 같은 SendMyBeat 소식을 이메일로 받을게요.",
+  pnEmailOptInNote: "설정에서 언제든 바꿀 수 있어요.",
+  unsubWorking: "수신 거부하는 중…",
+  unsubDoneTitle: "수신 거부됐어요",
+  unsubDoneBody: "이제 SendMyBeat 소식 이메일을 보내지 않을게요. 비밀번호 재설정 같은 계정 이메일은 계속 받아요.",
+  unsubTurnBackOn: "이메일 다시 받기",
+  unsubTurningOn: "다시 켜는 중…",
+  unsubBackOnTitle: "이메일을 다시 받아요",
+  unsubBackOnBody: "이번 주의 비트 선정이나 새 기능 같은 SendMyBeat 소식을 다시 받아요. 설정에서 언제든 바꿀 수 있어요.",
+  unsubFailedTitle: "링크가 작동하지 않았어요",
+  unsubMissingLink: "이 수신 거부 링크에 코드가 없어요. 이메일의 링크를 다시 열거나 설정에서 이메일을 꺼 주세요.",
+  unsubBadLink: "이 링크는 작동하지 않아요. 대신 설정에서 이메일 수신 여부를 바꿔 주세요.",
+  unsubNoAccount: "그 계정은 더 이상 없어요.",
+  unsubGeneric: "이메일 수신 설정을 바꾸지 못했어요. 다시 시도하거나 설정에서 바꿔 주세요.",
+  unsubResubFailed: "이메일을 다시 켜지 못했어요. 다시 시도하거나 설정에서 켜 주세요.",
+  unsubOpenSettings: "설정 열기",
+  unsubLogIn: "SendMyBeat에 로그인"
 };
 
 export default auth;

@@ -1,8 +1,8 @@
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import * as WebBrowser from 'expo-web-browser';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { useAuth } from '@/api/auth';
@@ -43,7 +43,7 @@ export default function ProfileScreen() {
   const language = useLanguage();
   const themeId = useThemeId();
   const { plan: stylePlan, setPlan: setStylePlan } = usePlan();
-  const { user, signOut } = useAuth();
+  const { user, signOut, refreshUser } = useAuth();
   const sub = useSubscription();
   const yt = useRequest(api.youtubeStatus);
   const descriptions = useRequest(api.descriptions);
@@ -59,7 +59,9 @@ export default function ProfileScreen() {
       reloadMe();
       void refreshSubscription();
       void refreshInbox();
-    }, [reloadMe, refreshInbox]),
+      // Picks up an email choice made on the website.
+      void refreshUser();
+    }, [reloadMe, refreshInbox, refreshUser]),
   );
 
   const plan = planName(sub);
@@ -194,6 +196,7 @@ export default function ProfileScreen() {
             }
             onPress={() => site('/dashboard')}
           />
+          <EmailsRow />
           <ListRow title={t('prefs.privacy')} right={<Text style={s.external}>↗</Text>} onPress={() => site('/privacy-policy')} />
           <ListRow title={t('prefs.terms')} right={<Text style={s.external}>↗</Text>} onPress={() => site('/terms')} last />
         </ListGroup>
@@ -208,6 +211,55 @@ export default function ProfileScreen() {
         <Text style={s.aboutText}>SendMyBeat {Constants.expoConfig?.version ?? ''}</Text>
       </View>
     </Screen>
+  );
+}
+
+// Marketing email consent. Saves on every flip: shows the new value straight away and goes back if the save fails.
+// null (never asked) counts as off. Phone accounts may have no email yet; the choice still saves for when they add one.
+function EmailsRow() {
+  const t = useT();
+  const C = useColors();
+  const { user, updateUser } = useAuth();
+  const [pending, setPending] = useState<boolean | null>(null);
+  const [failed, setFailed] = useState(false);
+  const on = pending ?? !!user?.email_opt_in;
+
+  const toggle = async (next: boolean) => {
+    if (pending !== null) return;
+    setPending(next);
+    setFailed(false);
+    try {
+      const res = await api.setEmailPreferences(next);
+      updateUser({ email_opt_in: res.email_opt_in, email_opt_in_at: res.email_opt_in_at });
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const subtitle = failed
+    ? t('prefs.emailsFailed')
+    : user?.email
+      ? t('prefs.emailsHint')
+      : `${t('prefs.emailsHint')}\n${t('prefs.emailsNoEmail')}`;
+
+  return (
+    <ListRow
+      title={t('prefs.emails')}
+      subtitle={subtitle}
+      height={64}
+      right={
+        <Switch
+          value={on}
+          onValueChange={(v) => void toggle(v)}
+          trackColor={{ false: C.card2, true: C.acc }}
+          thumbColor="#FFFFFF"
+          ios_backgroundColor={C.card2}
+          accessibilityLabel={t('prefs.emails')}
+        />
+      }
+    />
   );
 }
 

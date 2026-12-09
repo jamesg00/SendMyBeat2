@@ -65,7 +65,24 @@ const auth = {
   pnNeedName: "Gib den Namen ein, unter dem du bekannt bist.",
   pnMin: "Mindestens {count} Zeichen.",
   pnMax: "Maximal {count} Zeichen.",
-  pnSaveFailed: "Name konnte nicht gespeichert werden. Prüf deine Verbindung und versuch's nochmal."
+  pnSaveFailed: "Name konnte nicht gespeichert werden. Prüf deine Verbindung und versuch's nochmal.",
+  pnEmailOptIn: "Schick mir News von SendMyBeat, zum Beispiel die Picks für den Beat der Woche und neue Features.",
+  pnEmailOptInNote: "Das kannst du jederzeit in den Einstellungen ändern.",
+  unsubWorking: "Wird abgemeldet…",
+  unsubDoneTitle: "Du bist abgemeldet",
+  unsubDoneBody: "Du bekommst keine News-E-Mails von SendMyBeat mehr. Konto-E-Mails wie zum Zurücksetzen des Passworts kommen weiterhin.",
+  unsubTurnBackOn: "E-Mails wieder einschalten",
+  unsubTurningOn: "Wird wieder eingeschaltet…",
+  unsubBackOnTitle: "E-Mails sind wieder an",
+  unsubBackOnBody: "Du bekommst wieder News von SendMyBeat, zum Beispiel die Picks für den Beat der Woche und neue Features. Das kannst du jederzeit in den Einstellungen ändern.",
+  unsubFailedTitle: "Der Link hat nicht funktioniert",
+  unsubMissingLink: "Diesem Abmeldelink fehlt sein Code. Öffne den Link aus der E-Mail nochmal oder schalte die E-Mails in den Einstellungen aus.",
+  unsubBadLink: "Dieser Link funktioniert nicht. Ändere deine E-Mail-Auswahl stattdessen in den Einstellungen.",
+  unsubNoAccount: "Dieses Konto gibt es nicht mehr.",
+  unsubGeneric: "Deine E-Mail-Auswahl konnte nicht gespeichert werden. Versuch's nochmal oder ändere sie in den Einstellungen.",
+  unsubResubFailed: "E-Mails konnten nicht wieder eingeschaltet werden. Versuch's nochmal oder schalte sie in den Einstellungen ein.",
+  unsubOpenSettings: "Einstellungen öffnen",
+  unsubLogIn: "Bei SendMyBeat anmelden"
 };
 
 export default auth;

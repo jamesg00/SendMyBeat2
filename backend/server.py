@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, UploadFile, File, Form, Request, Response
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, UploadFile, File, Form, Request, Response, Query
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
@@ -73,6 +73,7 @@ try:
     from backend.services import banner_crop as banner_crop_service
     from backend.services import producer_page as producer_page_service
     from backend.services import beat_of_week as beat_of_week_service
+    from backend.services import email_consent as email_consent_service
     from backend.services import growth_metrics as growth_metrics_service  # noqa: F401
     from backend.models_spotlight import (
         ProducerProfile,
@@ -113,6 +114,7 @@ except ImportError:
     from services import banner_crop as banner_crop_service
     from services import producer_page as producer_page_service
     from services import beat_of_week as beat_of_week_service
+    from services import email_consent as email_consent_service
     from services import growth_metrics as growth_metrics_service
     from models_spotlight import (
         ProducerProfile,
@@ -1670,6 +1672,10 @@ class User(BaseModel):
     needs_producer_name: bool = False
     # False for Google-only accounts (Settings asks them to type DELETE instead of a password).
     has_password: bool = True
+    # Whether SendMyBeat may email them news (Beat of the Week, announcements). None = never asked,
+    # which counts as no. Account emails like password reset don't depend on it.
+    email_opt_in: Optional[bool] = None
+    email_opt_in_at: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 def _normalize_email(value: Optional[str]) -> Optional[str]:
@@ -1747,6 +1753,9 @@ class UserLogin(BaseModel):
 
 class ProducerNameRequest(BaseModel):
     name: str = Field(..., max_length=64)
+    # The first-run screen's "Email me SendMyBeat news" checkbox (unticked by default).
+    # Older app builds don't send it, which leaves the choice unasked.
+    email_opt_in: Optional[bool] = None
 
     @field_validator("name")
     @classmethod
@@ -1783,6 +1792,10 @@ class AccountEmailRequest(BaseModel):
     @classmethod
     def validate_email_field(cls, value: Optional[str]) -> Optional[str]:
         return _normalize_email(value)
+
+class EmailPreferencesRequest(BaseModel):
+    email_opt_in: bool
+
 
 class ReminderSettingsRequest(BaseModel):
     email_enabled: bool = False
@@ -6178,6 +6191,7 @@ def _send_email_notification(
     message: str,
     html_body: Optional[str] = None,
     reply_to: Optional[str] = None,
+    unsubscribe_url: Optional[str] = None,
 ) -> bool:
     if not SENDGRID_API_KEY or not SENDGRID_FROM_EMAIL or not to_email:
         return False
@@ -6192,6 +6206,11 @@ def _send_email_notification(
     }
     if reply_to:
         payload["reply_to"] = {"email": reply_to}
+    if unsubscribe_url:
+        payload["headers"] = {
+            "List-Unsubscribe": f"<{unsubscribe_url}>",
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        }
     try:
         resp = requests.post(
             "https://api.sendgrid.com/v3/mail/send",
@@ -6213,6 +6232,7 @@ def _send_smtp_email(
     message: str,
     html_body: Optional[str] = None,
     reply_to: Optional[str] = None,
+    unsubscribe_url: Optional[str] = None,
 ) -> bool:
     """Send an email (plain text, plus an HTML version when given) through the configured SMTP
     server. Blocking; call via asyncio.to_thread. Same path Beat of the Week congrats use."""
@@ -6229,6 +6249,10 @@ def _send_smtp_email(
     msg["To"] = to_email
     if reply_to:
         msg["Reply-To"] = reply_to
+    if unsubscribe_url:
+        # Gmail and Apple Mail show their own Unsubscribe button for this (one-click, RFC 8058).
+        msg["List-Unsubscribe"] = f"<{unsubscribe_url}>"
+        msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
     msg.set_content(message)
     if html_body:
         msg.add_alternative(html_body, subtype="html")
@@ -6261,11 +6285,17 @@ async def _send_account_email(
     message: str,
     html_body: Optional[str] = None,
     reply_to: Optional[str] = None,
+    unsubscribe_url: Optional[str] = None,
 ) -> bool:
-    """SMTP first (free), then SendGrid if that's set up instead. Used by Beat of the Week and Contact."""
-    if SMTP_HOST and await asyncio.to_thread(_send_smtp_email, to_email, subject, message, html_body, reply_to):
+    """SMTP first (free), then SendGrid if that's set up instead. Used by Beat of the Week and Contact.
+    News emails pass unsubscribe_url (the one-click address); account emails like resets don't."""
+    if SMTP_HOST and await asyncio.to_thread(
+        _send_smtp_email, to_email, subject, message, html_body, reply_to, unsubscribe_url
+    ):
         return True
-    return await asyncio.to_thread(_send_email_notification, to_email, subject, message, html_body, reply_to)
+    return await asyncio.to_thread(
+        _send_email_notification, to_email, subject, message, html_body, reply_to, unsubscribe_url
+    )
 
 
 def _password_reset_token_hash(token: str) -> str:
@@ -6388,6 +6418,8 @@ async def login(user_data: UserLogin, request: Request):
         is_admin=_is_admin_user(user_doc),
         email=user_doc.get('email'),
         needs_producer_name=bool(user_doc.get('needs_producer_name')),
+        email_opt_in=user_doc.get('email_opt_in'),
+        email_opt_in_at=user_doc.get('email_opt_in_at'),
         created_at=datetime.fromisoformat(user_doc['created_at']) if isinstance(user_doc['created_at'], str) else user_doc['created_at']
     )
     
@@ -6431,6 +6463,10 @@ async def set_producer_name(body: ProducerNameRequest, current_user: dict = Depe
         )
     else:
         await db.users.update_one({"id": user_doc["id"]}, {"$set": {"needs_producer_name": False}})
+    if body.email_opt_in is not None:
+        consent = email_consent_service.consent_fields(body.email_opt_in, "signup")
+        await db.users.update_one({"id": user_doc["id"]}, {"$set": consent})
+        user_doc.update(consent)
     await _ensure_producer_profile(user_doc["id"], name)
 
     created_at = user_doc.get("created_at")
@@ -6614,6 +6650,54 @@ async def update_account_email(body: AccountEmailRequest, current_user: dict = D
     else:
         await db.users.update_one({"id": current_user["id"]}, {"$unset": {"email": ""}})
     return {"success": True, "email": body.email}
+
+
+@api_router.put("/auth/email-preferences")
+async def update_email_preferences(body: EmailPreferencesRequest, current_user: dict = Depends(get_current_user)):
+    """Settings: turn emails from SendMyBeat (Beat of the Week, news) on or off."""
+    _enforce_action_rate_limit(
+        f"email_prefs:{current_user['id']}", limit=30, window_seconds=3600,
+        detail_message="Too many changes. Try again in a bit.",
+    )
+    consent = email_consent_service.consent_fields(body.email_opt_in, "settings")
+    await db.users.update_one({"id": current_user["id"]}, {"$set": consent})
+    return {"success": True, "email_opt_in": consent["email_opt_in"], "email_opt_in_at": consent["email_opt_in_at"]}
+
+
+def _email_unsubscribe_links(user_id: str) -> dict:
+    """The footer link (a page on the site) and the one-click address mail apps use."""
+    token = email_consent_service.make_unsubscribe_token(user_id, JWT_SECRET)
+    return {
+        "page": email_consent_service.unsubscribe_page_url(FRONTEND_URL, token),
+        "one_click": email_consent_service.one_click_url(BACKEND_URL, token),
+    }
+
+
+async def _set_email_choice_from_link(token: str, opt_in: bool, request: Request) -> dict:
+    await _check_rate_limit_persistent(f"email:unsubscribe:{_client_ip(request)}", 30, 3600)
+    user_id = email_consent_service.read_unsubscribe_token(token, JWT_SECRET)
+    if not user_id:
+        raise HTTPException(status_code=400, detail="This link doesn't work. Change your email choice in Settings instead.")
+    result = await db.users.update_one(
+        {"id": user_id, "deleted": {"$ne": True}},
+        {"$set": email_consent_service.consent_fields(opt_in, "unsubscribe_link")},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="That account doesn't exist anymore.")
+    return {"success": True, "email_opt_in": opt_in}
+
+
+@api_router.post("/email/unsubscribe")
+async def email_unsubscribe(request: Request, token: str = Query(..., max_length=300)):
+    """The Unsubscribe link in emails (and mail apps' one-click unsubscribe). No sign-in needed:
+    the signed token only turns this one account's emails off."""
+    return await _set_email_choice_from_link(token, False, request)
+
+
+@api_router.post("/email/resubscribe")
+async def email_resubscribe(request: Request, token: str = Query(..., max_length=300)):
+    """"Changed your mind?" on the unsubscribe page: turns emails back on with the same link."""
+    return await _set_email_choice_from_link(token, True, request)
 
 @api_router.post("/theme/generate", response_model=ThemeGenerateResponse)
 async def generate_theme(request: ThemeGenerateRequest, current_user: dict = Depends(get_current_user)):
@@ -13444,6 +13528,12 @@ async def _beat_of_week_recipient(user_id: str) -> Optional[str]:
     return email if "@" in email else None
 
 
+async def _user_said_yes_to_email(user_id: str) -> bool:
+    """Whether this producer said yes to emails from SendMyBeat (unasked counts as no)."""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "email_opt_in": 1, "deleted": 1})
+    return email_consent_service.can_email(user)
+
+
 async def _beat_of_week_email(request: BeatOfWeekRequest) -> tuple[dict, dict]:
     producer = await _beat_of_week_producer(request.user_id)
     if not producer:
@@ -13454,6 +13544,7 @@ async def _beat_of_week_email(request: BeatOfWeekRequest) -> tuple[dict, dict]:
         title=beat_of_week_service.clean_text(request.title, beat_of_week_service.TITLE_MAX),
         note=beat_of_week_service.clean_text(request.note, beat_of_week_service.NOTE_MAX),
         site_url=FRONTEND_URL,
+        unsubscribe_url=_email_unsubscribe_links(request.user_id)["page"],
     )
     return producer, email
 
@@ -13483,7 +13574,7 @@ async def admin_beat_of_week_producers(search: str = "", current_user: dict = De
     query: dict[str, Any] = {"deleted": {"$ne": True}}
     if text:
         query["username"] = {"$regex": re.escape(text), "$options": "i"}
-    users = await db.users.find(query, {"_id": 0, "id": 1, "username": 1, "email": 1}).sort("created_at", -1).to_list(12)
+    users = await db.users.find(query, {"_id": 0, "id": 1, "username": 1, "email": 1, "email_opt_in": 1}).sort("created_at", -1).to_list(12)
     ids = [u["id"] for u in users if u.get("id")]
     profiles = {
         p["user_id"]: p
@@ -13505,6 +13596,8 @@ async def admin_beat_of_week_producers(search: str = "", current_user: dict = De
             # Their top beat, when it's a YouTube video, so the admin can use it with one tap.
             "top_beat_youtube": top_beat if beat_of_week_service.youtube_video_id(top_beat) else None,
             "email": beat_of_week_service.mask_email(recipient),
+            # Beat of the Week congrats only go to producers who said yes to emails.
+            "email_opt_in": email_consent_service.can_email(user),
         })
     return {"producers": out}
 
@@ -13514,7 +13607,12 @@ async def admin_preview_beat_of_week(request: BeatOfWeekRequest, current_user: d
     _require_admin(current_user)
     _, email = await _beat_of_week_email(request)
     recipient = await _beat_of_week_recipient(request.user_id)
-    return {"subject": email["subject"], "html": email["html"], "to": beat_of_week_service.mask_email(recipient)}
+    return {
+        "subject": email["subject"],
+        "html": email["html"],
+        "to": beat_of_week_service.mask_email(recipient),
+        "email_opt_in": await _user_said_yes_to_email(request.user_id),
+    }
 
 
 @api_router.post("/admin/beat-of-week")
@@ -13542,10 +13640,15 @@ async def admin_set_beat_of_week(request: BeatOfWeekRequest, current_user: dict 
         recipient = await _beat_of_week_recipient(request.user_id)
         if not recipient:
             doc["email_status"] = "no_email"
+        elif not await _user_said_yes_to_email(request.user_id):
+            doc["email_status"] = "not_opted_in"
         elif not _email_sending_configured():
             doc["email_status"] = "not_configured"
         else:
-            sent = await _send_account_email(recipient, email["subject"], email["text"], email["html"])
+            sent = await _send_account_email(
+                recipient, email["subject"], email["text"], email["html"],
+                unsubscribe_url=_email_unsubscribe_links(request.user_id)["one_click"],
+            )
             doc["email_status"] = "sent" if sent else "failed"
             doc["email_to"] = beat_of_week_service.mask_email(recipient)
     await collection.insert_one(dict(doc))

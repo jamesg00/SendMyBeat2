@@ -66,7 +66,24 @@ const auth = {
   pnNeedName: "Type the name you go by.",
   pnMin: "At least {count} characters.",
   pnMax: "{count} characters max.",
-  pnSaveFailed: "Couldn't save that name. Check your connection and try again."
+  pnSaveFailed: "Couldn't save that name. Check your connection and try again.",
+  pnEmailOptIn: "Email me SendMyBeat news, like Beat of the Week picks and new features.",
+  pnEmailOptInNote: "You can change this anytime in Settings.",
+  unsubWorking: "Unsubscribing…",
+  unsubDoneTitle: "You're unsubscribed",
+  unsubDoneBody: "You won't get news emails from SendMyBeat anymore. Account emails like password resets still come.",
+  unsubTurnBackOn: "Turn emails back on",
+  unsubTurningOn: "Turning them back on…",
+  unsubBackOnTitle: "Emails are back on",
+  unsubBackOnBody: "You'll get SendMyBeat news again, like Beat of the Week picks and new features. You can change this anytime in Settings.",
+  unsubFailedTitle: "That link didn't work",
+  unsubMissingLink: "This unsubscribe link is missing its code. Open the link from the email again, or turn emails off in Settings.",
+  unsubBadLink: "This link doesn't work. Change your email choice in Settings instead.",
+  unsubNoAccount: "That account doesn't exist anymore.",
+  unsubGeneric: "Couldn't update your email choice. Try again, or change it in Settings.",
+  unsubResubFailed: "Couldn't turn emails back on. Try again, or turn them on in Settings.",
+  unsubOpenSettings: "Open Settings",
+  unsubLogIn: "Log in to SendMyBeat"
 };
 
 export default auth;

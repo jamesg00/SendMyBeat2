@@ -65,7 +65,24 @@ const auth = {
   pnNeedName: "Escribe el nombre que usas.",
   pnMin: "Mínimo {count} caracteres.",
   pnMax: "Máximo {count} caracteres.",
-  pnSaveFailed: "No se pudo guardar ese nombre. Revisa tu conexión e inténtalo de nuevo."
+  pnSaveFailed: "No se pudo guardar ese nombre. Revisa tu conexión e inténtalo de nuevo.",
+  pnEmailOptIn: "Envíame novedades de SendMyBeat, como los elegidos del Beat de la semana y funciones nuevas.",
+  pnEmailOptInNote: "Puedes cambiarlo cuando quieras en Ajustes.",
+  unsubWorking: "Dándote de baja…",
+  unsubDoneTitle: "Te diste de baja",
+  unsubDoneBody: "Ya no te llegarán emails de novedades de SendMyBeat. Los emails de tu cuenta, como los de restablecer contraseña, siguen llegando.",
+  unsubTurnBackOn: "Volver a activar los emails",
+  unsubTurningOn: "Activándolos de nuevo…",
+  unsubBackOnTitle: "Los emails están activados otra vez",
+  unsubBackOnBody: "Te volverán a llegar las novedades de SendMyBeat, como los elegidos del Beat de la semana y funciones nuevas. Puedes cambiarlo cuando quieras en Ajustes.",
+  unsubFailedTitle: "Ese enlace no funcionó",
+  unsubMissingLink: "A este enlace para darte de baja le falta su código. Abre otra vez el enlace del email o desactiva los emails en Ajustes.",
+  unsubBadLink: "Este enlace no funciona. Cambia tu preferencia de emails en Ajustes.",
+  unsubNoAccount: "Esa cuenta ya no existe.",
+  unsubGeneric: "No se pudo actualizar tu preferencia de emails. Inténtalo de nuevo o cámbiala en Ajustes.",
+  unsubResubFailed: "No se pudieron volver a activar los emails. Inténtalo de nuevo o actívalos en Ajustes.",
+  unsubOpenSettings: "Abrir Ajustes",
+  unsubLogIn: "Iniciar sesión en SendMyBeat"
 };
 
 export default auth;
