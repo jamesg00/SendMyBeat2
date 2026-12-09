@@ -70,6 +70,8 @@ export default function AdminGrowth() {
   const suggestions = data?.suggestions || [];
   const funnel7 = data?.funnel_7d || {};
   const funnel28 = data?.funnel_28d || {};
+  const visits = data?.visits || {};
+  const visitTrend = visits.trend || [];
   const rated7 = Number(quality7.good || 0) + Number(quality7.fair || 0) + Number(quality7.bad || 0);
 
   return (
@@ -149,6 +151,28 @@ export default function AdminGrowth() {
               hint="Payers needed at a ~$6.50 blend ($5 Plus / $10 Pro)"
             />
           </div>
+        </section>
+
+        <section className="smb-card">
+          <div className="smb-card-head">
+            <h2 className="smb-card-title">Daily visitors</h2>
+            <span className="smb-mono smb-t3 text-xs">
+              Pacific days · signed in on site or app{visits.tracked_since ? ` · counting since ${visits.tracked_since}` : " · no visits saved yet"}
+            </span>
+          </div>
+          <div className="adm-trend">
+            {visitTrend.map((day) => (
+              <div key={day.day} className="adm-trend-day">
+                <span className="smb-mono smb-t3 text-xs">{String(day.day).slice(5)}</span>
+                <b>{number(day.visitors)}</b>
+                <span className="smb-t3 text-xs">{number(day.returning)} returning · {number(day.new)} new</span>
+              </div>
+            ))}
+          </div>
+          <p className="smb-t3 text-xs">
+            Of {number(visits.signups)} sign-ups in the last {number(visits.days)} days, {number(visits.came_back)} came back on a later day and{" "}
+            {number(visits.came_back_7d)} came back a week or more later.
+          </p>
         </section>
 
         <section className="smb-card">

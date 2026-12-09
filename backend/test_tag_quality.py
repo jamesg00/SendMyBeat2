@@ -108,10 +108,13 @@ async def test_admin_growth_requires_admin_and_returns_report():
     }
     with patch.object(server, "_is_admin_user", return_value=True), patch.object(
         server.growth_metrics_service, "build_growth_report", AsyncMock(return_value=report)
+    ), patch.object(
+        server.last_seen_service, "build_visits_report", AsyncMock(return_value={"today": {"visitors": 2}})
     ):
         result = await server.get_admin_growth({"id": "admin"})
     assert result["today"]["dau"] == 3
     assert result["suggestions"]
+    assert result["visits"]["today"]["visitors"] == 2
 
 
 def test_improvement_suggestions_flag_bad_ratings_and_upload_gap():

@@ -79,6 +79,7 @@ const PrivacyPolicy = () => {
                 <li>IP addresses, used for rate limits and to stop abuse. For the free tag runs we keep a one-way hash of your IP and a random ID saved in your browser.</li>
                 <li>Push notification tokens if you allow notifications in the mobile app</li>
                 <li>Usage records such as how many AI generations you used</li>
+                <li>The days you were signed in and when you were last seen, so we can tell whether SendMyBeat is useful enough that producers come back</li>
               </ul>
             </PolicySection>
 
