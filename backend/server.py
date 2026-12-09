@@ -75,6 +75,7 @@ try:
     from backend.services import beat_of_week as beat_of_week_service
     from backend.services import email_consent as email_consent_service
     from backend.services import growth_metrics as growth_metrics_service  # noqa: F401
+    from backend.services import last_seen as last_seen_service
     from backend.models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
@@ -116,6 +117,7 @@ except ImportError:
     from services import beat_of_week as beat_of_week_service
     from services import email_consent as email_consent_service
     from services import growth_metrics as growth_metrics_service
+    from services import last_seen as last_seen_service
     from models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
@@ -2963,10 +2965,12 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
             raise HTTPException(status_code=401, detail="Invalid token")
         existing_user = await db.users.find_one(
             {"id": user_id, "deleted": {"$ne": True}},
-            {"_id": 0, "id": 1, "username": 1},
+            {"_id": 0, "id": 1, "username": 1, **last_seen_service.SEEN_FIELDS},
         )
         if not existing_user:
             raise HTTPException(status_code=401, detail="User no longer exists.")
+        # First signed-in request of the Pacific day: save last_seen_at / active_days (once a day).
+        await last_seen_service.record_seen(db, existing_user)
         return {"id": user_id, "username": username}
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
@@ -13924,7 +13928,9 @@ async def admin_feature_on_spotlight(user_id: str, request: AdminSpotlightFeatur
 async def get_admin_growth(current_user: dict = Depends(get_current_user)):
     """DAU, tag quality mix, and short improvement tips for the Growth admin board."""
     _require_admin(current_user)
-    return await growth_metrics_service.build_growth_report(db)
+    report = await growth_metrics_service.build_growth_report(db)
+    report["visits"] = await last_seen_service.build_visits_report(db)
+    return report
 
 
 @api_router.get("/admin/costs")
@@ -14408,6 +14414,7 @@ async def _ensure_indexes() -> None:
         (db.security_rate_limits, [("key", 1)], {}),
         (db.tag_history, [("user_id", 1)], {}),
         (db.users, [("google_sub", 1)], {"sparse": True}),  # Google sign-in
+        (db.users, [("active_days", 1)], {}),  # daily visitors on the Growth board
         (db.oauth_states, [("state_hash", 1)], {}),
         # Free tag run counters, one doc per key per day ("ip:<hash>:<day>", "visitor:<hash>:<day>",
         # "site:<day>"). The day keeps keys unique, so the index from the one-run-ever days stays.
