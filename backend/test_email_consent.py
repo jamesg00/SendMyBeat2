@@ -214,3 +214,10 @@ def test_smtp_news_email_carries_one_click_unsubscribe_headers():
         assert server._send_smtp_email("a@b.com", "s", "m", unsubscribe_url="https://api.example.com/api/email/unsubscribe?token=x")
     assert sent["msg"]["List-Unsubscribe"] == "<https://api.example.com/api/email/unsubscribe?token=x>"
     assert sent["msg"]["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
+
+
+def test_existing_accounts_default_skips_anyone_who_chose():
+    f = email_consent.EXISTING_ACCOUNTS_FILTER
+    assert f["email_opt_in"] is None
+    assert f["needs_producer_name"] == {"$ne": True}
+    assert email_consent.consent_fields(True, "existing_account")["email_opt_in_source"] == "existing_account"
