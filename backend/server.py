@@ -3712,6 +3712,12 @@ async def _touch_upload_job_heartbeat(
     )
 
 
+def _job_cancel_error_code(cancelled_by: Optional[str]) -> str:
+    """USER_CANCELLED when the job's owner pressed Cancel, ADMIN_CANCELLED for an admin clear or
+    an older job that has no record of who asked."""
+    return "USER_CANCELLED" if str(cancelled_by or "").strip().lower() == "user" else "ADMIN_CANCELLED"
+
+
 async def _assert_job_not_cancel_requested(job_id: str, *, stage: str) -> None:
     job_doc = await _get_background_job(job_id)
     if job_doc and job_doc.get("cancel_requested"):
@@ -5231,17 +5237,20 @@ async def _process_youtube_upload_job(job: dict) -> None:
         )
     except JobCancelledError as exc:
         await _release_free_upload_for_job(job)
+        cancelled_doc = await _get_background_job(job_id) or {}
+        # Who asked: the owner's Cancel button stamps "user"; admin clears stamp "admin".
+        cancelled_by = str(cancelled_doc.get("cancel_requested_by") or "").strip().lower()
         await _update_upload_job(
             job_id,
             status="cancelled",
             progress=100,
-            message="YouTube upload cancelled.",
+            message="YouTube upload cancelled by the user." if cancelled_by == "user" else "YouTube upload cancelled.",
             error=str(exc),
             extra_updates={
                 "failed_at": _safe_iso_now(),
                 "worker_id": UPLOAD_JOB_WORKER_ID,
-                "error_code": "ADMIN_CANCELLED",
-                "failed_stage": str((await _get_background_job(job_id) or {}).get("stage") or "unknown"),
+                "error_code": _job_cancel_error_code(cancelled_by),
+                "failed_stage": str(cancelled_doc.get("stage") or "unknown"),
                 "last_heartbeat_at": _safe_iso_now(),
             },
         )
@@ -13372,6 +13381,7 @@ async def cancel_my_job(job_id: str, current_user: dict = Depends(get_current_us
             "progress": 100,
             "message": "Cancelled.",
             "cancel_requested": True,
+            "cancel_requested_by": "user",
             "error_code": "USER_CANCELLED",
             "failed_at": now,
             "updated_at": now,
@@ -13383,7 +13393,7 @@ async def cancel_my_job(job_id: str, current_user: dict = Depends(get_current_us
     else:
         await db.upload_jobs.update_one(
             {"id": job_id, "user_id": current_user["id"]},
-            {"$set": {"cancel_requested": True, "message": "Cancelling…", "updated_at": now}},
+            {"$set": {"cancel_requested": True, "cancel_requested_by": "user", "message": "Cancelling…", "updated_at": now}},
         )
     updated = await db.upload_jobs.find_one({"id": job_id, "user_id": current_user["id"]}, {"_id": 0}) or job
     return {"success": True, "cancelled": True, "job": _sanitize_upload_job_doc(updated)}
@@ -14113,6 +14123,7 @@ async def clear_admin_ops_jobs(request: AdminClearJobsRequest, current_user: dic
                 "message": "Job cleared by admin.",
                 "error": "Cleared by admin.",
                 "cancel_requested": True,
+                "cancel_requested_by": "admin",
                 "error_code": "ADMIN_CANCELLED",
                 "failed_stage": "admin_clear",
                 "failed_at": now,
@@ -14156,6 +14167,7 @@ async def clear_admin_ops_job(job_id: str, current_user: dict = Depends(get_curr
                 "message": "Job cleared by admin.",
                 "error": "Cleared by admin.",
                 "cancel_requested": True,
+                "cancel_requested_by": "admin",
                 "error_code": "ADMIN_CANCELLED",
                 "failed_stage": "admin_clear",
                 "failed_at": now,
