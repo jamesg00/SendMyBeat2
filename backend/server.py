@@ -554,6 +554,12 @@ FOUNDING_MEMBER_LIMIT = int(os.environ.get("FOUNDING_MEMBER_LIMIT", "50"))
 TIP_AMOUNTS_CENTS = (300, 500, 1000)
 # Plus runs one background job at a time; Pro gets the job queue.
 BASIC_MAX_ACTIVE_JOBS = 1
+# Short AI checks that run beside other jobs instead of waiting their turn: they finish in
+# seconds, and producers without Pro could be refused a check while an upload was running.
+QUICK_JOB_TYPES = frozenset({"thumbnail_check"})
+# Each check is one AI call. Room for re-checking after every title or picture change, still
+# a brake on scripts.
+THUMBNAIL_CHECK_LIMIT_PER_10_MIN = 25
 PLUS_MONTHLY_AI_CREDITS = int(os.environ.get("PLUS_MONTHLY_AI_CREDITS", "150"))
 PLUS_MONTHLY_UPLOAD_CREDITS = int(os.environ.get("PLUS_MONTHLY_UPLOAD_CREDITS", "60"))
 PLUS_MONTHLY_LLM_COST_CAP_USD = float(os.environ.get("PLUS_MONTHLY_LLM_COST_CAP_USD", "2.50"))
@@ -3373,12 +3379,32 @@ async def _guard_heavy_feature(
         raise HTTPException(status_code=503, detail={"message": controls.get("overload_message"), "code": "heavy_jobs_disabled"})
 
     job_stats = await _get_queue_load()
-    if job_type:
+    if job_type in QUICK_JOB_TYPES:
+        # A quick check runs beside whatever else the producer has going (an upload, a tag
+        # run). It only waits for an earlier check of the same kind, so checks can't pile up.
+        try:
+            same_kind_active = await db.upload_jobs.count_documents(
+                {
+                    "user_id": current_user["id"],
+                    "type": job_type,
+                    "status": {"$in": ["queued", "processing"]},
+                }
+            )
+        except (AttributeError, TypeError):
+            same_kind_active = 0
+        if same_kind_active >= 1:
+            raise HTTPException(
+                status_code=429,
+                detail={"message": "Your last check is still running. It'll be done in a moment.", "code": "check_already_running"},
+            )
+    elif job_type:
         try:
             user_active_jobs = await db.upload_jobs.count_documents(
                 {
                     "user_id": current_user["id"],
                     "status": {"$in": ["queued", "processing"]},
+                    # Quick checks don't count toward the one-job-at-a-time rule.
+                    "type": {"$nin": sorted(QUICK_JOB_TYPES)},
                 }
             )
         except (AttributeError, TypeError):
@@ -12599,9 +12625,9 @@ async def check_thumbnail(
         await _guard_heavy_feature(current_user=current_user, feature_key="thumbnail_check", job_type="thumbnail_check")
         _enforce_action_rate_limit(
             f"thumbnail_check:{current_user['id']}",
-            limit=8,
+            limit=THUMBNAIL_CHECK_LIMIT_PER_10_MIN,
             window_seconds=600,
-            detail_message="Too many thumbnail check requests. Please wait a few minutes.",
+            detail_message="You've checked a lot of thumbnails. Please wait a few minutes.",
         )
 
         if not title.strip() or not tags.strip() or not description.strip():
