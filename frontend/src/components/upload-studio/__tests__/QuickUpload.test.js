@@ -195,6 +195,14 @@ describe("QuickUpload", () => {
     expect(lastPost()).toBeUndefined();
   });
 
+  test("an empty value from the picker never wipes the description", () => {
+    setup();
+    const box = screen.getByRole("textbox", { name: "Description" });
+    fireEvent.change(box, { target: { value: "Keep me" } });
+    fireEvent.change(screen.getByLabelText("Description template"), { target: { value: "" } });
+    expect(box.value).toBe("Keep me");
+  });
+
   test("Escape closes the template name box", () => {
     setup();
     fireEvent.change(screen.getByRole("textbox", { name: "Description" }), { target: { value: "Links: store" } });

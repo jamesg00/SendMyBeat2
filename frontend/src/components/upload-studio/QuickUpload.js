@@ -238,6 +238,9 @@ const QuickUpload = ({
   };
 
   const pickDescription = (value) => {
+    // The picker can report an empty value for a moment (just after a new template is saved, before
+    // the list has it). That isn't a choice, and taking it would wipe the description box.
+    if (!value) return;
     setDescriptionChoice(value);
     setDescription(descriptionContentFor(value, descriptions));
     setTemplateNameOpen(false);
@@ -252,8 +255,8 @@ const QuickUpload = ({
       toast.success(t("studio.quickTemplateSaved", { name }));
       setTemplateNameOpen(false);
       setTemplateName("");
+      onDescriptionSaved?.(response?.data); // add it to the list first, so the picker can show it
       if (response?.data?.id) setDescriptionChoice(response.data.id);
-      onDescriptionSaved?.(response?.data);
     } catch (error) {
       toast.error(errorText(error, t("studio.quickTemplateSaveFailed")));
     } finally {
