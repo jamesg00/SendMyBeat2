@@ -27,7 +27,7 @@ const PublishWorkflow = ({
   const { t } = useI18n();
   // "Make it move" on the quick card: its files and details go to Upload Studio below.
   const [studioHandoff, setStudioHandoff] = useState(null);
-  const studioRef = useRef(null);
+  const uploadAreaRef = useRef(null);
   // "What are you posting?": a still picture (quick upload) or a moving video (Upload Studio).
   // Only the picked one shows; both stay mounted so switching keeps what was filled in.
   const [uploadKind, setUploadKind] = useState(readUploadKind);
@@ -38,7 +38,7 @@ const PublishWorkflow = ({
   const openStudioWith = (handoff) => {
     pickUploadKind("moving");
     setStudioHandoff(handoff);
-    window.requestAnimationFrame(() => studioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    window.requestAnimationFrame(() => uploadAreaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
   return (
     <div className="space-y-5">
@@ -69,7 +69,7 @@ const PublishWorkflow = ({
       </div>
 
       <div className="space-y-4 sm:space-y-6">
-        <div className="uc-area" data-tour="upload">
+        <div className="uc-area" data-tour="upload" ref={uploadAreaRef}>
           {uploadKind ? (
             <div className="uc-bar">
               <p className="uc-bar-label">
@@ -131,7 +131,7 @@ const PublishWorkflow = ({
           </div>
 
           <div hidden={uploadKind !== "moving"}>
-            <section className="workflow-results-shell up-shell" ref={studioRef}>
+            <section className="workflow-results-shell up-shell">
             <div className="workflow-results-shell__header up-head">
               <div className="min-w-0">
                 <p className="workflow-section-kicker">{t("workflow.upload")}</p>
