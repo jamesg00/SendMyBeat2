@@ -503,7 +503,7 @@ const QuickUpload = ({
             </button>
           </div>
           {previewOpen ? (
-            <>
+            <div className="qu-preview-body">
               <div className="qu-frame" role="img" aria-label={t("studio.quickPreviewAria")}>
                 <img src={imagePreview} alt="" />
                 {freeStatus?.watermark === false ? null : (
@@ -515,7 +515,7 @@ const QuickUpload = ({
               ) : (
                 <span className="qu-muted">{t("studio.quickPreviewNoBeat")}</span>
               )}
-            </>
+            </div>
           ) : null}
         </div>
       ) : null}

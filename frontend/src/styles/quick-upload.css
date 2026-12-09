@@ -137,6 +137,7 @@
 
 /* Preview of the still picture video: the picture fitted on black, the watermark where the server draws it. */
 .qu-preview { display: grid; gap: 8px; }
+.qu-preview-body { display: grid; gap: 8px; width: 100%; max-width: 560px; }
 .qu-frame {
   position: relative;
   width: 100%;
@@ -146,7 +147,7 @@
   background: #000;
   container-type: inline-size;
 }
-.qu-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.qu-frame img { position: absolute; inset: 0; width: 100%; height: 100% !important; object-fit: contain; } /* a global img rule forces height:auto */
 .qu-wm {
   position: absolute;
   left: 0.9375cqw;
