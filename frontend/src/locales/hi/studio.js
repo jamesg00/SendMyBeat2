@@ -445,6 +445,7 @@ const studio = {
   quickPreviewAria: "आपके वीडियो का प्रीव्यू",
   quickPreviewAudio: "अपनी बीट चलाएँ",
   quickPreviewNoBeat: "तस्वीर के साथ सुनने के लिए अपनी बीट चुनें।",
+  quickWatermarkLocked: "Plus और Max पर। फ्री अपलोड में एक छोटा SendMyBeat लिंक दिखता है।",
   quickConnectFirst: "अपलोड करने के लिए YouTube कनेक्ट करें।",
   quickTagsCut: "आपके {total} टैग में से {used} YouTube की सीमा में आते हैं। बाकी छोड़ दिए जाएंगे।",
   quickMaking: "आपका वीडियो बन रहा है",

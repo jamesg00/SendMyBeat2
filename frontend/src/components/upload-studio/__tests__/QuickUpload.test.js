@@ -125,6 +125,7 @@ describe("QuickUpload", () => {
     expect(JSON.parse(form.get("tags"))).toEqual(["dark trap", "808"]);
     expect(form.get("audio_file_id")).toBe("aud1");
     expect(form.get("image_file_id")).toBe("img1");
+    expect(form.get("remove_watermark")).toBe("false");
     expect(await screen.findByText("Making your video")).toBeInTheDocument();
   });
 
@@ -162,7 +163,42 @@ describe("QuickUpload", () => {
     const [url, form] = lastPost();
     expect(url).toBe("/api/youtube/upload");
     expect(form.get("render_fps")).toBe("2");
-    expect(form.get("remove_watermark")).toBe("true"); // this plan may remove it
+    expect(form.get("remove_watermark")).toBe("false"); // on until the switch turns it off
+  });
+
+  test("Plus and Max can switch the watermark off, on the free path too", async () => {
+    URL.createObjectURL.mockReturnValue("blob:preview");
+    const { container } = setup({}, { daily_limit: 3, used_today: 0, left_today: 3, watermark: false, slots_full: false });
+    await pickFiles(container);
+    await screen.findByText("Hide the SendMyBeat link at the top of the video.");
+    fireEvent.click(screen.getByRole("button", { name: /preview the video/i }));
+    const frame = screen.getByRole("img", { name: "Preview of your video" });
+    expect(frame).toHaveTextContent("sendmybeat.com");
+    const toggle = screen.getByRole("switch", { name: "Remove watermark" });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(frame).not.toHaveTextContent("sendmybeat.com");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /upload to youtube/i }));
+    });
+    const [url, form] = lastPost();
+    expect(url).toBe("/api/free-upload/youtube");
+    expect(form.get("remove_watermark")).toBe("true");
+  });
+
+  test("other plans keep the watermark, and the switch shows the upgrade", async () => {
+    const onUpgrade = jest.fn();
+    const { container } = setup({ onUpgrade });
+    await pickFiles(container);
+    expect(await screen.findByText("On Plus and Max. Free uploads show a small SendMyBeat link.")).toBeInTheDocument();
+    const toggle = screen.getByRole("switch", { name: "Remove watermark" });
+    fireEvent.click(toggle);
+    expect(onUpgrade).toHaveBeenCalled();
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /upload to youtube/i }));
+    });
+    expect(lastPost()[1].get("remove_watermark")).toBe("false");
   });
 
   test("a description can be saved as a template", async () => {
@@ -299,7 +335,7 @@ describe("QuickUpload", () => {
     expect(screen.queryByRole("img", { name: "Preview of your video" })).not.toBeInTheDocument();
   });
 
-  test("the preview leaves the watermark off when the plan removes it, and asks for the beat", async () => {
+  test("the preview asks for the beat when only the picture is picked", async () => {
     URL.createObjectURL.mockReturnValue("blob:preview");
     const { container } = setup({}, { daily_limit: 3, used_today: 0, left_today: 3, watermark: false, slots_full: false });
     const [imageInput] = container.querySelectorAll('input[type="file"]');
@@ -308,7 +344,7 @@ describe("QuickUpload", () => {
     });
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("button", { name: /preview the video/i }));
-    expect(screen.getByRole("img", { name: "Preview of your video" })).not.toHaveTextContent("sendmybeat.com");
+    expect(screen.getByRole("img", { name: "Preview of your video" })).toHaveTextContent("sendmybeat.com");
     expect(screen.getByText("Pick your beat to hear it with the picture.")).toBeInTheDocument();
     expect(container.querySelector("audio")).toBeNull();
   });

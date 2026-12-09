@@ -445,6 +445,7 @@ const studio = {
   quickPreviewAria: "영상 미리보기",
   quickPreviewAudio: "비트 재생",
   quickPreviewNoBeat: "이미지와 함께 들으려면 비트를 고르세요.",
+  quickWatermarkLocked: "Plus와 Max에서 가능해요. 무료 업로드에는 작은 SendMyBeat 링크가 표시돼요.",
   quickConnectFirst: "업로드하려면 YouTube를 연결하세요.",
   quickTagsCut: "태그 {total}개 중 {used}개가 YouTube 한도에 들어가요. 나머지는 빠져요.",
   quickMaking: "영상을 만드는 중",

@@ -445,6 +445,7 @@ const studio = {
   quickPreviewAria: "動画のプレビュー",
   quickPreviewAudio: "ビートを再生",
   quickPreviewNoBeat: "画像と一緒に聴くにはビートを選んでください。",
+  quickWatermarkLocked: "Plus と Max で使えます。無料アップロードには小さな SendMyBeat のリンクが表示されます。",
   quickConnectFirst: "アップロードするにはYouTubeを接続してください。",
   quickTagsCut: "{total}個のタグのうち{used}個がYouTubeの上限内に収まります。残りは含まれません。",
   quickMaking: "動画を作成中",

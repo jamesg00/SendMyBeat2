@@ -445,6 +445,7 @@ const studio = {
   quickPreviewAria: "Vorschau deines Videos",
   quickPreviewAudio: "Beat abspielen",
   quickPreviewNoBeat: "Wähle deinen Beat, um ihn mit dem Bild zu hören.",
+  quickWatermarkLocked: "Mit Plus und Max. Kostenlose Uploads zeigen einen kleinen SendMyBeat-Link.",
   quickConnectFirst: "Verbinde YouTube, um hochzuladen.",
   quickTagsCut: "{used} deiner {total} Tags passen in die Grenzen von YouTube. Der Rest wird weggelassen.",
   quickMaking: "Dein Video wird erstellt",
