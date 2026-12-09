@@ -26,6 +26,9 @@ jest.mock("@/components/ui/select", () => ({
   SelectValue: ({ placeholder }) => <span>{placeholder}</span>,
   SelectContent: ({ children }) => <div>{children}</div>,
   SelectItem: ({ children, value }) => <div data-value={value}>{children}</div>,
+  SelectGroup: ({ children }) => <div>{children}</div>,
+  SelectLabel: ({ children }) => <div>{children}</div>,
+  SelectSeparator: () => <hr />,
 }));
 jest.mock("@/components/ui/dialog", () => ({
   Dialog: ({ children }) => <div>{children}</div>,
