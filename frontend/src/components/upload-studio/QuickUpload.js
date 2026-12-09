@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
-import { ChevronDown, ExternalLink, EyeOff, Globe, ImageIcon, Link2, Music, Save, Sparkles, Upload, Youtube, Zap } from "lucide-react";
+import { ChevronDown, ExternalLink, EyeOff, Globe, ImageIcon, Link2, Music, Play, Save, Sparkles, Upload, Youtube, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,6 +26,8 @@ import "@/styles/quick-upload.css";
 //   quick_upload=true and takes an upload credit (a still image keeps the watermark still there too;
 //   a GIF keeps the moving one). The job is then polled at GET /api/youtube/upload-jobs/{id}.
 
+// Same line the server draws on free and still uploads (backend/services/watermark.py).
+const WATERMARK_TEXT = "Upload your beats online: https://sendmybeat.com";
 const AUDIO_EXTENSIONS = [".mp3", ".wav", ".m4a", ".flac", ".ogg"];
 const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
 const AUDIO_ACCEPT = "audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,audio/flac,audio/ogg,.mp3,.wav,.m4a,.flac,.ogg";
@@ -127,6 +129,7 @@ const QuickUpload = ({
   const [typedTags, setTypedTags] = useState("");
   const [privacy, setPrivacy] = useState("public");
   const [moveOpen, setMoveOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const [freeStatus, setFreeStatus] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -157,6 +160,10 @@ const QuickUpload = ({
   }, [youtubeConnected, refreshFreeStatus]);
 
   useEffect(() => () => imagePreview && URL.revokeObjectURL(imagePreview), [imagePreview]);
+
+  // The beat, playable in the preview. Made only while the preview is open.
+  const audioPreview = useMemo(() => (previewOpen && audioFile ? URL.createObjectURL(audioFile) : ""), [previewOpen, audioFile]);
+  useEffect(() => () => audioPreview && URL.revokeObjectURL(audioPreview), [audioPreview]);
 
   const pickAudio = async (file) => {
     if (!file) return;
@@ -371,6 +378,7 @@ const QuickUpload = ({
     setImageFile(null);
     setImageFileId("");
     setImagePreview("");
+    setPreviewOpen(false);
     setTitle("");
     setAutoTitle("");
     if (audioInput.current) audioInput.current.value = "";
@@ -485,6 +493,32 @@ const QuickUpload = ({
         <input ref={imageInput} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => pickImage(e.target.files?.[0])} />
         <input ref={audioInput} type="file" accept={AUDIO_ACCEPT} hidden onChange={(e) => pickAudio(e.target.files?.[0])} />
       </div>
+
+      {imagePreview ? (
+        <div className="qu-preview">
+          <div className="qu-row">
+            <button type="button" className="us-pill-btn" onClick={() => setPreviewOpen((v) => !v)} aria-expanded={previewOpen}>
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              {previewOpen ? t("studio.quickPreviewHide") : t("studio.quickPreview")}
+            </button>
+          </div>
+          {previewOpen ? (
+            <>
+              <div className="qu-frame" role="img" aria-label={t("studio.quickPreviewAria")}>
+                <img src={imagePreview} alt="" />
+                {freeStatus?.watermark === false ? null : (
+                  <span className="qu-wm" aria-hidden="true">{WATERMARK_TEXT}</span>
+                )}
+              </div>
+              {audioPreview ? (
+                <audio src={audioPreview} controls preload="metadata" aria-label={t("studio.quickPreviewAudio")} />
+              ) : (
+                <span className="qu-muted">{t("studio.quickPreviewNoBeat")}</span>
+              )}
+            </>
+          ) : null}
+        </div>
+      ) : null}
 
       <label className="us-field">
         <span className="us-label">
