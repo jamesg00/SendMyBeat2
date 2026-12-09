@@ -64,6 +64,43 @@ class TestQuickPayload(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("quick_upload", payload)
 
 
+class TestQuickTagsWithRun(unittest.IsolatedAsyncioTestCase):
+    """A tag run and typed tags together: typed tags go first, and the run is still recorded."""
+
+    async def _build(self, run_tags, typed):
+        db = _mock_db(_image("cover.png"))
+        db.tag_generations.find_one = AsyncMock(return_value={"id": "run1", "user_id": "u1", "tags": run_tags})
+        with patch.object(server, "db", db), \
+             patch.object(server, "get_user_subscription_status", AsyncMock(return_value={"plan": "free"})), \
+             patch.object(server, "ensure_has_upload_credit", AsyncMock()):
+            return await server._build_youtube_upload_job_payload(**_quick_kwargs(tags_id="run1", tags=typed))
+
+    async def test_typed_tags_come_before_the_run_and_repeats_are_dropped(self):
+        payload = await self._build(["travis scott type beat", "dark trap", "hard beat"], ["my tag", "Dark Trap"])
+        self.assertEqual(payload["tags_id"], "run1")
+        self.assertEqual(payload["tags"], ["my tag", "Dark Trap", "travis scott type beat", "hard beat"])
+        self.assertEqual(payload["typed_tags"], ["my tag", "Dark Trap"])
+
+    async def test_typed_tags_are_kept_when_the_run_fills_the_limit(self):
+        run = [f"run tag number {i:02d}" for i in range(40)]  # far more than fits
+        payload = await self._build(run, ["keep me"])
+        self.assertEqual(payload["tags"][0], "keep me")
+        self.assertLessEqual(sum(len(t) + 2 for t in payload["tags"]), 450)
+
+    async def test_run_alone_still_works(self):
+        payload = await self._build(["dark trap", "hard beat"], None)
+        self.assertEqual(payload["tags"], ["dark trap", "hard beat"])
+        self.assertEqual(payload["typed_tags"], [])
+
+
+class TestMergeTypedAndRunTags(unittest.TestCase):
+    def test_merge_keeps_order_and_skips_repeats(self):
+        self.assertEqual(
+            server._merge_typed_and_run_tags(["A b", "c"], ["a  B", "d", None, ""]),
+            ["A b", "c", "d"],
+        )
+
+
 class TestQuickWatermark(unittest.TestCase):
     def test_still_quick_upload_keeps_the_watermark_still(self):
         payload = _free_render_payload(free_uploader=False, quick_upload=True, watermark_still=True, mux_fps=2)

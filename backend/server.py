@@ -3408,6 +3408,21 @@ async def _guard_heavy_feature(
         )
 
 
+def _merge_typed_and_run_tags(typed_tags: list[str] | None, run_tags: list[str] | None) -> list[str]:
+    """Typed tags first, then a tag run's, without repeats (any case), within the tag limits."""
+    merged: list[str] = []
+    seen: set[str] = set()
+    for tag in [*(typed_tags or []), *(run_tags or [])]:
+        if not isinstance(tag, str):
+            continue
+        key = " ".join(tag.strip().lower().split())
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        merged.append(tag)
+    return _clean_youtube_tags(merged)
+
+
 def _clean_youtube_tags(raw_tags: list[str] | None) -> list[str]:
     tags: list[str] = []
     total_chars = 0
@@ -4797,6 +4812,7 @@ async def _build_youtube_upload_job_payload(
 
     tags_doc = None
     clean_tags: list[str] = []
+    typed_tags: list[str] = []
     safe_tags_id = str(tags_id or "").strip()
     if safe_tags_id:
         tags_doc = await db.tag_generations.find_one(
@@ -4805,9 +4821,12 @@ async def _build_youtube_upload_job_payload(
         )
         if not tags_doc:
             raise HTTPException(status_code=404, detail="Referenced tag generation not found.")
-        clean_tags = _clean_youtube_tags(tags_doc.get("tags"))
+        # Tags typed by hand go in front of the run's, so they're the ones kept if space runs out.
+        typed_tags = _clean_youtube_tags([tag for tag in (tags or []) if isinstance(tag, str)])
+        clean_tags = _merge_typed_and_run_tags(typed_tags, tags_doc.get("tags"))
     elif tags is not None:
         clean_tags = _clean_youtube_tags([tag for tag in tags if isinstance(tag, str)])
+        typed_tags = clean_tags
 
     render_settings = _normalize_upload_render_settings(
         aspect_ratio=aspect_ratio,
@@ -4850,6 +4869,7 @@ async def _build_youtube_upload_job_payload(
         "description": description_content,
         "tags_id": safe_tags_id,
         "tags": clean_tags,
+        "typed_tags": typed_tags,
         "privacy_status": safe_privacy_status,
         "audio_file_id": safe_audio_file_id,
         "image_file_id": safe_image_file_id,
@@ -12743,8 +12763,8 @@ async def upload_to_youtube(
             playlist_mode=playlist_mode,
             thumbnail_file_id=thumbnail_file_id,
             default_language=default_language,
-            # Typed tags (JSON array) when no saved tag run is picked; the quick card sends these.
-            tags=None if str(tags_id or "").strip() else (_parse_free_uploader_tags(tags) or None),
+            # Typed tags (JSON array). With a saved tag run picked too, they go in front of its tags.
+            tags=_parse_free_uploader_tags(tags) or None,
             quick_upload=quick_upload,
         )
         job_doc = await _create_youtube_upload_job(current_user=current_user, payload=payload)
@@ -12840,7 +12860,9 @@ async def update_youtube_upload_job_details(
             )
             if not tags_doc:
                 raise HTTPException(status_code=404, detail="Referenced tag generation not found.")
-            clean_tags = _clean_youtube_tags(tags_doc.get("tags"))
+            clean_tags = _merge_typed_and_run_tags(payload.get("typed_tags"), tags_doc.get("tags"))
+        else:
+            clean_tags = _clean_youtube_tags(payload.get("typed_tags"))
         updates["payload.tags_id"] = safe_tags_id
         updates["payload.tags"] = clean_tags
 
