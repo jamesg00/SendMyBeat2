@@ -390,7 +390,8 @@ export default function ProducerPage() {
 
   const connectYouTube = async () => {
     try {
-      const response = await axios.get(`${API}/youtube/auth-url`);
+      // The page shows channel stats, so this asks Google only for read access (one Allow).
+      const response = await axios.get(`${API}/youtube/auth-url`, { params: { stats: true } });
       if (response.data?.auth_url) {
         setReturnTo(window.location.pathname);
         window.location.href = response.data.auth_url;

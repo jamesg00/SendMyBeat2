@@ -674,7 +674,13 @@ const Dashboard = ({ setIsAuthenticated }) => {
       setShowUpgradeModal(true);
       } else if (error.response?.status === 400) {
         const detail = error.response?.data?.detail;
-        toast.error(typeof detail === "string" ? detail : (detail?.message || t("dashboard.connectYoutubeFirst")));
+        const message = typeof detail === "string" ? detail : (detail?.message || t("dashboard.connectYoutubeFirst"));
+        if (detail?.code === "youtube_stats_permission") {
+          // One more Google permission (read the channel), asked for on its own screen.
+          toast.error(message, { duration: 12000, action: { label: "Allow", onClick: () => connectYouTube({ stats: true }) } });
+        } else {
+          toast.error(message);
+        }
       } else if (error.response?.status === 401) {
         toast.error(t("dashboard.youtubeAuthExpired"));
       } else {
@@ -1178,9 +1184,10 @@ const Dashboard = ({ setIsAuthenticated }) => {
     }
   };
 
-  const connectYouTube = async () => {
+  const connectYouTube = async ({ stats = false } = {}) => {
     try {
-      const response = await axios.get(`${API}/youtube/auth-url`);
+      // stats asks Google for read access to the channel, when channel analysis first needs it.
+      const response = await axios.get(`${API}/youtube/auth-url`, stats === true ? { params: { stats: true } } : undefined);
       window.location.href = response.data.auth_url;
     } catch (error) {
       if (error.response?.status === 400) {
