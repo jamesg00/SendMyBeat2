@@ -74,3 +74,14 @@
 .qu-done { display: grid; gap: 10px; }
 .qu-done b { font-size: 16px; color: var(--c-text); }
 .qu-done-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Visibility buttons: keep the icon whole and leave the text room on narrow screens. */
+.qu-card .us-seg button { padding: 0 6px !important; min-width: 0; }
+.qu-card .us-seg button svg { flex-shrink: 0; }
+@media (max-width: 420px) {
+  .qu-card .us-seg button svg { display: none; }
+  /* Long words (French, German) may take two lines rather than spill out of the button. */
+  .qu-card .us-seg button { white-space: normal !important; height: auto; min-height: 34px; padding: 4px 6px !important; line-height: 1.15; text-align: center; }
+}
+/* A long placeholder ends in "..." instead of being cut mid-word. */
+.qu-card input { text-overflow: ellipsis; }
