@@ -1927,6 +1927,7 @@ class YouTubeConnectionStatus(BaseModel):
     playlists_allowed: bool = False
     custom_thumbnails_allowed: Optional[bool] = None  # None until the first try
     upload_allowed: bool = True  # False when Google's grant has no upload access
+    stats_allowed: bool = True  # False when the grant can't read the channel (asked for when needed)
 
 class YouTubeAnalyticsResponse(BaseModel):
     channel_name: str
@@ -5271,6 +5272,11 @@ async def _build_channel_analytics_job_payload(current_user: dict) -> dict[str, 
     connection = await db.youtube_connections.find_one({"user_id": current_user['id']})
     if not connection:
         raise HTTPException(status_code=400, detail="YouTube account not connected")
+    if _youtube_stats_scope_missing(connection.get("scopes")):
+        raise HTTPException(
+            status_code=400,
+            detail={"message": YOUTUBE_STATS_SCOPE_MISSING_MESSAGE, "code": YOUTUBE_STATS_PERMISSION_CODE},
+        )
 
     cache_key = _build_ai_cache_key(
         namespace="channel_analytics",
@@ -6689,45 +6695,53 @@ async def generate_theme(request: ThemeGenerateRequest, current_user: dict = Dep
 YOUTUBE_OAUTH_STATE_TTL = timedelta(minutes=15)
 
 
-async def _new_youtube_oauth_state(user_id: str) -> str:
+async def _new_youtube_oauth_state(user_id: str, requested_scope: str | None = None) -> str:
     state = secrets.token_urlsafe(32)
     await db.users.update_one(
         {"id": user_id},
         {"$set": {
             "youtube_oauth_state_hash": hashlib.sha256(state.encode()).hexdigest(),
             "youtube_oauth_state_expires": (datetime.now(timezone.utc) + YOUTUBE_OAUTH_STATE_TTL).isoformat(),
+            # What this link asked Google for, so the callback can check it was granted.
+            "youtube_oauth_requested_scope": requested_scope,
         }},
     )
     return state
 
 
-async def _use_youtube_oauth_state(user_id: str, state: str) -> bool:
-    """True once for the state this user was given; it's cleared so it can't be replayed."""
+async def _use_youtube_oauth_state(user_id: str, state: str) -> Optional[dict]:
+    """The user's state record, once, for the state this user was given (None otherwise); it's
+    cleared so it can't be replayed. Holds youtube_oauth_requested_scope when the link set one."""
     if not state:
-        return False
+        return None
     doc = await db.users.find_one_and_update(
         {
             "id": user_id,
             "youtube_oauth_state_hash": hashlib.sha256(state.encode()).hexdigest(),
             "youtube_oauth_state_expires": {"$gt": datetime.now(timezone.utc).isoformat()},
         },
-        {"$unset": {"youtube_oauth_state_hash": "", "youtube_oauth_state_expires": ""}},
-        projection={"_id": 0, "id": 1},
+        {"$unset": {"youtube_oauth_state_hash": "", "youtube_oauth_state_expires": "", "youtube_oauth_requested_scope": ""}},
+        projection={"_id": 0, "id": 1, "youtube_oauth_requested_scope": 1},
     )
-    return bool(doc)
+    return doc or None
 
 
-YOUTUBE_BASE_SCOPES = (
-    "https://www.googleapis.com/auth/youtube.upload",
-    "https://www.googleapis.com/auth/youtube.readonly",
-    "https://www.googleapis.com/auth/userinfo.email",
-)
 YOUTUBE_PLAYLIST_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
 YOUTUBE_UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+YOUTUBE_READONLY_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
+YOUTUBE_FULL_SCOPE = "https://www.googleapis.com/auth/youtube"
+# Scopes that allow videos.insert, and scopes that allow reading the producer's own channel.
+YOUTUBE_UPLOAD_CAPABLE_SCOPES = frozenset({YOUTUBE_UPLOAD_SCOPE, YOUTUBE_FULL_SCOPE, YOUTUBE_PLAYLIST_SCOPE})
+YOUTUBE_STATS_CAPABLE_SCOPES = frozenset({YOUTUBE_READONLY_SCOPE, YOUTUBE_FULL_SCOPE, YOUTUBE_PLAYLIST_SCOPE})
+YOUTUBE_STATS_SCOPE_MISSING_MESSAGE = (
+    "To read your channel stats, SendMyBeat needs one more permission from Google. "
+    "Tap Allow and it takes one click."
+)
+YOUTUBE_STATS_PERMISSION_CODE = "youtube_stats_permission"
 # Shown when Google gave us a YouTube connection without upload access (the producer unticked it).
 YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE = (
-    "SendMyBeat doesn't have permission to upload to your YouTube channel. Connect YouTube again "
-    "and leave the box for managing your YouTube videos ticked on Google's screen."
+    "SendMyBeat doesn't have permission to upload to your YouTube channel yet. Tap Connect "
+    "YouTube and press Allow on Google's screen."
 )
 
 
@@ -6741,7 +6755,31 @@ def _youtube_upload_scope_missing(scopes: Any) -> bool:
         return False
     if isinstance(scopes, str):
         scopes = scopes.split()
-    return YOUTUBE_UPLOAD_SCOPE not in set(scopes or [])
+    return not (set(scopes or []) & YOUTUBE_UPLOAD_CAPABLE_SCOPES)
+
+
+def _youtube_stats_scope_missing(scopes: Any) -> bool:
+    """True only when the saved grant is known and can't read the producer's own channel."""
+    if scopes is None:
+        return False
+    if isinstance(scopes, str):
+        scopes = scopes.split()
+    return not (set(scopes or []) & YOUTUBE_STATS_CAPABLE_SCOPES)
+
+
+def _youtube_connect_scope(*, playlists: bool = False, stats: bool = False) -> str:
+    """The one scope a Connect YouTube link asks for.
+
+    Google shows tick boxes, which people untick, whenever a screen asks for more than one
+    permission or mixes sign-in with YouTube. One scope per screen gives a plain Allow button.
+    Uploads ask for youtube.upload; channel stats ask for youtube.readonly when first needed;
+    playlists ask for youtube.force-ssl, which also covers uploads and stats.
+    """
+    if playlists:
+        return YOUTUBE_PLAYLIST_SCOPE
+    if stats:
+        return YOUTUBE_READONLY_SCOPE
+    return YOUTUBE_UPLOAD_SCOPE
 
 
 def _is_youtube_scope_error(message: str) -> bool:
@@ -6750,7 +6788,7 @@ def _is_youtube_scope_error(message: str) -> bool:
 
 
 @api_router.get("/youtube/auth-url")
-async def get_youtube_auth_url(playlists: bool = False, current_user: dict = Depends(get_current_user)):
+async def get_youtube_auth_url(playlists: bool = False, stats: bool = False, current_user: dict = Depends(get_current_user)):
     """Get the Google OAuth URL for YouTube access"""
     if GOOGLE_CLIENT_ID == 'your_google_client_id_here':
         raise HTTPException(
@@ -6758,17 +6796,18 @@ async def get_youtube_auth_url(playlists: bool = False, current_user: dict = Dep
             detail="Google OAuth not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env"
         )
     
-    # Create OAuth URL with YouTube upload and readonly scopes
+    # One permission per screen, so Google shows a plain Allow button with nothing to untick.
+    # include_granted_scopes keeps everything granted before (sign-in, earlier YouTube permissions).
+    requested_scope = _youtube_connect_scope(playlists=playlists, stats=stats)
     params = {
         'client_id': GOOGLE_CLIENT_ID,
         'redirect_uri': f"{FRONTEND_URL}/youtube-callback",
         'response_type': 'code',
-        # Playlists need a broader scope, so it's only asked for when the producer turns them on.
-        'scope': " ".join(YOUTUBE_BASE_SCOPES + ((YOUTUBE_PLAYLIST_SCOPE,) if playlists else ())),
+        'scope': requested_scope,
         'include_granted_scopes': 'true',
         'access_type': 'offline',
         'prompt': 'consent',
-        'state': await _new_youtube_oauth_state(current_user['id']),
+        'state': await _new_youtube_oauth_state(current_user['id'], requested_scope),
     }
     
     auth_url = f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}"
@@ -6808,8 +6847,10 @@ async def connect_youtube(
     """Exchange authorization code for tokens and store them"""
     if request is not None:
         await _check_rate_limit_persistent(f"youtube:connect:{current_user['id']}:{_client_ip(request)}", 12, 600)
-    if not await _use_youtube_oauth_state(current_user["id"], state):
+    state_doc = await _use_youtube_oauth_state(current_user["id"], state)
+    if not state_doc:
         raise HTTPException(status_code=400, detail="This YouTube link expired or wasn't started here. Try connecting again.")
+    requested_scope = str(state_doc.get("youtube_oauth_requested_scope") or YOUTUBE_UPLOAD_SCOPE)
     try:
         # Exchange code for tokens manually to avoid scope validation issues
         token_url = "https://oauth2.googleapis.com/token"
@@ -6836,15 +6877,28 @@ async def connect_youtube(
             client_secret=GOOGLE_CLIENT_SECRET
         )
         
-        # Get user email from Google
-        oauth2_service = await asyncio.to_thread(build, 'oauth2', 'v2', credentials=credentials)
-        user_info = await asyncio.to_thread(oauth2_service.userinfo().get().execute)
-        
-        if _youtube_upload_scope_missing(str(tokens.get("scope") or "").split()):
-            # Google lets people untick scopes. Without upload access every upload would fail at
-            # the very end, after the render, so the connection isn't saved.
-            logging.warning("YouTube connect without upload scope for user_id=%s", current_user['id'])
-            raise HTTPException(status_code=400, detail=YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE)
+        granted = str(tokens.get("scope") or "").split()
+        if requested_scope == YOUTUBE_READONLY_SCOPE:
+            missing_message = YOUTUBE_STATS_SCOPE_MISSING_MESSAGE if _youtube_stats_scope_missing(granted) else None
+        elif requested_scope == YOUTUBE_PLAYLIST_SCOPE:
+            missing_message = None if YOUTUBE_PLAYLIST_SCOPE in granted else YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE
+        else:
+            missing_message = YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE if _youtube_upload_scope_missing(granted) else None
+        if missing_message:
+            # Without the permission this link asked for, the feature would fail later (an upload
+            # at the very end, after the render), so the connection isn't saved.
+            logging.warning("YouTube connect without %s for user_id=%s", requested_scope, current_user['id'])
+            raise HTTPException(status_code=400, detail=missing_message)
+
+        # Name and email for the YouTube card. They come from the sign-in permissions, which
+        # include_granted_scopes carries over for Google accounts; an email account may not have
+        # them, and that's fine.
+        try:
+            oauth2_service = await asyncio.to_thread(build, 'oauth2', 'v2', credentials=credentials)
+            user_info = await asyncio.to_thread(oauth2_service.userinfo().get().execute)
+        except Exception as exc:
+            logging.info("YouTube connect: no Google profile for user_id=%s (%s)", current_user['id'], exc)
+            user_info = {}
 
         await _save_youtube_connection(current_user['id'], tokens, user_info)
 
@@ -6866,7 +6920,13 @@ async def connect_youtube(
 # It reuses the YouTube redirect page; the state starts with GOOGLE_SIGNIN_STATE_PREFIX so that
 # page knows to sign in rather than link YouTube to an account that's already signed in.
 GOOGLE_SIGNIN_STATE_PREFIX = "signin."
-GOOGLE_SIGNIN_SCOPES = ("openid", "https://www.googleapis.com/auth/userinfo.profile") + YOUTUBE_BASE_SCOPES
+# Sign-in asks only for sign-in permissions, so Google shows no tick boxes. YouTube is a separate
+# one-permission screen afterwards (see _youtube_connect_scope).
+GOOGLE_SIGNIN_SCOPES = (
+    "openid",
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/userinfo.profile",
+)
 
 
 class GoogleSignInRequest(BaseModel):
@@ -7019,8 +7079,9 @@ async def google_signin(body: GoogleSignInRequest, request: Request):
 
     user_doc = await _find_or_create_google_user(user_info)
     granted = set(str(tokens.get("scope") or "").split())
-    # Google lets people untick scopes; connect YouTube only when upload access was granted.
-    if "https://www.googleapis.com/auth/youtube.upload" in granted:
+    # A returning producer may already have granted YouTube uploads (include_granted_scopes brings
+    # it back); connect YouTube only when upload access is in the grant.
+    if not _youtube_upload_scope_missing(granted):
         await _save_youtube_connection(user_doc["id"], tokens, user_info)
     await _link_google_profile(user_doc, user_info)
 
@@ -7042,16 +7103,20 @@ async def get_youtube_status(current_user: dict = Depends(get_current_user)):
     connection = await db.youtube_connections.find_one({"user_id": current_user['id']})
     
     if connection:
+        upload_allowed = not _youtube_upload_scope_missing(connection.get('scopes'))
         return YouTubeConnectionStatus(
-            connected=True,
+            # "connected" means ready to upload: without that permission the app shows Connect,
+            # which asks Google for it.
+            connected=upload_allowed,
             email=connection.get('google_email'),
             profile_picture=connection.get('profile_picture'),
             name=connection.get('name'),
             playlists_allowed=publish_extras_service.has_playlist_scope(connection.get('scopes')),
             custom_thumbnails_allowed=connection.get('custom_thumbnails_allowed'),
-            upload_allowed=not _youtube_upload_scope_missing(connection.get('scopes')),
+            upload_allowed=upload_allowed,
+            stats_allowed=not _youtube_stats_scope_missing(connection.get('scopes')),
         )
-    return YouTubeConnectionStatus(connected=False)
+    return YouTubeConnectionStatus(connected=False, upload_allowed=False, stats_allowed=False)
 
 @api_router.delete("/youtube/disconnect")
 async def disconnect_youtube(current_user: dict = Depends(get_current_user)):
@@ -12725,7 +12790,9 @@ async def free_upload_status(current_user: dict = Depends(get_current_user)):
     limit = free_uploader_service.FREE_UPLOADER_DAILY_PER_USER
     used = await free_uploader_service.used_today(db, user_id)
     sub_status = await get_user_subscription_status(user_id)
-    connection = await db.youtube_connections.find_one({"user_id": user_id}, {"_id": 0, "user_id": 1})
+    connection = await db.youtube_connections.find_one({"user_id": user_id}, {"_id": 0, "user_id": 1, "scopes": 1})
+    if connection and _youtube_upload_scope_missing(connection.get("scopes")):
+        connection = None  # Connected without upload permission: Connect asks for it.
     slots_full = await free_uploader_service.global_slots_full(db) or await _youtube_upload_slots_full()
     return {
         "daily_limit": limit,

@@ -71,3 +71,44 @@ def test_failed_job_gets_reconnect_message():
     assert updates["status"] == "failed"
     assert updates["error"] == server.YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE
     assert updates["extra_updates"]["error_code"] == "YOUTUBE_PERMISSION_MISSING"
+
+
+# --- One permission per Google screen, so there are no tick boxes to untick ---
+
+def test_sign_in_asks_for_no_youtube_permission():
+    assert not [s for s in server.GOOGLE_SIGNIN_SCOPES if "youtube" in s]
+
+
+def test_connect_link_asks_for_one_scope():
+    assert server._youtube_connect_scope() == server.YOUTUBE_UPLOAD_SCOPE
+    assert server._youtube_connect_scope(stats=True) == server.YOUTUBE_READONLY_SCOPE
+    assert server._youtube_connect_scope(playlists=True) == server.YOUTUBE_PLAYLIST_SCOPE
+
+
+def test_auth_url_has_a_single_scope_and_remembers_it():
+    fake_db = MagicMock()
+    fake_db.users.update_one = AsyncMock()
+    with patch.object(server, "db", fake_db), patch.object(server, "GOOGLE_CLIENT_ID", "cid"):
+        result = asyncio.run(server.get_youtube_auth_url(playlists=False, stats=False, current_user={"id": "u1"}))
+    from urllib.parse import parse_qs, urlparse
+    params = parse_qs(urlparse(result["auth_url"]).query)
+    assert params["scope"] == [server.YOUTUBE_UPLOAD_SCOPE]
+    stored = fake_db.users.update_one.call_args.args[1]["$set"]
+    assert stored["youtube_oauth_requested_scope"] == server.YOUTUBE_UPLOAD_SCOPE
+
+
+def test_force_ssl_counts_for_uploads_and_stats():
+    assert not server._youtube_upload_scope_missing([server.YOUTUBE_PLAYLIST_SCOPE])
+    assert not server._youtube_stats_scope_missing([server.YOUTUBE_PLAYLIST_SCOPE])
+    assert server._youtube_stats_scope_missing([server.YOUTUBE_UPLOAD_SCOPE])
+    assert not server._youtube_stats_scope_missing(None)
+
+
+def test_analytics_asks_for_stats_permission_when_missing():
+    fake_db = MagicMock()
+    fake_db.youtube_connections.find_one = AsyncMock(return_value={"scopes": [server.YOUTUBE_UPLOAD_SCOPE]})
+    with patch.object(server, "db", fake_db), patch.object(server, "_ensure_pro_access", AsyncMock()):
+        with pytest.raises(HTTPException) as exc:
+            asyncio.run(server._build_channel_analytics_job_payload({"id": "u1"}))
+    assert exc.value.status_code == 400
+    assert exc.value.detail["code"] == server.YOUTUBE_STATS_PERMISSION_CODE
