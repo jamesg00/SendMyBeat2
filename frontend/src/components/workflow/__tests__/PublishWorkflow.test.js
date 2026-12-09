@@ -24,8 +24,16 @@ jest.mock("@/components/workflow/DescriptionsSection", () => (props) => (
   <div data-testid={`descriptions-section-${props.mode}`}>Descriptions {props.mode}</div>
 ));
 
-jest.mock("@/components/UploadStudio", () => () => (
-  <div data-testid="upload-studio">UploadStudio</div>
+jest.mock("@/components/UploadStudio", () => (props) => (
+  <div data-testid="upload-studio">UploadStudio {props.handoff ? `handoff:${props.handoff.title}` : ""}</div>
+));
+
+jest.mock("@/components/upload-studio/QuickUpload", () => (props) => (
+  <div data-testid="quick-upload">
+    <button type="button" onClick={() => props.onOpenStudio({ key: 1, title: "Night Drive" })}>
+      Open the full Studio
+    </button>
+  </div>
 ));
 
 // The tag detail dialog isn't under test here; a plain stand-in keeps Radix out of these tests.
@@ -72,6 +80,15 @@ describe("PublishWorkflow", () => {
     expect(screen.getByTestId("descriptions-section-editor")).toBeInTheDocument();
     expect(screen.getByText("Upload")).toBeInTheDocument();
     expect(screen.getByTestId("upload-studio")).toBeInTheDocument();
+  });
+
+  test("shows the quick upload card and hands its details to Upload Studio", () => {
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    render(<PublishWorkflow {...baseProps} />);
+
+    expect(screen.getByTestId("quick-upload")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /open the full studio/i }));
+    expect(screen.getByTestId("upload-studio")).toHaveTextContent("handoff:Night Drive");
   });
 
   test("fires toolbar actions", () => {

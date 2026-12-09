@@ -34,6 +34,7 @@ import ProducerNameStep from "@/components/onboarding/ProducerNameStep";
 import { markTourSeen, shouldAutoStartTour } from "@/components/tour/tourStorage";
 import LanguagePicker from "@/components/LanguagePicker";
 import { useI18n, t as tNow } from "@/lib/i18n";
+import { localizedDescriptionTemplates } from "@/lib/descriptionTemplates";
 
 const TAG_LIMIT = 120;
 const TAG_HISTORY_LIMIT = 100;
@@ -43,125 +44,6 @@ const DASHBOARD_TABS = [
   { value: "analytics", label: "Analytics", proOnly: true },
 ];
 
-const DESCRIPTION_TEMPLATES = [
-  {
-    id: "basic-type-beat",
-    i18n: "Basic", // name and blurb are translated at render: workflow.tpl<i18n>Name / Blurb
-    name: "Basic Type Beat",
-    blurb: "Simple SEO-friendly layout for standard YouTube beat uploads.",
-    content: `🔥 Purchase / Download:
-
-🎵 BPM:
-🎹 Key:
-🎧 Genre:
-
-📩 Contact:
-Email:
-
-📺 YouTube:
-
-⚠️ Usage:
-Free for non-profit use only.
-Credit: Prod. by [Your Name]
-
-🏷️ Tags:
-#typebeat #[artistname]typebeat #[genre]beat`,
-  },
-  {
-    id: "beat-sales",
-    i18n: "Sales",
-    name: "Beat Sales",
-    blurb: "Built to drive traffic to your beat store and license page.",
-    content: `🛒 Buy / Lease This Beat:
-
-💰 Licensing:
-Basic Lease -
-Premium Lease -
-Exclusive -
-
-📧 Business Email:
-
-📺 YouTube:
-
-🎧 More Beats / Playlist:
-
-🏷️ Tags:
-#beatsforsale #typebeat #[genre]beat`,
-  },
-  {
-    id: "seo-discovery",
-    i18n: "Seo",
-    name: "SEO Discovery",
-    blurb: "Keyword-first structure for artist, subgenre, and discovery terms.",
-    content: `🎤 Artist / Style:
-🔥 Mood / Subgenre:
-
-🎵 BPM:
-🎹 Key:
-
-🛒 Buy / Lease:
-
-📩 Custom Beat Contact:
-Email:
-
-📺 YouTube:
-
-🏷️ Search Tags:
-#[artistname]typebeat
-#[subgenre]typebeat
-#[year]typebeat
-#freestylebeat`,
-  },
-  {
-    id: "free-profit",
-    i18n: "FreeProfit",
-    name: "Free for Profit",
-    blurb: "Clear rules for downloads, credits, and commercial upgrades.",
-    content: `🔥 FREE FOR PROFIT 🔥
-
-🎧 Free Download:
-
-📌 Rules:
-1. Credit: Prod. by [Your Name]
-2. Lease required for Spotify / Apple Music / DSP release
-3. Contact for exclusive rights
-
-📩 Email:
-
-📺 YouTube:
-
-🎵 Beat Details:
-BPM:
-Key:
-
-🏷️ Tags:
-#freeforprofit #typebeat #freerapbeat`,
-  },
-  {
-    id: "channel-conversion",
-    i18n: "Channel",
-    name: "Channel Conversion",
-    blurb: "For producers pushing repeat listeners into playlists, socials, and store clicks.",
-    content: `🛒 Buy / Lease:
-
-🎵 BPM:
-🎹 Key:
-
-🔥 More Beats:
-Playlist:
-
-📧 Business Contact:
-Email:
-
-📺 YouTube:
-
-⚠️ Rights:
-All rights reserved unless licensed.
-
-🏷️ Tags:
-#typebeat #beatsforsale #[artistname]typebeat`,
-  },
-];
 
 const toSafeNumber = (value, fallback = 0) => {
   const parsed = Number(value);
@@ -353,11 +235,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
     adEligibleTabs
   );
   // Template names and blurbs in the current language; the template text itself stays as written.
-  const descriptionTemplates = DESCRIPTION_TEMPLATES.map((tpl) => ({
-    ...tpl,
-    name: t(`workflow.tpl${tpl.i18n}Name`),
-    blurb: t(`workflow.tpl${tpl.i18n}Blurb`),
-  }));
+  const descriptionTemplates = localizedDescriptionTemplates(t);
   const visibleDescriptionTemplates = showAllDescriptionTemplates
     ? descriptionTemplates
     : descriptionTemplates.slice(0, 2);
@@ -1336,6 +1214,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
               }}
               onOpenUpgrade={() => setShowUpgradeModal(true)}
               hasPaidAnalyticsAccess={hasPaidAnalyticsAccess}
+              onDescriptionSaved={fetchDescriptions}
               tagsSectionProps={{
                 tagHistory,
                 selectedTagHistoryIds,
