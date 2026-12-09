@@ -10,7 +10,7 @@ import TagSetPicker from "@/components/upload-studio/TagSetPicker";
 import DescriptionTemplateSelect from "@/components/upload-studio/DescriptionTemplateSelect";
 import UploadJobProgress from "@/components/upload-studio/UploadJobProgress";
 import { descriptionContentFor, savedDescriptionId } from "@/lib/descriptionChoices";
-import { parseTags, TAG_MAX_LENGTH } from "@/lib/seoTools";
+import { parseTags } from "@/lib/seoTools";
 import { track, trackOnce } from "@/lib/analytics";
 import { t as tNow, useI18n } from "@/lib/i18n";
 import "@/styles/quick-upload.css";
@@ -34,7 +34,6 @@ const MAX_AUDIO_MB = 200;
 const MAX_IMAGE_MB = 20;
 const TITLE_LIMIT = 100;
 const DESCRIPTION_LIMIT = 5000;
-const TAG_CHAR_LIMIT = 500; // YouTube's total for all tags
 const POLL_MS = 2000;
 const ACTIVE = ["queued", "running", "processing"];
 
@@ -52,24 +51,35 @@ const errorText = (error, fallback) => {
   return fallback;
 };
 
-/** Tags to send: the picked tag run's tags, then the typed ones, no repeats, within YouTube's limits. */
-export const mergeQuickTags = (runTags = [], typed = "") => {
+// The server keeps a tag only if it has 30 characters or fewer, and counts each one as its
+// length plus 2 against a 450-character total (a margin under YouTube's 500). Counting the
+// same way here means the number on the card is the number that goes to YouTube.
+const SERVER_TAG_MAX = 30;
+const SERVER_TAG_TOTAL = 450;
+
+const quickTagList = (runTags = [], typed = "", limited = true) => {
   const out = [];
   const seen = new Set();
   let chars = 0;
-  for (const raw of [...(runTags || []), ...parseTags(typed || "")]) {
-    const tag = noAngles(String(raw || "")).trim().slice(0, TAG_MAX_LENGTH);
+  // Typed tags first: they're the ones the producer chose by hand, so they're kept if space runs out.
+  for (const raw of [...parseTags(typed || ""), ...(runTags || [])]) {
+    const tag = noAngles(String(raw || "")).replace(/["']/g, "").trim();
     const key = tag.toLowerCase();
-    if (!tag || seen.has(key)) continue;
-    // YouTube counts a tag with a space as if it had quotes around it.
-    const cost = tag.length + (tag.includes(" ") ? 2 : 0) + (out.length ? 1 : 0);
-    if (chars + cost > TAG_CHAR_LIMIT) break;
+    if (!tag || tag.length > SERVER_TAG_MAX || seen.has(key)) continue;
+    const cost = tag.length + 2;
+    if (limited && chars + cost > SERVER_TAG_TOTAL) break;
     seen.add(key);
     out.push(tag);
     chars += cost;
   }
   return out;
 };
+
+/** Tags to send: the typed ones, then the picked tag run's, no repeats, within the server's limits. */
+export const mergeQuickTags = (runTags = [], typed = "") => quickTagList(runTags, typed, true);
+
+/** How many different usable tags there are before the length limit, to say when some are left off. */
+export const countQuickTags = (runTags = [], typed = "") => quickTagList(runTags, typed, false).length;
 
 /**
  * Which path the upload takes, from the picture and today's free image uploads.
@@ -126,6 +136,7 @@ const QuickUpload = ({
   const path = quickUploadPath({ isGif, freeStatus });
   const tagRun = tagsId ? tagHistory.find((run) => run.id === tagsId) : null;
   const tags = mergeQuickTags(tagRun?.tags || [], typedTags);
+  const tagsAvailable = countQuickTags(tagRun?.tags || [], typedTags);
   const filesBusy = audioProgress !== null || imageProgress !== null;
   const active = Boolean(job && ACTIVE.includes(job.status));
   const canUpload =
@@ -262,7 +273,7 @@ const QuickUpload = ({
       descriptionChoice,
       description,
       tagsId,
-      typedTags: tagsId ? [] : mergeQuickTags([], typedTags),
+      typedTags: mergeQuickTags([], typedTags),
     });
   };
 
@@ -284,8 +295,9 @@ const QuickUpload = ({
       url = `${API}/youtube/upload`;
       form.append("quick_upload", "true");
       form.append("description_override", noAngles(description));
-      if (tagsId && !typedTags.trim()) form.append("tags_id", tagsId);
-      else form.append("tags", JSON.stringify(tags));
+      // The server reads the run's tags itself from tags_id, and puts any typed tags in front of them.
+      if (tagsId) form.append("tags_id", tagsId);
+      if (!tagsId || typedTags.trim()) form.append("tags", JSON.stringify(tagsId ? mergeQuickTags([], typedTags) : tags));
       // Plans that may remove the watermark get it off here, as on the free path.
       form.append("remove_watermark", freeStatus?.watermark === false ? "true" : "false");
       form.append("render_fps", isGif ? "30" : "2"); // stills render at 2 fps; a GIF plays at 30
@@ -420,6 +432,10 @@ const QuickUpload = ({
     <form
       className={`qu-card ${dragOver ? "is-drag" : ""}`}
       onSubmit={submit}
+      onKeyDown={(e) => {
+        // Enter in a text box would submit the form and start an upload. Only the Upload button does that.
+        if (e.key === "Enter" && e.target?.tagName === "INPUT") e.preventDefault();
+      }}
       onDragOver={(e) => {
         e.preventDefault();
         setDragOver(true);
@@ -504,8 +520,19 @@ const QuickUpload = ({
                   placeholder={t("studio.quickTemplateName")}
                   className="us-input qu-save-name"
                   aria-label={t("studio.quickTemplateName")}
+                  autoFocus
+                  maxLength={100}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (!savingTemplate) saveTemplate();
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      setTemplateNameOpen(false);
+                    }
+                  }}
                 />
-                <Button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={saveTemplate} disabled={savingTemplate}>
+                <Button type="button" className="smb-btn smb-btn--sec smb-btn--sm qu-save-btn" onClick={saveTemplate} disabled={savingTemplate}>
                   {t("studio.quickSave")}
                 </Button>
               </span>
@@ -540,6 +567,9 @@ const QuickUpload = ({
           aria-label={t("studio.quickTypeTags")}
         />
         {tags.length ? <span className="qu-muted">{t("studio.tagsGoOnUpload", { count: tags.length })}</span> : null}
+        {tagsAvailable > tags.length ? (
+          <span className="qu-muted" role="status">{t("studio.quickTagsCut", { used: tags.length, total: tagsAvailable })}</span>
+        ) : null}
       </div>
 
       <div className="us-field">
@@ -576,7 +606,7 @@ const QuickUpload = ({
       </div>
 
       <div className="qu-foot">
-        <span className="qu-muted">{youtubeConnected ? costLine : t("workflow.neededToUpload")}</span>
+        <span className="qu-muted">{youtubeConnected ? costLine : t("studio.quickConnectFirst")}</span>
         <Button type="submit" className="smb-btn smb-btn--pri qu-upload" disabled={!canUpload}>
           <Upload className="h-4 w-4" />
           {submitting ? t("studio.quickStarting") : t("studio.quickUpload")}

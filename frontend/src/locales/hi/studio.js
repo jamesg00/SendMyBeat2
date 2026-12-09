@@ -440,6 +440,8 @@ const studio = {
   quickUsesCredit: "इस अपलोड में 1 अपलोड क्रेडिट लगेगा।",
   quickGifUsesCredit: "GIF अपलोड में 1 अपलोड क्रेडिट लगता है।",
   quickNeedCredit: "आपके अपलोड क्रेडिट खत्म हो गए हैं। अपलोड जारी रखने के लिए प्लान चुनें।",
+  quickConnectFirst: "अपलोड करने के लिए YouTube कनेक्ट करें।",
+  quickTagsCut: "आपके {total} टैग में से {used} YouTube की सीमा में आते हैं। बाकी छोड़ दिए जाएंगे।",
   quickMaking: "आपका वीडियो बन रहा है",
   quickRendering: "रेंडर और अपलोड हो रहा है। आप साइट इस्तेमाल करते रह सकते हैं।",
   quickDone: "आपका वीडियो YouTube पर है।",

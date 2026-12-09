@@ -440,6 +440,8 @@ const studio = {
   quickUsesCredit: "이 업로드는 업로드 크레딧 1개를 써요.",
   quickGifUsesCredit: "GIF 업로드는 업로드 크레딧 1개를 써요.",
   quickNeedCredit: "업로드 크레딧이 없어요. 계속 업로드하려면 플랜을 고르세요.",
+  quickConnectFirst: "업로드하려면 YouTube를 연결하세요.",
+  quickTagsCut: "태그 {total}개 중 {used}개가 YouTube 한도에 들어가요. 나머지는 빠져요.",
   quickMaking: "영상을 만드는 중",
   quickRendering: "렌더링하고 업로드하는 중이에요. 사이트를 계속 쓰셔도 돼요.",
   quickDone: "영상이 YouTube에 올라갔어요.",

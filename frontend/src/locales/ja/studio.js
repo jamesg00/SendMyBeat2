@@ -440,6 +440,8 @@ const studio = {
   quickUsesCredit: "このアップロードはアップロードクレジットを1つ使います。",
   quickGifUsesCredit: "GIFのアップロードはアップロードクレジットを1つ使います。",
   quickNeedCredit: "アップロードクレジットがありません。続けるにはプランを選んでください。",
+  quickConnectFirst: "アップロードするにはYouTubeを接続してください。",
+  quickTagsCut: "{total}個のタグのうち{used}個がYouTubeの上限内に収まります。残りは含まれません。",
   quickMaking: "動画を作成中",
   quickRendering: "レンダリングとアップロード中です。サイトはそのまま使えます。",
   quickDone: "動画がYouTubeに公開されました。",

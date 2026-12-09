@@ -440,6 +440,8 @@ const studio = {
   quickUsesCredit: "Cet upload utilise 1 crédit d'upload.",
   quickGifUsesCredit: "Les uploads avec GIF utilisent 1 crédit d'upload.",
   quickNeedCredit: "Tu n'as plus de crédits d'upload. Choisis une formule pour continuer.",
+  quickConnectFirst: "Connecte YouTube pour mettre en ligne.",
+  quickTagsCut: "{used} de tes {total} tags rentrent dans les limites de YouTube. Les autres sont laissés de côté.",
   quickMaking: "Création de ta vidéo",
   quickRendering: "Rendu et envoi en cours. Tu peux continuer à utiliser le site.",
   quickDone: "Ta vidéo est sur YouTube.",

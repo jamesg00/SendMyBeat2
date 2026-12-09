@@ -1125,7 +1125,7 @@ const UploadStudio = ({
     setSelectedDescriptionId(choice);
     setUploadDescriptionText(handoff.description || "");
     setSelectedTagsId(handoff.tagsId || "");
-    setHandoffTags(handoff.tagsId ? [] : handoff.typedTags || []);
+    setHandoffTags(handoff.typedTags || []); // kept beside a picked tag run; the server puts them first
     setStudioDismissed(false);
     setStudioOpen(true);
   }, [handoff]);
@@ -1840,7 +1840,7 @@ const UploadStudio = ({
     formData.append('title', details.title);
     formData.append('description_id', details.descriptionId);
     formData.append('tags_id', details.tagsId);
-    if (!details.tagsId && handoffTags.length) formData.append('tags', JSON.stringify(handoffTags));
+    if (handoffTags.length) formData.append('tags', JSON.stringify(handoffTags));
     formData.append('privacy_status', privacyStatus);
     appendPublishExtras(formData);
     formData.append('audio_file_id', audioFileId);
@@ -2094,7 +2094,7 @@ const UploadStudio = ({
           beatName={(audioFile?.name || "").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim()}
           onBuildDescription={buildDescriptionFromTags}
           autoHashtags={autoHashtags}
-          typedTags={selectedTagsId ? [] : handoffTags}
+          typedTags={handoffTags}
           onClearTypedTags={() => setHandoffTags([])}
           publishOptions={{
             publishAt,

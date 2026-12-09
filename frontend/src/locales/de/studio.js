@@ -440,6 +440,8 @@ const studio = {
   quickUsesCredit: "Dieser Upload kostet 1 Upload-Guthaben.",
   quickGifUsesCredit: "GIF-Uploads kosten 1 Upload-Guthaben.",
   quickNeedCredit: "Dein Upload-Guthaben ist aufgebraucht. Wähle einen Plan, um weiter hochzuladen.",
+  quickConnectFirst: "Verbinde YouTube, um hochzuladen.",
+  quickTagsCut: "{used} deiner {total} Tags passen in die Grenzen von YouTube. Der Rest wird weggelassen.",
   quickMaking: "Dein Video wird erstellt",
   quickRendering: "Wird gerendert und hochgeladen. Du kannst die Seite weiter nutzen.",
   quickDone: "Dein Video ist auf YouTube.",

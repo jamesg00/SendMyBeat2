@@ -440,6 +440,8 @@ const studio = {
   quickUsesCredit: "Esta subida usa 1 crédito de subida.",
   quickGifUsesCredit: "Las subidas con GIF usan 1 crédito de subida.",
   quickNeedCredit: "No te quedan créditos de subida. Elige un plan para seguir subiendo.",
+  quickConnectFirst: "Conecta YouTube para subir.",
+  quickTagsCut: "{used} de tus {total} etiquetas caben en los límites de YouTube. El resto se quedan fuera.",
   quickMaking: "Creando tu video",
   quickRendering: "Renderizando y subiendo. Puedes seguir usando el sitio.",
   quickDone: "Tu video ya está en YouTube.",

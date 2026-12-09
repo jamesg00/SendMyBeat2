@@ -2,14 +2,16 @@ import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import axios from "axios";
-import QuickUpload, { mergeQuickTags, quickUploadPath, titleFromFileName } from "../QuickUpload";
+import QuickUpload, { countQuickTags, mergeQuickTags, quickUploadPath, titleFromFileName } from "../QuickUpload";
 import { builtinDescriptionValue } from "@/lib/descriptionChoices";
 import { DESCRIPTION_TEMPLATES } from "@/lib/descriptionTemplates";
 
 jest.mock("axios");
 jest.mock("sonner", () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
 jest.mock("@/lib/analytics", () => ({ track: jest.fn(), trackOnce: jest.fn() }));
-jest.mock("@/components/upload-studio/TagSetPicker", () => () => <div data-testid="tag-set-picker" />);
+jest.mock("@/components/upload-studio/TagSetPicker", () => ({ onSelect }) => (
+  <button type="button" data-testid="tag-set-picker" onClick={() => onSelect("run1")}>Pick tag run</button>
+));
 // A native select stands in for the Radix one, which jsdom can't open.
 jest.mock("@/components/upload-studio/DescriptionTemplateSelect", () => ({ value, onChange, descriptions = [] }) => (
   <select aria-label="Description template" value={value || ""} onChange={(e) => onChange(e.target.value)}>
@@ -66,21 +68,27 @@ describe("quick upload helpers", () => {
     expect(titleFromFileName("night_drive <final>.mp3")).toBe("night drive final");
   });
 
-  test("tags merge the tag run and typed ones without repeats", () => {
+  test("typed tags come first, then the tag run, without repeats", () => {
     expect(mergeQuickTags(["dark trap", "Travis Scott Type Beat"], "travis scott type beat, 808, <x>")).toEqual([
-      "dark trap",
-      "Travis Scott Type Beat",
+      "travis scott type beat",
       "808",
       "x",
+      "dark trap",
     ]);
   });
 
-  test("tags stop at YouTube's 500 characters", () => {
+  test("tags follow the server's limits: 30 characters each, 450 in all counting 2 per tag", () => {
     const many = Array.from({ length: 80 }, (_, i) => `tag number ${i}`);
     const out = mergeQuickTags(many, "");
-    const cost = out.reduce((sum, tag, i) => sum + tag.length + 2 + (i ? 1 : 0), 0);
-    expect(cost).toBeLessThanOrEqual(500);
+    expect(out.reduce((sum, tag) => sum + tag.length + 2, 0)).toBeLessThanOrEqual(450);
     expect(out.length).toBeLessThan(many.length);
+    expect(countQuickTags(many, "")).toBe(80);
+    expect(mergeQuickTags([], "a".repeat(31) + ", ok, it's")).toEqual(["ok", "its"]);
+  });
+
+  test("typed tags survive when the tag run alone would fill the limit", () => {
+    const many = Array.from({ length: 80 }, (_, i) => `tag number ${i}`);
+    expect(mergeQuickTags(many, "mine")[0]).toBe("mine");
   });
 
   test("a still picture is free while free uploads are left; a GIF always takes a credit", () => {
@@ -171,6 +179,93 @@ describe("QuickUpload", () => {
     expect(onDescriptionSaved).toHaveBeenCalledWith({ id: "d9", title: "Store links", content: "Links: store" });
   });
 
+  test("Enter in the template name saves the template and never starts an upload", async () => {
+    const { container } = setup();
+    await pickFiles(container);
+    fireEvent.change(screen.getByRole("textbox", { name: "Description" }), { target: { value: "Links: store" } });
+    fireEvent.click(screen.getByRole("button", { name: /save as a template/i }));
+    const name = screen.getByRole("textbox", { name: "Template name" });
+    expect(name).toHaveFocus();
+    fireEvent.change(name, { target: { value: "Store links" } });
+    axios.post.mockResolvedValueOnce({ data: { id: "d9", title: "Store links", content: "Links: store" } });
+    await act(async () => {
+      fireEvent.keyDown(name, { key: "Enter" });
+    });
+    expect(axios.post).toHaveBeenCalledWith("/api/descriptions", { title: "Store links", content: "Links: store" });
+    expect(lastPost()).toBeUndefined();
+  });
+
+  test("Escape closes the template name box", () => {
+    setup();
+    fireEvent.change(screen.getByRole("textbox", { name: "Description" }), { target: { value: "Links: store" } });
+    fireEvent.click(screen.getByRole("button", { name: /save as a template/i }));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Template name" }), { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Template name" })).not.toBeInTheDocument();
+  });
+
+  test("Enter in the title or tags box doesn't start an upload", async () => {
+    const { container } = setup();
+    await pickFiles(container);
+    const tagsBox = screen.getByPlaceholderText(/type your own tags/i);
+    fireEvent.change(tagsBox, { target: { value: "dark trap" } });
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    await act(async () => {
+      tagsBox.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+    await act(async () => {
+      fireEvent.keyDown(screen.getByDisplayValue("night drive"), { key: "Enter" });
+    });
+    expect(lastPost()).toBeUndefined();
+  });
+
+  test("a picked tag run and typed tags both go up on the credit path", async () => {
+    const tagHistory = [{ id: "run1", query: "travis scott", tags: ["travis scott type beat", "dark trap"] }];
+    const { container } = setup({ tagHistory }, { daily_limit: 3, used_today: 3, left_today: 0, watermark: true, slots_full: false });
+    await pickFiles(container);
+    fireEvent.click(screen.getByRole("button", { name: "Pick tag run" }));
+    fireEvent.change(screen.getByPlaceholderText(/type your own tags/i), { target: { value: "mine, Dark Trap" } });
+    expect(screen.getByText(/3 tags/)).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /upload to youtube/i }));
+    });
+    const [url, form] = lastPost();
+    expect(url).toBe("/api/youtube/upload");
+    expect(form.get("tags_id")).toBe("run1");
+    expect(JSON.parse(form.get("tags"))).toEqual(["mine", "Dark Trap"]);
+  });
+
+  test("a picked tag run alone sends only its id", async () => {
+    const tagHistory = [{ id: "run1", query: "travis scott", tags: ["dark trap"] }];
+    const { container } = setup({ tagHistory }, { daily_limit: 3, used_today: 3, left_today: 0, watermark: true, slots_full: false });
+    await pickFiles(container);
+    fireEvent.click(screen.getByRole("button", { name: "Pick tag run" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /upload to youtube/i }));
+    });
+    const form = lastPost()[1];
+    expect(form.get("tags_id")).toBe("run1");
+    expect(form.get("tags")).toBeNull();
+  });
+
+  test("it says when some tags don't fit", async () => {
+    const tagHistory = [{ id: "run1", query: "x", tags: Array.from({ length: 60 }, (_, i) => `tag number ${i}`) }];
+    setup({ tagHistory });
+    fireEvent.click(screen.getByRole("button", { name: "Pick tag run" }));
+    expect(screen.getByText(/of your 60 tags fit YouTube's limits/)).toBeInTheDocument();
+  });
+
+  test("the handoff to the Studio keeps typed tags beside a picked tag run", async () => {
+    const tagHistory = [{ id: "run1", query: "x", tags: ["dark trap"] }];
+    const { container, onOpenStudio } = setup({ tagHistory });
+    await pickFiles(container);
+    fireEvent.click(screen.getByRole("button", { name: "Pick tag run" }));
+    fireEvent.change(screen.getByPlaceholderText(/type your own tags/i), { target: { value: "mine" } });
+    fireEvent.click(screen.getByRole("button", { name: /make it move/i }));
+    fireEvent.click(screen.getByRole("button", { name: /open the full studio/i }));
+    expect(onOpenStudio).toHaveBeenCalledWith(expect.objectContaining({ tagsId: "run1", typedTags: ["mine"] }));
+  });
+
   test("Make it move hands files and details to the full Studio", async () => {
     const { container, onOpenStudio } = setup();
     await pickFiles(container);
@@ -189,5 +284,10 @@ describe("QuickUpload", () => {
     fireEvent.change(imageInput, { target: { files: [new File(["x"], "cover.jpg", { type: "image/jpeg" })] } });
     expect(onConnectYouTube).toHaveBeenCalled();
     expect(axios.post).not.toHaveBeenCalled();
+  });
+
+  test("without YouTube connected, the bottom line says to connect it", () => {
+    render(<QuickUpload API={API} youtubeConnected={false} onConnectYouTube={jest.fn()} />);
+    expect(screen.getByText("Connect YouTube to upload.")).toBeInTheDocument();
   });
 });
