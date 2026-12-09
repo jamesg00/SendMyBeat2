@@ -68,6 +68,7 @@ try:
     from backend.services import pros as pros_service  # noqa: F401
     from backend.services import watchdog as watchdog_service  # noqa: F401
     from backend.services import rewards as rewards_service  # noqa: F401
+    from backend.services import gift_plan as gift_plan_service  # noqa: F401
     from backend.services import underground as underground_service  # noqa: F401
     from backend.services import banner_crop as banner_crop_service
     from backend.services import producer_page as producer_page_service
@@ -107,6 +108,7 @@ except ImportError:
     from services import pros as pros_service
     from services import watchdog as watchdog_service
     from services import rewards as rewards_service
+    from services import gift_plan as gift_plan_service
     from services import underground as underground_service  # noqa: F401
     from services import banner_crop as banner_crop_service
     from services import producer_page as producer_page_service
@@ -2031,6 +2033,10 @@ class SubscriptionStatus(BaseModel):
     reward_ends_at: Optional[str] = None
     # "plus", or "max" (Pro) for a gifted Pro week such as the beat battle prize.
     reward_plan: Optional[str] = None
+    # A time-limited Pro gift from an admin (services/gift_plan.py): "max" while it runs, and when it
+    # ends by itself. Not a subscription; billing never sees it.
+    gift_plan: Optional[str] = None
+    gift_expires_at: Optional[str] = None
     # Days in a row with a tag generation or upload, and the run that earns a free Plus day.
     streak_days: int = 0
     streak_goal: int = 7
@@ -2662,7 +2668,14 @@ async def get_user_subscription_status(user_id: str) -> dict:
             "cost_guardrail_hit": False,
         }
 
+    # `plan` is the real (paid) plan, from the subscription fields only. A running Pro gift
+    # (services/gift_plan.py) raises what the user gets to Pro until gift_plan_expires_at, checked
+    # here on every read, so it ends by itself. A paying Pro user is unaffected.
     plan = _resolve_subscription_plan(user_doc)
+    gift = gift_plan_service.active_gift(user_doc)
+    if gift and gift_plan_service.effective_plan(plan, user_doc) == plan:
+        gift = None  # Already on that plan or higher (a paying Pro user).
+    gifted_plan = gift["plan"] if gift else None
     version = int(user_doc.get("plan_version") or 1)
     trialing = plan in {"plus", "max"} and str(user_doc.get("subscription_status") or "").lower() == "trialing"
     common = {
@@ -2670,18 +2683,21 @@ async def get_user_subscription_status(user_id: str) -> dict:
         "founding_member": bool(user_doc.get("founding_member")),
         "trial_ends_at": user_doc.get("trial_ends_at") if trialing else None,
         # Pro features (copying a pro's style, pro breakdowns, channel analytics, the job queue):
-        # the $10 plan, and admins (by user id) so they can test them. Credits still follow the plan.
-        "pro_access": plan == "max" or _is_admin_user(user_doc),
+        # the $10 plan, a running Pro gift, and admins (by user id) so they can test them.
+        # Credits still follow the plan.
+        "pro_access": plan == "max" or gifted_plan == "max" or _is_admin_user(user_doc),
         "trial_available": TRIAL_ENABLED and plan == "free" and not user_doc.get("trial_used"),
+        "gift_plan": gifted_plan,
+        "gift_expires_at": gift["expires_at"] if gift else None,
         **_reward_status_fields(user_doc, plan),
     }
 
-    if plan == "free" and common.get("reward_plus"):
-        # Free Plus from a reward: Plus features with daily credits. Never applies to paying users,
-        # and ends on its own when reward_ends_at passes.
+    if plan == "free" and (common.get("reward_plus") or gift):
+        # Free Plus from a reward, or a Pro gift: plan features with daily credits. Never changes
+        # what a paying user pays, and ends on its own when reward_ends_at / gift_expires_at passes.
         credits_used, uploads_used, resets_at = await _daily_usage(user_id, user_doc)
-        # A gifted Pro week (the beat battle prize) gets Pro features and more daily room.
-        gifted_pro = common.get("reward_plan") == "max"
+        # A gifted Pro week (the beat battle prize, or an admin Pro gift) gets Pro features and more daily room.
+        gifted_pro = gifted_plan == "max" or common.get("reward_plan") == "max"
         ai_total = rewards_service.REWARD_PRO_DAILY_AI_CREDITS if gifted_pro else rewards_service.REWARD_DAILY_AI_CREDITS
         upload_total = rewards_service.REWARD_PRO_DAILY_UPLOAD_CREDITS if gifted_pro else rewards_service.REWARD_DAILY_UPLOAD_CREDITS
         return {
@@ -2706,7 +2722,7 @@ async def get_user_subscription_status(user_id: str) -> dict:
         return {
             **common,
             "is_subscribed": True,
-            "plan": plan,
+            "plan": gifted_plan or plan,
             "counter": "daily",
             "trial": True,
             "credits_remaining": max(0, TRIAL_DAILY_AI_CREDITS - credits_used),
@@ -2722,13 +2738,14 @@ async def get_user_subscription_status(user_id: str) -> dict:
         user_doc = await _ensure_plus_usage_month(user_id, user_doc)
         ai_used = int(user_doc.get("plus_monthly_ai_used") or 0)
         upload_used = int(user_doc.get("plus_monthly_upload_used") or 0)
-        limits = _get_paid_plan_limits(plan) or {}
+        # A paying Plus user with a running Pro gift gets Pro's monthly room until the gift ends.
+        limits = _get_paid_plan_limits(gifted_plan or plan) or {}
         llm_cost = await _get_user_monthly_llm_cost(user_id)
         cost_guardrail_hit = llm_cost >= float(limits.get("llm_cost_cap_usd") or 0.0)
         return {
             **common,
             "is_subscribed": True,
-            "plan": plan,
+            "plan": gifted_plan or plan,
             "counter": "monthly",
             "trial": False,
             "credits_remaining": max(0, int(limits.get("ai_credits") or 0) - ai_used),
@@ -2783,8 +2800,9 @@ def _paywall_detail(status: dict, what: str) -> dict:
         else:
             message = f"Pick a plan to use {what}."
         return {"message": message, "code": "needs_plan"}
-    if status.get("reward_plus"):
-        return {"message": f"You've used today's free Plus {what}. More tomorrow, or pick a plan to keep going now.",
+    if status.get("reward_plus") or status.get("counter") == "reward":
+        label = "Pro" if status.get("plan") == "max" else "Plus"
+        return {"message": f"You've used today's free {label} {what}. More tomorrow, or pick a plan to keep going now.",
                 "code": "needs_plan", "resets_at": status.get("resets_at")}
     if status.get("trial"):
         return {"message": f"You've used today's trial {what}. More tomorrow, or start your plan now.", "code": "trial_limit", "resets_at": status.get("resets_at")}
@@ -7343,6 +7361,8 @@ async def _subscription_response(status: dict) -> SubscriptionStatus:
         reward_kind=status.get("reward_kind"),
         reward_ends_at=status.get("reward_ends_at"),
         reward_plan=status.get("reward_plan"),
+        gift_plan=status.get("gift_plan"),
+        gift_expires_at=status.get("gift_expires_at"),
         streak_days=int(status.get("streak_days") or 0),
         streak_goal=int(status.get("streak_goal") or rewards_service.STREAK_GOAL_DAYS),
         streak_today=bool(status.get("streak_today")),
@@ -13257,6 +13277,7 @@ def _admin_reward_fields(user_doc: dict) -> dict:
         "reward_kind": reward["kind"] if reward else None,
         "reward_ends_at": reward["ends_at"] if reward else None,
         "pays": _resolve_subscription_plan(user_doc) != "free",
+        "gift_expires_at": (gift_plan_service.active_gift(user_doc) or {}).get("expires_at"),
     }
 
 
@@ -13482,6 +13503,8 @@ async def get_admin_users(
             "reward_plus_until": 1,
             "reward_plus_kind": 1,
             "reward_plan": 1,
+            "gift_plan": 1,
+            "gift_plan_expires_at": 1,
             "subscription_plan": 1,
             "subscription_status": 1,
             "stripe_subscription_id": 1,
@@ -13617,6 +13640,48 @@ async def admin_gift_plan(user_id: str, request: AdminGiftPlanRequest, current_u
     refreshed = await db.users.find_one({"id": safe_user_id}) or {}
     reward = rewards_service.active_reward(refreshed) or {}
     return {"success": True, "user_id": safe_user_id, "reward_plan": reward.get("plan") or request.plan, "reward_ends_at": until}
+
+
+class AdminGiftProRequest(BaseModel):
+    user_ids: List[str] = Field(min_length=1, max_length=gift_plan_service.MAX_GIFT_USERS_PER_REQUEST)
+    days: int = Field(default=gift_plan_service.DEFAULT_GIFT_DAYS, ge=1, le=gift_plan_service.MAX_GIFT_DAYS)
+    reason: str = Field(default="", max_length=200)
+
+
+@api_router.post("/admin/gift-pro")
+async def admin_gift_pro(request: AdminGiftProRequest, current_user: dict = Depends(get_current_user)):
+    """Admin: give Pro free to some users for `days` (default 7, at most 31). It ends by itself:
+    the plan is worked out from gift_plan_expires_at on every read (services/gift_plan.py). Works for
+    free and paying Plus users; paying Pro users are unaffected. Only gift_* fields are written, never
+    the subscription or Stripe fields, so nothing is billed. An existing longer gift is never shortened."""
+    if not _is_admin_user(current_user):
+        raise HTTPException(status_code=403, detail="Admin access only")
+    user_ids = gift_plan_service.clean_user_ids(request.user_ids)
+    if not user_ids:
+        raise HTTPException(status_code=400, detail="Give at least one user id.")
+    reason = str(request.reason or "").strip()
+    results = []
+    for user_id in user_ids:
+        try:
+            row = await gift_plan_service.grant_gift(
+                db, user_id, days=request.days, reason=reason, granted_by=str(current_user.get("id") or ""),
+            )
+            if row.get("status") != "not_found":
+                user_doc = await db.users.find_one({"id": user_id}, {"_id": 0}) or {}
+                real_plan = _resolve_subscription_plan(user_doc)
+                row["real_plan"] = real_plan
+                row["effective_plan"] = gift_plan_service.effective_plan(real_plan, user_doc)
+                if real_plan == "max":
+                    row["note"] = "Already pays for Pro; the gift changes nothing for them."
+        except Exception as exc:
+            logging.error(f"Pro gift failed for user {user_id}: {exc}")
+            row = {"user_id": user_id, "status": "error"}
+        results.append(row)
+    logging.info(
+        f"Admin {current_user.get('id')} gifted Pro for {request.days} days to "
+        f"{sum(1 for r in results if r.get('status') in {'granted', 'extended', 'kept_longer_gift'})} of {len(user_ids)} users"
+    )
+    return {"success": True, "days": request.days, "results": results}
 
 
 class AdminSpotlightFeatureRequest(BaseModel):
