@@ -76,7 +76,9 @@ const YouTubeCallback = ({ isAuthenticated, setIsAuthenticated }) => {
         });
         toast.success(tr('auth.ytConnected', { email: response.data.email }));
       } catch (err) {
-        toast.error(tr('auth.ytFailed'));
+        // The server explains a fixable refusal, like an unticked upload permission.
+        const detail = err?.response?.data?.detail;
+        toast.error(typeof detail === 'string' && detail ? detail : tr('auth.ytFailed'));
       }
       navigate(takeReturnTo() || '/dashboard');
     };
