@@ -285,6 +285,22 @@ describe("QuickUpload", () => {
     );
   });
 
+  test("Open the full Studio waits while a file is still uploading", async () => {
+    const { container } = setup();
+    let finish;
+    axios.post.mockImplementation((url) =>
+      url.endsWith("/upload/image") ? new Promise((resolve) => { finish = resolve; }) : Promise.resolve({ data: {} }),
+    );
+    const [imageInput] = container.querySelectorAll('input[type="file"]');
+    await act(async () => {
+      fireEvent.change(imageInput, { target: { files: [new File(["x"], "cover.jpg", { type: "image/jpeg" })] } });
+    });
+    fireEvent.click(screen.getByRole("button", { name: /make it move/i }));
+    expect(screen.getByRole("button", { name: /open the full studio/i })).toBeDisabled();
+    await act(async () => finish({ data: { file_id: "img1" } }));
+    expect(screen.getByRole("button", { name: /open the full studio/i })).toBeEnabled();
+  });
+
   test("without YouTube connected, picking a file asks to connect", async () => {
     const onConnectYouTube = jest.fn();
     const { container } = render(<QuickUpload API={API} youtubeConnected={false} onConnectYouTube={onConnectYouTube} />);

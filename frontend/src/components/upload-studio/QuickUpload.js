@@ -601,7 +601,7 @@ const QuickUpload = ({
         {moveOpen ? (
           <div className="qu-move-body">
             <p className="qu-muted">{t("studio.quickMoveBody")}</p>
-            <Button type="button" variant="outline" className="smb-btn smb-btn--sec smb-btn--sm" onClick={openStudio}>
+            <Button type="button" variant="outline" className="smb-btn smb-btn--sec smb-btn--sm" onClick={openStudio} disabled={filesBusy}>
               {t("studio.quickOpenStudio")}
             </Button>
           </div>
