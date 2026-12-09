@@ -273,6 +273,48 @@
   color: var(--c-t3);
 }
 
+/* News email opt-in: unticked by default. */
+.smb-pn-optin {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-control);
+  background: var(--c-card2);
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.smb-pn-optin:focus-within {
+  border-color: var(--c-accline);
+  box-shadow: 0 0 0 3px var(--c-accsoft);
+}
+.smb-pn-optin-box {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--c-acc);
+  cursor: pointer;
+}
+.smb-pn-optin-box:disabled { cursor: default; opacity: 0.6; }
+.smb-pn-optin-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  cursor: pointer;
+}
+.smb-pn-optin-label {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--c-text);
+}
+.smb-pn-optin-note {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--c-t3);
+}
+
 .smb-pn-submit { margin-top: 6px; }
 .smb-pn-submit:disabled { opacity: 0.5; }
 .smb-pn-spin { animation: smb-pn-spin 0.9s linear infinite; }
@@ -322,7 +364,8 @@
   .smb-pn-display-name,
   .smb-pn-display.has-name .smb-pn-display-name,
   .smb-pn-meter span,
-  .smb-pn-field { animation: none !important; transition: none !important; }
+  .smb-pn-field,
+  .smb-pn-optin { animation: none !important; transition: none !important; }
   .smb-pn-display-scan { display: none; }
   .smb-pn-spin { animation-duration: 2.4s; }
 }

@@ -58,6 +58,7 @@ const PrivacyPolicy = () => {
               <ul className="mb-4 ml-6 list-disc space-y-1">
                 <li>Username and password (stored only as a bcrypt hash)</li>
                 <li>If you sign in with Google: your Google email, name, account ID and profile picture</li>
+                <li>Your email address if you add one, and whether you said yes to news emails from us (and when)</li>
                 <li>Your plan, and the Stripe customer and subscription IDs for paid plans</li>
               </ul>
               <h3 className="policy-title mb-2 text-base font-semibold sm:text-lg">Content you create or upload</h3>
@@ -87,6 +88,7 @@ const PrivacyPolicy = () => {
                 <li><strong>YouTube uploads:</strong> uploading videos to YOUR channel when you ask us to</li>
                 <li><strong>AI features:</strong> sending your search terms, tags, titles, channel statistics or thumbnail image to an AI provider to generate or check them</li>
                 <li><strong>Payments:</strong> handling subscriptions and tips through Stripe</li>
+                <li><strong>Emails:</strong> password reset emails when you ask for one, and news emails (like Beat of the Week picks and new features) only if you said yes. Every news email has an unsubscribe link, and you can turn them off anytime in Settings.</li>
                 <li><strong>Improving results:</strong> learning which tags lead to views, and improving the product</li>
                 <li><strong>Safety:</strong> rate limits and abuse prevention</li>
               </ul>

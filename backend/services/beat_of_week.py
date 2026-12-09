@@ -125,8 +125,10 @@ def congrats_email(
     title: str = "",
     note: str = "",
     site_url: str = "https://www.sendmybeat.com",
+    unsubscribe_url: str = "",
 ) -> dict:
-    """Subject, plain text and HTML for the email the producer gets when their beat is picked."""
+    """Subject, plain text and HTML for the email the producer gets when their beat is picked.
+    unsubscribe_url, when given, goes in the footer so they can stop emails from SendMyBeat."""
     site = (site_url or "https://www.sendmybeat.com").rstrip("/")
     name = clean_text(username, 60) or "producer"
     beat = clean_text(title, TITLE_MAX)
@@ -157,8 +159,10 @@ def congrats_email(
         "The SendMyBeat Team",
         site.replace("https://", ""),
         "",
-        "You're getting this email because you have a SendMyBeat account. Questions? Just reply to this email.",
+        "You're getting this email because you said yes to emails from SendMyBeat. Questions? Just reply to this email.",
     ]
+    if unsubscribe_url:
+        text_lines.append(f"Don't want emails like this? Unsubscribe: {unsubscribe_url}")
     text = "\n".join(text_lines)
 
     e = html.escape
@@ -169,6 +173,10 @@ def congrats_email(
         if note else ""
     )
     beat_line = f"<b>&ldquo;{e(beat)}&rdquo;</b>" if beat else "your beat"
+    unsubscribe_block = (
+        f' &middot; <a href="{e(unsubscribe_url)}" style="color:#6b7280;">Unsubscribe</a>'
+        if unsubscribe_url else ""
+    )
     body = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only"><title>{e(subject)}</title></head>
@@ -204,8 +212,8 @@ It's playing at the top of Producer Spotlight right now, with a shout-out to you
 Keep making heat. We'll be listening.<br><br>The SendMyBeat Team
 </td></tr>
 <tr><td style="background:#f9fafb;border-top:1px solid #e5e7eb;padding:18px 32px;font-size:12px;line-height:18px;color:#6b7280;">
-You're getting this email because you have a SendMyBeat account. Questions? Just reply to this email.<br>
-<a href="{e(site)}" style="color:#6b7280;">{e(site.replace('https://', ''))}</a>
+You're getting this email because you said yes to emails from SendMyBeat. Questions? Just reply to this email.<br>
+<a href="{e(site)}" style="color:#6b7280;">{e(site.replace('https://', ''))}</a>{unsubscribe_block}
 </td></tr>
 </table>
 </td></tr></table>

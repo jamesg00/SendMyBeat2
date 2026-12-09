@@ -65,7 +65,24 @@ const auth = {
   pnNeedName: "Écris le nom que tu utilises.",
   pnMin: "Au moins {count} caractères.",
   pnMax: "{count} caractères max.",
-  pnSaveFailed: "Impossible d'enregistrer ce nom. Vérifie ta connexion et réessaie."
+  pnSaveFailed: "Impossible d'enregistrer ce nom. Vérifie ta connexion et réessaie.",
+  pnEmailOptIn: "Envoie-moi les nouvelles de SendMyBeat, comme les choix du Beat de la semaine et les nouvelles fonctionnalités.",
+  pnEmailOptInNote: "Tu peux changer ça quand tu veux dans les Réglages.",
+  unsubWorking: "Désinscription en cours…",
+  unsubDoneTitle: "Tu es désinscrit·e",
+  unsubDoneBody: "Tu ne recevras plus les e-mails d'actu de SendMyBeat. Les e-mails liés à ton compte, comme la réinitialisation du mot de passe, arrivent toujours.",
+  unsubTurnBackOn: "Réactiver les e-mails",
+  unsubTurningOn: "Réactivation…",
+  unsubBackOnTitle: "Les e-mails sont réactivés",
+  unsubBackOnBody: "Tu recevras de nouveau les nouvelles de SendMyBeat, comme les choix du Beat de la semaine et les nouvelles fonctionnalités. Tu peux changer ça quand tu veux dans les Réglages.",
+  unsubFailedTitle: "Ce lien n'a pas marché",
+  unsubMissingLink: "Il manque le code dans ce lien de désinscription. Rouvre le lien depuis l'e-mail, ou désactive les e-mails dans les Réglages.",
+  unsubBadLink: "Ce lien ne marche pas. Change ton choix d'e-mails dans les Réglages.",
+  unsubNoAccount: "Ce compte n'existe plus.",
+  unsubGeneric: "Impossible de mettre à jour ton choix d'e-mails. Réessaie, ou change-le dans les Réglages.",
+  unsubResubFailed: "Impossible de réactiver les e-mails. Réessaie, ou active-les dans les Réglages.",
+  unsubOpenSettings: "Ouvrir les Réglages",
+  unsubLogIn: "Se connecter à SendMyBeat"
 };
 
 export default auth;

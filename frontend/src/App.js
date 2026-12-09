@@ -49,6 +49,7 @@ const ProPage = lazyPage(() => import("@/pages/ProPage"));
 const ProPlanPage = lazyPage(() => import("@/pages/ProPlanPage"));
 const YouTubeCallback = lazyPage(() => import("@/pages/YouTubeCallback"));
 const ResetPassword = lazyPage(() => import("@/pages/ResetPassword"));
+const Unsubscribe = lazyPage(() => import("@/pages/Unsubscribe"));
 const PrivacyPolicy = lazyPage(() => import("@/pages/PrivacyPolicy"));
 const TermsAndConditions = lazyPage(() => import("@/pages/TermsAndConditions"));
 const About = lazyPage(() => import("@/pages/About"));
@@ -265,6 +266,7 @@ function MainApp() {
               element={<YouTubeCallback isAuthenticated={isAuthenticated} setIsAuthenticated={setIsAuthenticated} />}
             />
             <Route path="/reset-password" element={<ResetPassword setIsAuthenticated={setIsAuthenticated} />} />
+            <Route path="/unsubscribe" element={<Unsubscribe isAuthenticated={isAuthenticated} />} />
             <Route path="/pros/:id" element={isAuthenticated ? <ProPage /> : <Navigate to="/" replace />} />
             <Route path="/pros/:id/plan" element={isAuthenticated ? <ProPlanPage /> : <Navigate to="/" replace />} />
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />

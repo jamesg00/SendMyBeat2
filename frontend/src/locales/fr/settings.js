@@ -29,8 +29,8 @@ const settings = {
   email: "E-mail",
   saved: "Enregistré",
   notSet: "Non défini",
-  emailUsedFor: "Utilisé seulement pour réinitialiser ton mot de passe si tu l'oublies.",
-  emailAddHint: "Ajoute un e-mail pour pouvoir réinitialiser ton mot de passe si tu l'oublies. On ne s'en sert que pour ça.",
+  emailUsedFor: "Utilisé pour réinitialiser ton mot de passe si tu l'oublies, et pour les e-mails d'actu seulement si tu les actives plus bas.",
+  emailAddHint: "Ajoute un e-mail pour pouvoir réinitialiser ton mot de passe si tu l'oublies. On n'envoie des actus que si tu les actives plus bas.",
   saving: "Enregistrement...",
   save: "Enregistrer",
   emailSaved: "E-mail enregistré.",
@@ -124,7 +124,16 @@ const settings = {
   contact: "Contact",
   privacyPolicy: "Politique de confidentialité",
   terms: "Conditions",
-  logOut: "Se déconnecter"
+  logOut: "Se déconnecter",
+  emailPrefsTitle: "E-mails de SendMyBeat",
+  emailPrefsBody: "Les choix du Beat de la semaine, les nouvelles fonctionnalités et quelques nouvelles de temps en temps.",
+  emailPrefsAccountNote: "Les e-mails liés à ton compte, comme la réinitialisation du mot de passe, partent toujours.",
+  emailPrefsNeedEmail: "Ajoute un e-mail au-dessus pour les recevoir.",
+  emailPrefsOn: "Activés",
+  emailPrefsOff: "Désactivés",
+  emailPrefsSavedOn: "Tu recevras les e-mails de SendMyBeat.",
+  emailPrefsSavedOff: "Les e-mails de SendMyBeat sont désactivés.",
+  emailPrefsFailed: "Impossible d'enregistrer ton choix d'e-mails. Réessaie."
 };
 
 export default settings;

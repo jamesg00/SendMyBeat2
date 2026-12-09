@@ -65,7 +65,24 @@ const auth = {
   pnNeedName: "使っている名前を入力してください。",
   pnMin: "{count}文字以上にしてください。",
   pnMax: "{count}文字までです。",
-  pnSaveFailed: "名前を保存できませんでした。接続を確認して、もう一度お試しください。"
+  pnSaveFailed: "名前を保存できませんでした。接続を確認して、もう一度お試しください。",
+  pnEmailOptIn: "今週のビートの選出や新機能など、SendMyBeatのお知らせをメールで受け取る。",
+  pnEmailOptInNote: "設定でいつでも変えられます。",
+  unsubWorking: "配信を停止しています…",
+  unsubDoneTitle: "配信を停止しました",
+  unsubDoneBody: "SendMyBeatのお知らせメールはもう届きません。パスワード再設定などのアカウントに関するメールは引き続き届きます。",
+  unsubTurnBackOn: "メールの配信を再開する",
+  unsubTurningOn: "再開しています…",
+  unsubBackOnTitle: "メールの配信を再開しました",
+  unsubBackOnBody: "今週のビートの選出や新機能など、SendMyBeatのお知らせがまた届きます。設定でいつでも変えられます。",
+  unsubFailedTitle: "このリンクは使えませんでした",
+  unsubMissingLink: "この配信停止リンクにはコードがありません。メールのリンクをもう一度開くか、設定でメールをオフにしてください。",
+  unsubBadLink: "このリンクは使えません。代わりに設定でメールの受け取りを変更してください。",
+  unsubNoAccount: "そのアカウントはもう存在しません。",
+  unsubGeneric: "メールの設定を更新できませんでした。もう一度試すか、設定で変更してください。",
+  unsubResubFailed: "メールの配信を再開できませんでした。もう一度試すか、設定でオンにしてください。",
+  unsubOpenSettings: "設定を開く",
+  unsubLogIn: "SendMyBeatにログイン"
 };
 
 export default auth;

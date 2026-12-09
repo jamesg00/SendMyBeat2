@@ -29,8 +29,8 @@ const settings = {
   email: "Email",
   saved: "Guardado",
   notSet: "Sin configurar",
-  emailUsedFor: "Solo se usa para restablecer tu contraseña si la olvidas.",
-  emailAddHint: "Añade un email para poder restablecer tu contraseña si la olvidas. Solo lo usamos para eso.",
+  emailUsedFor: "Se usa para restablecer tu contraseña si la olvidas, y para emails de novedades solo si los activas abajo.",
+  emailAddHint: "Añade un email para poder restablecer tu contraseña si la olvidas. Solo te enviamos novedades si las activas abajo.",
   saving: "Guardando...",
   save: "Guardar",
   emailSaved: "Email guardado.",
@@ -124,7 +124,16 @@ const settings = {
   contact: "Contacto",
   privacyPolicy: "Política de privacidad",
   terms: "Términos",
-  logOut: "Cerrar sesión"
+  logOut: "Cerrar sesión",
+  emailPrefsTitle: "Emails de SendMyBeat",
+  emailPrefsBody: "Los elegidos del Beat de la semana, funciones nuevas y alguna novedad de vez en cuando.",
+  emailPrefsAccountNote: "Los emails de tu cuenta, como los de restablecer contraseña, siempre se envían.",
+  emailPrefsNeedEmail: "Añade un email arriba para recibirlos.",
+  emailPrefsOn: "Activado",
+  emailPrefsOff: "Desactivado",
+  emailPrefsSavedOn: "Te llegarán emails de SendMyBeat.",
+  emailPrefsSavedOff: "Los emails de SendMyBeat están desactivados.",
+  emailPrefsFailed: "No se pudo guardar tu preferencia de emails. Inténtalo de nuevo."
 };
 
 export default settings;

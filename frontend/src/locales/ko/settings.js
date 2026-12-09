@@ -29,8 +29,8 @@ const settings = {
   email: "이메일",
   saved: "저장됨",
   notSet: "설정 안 됨",
-  emailUsedFor: "비밀번호를 잊었을 때 재설정하는 데만 사용해요.",
-  emailAddHint: "이메일을 추가하면 비밀번호를 잊었을 때 재설정할 수 있어요. 그 용도로만 사용해요.",
+  emailUsedFor: "비밀번호를 잊었을 때 재설정하는 데 사용하고, 소식 이메일은 아래에서 켰을 때만 보내요.",
+  emailAddHint: "이메일을 추가하면 비밀번호를 잊었을 때 재설정할 수 있어요. 소식 이메일은 아래에서 켰을 때만 보내요.",
   saving: "저장 중...",
   save: "저장",
   emailSaved: "이메일을 저장했어요.",
@@ -124,7 +124,16 @@ const settings = {
   contact: "문의",
   privacyPolicy: "개인정보 처리방침",
   terms: "이용약관",
-  logOut: "로그아웃"
+  logOut: "로그아웃",
+  emailPrefsTitle: "SendMyBeat 이메일",
+  emailPrefsBody: "이번 주의 비트 선정, 새 기능, 가끔 전하는 소식.",
+  emailPrefsAccountNote: "비밀번호 재설정 같은 계정 이메일은 항상 보내요.",
+  emailPrefsNeedEmail: "받으려면 위에 이메일을 추가해 주세요.",
+  emailPrefsOn: "켜짐",
+  emailPrefsOff: "꺼짐",
+  emailPrefsSavedOn: "SendMyBeat 이메일을 받아요.",
+  emailPrefsSavedOff: "SendMyBeat 이메일을 껐어요.",
+  emailPrefsFailed: "이메일 수신 설정을 저장하지 못했어요. 다시 시도해 주세요."
 };
 
 export default settings;

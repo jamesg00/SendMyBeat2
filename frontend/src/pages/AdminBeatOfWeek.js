@@ -21,6 +21,7 @@ const EMAIL_RESULT = {
   sent: ["success", (name) => `Done. ${name} is Beat of the Week and the congrats email went out.`],
   skipped: ["success", (name) => `Done. ${name} is Beat of the Week. No email sent.`],
   no_email: ["warning", (name) => `${name} is Beat of the Week, but their account has no email, so no congrats email went out.`],
+  not_opted_in: ["warning", (name) => `${name} is Beat of the Week, but they haven't said yes to emails, so no congrats email went out.`],
   not_configured: ["warning", (name) => `${name} is Beat of the Week, but email sending isn't set up on the server (SMTP), so no email went out.`],
   failed: ["warning", (name) => `${name} is Beat of the Week, but the congrats email failed to send. Check the SMTP settings.`],
 };
@@ -29,6 +30,7 @@ const EMAIL_PILL = {
   sent: ["smb-pill--ok", "Emailed"],
   skipped: ["", "No email"],
   no_email: ["smb-pill--warn", "No email on account"],
+  not_opted_in: ["smb-pill--warn", "Hasn't opted in to emails"],
   not_configured: ["smb-pill--warn", "Email not set up"],
   failed: ["smb-pill--bad", "Email failed"],
 };
@@ -234,6 +236,9 @@ export default function AdminBeatOfWeek() {
                       <b className="block truncate">{producer.username}</b>
                       <small>{producer.email ? `Email: ${producer.email}` : "No email on this account"}</small>
                     </span>
+                    {producer.email_opt_in === false ? (
+                      <span className="smb-pill smb-pill--warn shrink-0" title="They haven't said yes to emails from SendMyBeat">No email consent</span>
+                    ) : null}
                     <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={() => setProducer(null)}>Change</button>
                   </div>
                 ) : (
@@ -250,6 +255,9 @@ export default function AdminBeatOfWeek() {
                             <b className="block truncate">{row.username}</b>
                             <small>{row.top_beat_youtube ? "Has a YouTube top beat" : row.youtube_channel ? "YouTube channel linked" : "No YouTube linked"}{row.email ? "" : " · no email"}</small>
                           </span>
+                          {row.email_opt_in === false ? (
+                            <span className="smb-pill smb-pill--warn shrink-0" title="They haven't said yes to emails from SendMyBeat">No email consent</span>
+                          ) : null}
                         </button>
                       ))}
                       {!searching && results.length === 0 ? <p className="smb-t3 text-xs">No producer with that name.</p> : null}
@@ -291,7 +299,9 @@ export default function AdminBeatOfWeek() {
                       ? "Email sending isn't set up on the server (SMTP), so no email can go out."
                       : producer && !producer.email
                         ? "This account has no email."
-                        : "From SendMyBeat, with the logo, the video and a link to Spotlight."}
+                        : producer && producer.email_opt_in === false
+                          ? "They haven't said yes to emails from SendMyBeat, so the congrats email won't go out."
+                          : "From SendMyBeat, with the logo, the video and a link to Spotlight."}
                   </span>
                 </span>
               </label>
@@ -315,6 +325,12 @@ export default function AdminBeatOfWeek() {
                     {" "}
                     <button type="button" className="underline" onClick={() => setEmailPreview(null)}>Back to Spotlight preview</button>
                   </p>
+                  {emailPreview.email_opt_in === false ? (
+                    <p className="bow-adm-hint bow-adm-hint--bad mb-2 flex items-start gap-1.5" role="status">
+                      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{producer?.username || "This producer"} hasn't said yes to emails from SendMyBeat, so this email won't send.</span>
+                    </p>
+                  ) : null}
                   <iframe title="Email preview" className="bow-adm-email" sandbox="" srcDoc={emailPreview.html} />
                 </>
               ) : preview ? (

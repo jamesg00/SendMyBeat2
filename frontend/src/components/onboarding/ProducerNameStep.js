@@ -28,6 +28,8 @@ const ProducerNameStep = ({ open, suggestedName, onDone }) => {
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState("");
+  // News emails: off until they tick it (never assumed).
+  const [emailOptIn, setEmailOptIn] = useState(false);
   const dialogRef = useRef(null);
   const inputRef = useRef(null);
   const ids = useId();
@@ -35,6 +37,8 @@ const ProducerNameStep = ({ open, suggestedName, onDone }) => {
   const inputId = `${ids}-input`;
   const hintId = `${ids}-hint`;
   const statusId = `${ids}-status`;
+  const emailId = `${ids}-email`;
+  const emailNoteId = `${ids}-email-note`;
 
   const check = validateProducerName(value);
   const name = check.name;
@@ -98,7 +102,7 @@ const ProducerNameStep = ({ open, suggestedName, onDone }) => {
     setServerError("");
     try {
       // The normalized form, so what's saved is exactly what the display shows.
-      const response = await axios.post(`${API}/auth/producer-name`, { name });
+      const response = await axios.post(`${API}/auth/producer-name`, { name, email_opt_in: emailOptIn });
       const { access_token: token, user } = response.data || {};
       if (token) setAuthToken(token);
       track("producer_name_set");
@@ -212,6 +216,23 @@ const ProducerNameStep = ({ open, suggestedName, onDone }) => {
             <span className="smb-pn-count" aria-hidden="true">
               {name.length}/{PRODUCER_NAME_MAX}
             </span>
+          </div>
+
+          <div className="smb-pn-optin">
+            <input
+              id={emailId}
+              className="smb-pn-optin-box"
+              type="checkbox"
+              checked={emailOptIn}
+              onChange={(event) => setEmailOptIn(event.target.checked)}
+              disabled={saving}
+              aria-describedby={emailNoteId}
+              data-testid="producer-name-email-opt-in"
+            />
+            <label htmlFor={emailId} className="smb-pn-optin-text">
+              <span className="smb-pn-optin-label">{t("auth.pnEmailOptIn")}</span>
+              <span id={emailNoteId} className="smb-pn-optin-note">{t("auth.pnEmailOptInNote")}</span>
+            </label>
           </div>
 
           <button

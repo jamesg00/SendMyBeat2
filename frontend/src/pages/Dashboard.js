@@ -23,6 +23,7 @@ import StylePlanCard from "@/components/pros/StylePlanCard";
 import { useStylePlan } from "@/components/pros/prosData";
 import { AccountLinksCard, CreditsCard, FeedbackCard, StylePlanSection, SupportCard, VerificationCard } from "@/components/profile/ProfileExtras";
 import AccountEmailCard from "@/components/profile/AccountEmailCard";
+import EmailPreferencesCard from "@/components/profile/EmailPreferencesCard";
 import DeleteAccountCard from "@/components/profile/DeleteAccountCard";
 import { clearAuthToken } from "@/lib/auth";
 import { identify, reset as resetAnalytics, track, trackOnce } from "@/lib/analytics";
@@ -1475,6 +1476,10 @@ const Dashboard = ({ setIsAuthenticated }) => {
               </section>
 
               <AccountEmailCard user={user} onSaved={(email) => setUser((prev) => (prev ? { ...prev, email } : prev))} />
+              <EmailPreferencesCard
+                user={user}
+                onSaved={(emailOptIn, emailOptInAt) => setUser((prev) => (prev ? { ...prev, email_opt_in: emailOptIn, email_opt_in_at: emailOptInAt } : prev))}
+              />
 
               <section className="smb-card smb-span-2" data-testid="tour-settings-card">
                 <div className="smb-card-head">

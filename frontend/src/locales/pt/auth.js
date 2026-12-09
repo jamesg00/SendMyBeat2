@@ -65,7 +65,24 @@ const auth = {
   pnNeedName: "Digite o nome que você usa.",
   pnMin: "No mínimo {count} caracteres.",
   pnMax: "No máximo {count} caracteres.",
-  pnSaveFailed: "Não deu pra salvar esse nome. Confira sua conexão e tente de novo."
+  pnSaveFailed: "Não deu pra salvar esse nome. Confira sua conexão e tente de novo.",
+  pnEmailOptIn: "Me mande novidades do SendMyBeat, como os escolhidos do Beat da semana e recursos novos.",
+  pnEmailOptInNote: "Você pode mudar isso quando quiser em Configurações.",
+  unsubWorking: "Cancelando sua inscrição…",
+  unsubDoneTitle: "Inscrição cancelada",
+  unsubDoneBody: "Você não vai mais receber emails de novidades do SendMyBeat. Emails da conta, como os de redefinir senha, continuam chegando.",
+  unsubTurnBackOn: "Ativar os emails de novo",
+  unsubTurningOn: "Ativando de novo…",
+  unsubBackOnTitle: "Os emails voltaram",
+  unsubBackOnBody: "Você vai voltar a receber as novidades do SendMyBeat, como os escolhidos do Beat da semana e recursos novos. Dá pra mudar isso quando quiser em Configurações.",
+  unsubFailedTitle: "Esse link não funcionou",
+  unsubMissingLink: "Falta o código neste link de cancelar inscrição. Abra o link do email de novo ou desative os emails em Configurações.",
+  unsubBadLink: "Este link não funciona. Mude sua escolha de emails em Configurações.",
+  unsubNoAccount: "Essa conta não existe mais.",
+  unsubGeneric: "Não deu pra atualizar sua escolha de emails. Tente de novo ou mude em Configurações.",
+  unsubResubFailed: "Não deu pra ativar os emails de novo. Tente de novo ou ative em Configurações.",
+  unsubOpenSettings: "Abrir Configurações",
+  unsubLogIn: "Entrar no SendMyBeat"
 };
 
 export default auth;
