@@ -445,6 +445,7 @@ const studio = {
   quickPreviewAria: "Vista previa de tu video",
   quickPreviewAudio: "Reproducir tu beat",
   quickPreviewNoBeat: "Elige tu beat para oírlo con la imagen.",
+  quickWatermarkLocked: "Con Plus y Max. Las subidas gratis muestran un pequeño enlace de SendMyBeat.",
   quickConnectFirst: "Conecta YouTube para subir.",
   quickTagsCut: "{used} de tus {total} etiquetas caben en los límites de YouTube. El resto se quedan fuera.",
   quickMaking: "Creando tu video",

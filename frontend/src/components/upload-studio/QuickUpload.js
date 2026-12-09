@@ -5,7 +5,7 @@ import { ChevronDown, ExternalLink, EyeOff, Globe, ImageIcon, Link2, Music, Play
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { StudioSeg } from "@/components/upload-studio/StudioSection";
+import { StudioSeg, StudioSwitch } from "@/components/upload-studio/StudioSection";
 import TagSetPicker from "@/components/upload-studio/TagSetPicker";
 import DescriptionTemplateSelect from "@/components/upload-studio/DescriptionTemplateSelect";
 import UploadJobProgress from "@/components/upload-studio/UploadJobProgress";
@@ -21,7 +21,7 @@ import "@/styles/quick-upload.css";
 //
 // Which server path an upload takes:
 // - a still image (JPG, PNG, WEBP) while the account has free image uploads left today goes to
-//   POST /api/free-upload/youtube: no upload credit, still watermark, fast 2 fps render, MP3 copied;
+//   POST /api/free-upload/youtube: no upload credit, still watermark (Plus and Max can switch it off), fast 2 fps render, MP3 copied;
 // - a still image once those are used, or a GIF, goes to POST /api/youtube/upload with
 //   quick_upload=true and takes an upload credit (a still image keeps the watermark still there too;
 //   a GIF keeps the moving one). The job is then polled at GET /api/youtube/upload-jobs/{id}.
@@ -130,6 +130,9 @@ const QuickUpload = ({
   const [privacy, setPrivacy] = useState("public");
   const [moveOpen, setMoveOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  // Same switch as Upload Studio: off keeps the watermark. Only plans the server lets remove it
+  // (status.watermark === false: Plus and Max) can turn it on; anyone else is shown the upgrade.
+  const [removeWatermark, setRemoveWatermark] = useState(false);
 
   const [freeStatus, setFreeStatus] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -137,6 +140,15 @@ const QuickUpload = ({
 
   const isGif = Boolean(imageFile && (String(imageFile.type).toLowerCase() === "image/gif" || hasExtension(imageFile.name, [".gif"])));
   const path = quickUploadPath({ isGif, freeStatus });
+  const canRemoveWatermark = freeStatus?.watermark === false;
+  const showWatermark = !(removeWatermark && canRemoveWatermark);
+  const toggleWatermark = (next) => {
+    if (next && !canRemoveWatermark) {
+      onUpgrade?.();
+      return;
+    }
+    setRemoveWatermark(next);
+  };
   const tagRun = tagsId ? tagHistory.find((run) => run.id === tagsId) : null;
   const tags = mergeQuickTags(tagRun?.tags || [], typedTags);
   const tagsAvailable = countQuickTags(tagRun?.tags || [], typedTags);
@@ -301,6 +313,7 @@ const QuickUpload = ({
       url = `${API}/free-upload/youtube`;
       form.append("description", noAngles(description));
       form.append("tags", JSON.stringify(tags));
+      form.append("remove_watermark", showWatermark ? "false" : "true");
     } else {
       url = `${API}/youtube/upload`;
       form.append("quick_upload", "true");
@@ -308,8 +321,7 @@ const QuickUpload = ({
       // The server reads the run's tags itself from tags_id, and puts any typed tags in front of them.
       if (tagsId) form.append("tags_id", tagsId);
       if (!tagsId || typedTags.trim()) form.append("tags", JSON.stringify(tagsId ? mergeQuickTags([], typedTags) : tags));
-      // Plans that may remove the watermark get it off here, as on the free path.
-      form.append("remove_watermark", freeStatus?.watermark === false ? "true" : "false");
+      form.append("remove_watermark", showWatermark ? "false" : "true");
       form.append("render_fps", isGif ? "30" : "2"); // stills render at 2 fps; a GIF plays at 30
       form.append("aspect_ratio", "16:9");
       form.append("background_color", "black");
@@ -506,7 +518,7 @@ const QuickUpload = ({
             <div className="qu-preview-body">
               <div className="qu-frame" role="img" aria-label={t("studio.quickPreviewAria")}>
                 <img src={imagePreview} alt="" />
-                {freeStatus?.watermark === false ? null : (
+                {!showWatermark ? null : (
                   <span className="qu-wm" aria-hidden="true">{WATERMARK_TEXT}</span>
                 )}
               </div>
@@ -621,6 +633,14 @@ const QuickUpload = ({
             { value: "private", label: t("studio.privacyPrivate"), icon: EyeOff },
           ]}
         />
+      </div>
+
+      <div className="us-row qu-watermark">
+        <div className="us-row-text">
+          <b>{t("studio.removeWatermark")}</b>
+          <span>{canRemoveWatermark ? t("studio.watermarkPaid") : t("studio.quickWatermarkLocked")}</span>
+        </div>
+        <StudioSwitch checked={removeWatermark && canRemoveWatermark} onChange={toggleWatermark} label={t("studio.removeWatermark")} />
       </div>
 
       <div className={`qu-move ${moveOpen ? "is-open" : ""}`}>

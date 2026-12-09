@@ -4730,9 +4730,8 @@ async def _build_youtube_upload_job_payload(
         safe_publish_at, safe_playlist_mode, safe_language = None, "none", None
 
     sub_status = await get_user_subscription_status(current_user["id"])
-    if free_uploader:
-        # Watermark on for free accounts, off for the plans that may remove it.
-        remove_watermark = sub_status.get("plan") in WATERMARK_REMOVAL_PLANS
+    # The watermark stays on unless the uploader switches it off, which only Plus and Max may do
+    # (the free uploader included).
     if remove_watermark and sub_status.get("plan") not in WATERMARK_REMOVAL_PLANS:
         raise HTTPException(
             status_code=402,
@@ -12973,9 +12972,11 @@ async def free_upload_to_youtube(
     audio_file_id: str = Form(""),
     image_file_id: str = Form(""),
     gif_fps: Optional[str] = Form(None),
+    remove_watermark: bool = Form(False),
     current_user: dict = Depends(get_current_user),
 ):
-    """Queue a free upload: audio + image/GIF to the producer's channel, no credits needed."""
+    """Queue a free upload: audio + image/GIF to the producer's channel, no credits needed.
+    remove_watermark is the uploader's switch; only Plus and Max may turn it on."""
     user_id = current_user["id"]
     reserved_day: str | None = None
     try:
@@ -13025,7 +13026,7 @@ async def free_upload_to_youtube(
             image_pos_y=0.0,
             image_rotation=0.0,
             background_color="black",
-            remove_watermark=False,
+            remove_watermark=remove_watermark is True,  # a direct call's Form default counts as off
             render_fps=YOUTUBE_RENDER_FPS_DEFAULT,
             visualizer_enabled=False,
             tags=tag_list,

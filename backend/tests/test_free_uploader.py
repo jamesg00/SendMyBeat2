@@ -231,9 +231,13 @@ class TestFreePayload(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(payload["thumbnail_file_id"])
         self.assertFalse(payload["remove_watermark"])  # free plan keeps the watermark
 
-    async def test_paid_plan_gets_no_watermark(self):
+    async def test_paid_plan_keeps_the_watermark_until_switched_off(self):
         payload, _ = await self._build(_image("img1.jpg"), plan="plus")
-        self.assertTrue(payload["remove_watermark"])
+        self.assertFalse(payload["remove_watermark"])
+        for plan in ("plus", "max"):
+            with self.subTest(plan=plan):
+                payload, _ = await self._build(_image("img1.jpg"), plan=plan, remove_watermark=True)
+                self.assertTrue(payload["remove_watermark"])
 
     async def test_free_payload_ignores_visualizer_and_extras_from_direct_calls(self):
         payload, _ = await self._build(
@@ -258,11 +262,12 @@ class TestFreePayload(unittest.IsolatedAsyncioTestCase):
                 payload, _ = await self._build(_image("img1.gif"), gif_fps=raw)
                 self.assertEqual(payload["gif_fps"], expected)
 
-    async def test_free_gif_keeps_watermark_even_when_caller_asks_to_remove_it(self):
-        # The free endpoint always sends remove_watermark=False, but free_uploader=True
-        # must also win if a paid-plan flag is ever passed through by mistake.
-        payload, _ = await self._build(_image("cover.gif"), plan="free", remove_watermark=True)
-        self.assertFalse(payload["remove_watermark"])
+    async def test_watermark_switch_needs_plus_or_max(self):
+        for plan in ("free", "pro"):
+            with self.subTest(plan=plan):
+                with self.assertRaises(HTTPException) as ctx:
+                    await self._build(_image("cover.gif"), plan=plan, remove_watermark=True)
+                self.assertEqual(ctx.exception.status_code, 402)
 
 
     async def test_video_visuals_are_rejected(self):
@@ -589,6 +594,14 @@ class TestFreeUploadEndpoint(unittest.IsolatedAsyncioTestCase):
         finally:
             for p in reversed(patches):
                 p.stop()
+
+    async def test_watermark_switch_is_passed_through(self):
+        for fields, expected in (({}, False), ({"remove_watermark": False}, False), ({"remove_watermark": True}, True)):
+            with self.subTest(fields=fields):
+                patches = self._patches(used=0)
+                build = patches[8]
+                await self._call(patches, **fields)
+                self.assertIs(build.new.await_args.kwargs["remove_watermark"], expected)
 
     async def test_success_returns_job_and_left_today(self):
         result = await self._call(self._patches(used=0))
