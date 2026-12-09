@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import axios from "axios";
 import { toast } from "sonner";
+import { handoffCanOpenStudio } from "@/lib/studioHandoff";
 import {
   Play, Pause, X, SlidersHorizontal, Youtube, Check, Music2, Image as ImageIcon
 } from "lucide-react";
@@ -1127,7 +1128,13 @@ const UploadStudio = ({
     setSelectedTagsId(handoff.tagsId || "");
     setHandoffTags(handoff.typedTags || []); // kept beside a picked tag run; the server puts them first
     setStudioDismissed(false);
-    setStudioOpen(true);
+    // Open the full screen only with both files in place; otherwise stay on the page so the
+    // producer can pick the missing beat or artwork (the auto-open effect opens it once both are in).
+    if (handoffCanOpenStudio(handoff, { audioFileId, imageFileId })) {
+      setStudioOpen(true);
+    } else {
+      toast(t("studio.openStudioNotReady"));
+    }
   }, [handoff]);
 
   async function toggleAudioPlayback() {

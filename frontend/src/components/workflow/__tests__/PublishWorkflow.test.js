@@ -47,6 +47,8 @@ jest.mock("@/components/ui/dialog", () => ({
 
 jest.mock("lucide-react", () => ({
   AlertCircle: () => <span>AlertCircle</span>,
+  AudioLines: () => <span>AudioLines</span>,
+  Image: () => <span>Image</span>,
   Sparkles: () => <span>Sparkles</span>,
   Youtube: () => <span>Youtube</span>,
 }));
@@ -70,7 +72,11 @@ const baseProps = {
 describe("PublishWorkflow", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    window.localStorage.clear();
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
   });
+
+  const wrapOf = (testId) => screen.getByTestId(testId).closest("[hidden]") ? "hidden" : "shown";
 
   test("renders workflow sections in metadata-first order", () => {
     render(<PublishWorkflow {...baseProps} />);
@@ -82,16 +88,54 @@ describe("PublishWorkflow", () => {
     expect(screen.getByTestId("upload-studio")).toBeInTheDocument();
   });
 
-  test("shows the quick upload card and hands its details to Upload Studio", () => {
-    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+  test("asks what you're posting first and shows neither upload until you pick", () => {
     render(<PublishWorkflow {...baseProps} />);
 
-    expect(screen.getByTestId("quick-upload")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "What are you posting?" })).toBeInTheDocument();
+    expect(wrapOf("quick-upload")).toBe("hidden");
+    expect(wrapOf("upload-studio")).toBe("hidden");
+  });
+
+  test("picking a still picture shows only the quick upload card and remembers it", () => {
+    render(<PublishWorkflow {...baseProps} />);
+    fireEvent.click(screen.getByRole("button", { name: /a still picture/i }));
+
+    expect(wrapOf("quick-upload")).toBe("shown");
+    expect(wrapOf("upload-studio")).toBe("hidden");
+    expect(screen.queryByRole("heading", { name: "What are you posting?" })).not.toBeInTheDocument();
+    expect(screen.getByText("Posting a still picture")).toBeInTheDocument();
+    expect(window.localStorage.getItem("smb.uploadKind")).toBe("still");
+  });
+
+  test("the switch moves between the two, and the last pick comes back next time", () => {
+    const { unmount } = render(<PublishWorkflow {...baseProps} />);
+    fireEvent.click(screen.getByRole("button", { name: /a moving video/i }));
+    expect(wrapOf("upload-studio")).toBe("shown");
+    expect(wrapOf("quick-upload")).toBe("hidden");
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch to a still picture" }));
+    expect(wrapOf("quick-upload")).toBe("shown");
+    expect(wrapOf("upload-studio")).toBe("hidden");
+    unmount();
+
+    render(<PublishWorkflow {...baseProps} />);
+    expect(screen.getByText("Posting a still picture")).toBeInTheDocument();
+    expect(wrapOf("quick-upload")).toBe("shown");
+  });
+
+  test("Make it move on the quick card switches to the Studio with its details", () => {
+    window.localStorage.setItem("smb.uploadKind", "still");
+    render(<PublishWorkflow {...baseProps} />);
+
     fireEvent.click(screen.getByRole("button", { name: /open the full studio/i }));
     expect(screen.getByTestId("upload-studio")).toHaveTextContent("handoff:Night Drive");
+    expect(wrapOf("upload-studio")).toBe("shown");
+    expect(wrapOf("quick-upload")).toBe("hidden");
+    expect(window.localStorage.getItem("smb.uploadKind")).toBe("moving");
   });
 
   test("fires toolbar actions", () => {
+    window.localStorage.setItem("smb.uploadKind", "moving");
     render(<PublishWorkflow {...baseProps} />);
 
     fireEvent.click(screen.getByRole("button", { name: /analytics/i }));

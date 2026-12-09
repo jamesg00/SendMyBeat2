@@ -285,6 +285,50 @@ describe("QuickUpload", () => {
     );
   });
 
+  test("the preview shows the picture with the watermark and plays the beat", async () => {
+    URL.createObjectURL.mockReturnValue("blob:preview");
+    const { container } = setup();
+    expect(screen.queryByRole("button", { name: /preview the video/i })).not.toBeInTheDocument();
+    await pickFiles(container);
+    fireEvent.click(screen.getByRole("button", { name: /preview the video/i }));
+    const frame = screen.getByRole("img", { name: "Preview of your video" });
+    expect(frame.querySelector("img")).toHaveAttribute("src", "blob:preview");
+    expect(frame).toHaveTextContent("Upload your beats online: https://sendmybeat.com");
+    expect(container.querySelector("audio")).toHaveAttribute("src", "blob:preview");
+    fireEvent.click(screen.getByRole("button", { name: /hide preview/i }));
+    expect(screen.queryByRole("img", { name: "Preview of your video" })).not.toBeInTheDocument();
+  });
+
+  test("the preview leaves the watermark off when the plan removes it, and asks for the beat", async () => {
+    URL.createObjectURL.mockReturnValue("blob:preview");
+    const { container } = setup({}, { daily_limit: 3, used_today: 0, left_today: 3, watermark: false, slots_full: false });
+    const [imageInput] = container.querySelectorAll('input[type="file"]');
+    await act(async () => {
+      fireEvent.change(imageInput, { target: { files: [new File(["x"], "cover.jpg", { type: "image/jpeg" })] } });
+    });
+    await waitFor(() => expect(axios.get).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: /preview the video/i }));
+    expect(screen.getByRole("img", { name: "Preview of your video" })).not.toHaveTextContent("sendmybeat.com");
+    expect(screen.getByText("Pick your beat to hear it with the picture.")).toBeInTheDocument();
+    expect(container.querySelector("audio")).toBeNull();
+  });
+
+  test("Open the full Studio waits while a file is still uploading", async () => {
+    const { container } = setup();
+    let finish;
+    axios.post.mockImplementation((url) =>
+      url.endsWith("/upload/image") ? new Promise((resolve) => { finish = resolve; }) : Promise.resolve({ data: {} }),
+    );
+    const [imageInput] = container.querySelectorAll('input[type="file"]');
+    await act(async () => {
+      fireEvent.change(imageInput, { target: { files: [new File(["x"], "cover.jpg", { type: "image/jpeg" })] } });
+    });
+    fireEvent.click(screen.getByRole("button", { name: /make it move/i }));
+    expect(screen.getByRole("button", { name: /open the full studio/i })).toBeDisabled();
+    await act(async () => finish({ data: { file_id: "img1" } }));
+    expect(screen.getByRole("button", { name: /open the full studio/i })).toBeEnabled();
+  });
+
   test("without YouTube connected, picking a file asks to connect", async () => {
     const onConnectYouTube = jest.fn();
     const { container } = render(<QuickUpload API={API} youtubeConnected={false} onConnectYouTube={onConnectYouTube} />);
