@@ -1128,7 +1128,6 @@ const UploadStudio = ({
     setHandoffTags(handoff.tagsId ? [] : handoff.typedTags || []);
     setStudioDismissed(false);
     setStudioOpen(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handoff]);
 
   async function toggleAudioPlayback() {
