@@ -88,7 +88,7 @@ const PrivacyPolicy = () => {
                 <li><strong>YouTube uploads:</strong> uploading videos to YOUR channel when you ask us to</li>
                 <li><strong>AI features:</strong> sending your search terms, tags, titles, channel statistics or thumbnail image to an AI provider to generate or check them</li>
                 <li><strong>Payments:</strong> handling subscriptions and tips through Stripe</li>
-                <li><strong>Emails:</strong> password reset emails when you ask for one, and news emails (like Beat of the Week picks and new features) only if you said yes. Every news email has an unsubscribe link, and you can turn them off anytime in Settings.</li>
+                <li><strong>Emails:</strong> password reset emails when you ask for one, and news emails (like Beat of the Week picks and new features) only if they are turned on. New accounts choose when they sign up; accounts made before December 9, 2026 start with them on. Every news email has an unsubscribe link, and you can turn them off anytime in Settings.</li>
                 <li><strong>Improving results:</strong> learning which tags lead to views, and improving the product</li>
                 <li><strong>Safety:</strong> rate limits and abuse prevention</li>
               </ul>

@@ -5,8 +5,10 @@ Each user record keeps:
   email_opt_in_at      ISO UTC time the choice was last set.
   email_opt_in_source  Where it was set: "signup", "settings" or "unsubscribe_link".
 
-Only True counts as a yes. Accounts made before the checkbox existed have no choice saved, so
-they get no news emails until they tick the box in Settings.
+Only True counts as a yes. Accounts made before the checkbox existed (Dec 9, 2026) were set to
+yes on James's word, with source "existing_account" (see EXISTING_ACCOUNTS_FILTER); they can
+turn it off in Settings or with the Unsubscribe link in any news email. New sign-ups choose
+on the first-run screen, where the box starts unticked.
 
 Account and security emails (password reset, replies to their own contact message) don't need
 this: they go to anyone who asked for them. Everything sent to many users at once (Beat of the
@@ -31,7 +33,15 @@ MARKETING_EMAIL_FILTER = {
     "email": {"$regex": "@"},
 }
 
-SOURCES = {"signup", "settings", "unsubscribe_link"}
+SOURCES = {"signup", "settings", "unsubscribe_link", "existing_account"}
+
+# Accounts from before the checkbox that never made a choice. Leaves alone anyone who chose
+# (yes or no) and new accounts still on the first-run screen, who choose there.
+EXISTING_ACCOUNTS_FILTER = {
+    "email_opt_in": None,  # matches missing or null
+    "needs_producer_name": {"$ne": True},
+    "deleted": {"$ne": True},
+}
 
 _TOKEN_PURPOSE = b"smb-email-unsubscribe-v1"
 
