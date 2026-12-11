@@ -608,7 +608,8 @@
     font-size: 16px; /* under 16px, iPhones zoom the page when the list opens */
   }
   .lp-nav-actions .lp-lang:focus-within { outline: 2px solid var(--c-acc); outline-offset: 2px; }
-  .lp-nav-actions .smb-btn--sm { height: 32px; padding: 0 11px; font-size: 13px; }
+  /* !important: App.css gives every button a padding and font size with !important. */
+  .lp-nav-actions .smb-btn--sm { height: 32px; padding: 0 11px !important; font-size: 13px !important; }
 }
 /* Narrow phones: language, Log in and Get started all stay in the bar (Log in is never hidden,
    so returning producers don't have to go through the sign-up form). */
@@ -618,16 +619,16 @@
   .lp-nav-actions { gap: 5px; }
   .lp-nav-actions .lp-lang .smb-lang-icon { display: none; }
   .lp-nav-actions .lp-lang { padding: 0 7px; }
-  .lp-nav-actions .smb-btn--sm { padding: 0 9px; font-size: 12.5px; }
+  .lp-nav-actions .smb-btn--sm { padding: 0 9px !important; font-size: 12.5px !important; }
 }
 
 /* "Have an account? Log in" under the hero buttons, so it's one tap from the first screen. */
-.lp-hero-login { justify-self: start; margin-top: -8px; padding: 4px 0; font-size: 14.5px; color: var(--c-t2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--c-t2) 45%, transparent); }
+.lp-hero-login { justify-self: start; margin-top: -8px; padding: 4px 0 !important; font-size: 14.5px !important; text-align: left; color: var(--c-t2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--c-t2) 45%, transparent); }
 .lp-hero-login:hover { color: var(--c-text); }
 
 /* Log in / Sign up switch at the top of the sign-in window. */
 .lp-auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-card2, var(--c-card)); }
-.lp-auth-tabs button { height: 38px; border: 0; border-radius: 9px; background: transparent; color: var(--c-t2); font: inherit; font-size: 14.5px; font-weight: 500; cursor: pointer; transition: color 0.2s var(--ease), background-color 0.2s var(--ease); }
+.lp-auth-tabs button { height: 38px; border: 0; border-radius: 9px; background: transparent; color: var(--c-t2); font: inherit; padding: 0 8px !important; font-size: 14.5px !important; font-weight: 500; cursor: pointer; transition: color 0.2s var(--ease), background-color 0.2s var(--ease); }
 .lp-auth-tabs button:hover { color: var(--c-text); }
 .lp-auth-tabs button.is-on { background: color-mix(in srgb, var(--lp-mint, #8BFFD0) 14%, var(--c-card)); color: var(--c-text); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lp-mint, #8BFFD0) 35%, transparent); }
 .lp-auth-tabs button:focus-visible { outline: 2px solid var(--c-acc); outline-offset: 2px; }
