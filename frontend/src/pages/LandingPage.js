@@ -677,9 +677,9 @@ const LandingPage = ({ setIsAuthenticated, onAuthOpen }) => {
         <div className="lp-nav-actions">
           <LanguagePicker variant="compact" className="lp-lang" />
           {/* Log in is its own button so returning producers never land on the sign-up form first. */}
-          <Button type="button" onClick={() => openAuth("login")} className="smb-btn smb-btn--sec smb-btn--sm lp-nav-login" data-testid="landing-log-in">
+          <button type="button" onClick={() => openAuth("login")} className="smb-btn smb-btn--sec smb-btn--sm lp-nav-login" data-testid="landing-log-in">
             {t("landing.logIn")}
-          </Button>
+          </button>
           <Button onClick={start} className="smb-btn smb-btn--pri smb-btn--sm" data-testid="landing-get-started">
             {t("landing.getStarted")}
           </Button>

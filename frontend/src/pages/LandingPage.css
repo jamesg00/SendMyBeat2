@@ -622,7 +622,7 @@
 }
 
 /* "Have an account? Log in" under the hero buttons, so it's one tap from the first screen. */
-.lp-hero-login { display: inline-block; margin-top: 12px; padding: 4px 0; font-size: 14.5px; color: var(--c-t2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--c-t2) 45%, transparent); }
+.lp-hero-login { justify-self: start; margin-top: -8px; padding: 4px 0; font-size: 14.5px; color: var(--c-t2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--c-t2) 45%, transparent); }
 .lp-hero-login:hover { color: var(--c-text); }
 
 /* Log in / Sign up switch at the top of the sign-in window. */
