@@ -2,13 +2,14 @@ import { Button } from "@/components/ui/button";
 import { AlertCircle, AudioLines, Image as ImageIcon, Sparkles, Youtube } from "lucide-react";
 import TagsSection from "@/components/workflow/TagsSection";
 import DescriptionsSection from "@/components/workflow/DescriptionsSection";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import UploadStudio from "@/components/UploadStudio";
 import QuickUpload from "@/components/upload-studio/QuickUpload";
 import { useI18n } from "@/lib/i18n";
 import { readUploadKind, saveUploadKind } from "@/lib/uploadKind";
 
 const PublishWorkflow = ({
+  focusQuickUpload = false,
   subscriptionStatus,
   youtubeConnected,
   youtubeProfilePicture,
@@ -35,6 +36,22 @@ const PublishWorkflow = ({
     setUploadKind(kind);
     saveUploadKind(kind);
   };
+  // A new account's first visit: open quick upload (unless a pick was already made) and bring
+  // it into view, so the first beat can go up straight away.
+  useEffect(() => {
+    if (!focusQuickUpload) return;
+    if (!readUploadKind()) {
+      setUploadKind("still");
+      saveUploadKind("still");
+    }
+    window.requestAnimationFrame(() => {
+      const area = uploadAreaRef.current;
+      // Only scroll when it sits low on the screen; near the top it is already in view.
+      if (area && area.getBoundingClientRect().top > window.innerHeight * 0.5) {
+        area.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      }
+    });
+  }, [focusQuickUpload]);
   const openStudioWith = (handoff) => {
     pickUploadKind("moving");
     setStudioHandoff(handoff);
