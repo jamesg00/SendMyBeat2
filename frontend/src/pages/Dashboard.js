@@ -31,7 +31,7 @@ import { freeGenerationsUsed, paywallMessage } from "@/lib/utils";
 import ProductTour from "@/components/tour/ProductTour";
 import LaunchWeekFeedback from "@/components/LaunchWeekFeedback";
 import ProducerNameStep from "@/components/onboarding/ProducerNameStep";
-import { markTourSeen, shouldAutoStartTour } from "@/components/tour/tourStorage";
+import { firstVisitPlan, markTourSeen, shouldAutoStartTour } from "@/components/tour/tourStorage";
 import LanguagePicker from "@/components/LanguagePicker";
 import { useI18n, t as tNow } from "@/lib/i18n";
 import { localizedDescriptionTemplates } from "@/lib/descriptionTemplates";
@@ -213,6 +213,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
   // Guided tour: opens by itself once for new accounts, from ?tour=1, or from Settings.
   const [tourOpen, setTourOpen] = useState(false);
+  // A new account's first visit: quick upload is picked and in view, and the tour waits.
+  const [firstUploadFocus, setFirstUploadFocus] = useState(false);
   const tourAutoChecked = useRef(false);
   const tourTimerRef = useRef(null);
 
@@ -298,6 +300,13 @@ const Dashboard = ({ setIsAuthenticated }) => {
       window.history.replaceState({}, "", `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}${window.location.hash || ""}`);
     }
     if (!asked && !shouldAutoStartTour(user)) return undefined;
+    // First the first beat, then the tour: a new account lands on quick upload, and the tour
+    // opens by itself on their next visit (it is always in Settings too).
+    if (!asked && firstVisitPlan(user.id) === "upload") {
+      setActiveTab("workflow");
+      setFirstUploadFocus(true);
+      return undefined;
+    }
     // A short pause so the page has settled before it dims.
     tourTimerRef.current = window.setTimeout(() => {
       setActiveTab("workflow");
@@ -1198,6 +1207,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
           <TabsContent value="workflow" className="space-y-4 sm:space-y-6 dashboard-section ucr-create">
             {stylePlan ? <StylePlanCard plan={stylePlan} onChange={setStylePlan} /> : null}
             <PublishWorkflow
+              focusQuickUpload={firstUploadFocus}
               subscriptionStatus={subscriptionStatus}
               youtubeConnected={youtubeConnected}
               youtubeProfilePicture={youtubeProfilePicture}
@@ -1457,7 +1467,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
       <ProductTour open={tourOpen} onStep={handleTourStep} onClose={handleTourClose} />
       {user?.id && <LaunchWeekFeedback key={user.id} API={API} userId={user.id}
-        paused={!subscriptionStatus || tourOpen || shouldAutoStartTour(user) || showUpgradeModal || Boolean(user.needs_producer_name) || progressActive} />}
+        paused={!subscriptionStatus || tourOpen || firstUploadFocus || shouldAutoStartTour(user) || showUpgradeModal || Boolean(user.needs_producer_name) || progressActive} />}
 
       <UpgradeModal
         open={showUpgradeModal}
