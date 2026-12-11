@@ -578,12 +578,16 @@
     overflow: hidden;
   }
   /* BrandLogo sets max-width:none on the img; constrain it here so the CTA keeps room. */
+  /* The buttons keep their size and the logo scales down to fit whatever room is left,
+     so long words (Spanish "Iniciar sesión", French "Se connecter") never overlap it. */
   .lp-nav .lp-wordmark .smb-logo-img {
     max-width: 100% !important;
-    height: var(--smb-logo-h, 13px) !important;
-    width: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: var(--smb-logo-h, 13px);
+    object-fit: contain;
   }
-  .lp-nav-actions { gap: 6px; max-width: 100%; }
+  .lp-nav-actions { gap: 6px; max-width: 100%; flex-shrink: 0; }
   .lp-nav-actions .lp-lang {
     height: 32px;
     padding: 0 9px;
