@@ -622,6 +622,14 @@
   .lp-nav-actions .smb-btn--sm { padding: 0 9px !important; font-size: 12.5px !important; }
 }
 
+/* Smallest phones (320 to 360px) with longer words like "Iniciar sesión": a little tighter again. */
+@media (max-width: 360px) {
+  .lp-nav .lp-wordmark { max-width: min(24vw, 86px); }
+  .lp-nav-actions { gap: 4px; }
+  .lp-nav-actions .lp-lang { padding: 0 6px; }
+  .lp-nav-actions .smb-btn--sm { padding: 0 7px !important; font-size: 12px !important; }
+}
+
 /* "Have an account? Log in" under the hero buttons, so it's one tap from the first screen. */
 .lp-hero-login { justify-self: start; margin-top: -8px; padding: 4px 0 !important; font-size: 14.5px !important; text-align: left; color: var(--c-t2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--c-t2) 45%, transparent); }
 .lp-hero-login:hover { color: var(--c-text); }
