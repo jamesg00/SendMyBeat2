@@ -676,7 +676,10 @@ const LandingPage = ({ setIsAuthenticated, onAuthOpen }) => {
         </nav>
         <div className="lp-nav-actions">
           <LanguagePicker variant="compact" className="lp-lang" />
-          <button type="button" className="lp-login" onClick={() => openAuth("login")}>{t("landing.logIn")}</button>
+          {/* Log in is its own button so returning producers never land on the sign-up form first. */}
+          <button type="button" onClick={() => openAuth("login")} className="smb-btn smb-btn--sec smb-btn--sm lp-nav-login" data-testid="landing-log-in">
+            {t("landing.logIn")}
+          </button>
           <Button onClick={start} className="smb-btn smb-btn--pri smb-btn--sm" data-testid="landing-get-started">
             {t("landing.getStarted")}
           </Button>
@@ -696,6 +699,9 @@ const LandingPage = ({ setIsAuthenticated, onAuthOpen }) => {
             </Button>
             <a href="#how" onClick={scrollTo("how")} className="smb-btn smb-btn--sec smb-btn--lg">{t("landing.seeHow")}</a>
           </div>
+          <button type="button" className="lp-login lp-hero-login" onClick={() => openAuth("login")} data-testid="landing-hero-log-in">
+            {t("landing.haveAccount")}
+          </button>
           <FreePlusOffer variant="strip" show="launch" placement="landing_hero" onSignup={start} signedIn={false} />
           <ul className="lp-ticks">
             <li><Check aria-hidden="true" /> {t("landing.tickNoCard")}</li>
@@ -849,6 +855,29 @@ const LandingPage = ({ setIsAuthenticated, onAuthOpen }) => {
             </>
           ) : (
           <>
+          {/* Log in / Sign up switch at the top, so you can see which form you're on before typing. */}
+          <div className="lp-auth-tabs" role="tablist" aria-label={t("auth.logIn") + " / " + t("auth.signUp")}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={authMode === "login"}
+              className={authMode === "login" ? "is-on" : ""}
+              onClick={() => setAuthMode("login")}
+              data-testid="auth-tab-login"
+            >
+              {t("auth.logIn")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={authMode === "register"}
+              className={authMode === "register" ? "is-on" : ""}
+              onClick={() => setAuthMode("register")}
+              data-testid="auth-tab-signup"
+            >
+              {t("auth.signUp")}
+            </button>
+          </div>
           <Button type="button" onClick={continueWithGoogle} className="smb-btn smb-btn--pri smb-btn--lg smb-btn--full lp-google" disabled={googleLoading}>
             <GoogleMark />
             {googleLoading ? t("auth.openingGoogle") : t("auth.continueGoogle")}
