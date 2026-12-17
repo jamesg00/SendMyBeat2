@@ -2,12 +2,13 @@ import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import axios from "axios";
+import { toast } from "sonner";
 import QuickUpload, { countQuickTags, mergeQuickTags, quickUploadPath, titleFromFileName } from "../QuickUpload";
 import { builtinDescriptionValue } from "@/lib/descriptionChoices";
 import { DESCRIPTION_TEMPLATES } from "@/lib/descriptionTemplates";
 
 jest.mock("axios");
-jest.mock("sonner", () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
+jest.mock("sonner", () => ({ toast: { error: jest.fn(), success: jest.fn(), info: jest.fn() } }));
 jest.mock("@/lib/analytics", () => ({ track: jest.fn(), trackOnce: jest.fn() }));
 jest.mock("@/components/upload-studio/TagSetPicker", () => ({ onSelect }) => (
   <button type="button" data-testid="tag-set-picker" onClick={() => onSelect("run1")}>Pick tag run</button>
@@ -91,12 +92,11 @@ describe("quick upload helpers", () => {
     expect(mergeQuickTags(many, "mine")[0]).toBe("mine");
   });
 
-  test("a still picture is free while free uploads are left; a GIF always takes a credit", () => {
-    expect(quickUploadPath({ isGif: false, freeStatus: { left_today: 2 } })).toBe("free");
-    expect(quickUploadPath({ isGif: false, freeStatus: { left_today: 0 } })).toBe("credit");
-    expect(quickUploadPath({ isGif: false, freeStatus: { left_today: 2, slots_full: true } })).toBe("credit");
-    expect(quickUploadPath({ isGif: false, freeStatus: null })).toBe("credit");
-    expect(quickUploadPath({ isGif: true, freeStatus: { left_today: 3 } })).toBe("credit");
+  test("a still picture is free while free uploads are left", () => {
+    expect(quickUploadPath({ freeStatus: { left_today: 2 } })).toBe("free");
+    expect(quickUploadPath({ freeStatus: { left_today: 0 } })).toBe("credit");
+    expect(quickUploadPath({ freeStatus: { left_today: 2, slots_full: true } })).toBe("credit");
+    expect(quickUploadPath({ freeStatus: null })).toBe("credit");
   });
 });
 
@@ -139,18 +139,24 @@ describe("QuickUpload", () => {
     expect(lastPost()[1].get("description")).toBe("");
   });
 
-  test("a GIF takes the credit path with a quick upload flag", async () => {
-    const { container } = setup();
+  test("quick upload takes still pictures only: a GIF points to the moving upload", async () => {
+    const { container, onOpenStudio } = setup();
+    expect(container.querySelector('input[type="file"]').getAttribute("accept")).not.toMatch(/gif/i);
+    toast.info.mockClear();
     await pickFiles(container, "loop.gif", "image/gif");
-    expect(screen.getByText(/GIF uploads use 1 upload credit/)).toBeInTheDocument();
+    // The GIF isn't uploaded here, and the card can't upload without a picture.
+    expect(axios.post.mock.calls.some(([url]) => url.endsWith("/upload/image"))).toBe(false);
+    expect(screen.getByRole("button", { name: /upload to youtube/i })).toBeDisabled();
+    expect(toast.info).toHaveBeenCalledTimes(1);
+    const [message, options] = toast.info.mock.calls[0];
+    expect(message).toMatch(/moving video upload/);
+    // Its button carries the GIF and the beat over to the moving upload.
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /upload to youtube/i }));
+      await options.action.onClick();
     });
-    const [url, form] = lastPost();
-    expect(url).toBe("/api/youtube/upload");
-    expect(form.get("quick_upload")).toBe("true");
-    expect(form.get("render_fps")).toBe("30");
-    expect(form.get("remove_watermark")).toBe("false");
+    expect(onOpenStudio).toHaveBeenCalledWith(
+      expect.objectContaining({ audioFileId: "aud1", imageFileId: "img1", isGif: true }),
+    );
   });
 
   test("once today's free uploads are used, a still picture says it takes a credit", async () => {

@@ -4661,6 +4661,12 @@ PREMIUM_VISUALIZER_MODES = frozenset({
 WATERMARK_REMOVAL_PLANS = frozenset({"plus", "max"})
 # The free uploader takes a still image or a GIF, never a video clip.
 FREE_UPLOADER_VISUAL_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
+# The dashboard's quick upload takes a still picture only, so it stays fast. GIFs and clips go
+# through the moving upload (Upload Studio), which encodes them properly.
+QUICK_UPLOAD_VISUAL_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
+QUICK_UPLOAD_STILL_ONLY_MESSAGE = (
+    "Quick upload takes a JPG, PNG or WEBP picture. Use the moving video upload for GIFs."
+)
 
 
 def _free_uploader_visual_ext(upload_doc: dict | None) -> str:
@@ -4834,6 +4840,11 @@ async def _build_youtube_upload_job_payload(
             status_code=400,
             detail="Use a JPG, PNG or WEBP image, or a GIF. Video files can't be used with the free uploader.",
         )
+    if quick_upload and (
+        _is_gif_visual_upload(image_upload)
+        or _free_uploader_visual_ext(image_upload) not in QUICK_UPLOAD_VISUAL_EXTENSIONS
+    ):
+        raise HTTPException(status_code=400, detail=QUICK_UPLOAD_STILL_ONLY_MESSAGE)
 
     tags_doc = None
     clean_tags: list[str] = []

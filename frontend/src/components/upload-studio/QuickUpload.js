@@ -22,16 +22,20 @@ import "@/styles/quick-upload.css";
 // Which server path an upload takes:
 // - a still image (JPG, PNG, WEBP) while the account has free image uploads left today goes to
 //   POST /api/free-upload/youtube: no upload credit, still watermark (Plus and Max can switch it off), fast 2 fps render, MP3 copied;
-// - a still image once those are used, or a GIF, goes to POST /api/youtube/upload with
-//   quick_upload=true and takes an upload credit (a still image keeps the watermark still there too;
-//   a GIF keeps the moving one). The job is then polled at GET /api/youtube/upload-jobs/{id}.
+// - a still image once those are used goes to POST /api/youtube/upload with quick_upload=true and
+//   takes an upload credit (the watermark stays still there too). The job is then polled at
+//   GET /api/youtube/upload-jobs/{id}.
+// Quick upload takes still pictures only, so it stays fast. A GIF is turned away with a line that
+// offers the moving video upload (Upload Studio), which encodes GIFs properly; the server refuses a
+// GIF sent with quick_upload=true too.
 
 // Same line the server draws on free and still uploads (backend/services/watermark.py).
 const WATERMARK_TEXT = "Upload your beats online: https://sendmybeat.com";
 const AUDIO_EXTENSIONS = [".mp3", ".wav", ".m4a", ".flac", ".ogg"];
-const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
+const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"];
+const GIF_EXTENSIONS = [".gif"];
 const AUDIO_ACCEPT = "audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,audio/flac,audio/ogg,.mp3,.wav,.m4a,.flac,.ogg";
-const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif";
+const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
 const MAX_AUDIO_MB = 200;
 const MAX_IMAGE_MB = 20;
 const TITLE_LIMIT = 100;
@@ -83,12 +87,15 @@ export const mergeQuickTags = (runTags = [], typed = "") => quickTagList(runTags
 /** How many different usable tags there are before the length limit, to say when some are left off. */
 export const countQuickTags = (runTags = [], typed = "") => quickTagList(runTags, typed, false).length;
 
+/** A GIF, by its type or its name. Quick upload doesn't take these; the moving upload does. */
+export const isGifFile = (file) =>
+  Boolean(file && (String(file.type || "").toLowerCase() === "image/gif" || hasExtension(file.name, GIF_EXTENSIONS)));
+
 /**
- * Which path the upload takes, from the picture and today's free image uploads.
+ * Which path the upload takes, from today's free image uploads.
  * Returns "free" (no credit) or "credit".
  */
-export const quickUploadPath = ({ isGif, freeStatus }) => {
-  if (isGif) return "credit";
+export const quickUploadPath = ({ freeStatus }) => {
   if (!freeStatus) return "credit";
   if (freeStatus.slots_full) return "credit";
   return Number(freeStatus.left_today) > 0 ? "free" : "credit";
@@ -108,6 +115,7 @@ const QuickUpload = ({
   const { t } = useI18n();
   const audioInput = useRef(null);
   const imageInput = useRef(null);
+  const moveGifRef = useRef(null);
 
   const [audioFile, setAudioFile] = useState(null);
   const [audioFileId, setAudioFileId] = useState("");
@@ -138,8 +146,7 @@ const QuickUpload = ({
   const [submitting, setSubmitting] = useState(false);
   const [job, setJob] = useState(null);
 
-  const isGif = Boolean(imageFile && (String(imageFile.type).toLowerCase() === "image/gif" || hasExtension(imageFile.name, [".gif"])));
-  const path = quickUploadPath({ isGif, freeStatus });
+  const path = quickUploadPath({ freeStatus });
   const canRemoveWatermark = freeStatus?.watermark === false;
   const showWatermark = !(removeWatermark && canRemoveWatermark);
   const toggleWatermark = (next) => {
@@ -218,6 +225,14 @@ const QuickUpload = ({
       onConnectYouTube?.();
       return;
     }
+    if (isGifFile(file)) {
+      // Kept out of quick upload so it stays fast; the moving upload encodes GIFs properly.
+      toast.info(t("studio.quickGifUseMoving"), {
+        duration: 10000,
+        action: { label: t("studio.quickGifOpenMoving"), onClick: () => moveGifRef.current?.(file) },
+      });
+      return;
+    }
     if (!hasExtension(file.name, IMAGE_EXTENSIONS)) {
       toast.error(t("studio.quickImageType"));
       return;
@@ -283,6 +298,35 @@ const QuickUpload = ({
     }
   };
 
+  // A GIF picked here goes to the moving upload with the beat and details already filled in.
+  const moveGifToStudio = async (file) => {
+    if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
+      toast.error(t("studio.quickImageTooBig", { mb: MAX_IMAGE_MB }));
+      return;
+    }
+    const form = new FormData();
+    form.append("file", file);
+    try {
+      const response = await axios.post(`${API}/upload/image`, form);
+      onOpenStudio?.({
+        key: Date.now(),
+        audioFile,
+        audioFileId,
+        imageFile: file,
+        imageFileId: response.data.file_id,
+        isGif: true,
+        title,
+        descriptionChoice,
+        description,
+        tagsId,
+        typedTags: mergeQuickTags([], typedTags),
+      });
+    } catch (error) {
+      toast.error(errorText(error, t("studio.errUploadImage")));
+    }
+  };
+  moveGifRef.current = moveGifToStudio; // the toast's button runs the latest one, with today's details
+
   const openStudio = () => {
     onOpenStudio?.({
       key: Date.now(),
@@ -290,7 +334,7 @@ const QuickUpload = ({
       audioFileId,
       imageFile,
       imageFileId,
-      isGif,
+      isGif: false,
       title,
       descriptionChoice,
       description,
@@ -322,11 +366,11 @@ const QuickUpload = ({
       if (tagsId) form.append("tags_id", tagsId);
       if (!tagsId || typedTags.trim()) form.append("tags", JSON.stringify(tagsId ? mergeQuickTags([], typedTags) : tags));
       form.append("remove_watermark", showWatermark ? "false" : "true");
-      form.append("render_fps", isGif ? "30" : "2"); // stills render at 2 fps; a GIF plays at 30
+      form.append("render_fps", "2"); // stills render at 2 fps
       form.append("aspect_ratio", "16:9");
       form.append("background_color", "black");
     }
-    track("upload_started", { source: "quick_upload", path, gif: isGif });
+    track("upload_started", { source: "quick_upload", path });
     try {
       const response = await axios.post(url, form);
       const data = response.data || {};
@@ -400,9 +444,8 @@ const QuickUpload = ({
 
   const left = Number(freeStatus?.left_today ?? 0);
   const limit = Number(freeStatus?.daily_limit ?? 0);
-  const costLine = isGif
-    ? t("studio.quickGifUsesCredit")
-    : path === "free"
+  const costLine =
+    path === "free"
       ? t("studio.quickFreeLeft", { left, limit })
       : freeStatus && !freeStatus.slots_full
         ? t("studio.quickFreeUsedUp", { limit })

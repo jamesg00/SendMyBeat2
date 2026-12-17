@@ -57,6 +57,24 @@ class TestQuickPayload(unittest.IsolatedAsyncioTestCase):
         payload, _ = await self._build(_image("cover.jpg"), description_override="Prod. me\nBPM 140")
         self.assertEqual(payload["description"], "Prod. me\nBPM 140")
 
+    async def test_quick_upload_refuses_a_gif(self):
+        # Quick upload is still pictures only; GIFs go through the moving upload.
+        for doc in (_image("cover.gif"), _image("cover.png", original_filename="loop.gif") | {"content_type": "image/gif"}):
+            with self.subTest(doc=doc["stored_filename"]):
+                with self.assertRaises(HTTPException) as ctx:
+                    await self._build(doc)
+                self.assertEqual(ctx.exception.status_code, 400)
+                self.assertIn("moving video upload", ctx.exception.detail)
+
+    async def test_quick_upload_refuses_a_video_clip(self):
+        with self.assertRaises(HTTPException) as ctx:
+            await self._build(_image("clip.mp4", original_filename="cover.png"))
+        self.assertEqual(ctx.exception.status_code, 400)
+
+    async def test_quick_upload_takes_webp(self):
+        payload, _ = await self._build(_image("cover.webp"))
+        self.assertTrue(payload["quick_upload"])
+
     async def test_quick_upload_never_turns_into_a_free_upload(self):
         payload, ensure = await self._build(_image("cover.gif"), free_uploader=True)
         ensure.assert_not_awaited()  # free_uploader wins, and the quick flag is dropped
