@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { API } from "@/App";
 import AppShell from "@/components/AppShell";
-import { Activity, AlertTriangle, Cpu, DollarSign, Gauge, RefreshCw, Server } from "lucide-react";
+import { Activity, AlertTriangle, Cpu, DollarSign, ExternalLink, Gauge, RefreshCw, Server, Wallet } from "lucide-react";
 
 // Admin: server health, launch controls, recent jobs and this month's estimated costs.
 
@@ -29,6 +29,15 @@ const errorText = (err, fallback) => {
   return fallback;
 };
 
+// Credits card: how each outside service's row reads.
+const CREDIT_PILL = {
+  ok: ["smb-pill--ok", "OK"],
+  low: ["smb-pill--warn", "Low"],
+  empty: ["smb-pill--bad", "Empty"],
+  error: ["smb-pill--bad", "Check failed"],
+  unreadable: ["", "Can't read from API"],
+};
+
 const STATUS_PILL = { succeeded: "smb-pill--ok", failed: "smb-pill--bad", cancelled: "smb-pill--bad", processing: "smb-pill--warn", queued: "smb-pill--warn" };
 
 const Tile = ({ icon: Icon, label: name, value, hint, tone }) => (
@@ -50,6 +59,23 @@ export default function AdminCosts() {
   const [saving, setSaving] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState(null);
+  const [credits, setCredits] = useState(null);
+  const [creditsLoading, setCreditsLoading] = useState(false);
+  const [creditsError, setCreditsError] = useState(null);
+
+  // Loaded on its own: it calls outside services, so a slow one shouldn't hold up the page.
+  const fetchCredits = async (refresh = false) => {
+    setCreditsLoading(true);
+    try {
+      const response = await axios.get(`${API}/admin/service-credits`, { params: refresh ? { refresh: true } : {} });
+      setCredits(response.data);
+      setCreditsError(null);
+    } catch (err) {
+      setCreditsError(errorText(err, "Couldn't check the service credits."));
+    } finally {
+      setCreditsLoading(false);
+    }
+  };
 
   const fetchData = async () => {
     setLoading(true);
@@ -68,6 +94,7 @@ export default function AdminCosts() {
 
   useEffect(() => {
     fetchData();
+    fetchCredits();
   }, []);
 
   const updateControls = async (body, fallback) => {
@@ -135,7 +162,7 @@ export default function AdminCosts() {
         isAdmin
         onAdmin={(path) => navigate(path)}
         actions={
-          <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={fetchData} disabled={loading}>
+          <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={() => { fetchData(); fetchCredits(true); }} disabled={loading}>
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
           </button>
         }
@@ -159,6 +186,64 @@ export default function AdminCosts() {
                 <Tile icon={Server} label="Processing" value={number(health.jobs?.processing)} hint="jobs running now" />
                 <Tile icon={AlertTriangle} label="Failed" value={number(health.jobs?.failed_last_hour)} hint="in the last hour" tone={(health.jobs?.failed_last_hour || 0) > 0 ? "bad" : null} />
               </div>
+
+              <section className="smb-card" aria-busy={creditsLoading}>
+                <div className="smb-card-head">
+                  <h2 className="smb-card-title">
+                    <Wallet className="h-4 w-4 inline-block mr-1.5 align-[-2px]" aria-hidden="true" /> Credits left
+                  </h2>
+                  <span className="smb-mono smb-t3 text-xs">
+                    {creditsLoading ? "checking…" : credits?.checked_at ? `checked ${formatAge(credits.checked_at)}` : ""}
+                  </span>
+                </div>
+                {creditsError ? <p className="smb-danger text-sm">{creditsError}</p> : null}
+                {credits?.services?.length ? (
+                  <div className="adm-table-wrap">
+                    <table className="adm-table">
+                      <thead>
+                        <tr>
+                          <th>Service</th>
+                          <th>Left</th>
+                          <th>Status</th>
+                          <th aria-label="Billing" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {credits.services.map((svc) => {
+                          const [pillClass, pillText] = CREDIT_PILL[svc.status] || ["", svc.status];
+                          return (
+                            <tr key={svc.id}>
+                              <td className="min-w-0">
+                                <div>{svc.name}</div>
+                                <div className="smb-t3 text-xs">{svc.purpose}</div>
+                              </td>
+                              <td className="min-w-0">
+                                <div className="smb-mono">{svc.remaining || "–"}</div>
+                                {svc.detail ? <div className="smb-t3 text-xs">{svc.detail}</div> : null}
+                              </td>
+                              <td><span className={`smb-pill ${pillClass}`}>{pillText}</span></td>
+                              <td className="is-num">
+                                {svc.billing_url ? (
+                                  <a className="smb-btn smb-btn--sec smb-btn--sm" href={svc.billing_url} target="_blank" rel="noopener noreferrer">
+                                    Billing <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </a>
+                                ) : null}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : creditsLoading ? (
+                  <p className="smb-t3 text-sm">Checking each service…</p>
+                ) : !creditsError ? (
+                  <p className="smb-t3 text-sm">No paid services are set up on the server.</p>
+                ) : null}
+                <p className="smb-t3 text-xs">
+                  Balances come straight from each service and refresh every few minutes. YouTube counts are SendMyBeat's own, since Google doesn't share the real number.
+                </p>
+              </section>
 
               <section className="smb-card">
                 <div className="smb-card-head">
