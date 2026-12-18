@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import TOUR_STEPS from "@/components/tour/tourSteps";
+import { useI18n } from "@/lib/i18n";
 import "@/styles/tour.css";
 
 // A guided tour of the signed-in site: the page dims, the part being explained is lit up, and
@@ -84,6 +85,7 @@ const placeCard = (spot, card, vw, vh) => {
 };
 
 const ProductTour = ({ open, steps = TOUR_STEPS, onClose, onStep, startAt = 0 }) => {
+  const { t } = useI18n();
   const [index, setIndex] = useState(startAt);
   const [rect, setRect] = useState(null);
   const [viewport, setViewport] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
@@ -207,6 +209,10 @@ const ProductTour = ({ open, steps = TOUR_STEPS, onClose, onStep, startAt = 0 })
   const count = String(steps.length).padStart(2, "0");
   const num = String(index + 1).padStart(2, "0");
   const titleId = `smb-tour-title-${step.id}`;
+  // Steps carry translation keys (tourSteps.js); plain kicker/title/body still work.
+  const kicker = step.kickerKey ? t(step.kickerKey, step.kickerVars) : step.kicker;
+  const title = step.titleKey ? t(step.titleKey) : step.title;
+  const body = step.bodyKey ? t(step.bodyKey) : step.body;
 
   return createPortal(
     <div className="smb-tour" data-testid="product-tour">
@@ -231,18 +237,18 @@ const ProductTour = ({ open, steps = TOUR_STEPS, onClose, onStep, startAt = 0 })
         <div className="smb-tour-top">
           <span className="smb-tour-kicker">
             <span className="smb-tour-count">{num}<i>/{count}</i></span>
-            {step.kicker}
+            {kicker}
           </span>
           {!last ? (
-            <button type="button" className="smb-tour-skip" onClick={() => finish(false)} aria-label="Skip the tour">
-              Skip <X aria-hidden="true" />
+            <button type="button" className="smb-tour-skip" onClick={() => finish(false)} aria-label={t("shell.tourSkipAria")}>
+              {t("shell.tourSkip")} <X aria-hidden="true" />
             </button>
           ) : null}
         </div>
 
         <div className="smb-tour-copy" key={step.id}>
-          <h2 id={titleId} className="smb-tour-title">{step.title}</h2>
-          <p className="smb-tour-body">{step.body}</p>
+          <h2 id={titleId} className="smb-tour-title">{title}</h2>
+          <p className="smb-tour-body">{body}</p>
         </div>
 
         <div className="smb-tour-foot">
@@ -254,20 +260,20 @@ const ProductTour = ({ open, steps = TOUR_STEPS, onClose, onStep, startAt = 0 })
           <div className="smb-tour-actions">
             {first ? (
               <button type="button" className="smb-btn smb-btn--ghost smb-btn--sm" onClick={() => finish(false)}>
-                Not now
+                {t("shell.tourNotNow")}
               </button>
             ) : (
-              <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={back} aria-label="Back">
+              <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={back} aria-label={t("shell.tourBack")}>
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
             <button ref={primaryRef} type="button" className="smb-btn smb-btn--pri smb-btn--sm" onClick={next} data-testid="tour-next">
-              {first ? "Show me around" : last ? "Done" : "Next"}
+              {first ? t("shell.tourStart") : last ? t("shell.tourDone") : t("shell.tourNext")}
               {!last ? <ArrowRight className="h-4 w-4" aria-hidden="true" /> : null}
             </button>
           </div>
         </div>
-        <p className="smb-tour-sr" aria-live="polite">{`Step ${index + 1} of ${steps.length}: ${step.title}`}</p>
+        <p className="smb-tour-sr" aria-live="polite">{t("shell.tourStepSr", { n: index + 1, total: steps.length, title })}</p>
       </div>
     </div>,
     document.body,

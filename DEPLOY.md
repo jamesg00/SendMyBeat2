@@ -150,6 +150,74 @@ Never expose `27017`, `8000`, or `3000` directly on the internet in front of pro
 
 ## Troubleshooting & Maintenance
 
+### Browser visualizer videos and server encoding
+
+The backend verifies uploaded video streams with ffprobe. When an H.264/yuv420p video already
+matches the output dimensions and frame rate, covers the beat, has neutral transforms, and
+watermark removal is authorized and selected, FFmpeg copies its video stream and adds AAC audio.
+This preserves the browser-rendered frames instead of encoding them again. Upload Studio shows
+"Adding audio to rendered video" for this step. Eligible paid users must enable **Remove watermark**
+to use the copy path; this optimization does not change watermark entitlements or settings.
+
+A required watermark still changes pixels and requires encoding. Matching videos use only the
+watermark filter, without rebuilding the background or scaling/compositing the artwork. Short
+loops, changed layouts/frame rates, incompatible codecs, and unverified video metadata retain
+the normal encoding path. Logs identify `Video processing mode=copy`, `watermark_only`, or
+`full_encode`; job media diagnostics also include `video_stream_copied` and `video_layout_skipped`.
+
+This change requires deploying the backend. It does not remove the configured timeout for videos
+that still need encoding, and does not change nginx's upload size limit.
+
+### 1080p Upload Studio output looks soft or like 720p
+
+Confirm the browser bake logged `1920x1080` (or the chosen aspect's full size). Then check the
+backend env:
+
+```bash
+grep YOUTUBE_RENDER_MAX_HEIGHT backend/.env
+```
+
+`YOUTUBE_RENDER_MAX_HEIGHT=720` downscales every 1080p job to 1280x720 while keeping 60 fps. Set
+it to `1080` (or `0` to disable the cap), recreate the backend container, and retry.
+
+The browser draws the watermark into visualizer videos itself (geometry and text picture from
+`GET /api/youtube/watermark-spec`). The server checks three frames, and when the watermark is
+there it copies the browser stream (log line `Baked watermark check ... ok=True`), so a 60 fps
+render takes seconds. If the check fails it re-encodes to add the watermark, using
+`YOUTUBE_RENDER_VIDEO_CRF` / `YOUTUBE_RENDER_VIDEO_PRESET` (defaults `20` / `veryfast`; older
+`.env` files may still pin `18` / `fast`, which is about 1.7x slower). With **Remove watermark**
+on an eligible plan, the server always copies the browser stream.
+
+### Visualizer upload fails with 413 / a CORS "Network Error"
+
+The browser renders the full visualizer video using the device's encoder, then posts it to
+`https://api.sendmybeat.com/api/upload/image`. A successful render followed by HTTP 413 means
+the upload was rejected for its size. If the proxy's error response lacks CORS headers, Axios
+can only report `Network Error`; changing FastAPI CORS settings alone will not fix the size limit.
+
+The application accepts video visuals up to 200 MiB. The live API reported nginx on November
+26, 2026. For nginx deployments, inspect the active configuration with `sudo nginx -T`, locate
+the HTTPS `server` block for `api.sendmybeat.com`, and add:
+
+```nginx
+client_max_body_size 220m;
+```
+
+Keep the existing TLS, proxy and routing settings. Check any matching `location` blocks for a
+smaller `client_max_body_size` override. The 220 MiB request allowance leaves room for multipart
+overhead; the backend still enforces its 200 MiB file limit. Validate before reloading:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Then retry a 60 FPS visualizer upload and confirm `/api/upload/image` returns a `file_id`, followed
+by a successful YouTube job. If a CDN or another proxy is in front of nginx, its request limit must
+also permit that size. This repository does not contain the live nginx configuration; rebuilding
+the application containers alone does not apply this setting.
+
+See nginx's [client_max_body_size documentation](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size).
+
 - **View Logs:**
   ```bash
   docker compose logs -f

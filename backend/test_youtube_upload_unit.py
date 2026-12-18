@@ -529,6 +529,11 @@ class TestYouTubeUpload(unittest.IsolatedAsyncioTestCase):
         payload = {"render_fps": 2, "remove_watermark": False}
         self.assertTrue(server._apply_watermark_scroll_fps(payload))
         self.assertEqual(server._resolve_ffmpeg_mux_fps(payload), server.YOUTUBE_WATERMARK_SCROLL_FPS)
+        self.assertGreaterEqual(server.YOUTUBE_WATERMARK_SCROLL_FPS, 30)
+        # Already at Medium fps: no further bump (browser bake may still use 60 for scroll).
+        at_thirty = {"render_fps": 30, "mux_fps": 30, "remove_watermark": False}
+        self.assertFalse(server._apply_watermark_scroll_fps(at_thirty))
+        self.assertEqual(at_thirty["mux_fps"], 30)
         clean = {"render_fps": 2, "remove_watermark": True}
         self.assertFalse(server._apply_watermark_scroll_fps(clean))
         self.assertNotIn("mux_fps", clean)

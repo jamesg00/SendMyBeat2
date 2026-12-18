@@ -116,10 +116,10 @@ async def test_youtube_state_is_random_hashed_and_single_use():
         state = await server._new_youtube_oauth_state('u1')
         stored = db.users.update_one.call_args.args[1]['$set']
         assert state != 'u1' and len(state) >= 32 and state not in str(stored)  # only the hash is kept
-        assert await server._use_youtube_oauth_state('u1', state) is True
+        assert await server._use_youtube_oauth_state('u1', state)  # the state record, once
         query, update = db.users.find_one_and_update.call_args.args
         assert query['id'] == 'u1' and '$unset' in update  # cleared after use
-        assert await server._use_youtube_oauth_state('u1', '') is False
+        assert not await server._use_youtube_oauth_state('u1', '')
 
 
 # --- Stripe pages could send people anywhere after paying (phishing via checkout.stripe.com) ---

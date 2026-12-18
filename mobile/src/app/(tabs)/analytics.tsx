@@ -4,14 +4,25 @@ import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Polyline, Stop, Text as SvgText } from 'react-native-svg';
 
 import * as api from '@/api/endpoints';
-import type { ChannelAnalytics, ChannelVideo, VideoReview } from '@/api/endpoints';
+import type { ChannelAnalytics, ChannelVideo, InsightTip, VideoReview } from '@/api/endpoints';
 import { Button, EdgeCard, JobProgress, Screen, SectionLabel, TopLight } from '@/components/ui';
 import { gradAt } from '@/components/ultra';
+import { useT } from '@/i18n';
 import { openPaywall, useSubscription } from '@/state/billing';
 import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 const list = (x: unknown) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string' && s.trim() !== '') : []);
+// A list's tips with what each means and an example. New reports carry them under insights.explained;
+// older reports only have the headline strings, which still show on their own.
+const tips = (insights: ChannelAnalytics['insights'] | undefined, key: string): InsightTip[] => {
+  const explained = insights?.explained?.[key];
+  if (Array.isArray(explained)) {
+    const ok = explained.filter((x): x is InsightTip => !!x && typeof x.point === 'string' && x.point.trim() !== '');
+    if (ok.length) return ok;
+  }
+  return list(insights?.[key]).map((point) => ({ point }));
+};
 const pct = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v))}%`;
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric' }) : '');
 
@@ -26,14 +37,13 @@ export default function AnalyticsScreen() {
 // Channel analytics are part of Pro.
 function AnalyticsLocked({ trialAvailable }: { trialAvailable: boolean }) {
   const s = useStyles();
+  const t = useT();
   return (
-    <Screen title="Analytics">
+    <Screen title={t('analytics.title')}>
       <EdgeCard glow style={{ gap: 12 }}>
-        <Text style={s.lockTitle}>See what’s working on your channel</Text>
-        <Text style={s.lockBody}>
-          Pro reads your latest uploads: views against your average, which titles hold you back, and what to fix next.
-        </Text>
-        <Button title={trialAvailable ? 'Start with the free trial' : 'See Pro'} onPress={() => openPaywall(trialAvailable ? 'needs_plan' : 'needs_pro')} />
+        <Text style={s.lockTitle}>{t('analytics.lockTitle')}</Text>
+        <Text style={s.lockBody}>{t('analytics.lockBody')}</Text>
+        <Button title={trialAvailable ? t('analytics.startTrial') : t('analytics.seePro')} onPress={() => openPaywall(trialAvailable ? 'needs_plan' : 'needs_pro')} />
       </EdgeCard>
     </Screen>
   );
@@ -42,6 +52,7 @@ function AnalyticsLocked({ trialAvailable }: { trialAvailable: boolean }) {
 function Analytics() {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const [data, setData] = useState<ChannelAnalytics | null>(null);
   const [job, setJob] = useState<{ startedAt: number; progress: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +67,7 @@ function Analytics() {
       setSelected(null);
       setOpen(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Channel analysis failed.');
+      setError(e instanceof Error ? e.message : t('analytics.failed'));
     } finally {
       setJob(null);
     }
@@ -82,16 +93,16 @@ function Analytics() {
   const current = uploads[sel];
   const health = typeof data?.insights?.channel_health_score === 'string' ? data.insights.channel_health_score : '';
   const patterns = data?.insights?.title_patterns;
-  const fixes = [...list(data?.insights?.critical_issues), ...list(data?.insights?.immediate_actions)];
+  const fixes = [...tips(data?.insights, 'critical_issues'), ...tips(data?.insights, 'immediate_actions')];
 
   return (
     <Screen
-      title="Analytics"
-      accessory={data && !job ? <Button title="Refresh" variant="secondary" size="sm" onPress={analyze} /> : null}>
+      title={t('analytics.title')}
+      accessory={data && !job ? <Button title={t('analytics.refresh')} variant="secondary" size="sm" onPress={analyze} /> : null}>
       {data ? (
         <>
           <Text style={s.channel}>
-            {data.channel_name} · {compact.format(data.subscriber_count)} subscribers
+            {t('analytics.channelLine', { name: data.channel_name, count: compact.format(data.subscriber_count) })}
           </Text>
 
           {current ? (
@@ -101,18 +112,18 @@ function Analytics() {
                   right={
                     trend !== null ? (
                       <Text style={[s.trend, { color: trend >= 0 ? C.acc : C.danger }]}>
-                        {trend >= 0 ? '↗' : '↘'} {pct(trend)} recent
+                        {trend >= 0 ? '↗' : '↘'} {t('analytics.recent', { pct: pct(trend) })}
                       </Text>
                     ) : undefined
                   }>
-                  {`${sel === uploads.length - 1 ? 'Latest upload' : `Upload ${uploads.length - sel} of ${uploads.length}`} · ${day(current.published_at)}`}
+                  {`${sel === uploads.length - 1 ? t('analytics.latestUpload') : t('analytics.uploadNofM', { n: uploads.length - sel, total: uploads.length })} · ${day(current.published_at)}`}
                 </SectionLabel>
                 <View style={s.heroRow}>
                   <Text style={s.hero}>{compact.format(current.views)}</Text>
-                  <Text style={s.heroUnit}>views</Text>
+                  <Text style={s.heroUnit}>{t('analytics.views')}</Text>
                   {avg > 0 ? (
                     <Text style={[s.delta, { color: current.views >= avg ? C.acc : C.danger }]}>
-                      {pct(((current.views - avg) / avg) * 100)} vs avg
+                      {t('analytics.vsAvg', { pct: pct(((current.views - avg) / avg) * 100) })}
                     </Text>
                   ) : null}
                 </View>
@@ -121,29 +132,29 @@ function Analytics() {
                 </Text>
               </View>
               <ViewsChart uploads={uploads} avg={avg} selected={sel} onSelect={setSelected} />
-              <Text style={s.hint}>Drag across the chart to see each upload.</Text>
+              <Text style={s.hint}>{t('analytics.dragHint')}</Text>
             </View>
           ) : null}
 
           {health ? (
             <View style={s.healthRow}>
               <Text style={s.healthScore}>{health.split(/\s[-–]\s/)[0]}</Text>
-              <Text style={s.healthText}>{health.split(/\s[-–]\s/).slice(1).join(' – ') || 'Channel health'}</Text>
+              <Text style={s.healthText}>{health.split(/\s[-–]\s/).slice(1).join(' – ') || t('analytics.channelHealth')}</Text>
             </View>
           ) : null}
 
           {patterns?.winning || patterns?.losing ? (
             <View style={s.panel}>
               <TopLight />
-              {patterns.winning ? <Pattern color={C.acc} label="Titles that win" text={patterns.winning} /> : null}
-              {patterns.losing ? <Pattern color={C.danger} label="Titles that lose" text={patterns.losing} last /> : null}
+              {patterns.winning ? <Pattern color={C.acc} label={t('analytics.titlesWin')} text={patterns.winning} /> : null}
+              {patterns.losing ? <Pattern color={C.danger} label={t('analytics.titlesLose')} text={patterns.losing} last /> : null}
             </View>
           ) : null}
 
           {newestFirst.length > 0 ? (
             <View>
               <View style={{ paddingBottom: 8 }}>
-                <SectionLabel>{`Latest ${newestFirst.length} uploads`}</SectionLabel>
+                <SectionLabel>{newestFirst.length === 1 ? t('analytics.latestOne') : t('analytics.latestN', { count: newestFirst.length })}</SectionLabel>
               </View>
               {newestFirst.map((v, i) => (
                 <UploadRow
@@ -161,27 +172,24 @@ function Analytics() {
             </View>
           ) : null}
 
-          <Bullets title="Fix next" color={C.danger} items={fixes} numbered />
-          <Bullets title="Working well" color={C.acc} items={list(data.insights?.what_works)} />
+          <Bullets title={t('analytics.fixNext')} color={C.danger} items={fixes} numbered />
+          <Bullets title={t('analytics.workingWell')} color={C.acc} items={tips(data.insights, 'what_works')} />
         </>
       ) : job ? null : (
         <EdgeCard glow>
-          <Text style={s.cardTitle}>Channel analytics</Text>
-          <Text style={s.body}>
-            Looks at your latest 10 uploads and their titles, shows which ones win attention, and gives a fix and a better
-            title for the ones that don&apos;t. Uses 1 AI credit and needs YouTube connected.
-          </Text>
-          <Button title="Analyze my channel" onPress={analyze} />
+          <Text style={s.cardTitle}>{t('analytics.cardTitle')}</Text>
+          <Text style={s.body}>{t('analytics.cardBody')}</Text>
+          <Button title={t('analytics.analyze')} onPress={analyze} />
         </EdgeCard>
       )}
 
       {job ? (
         <JobProgress
-          title="Analyzing your latest uploads"
+          title={t('analytics.analyzing')}
           startedAt={job.startedAt}
           expectedSec={30}
           progress={job.progress}
-          steps={['Loading your latest 10 uploads', 'Comparing titles with views', 'Writing fixes for weak titles']}
+          steps={[t('analytics.step1'), t('analytics.step2'), t('analytics.step3')]}
         />
       ) : null}
       {error ? <Text style={s.error}>{error}</Text> : null}
@@ -211,6 +219,7 @@ function ViewsChart({
   onSelect: (i: number) => void;
 }) {
   const C = useColors();
+  const t = useT();
   const [w, setW] = useState(0);
   const h = 170;
   const gutter = 40;
@@ -238,8 +247,8 @@ function ViewsChart({
       onResponderGrant={(e) => pick(e.nativeEvent.locationX)}
       onResponderMove={(e) => pick(e.nativeEvent.locationX)}
       accessibilityRole="adjustable"
-      accessibilityLabel="Views per upload"
-      accessibilityValue={{ text: `${compact.format(uploads[selected]?.views ?? 0)} views` }}
+      accessibilityLabel={t('analytics.viewsPerUpload')}
+      accessibilityValue={{ text: t('analytics.viewsCount', { count: compact.format(uploads[selected]?.views ?? 0) }) }}
       onAccessibilityAction={(e) => {
         if (e.nativeEvent.actionName === 'increment') onSelect(Math.min(uploads.length - 1, selected + 1));
         if (e.nativeEvent.actionName === 'decrement') onSelect(Math.max(0, selected - 1));
@@ -259,19 +268,19 @@ function ViewsChart({
             </LinearGradient>
           </Defs>
           {uploads.length > 1 ? <Path d={`M${x(0)},${bottom} L${pts.split(' ').join(' L')} L${x(uploads.length - 1)},${bottom} Z`} fill="url(#anArea)" /> : null}
-          {[max, max / 2, 0].map((t) => (
-            <Line key={t} x1={left} y1={y(t)} x2={w} y2={y(t)} stroke={t === 0 ? C.line : C.card2} strokeWidth={1} />
+          {[max, max / 2, 0].map((v) => (
+            <Line key={v} x1={left} y1={y(v)} x2={w} y2={y(v)} stroke={v === 0 ? C.line : C.card2} strokeWidth={1} />
           ))}
-          {[max, max / 2, 0].map((t) => (
-            <SvgText key={`l${t}`} x={gutter - 2} y={y(t) + 4} fill={C.t3} fontSize={10} fontFamily={F.mono} textAnchor="end">
-              {compact.format(t)}
+          {[max, max / 2, 0].map((v) => (
+            <SvgText key={`l${v}`} x={gutter - 2} y={y(v) + 4} fill={C.t3} fontSize={10} fontFamily={F.mono} textAnchor="end">
+              {compact.format(v)}
             </SvgText>
           ))}
           {avg > 0 ? (
             <>
               <Line x1={left} y1={y(avg)} x2={right} y2={y(avg)} stroke={C.t3} strokeWidth={1} strokeDasharray="4 4" />
               <SvgText x={right} y={y(avg) - 5} fill={C.t2} fontSize={10} fontFamily={F.mono} textAnchor="end">
-                avg {compact.format(avg)}
+                {t('analytics.avgLabel', { value: compact.format(avg) })}
               </SvgText>
             </>
           ) : null}
@@ -320,6 +329,7 @@ function Pattern({ color, label, text, last }: { color: string; label: string; t
 function UploadRow({ upload, avg, open, last, onPress }: { upload: Upload; avg: number; open: boolean; last: boolean; onPress: () => void }) {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const [copied, setCopied] = useState(false);
   const weak = upload.review?.verdict ? /weak/i.test(upload.review.verdict) : upload.views < avg;
   const diff = avg > 0 ? ((upload.views - avg) / avg) * 100 : 0;
@@ -346,20 +356,20 @@ function UploadRow({ upload, avg, open, last, onPress }: { upload: Upload; avg: 
       </Pressable>
       {open ? (
         <View style={s.review}>
-          {r?.reason ? <Text style={s.item}>{r.reason}</Text> : <Text style={s.muted}>No review for this upload.</Text>}
+          {r?.reason ? <Text style={s.item}>{r.reason}</Text> : <Text style={s.muted}>{t('analytics.noReview')}</Text>}
           {r?.fix ? (
             <Text style={s.item}>
-              <Text style={{ color: C.text, ...font('600') }}>Fix: </Text>
+              <Text style={{ color: C.text, ...font('600') }}>{t('analytics.fixLabel')} </Text>
               {r.fix}
             </Text>
           ) : null}
           {r?.better_title ? (
             <View style={s.better}>
               <View style={{ flex: 1, gap: 3 }}>
-                <Text style={s.patternLabel}>Better title</Text>
+                <Text style={s.patternLabel}>{t('analytics.betterTitle')}</Text>
                 <Text style={[s.item, { fontFamily: F.mono, fontSize: 13 }]}>{r.better_title}</Text>
               </View>
-              <Button title={copied ? 'Copied' : 'Copy'} variant="secondary" size="sm" onPress={copy} />
+              <Button title={copied ? t('analytics.copied') : t('analytics.copy')} variant="secondary" size="sm" onPress={copy} />
             </View>
           ) : null}
         </View>
@@ -368,16 +378,27 @@ function UploadRow({ upload, avg, open, last, onPress }: { upload: Upload; avg: 
   );
 }
 
-function Bullets({ title, color, items, numbered }: { title: string; color: string; items: string[]; numbered?: boolean }) {
+function Bullets({ title, color, items, numbered }: { title: string; color: string; items: InsightTip[]; numbered?: boolean }) {
   const s = useStyles();
+  const t = useT();
   if (items.length === 0) return null;
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 14 }}>
       <SectionLabel>{title}</SectionLabel>
       {items.slice(0, 6).map((item, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
           {numbered ? <Text style={[s.mono, { color, width: 16 }]}>{i + 1}</Text> : <View style={[s.bar, { backgroundColor: color }]} />}
-          <Text style={s.item}>{item}</Text>
+          {/* The tip, what it means for this channel, and an example. */}
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={s.tipPoint}>{item.point}</Text>
+            {item.detail ? <Text style={s.item}>{item.detail}</Text> : null}
+            {item.example ? (
+              <View style={s.example}>
+                <Text style={s.exampleLabel}>{t('analytics.example')}</Text>
+                <Text style={s.exampleText}>{item.example}</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
       ))}
     </View>
@@ -424,4 +445,8 @@ const useStyles = makeStyles((C) => ({
   error: { color: C.danger, fontSize: 13, ...font() },
   bar: { width: 3, borderRadius: 2 },
   item: { flex: 1, color: C.t2, fontSize: 14, lineHeight: 20, ...font() },
+  tipPoint: { color: C.text, fontSize: 14.5, lineHeight: 20, ...font('600') },
+  example: { marginTop: 4, paddingVertical: 8, paddingHorizontal: 10, borderLeftWidth: 2, borderLeftColor: C.acc, borderRadius: R.ctl, backgroundColor: C.card, gap: 2 },
+  exampleLabel: { color: C.t3, fontSize: 10.5, letterSpacing: 0.8, textTransform: 'uppercase', fontFamily: F.mono },
+  exampleText: { color: C.t2, fontSize: 13, lineHeight: 18, ...font() },
 }));

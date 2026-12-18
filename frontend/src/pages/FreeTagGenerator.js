@@ -1,8 +1,12 @@
 import { Link, useSearchParams } from "react-router-dom";
 import FreeTagTool from "@/components/seo/FreeTagTool";
-import { FREE_TAG_PAGE, GUIDES, STYLES, TAG_HUB_PATH, TAG_SETS, TOOL_PAGES, tagSetPath, withYear } from "@/lib/seoModel";
+import { FreeToolAd } from "@/components/AdBanner";
+import FreePlusOffer from "@/components/FreePlusOffer";
+import { getAuthToken } from "@/lib/auth";
+import { BLOG, FREE_TAG_PAGE, GUIDES, STYLES, TAG_HUB_PATH, TAG_SETS, TOOL_PAGES, TRENDING_PAGE, tagSetLink, withYear } from "@/lib/seoModel";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
+import BackToDrop from "@/components/seo/BackToDrop";
 
 const YEAR = new Date().getFullYear();
 
@@ -13,12 +17,18 @@ const FreeTagGenerator = () => {
   return (
     <div className="policy-shell">
       <div className="policy-wrap container mx-auto px-4 py-6 md:px-6 md:py-10">
+        <BackToDrop />
         <div className="policy-card ftg p-5 sm:p-8 md:p-10">
           <p className="smb-eyebrow">Free tool, no account</p>
           <h1 className="policy-title ftg-h1">{FREE_TAG_PAGE.h1}</h1>
           <p className="policy-muted ftg-lede">{FREE_TAG_PAGE.lede}</p>
 
           <FreeTagTool initialQuery={params.get("q") || ""} />
+
+          {/* The free Plus offers, for visitors without an account. */}
+          {!getAuthToken() ? <FreePlusOffer variant="strip" placement="free_tag_generator" signedIn={false} /> : null}
+
+          <FreeToolAd />
 
           <section className="ftg-copy">
             {FREE_TAG_PAGE.how.map(([heading, body]) => (
@@ -32,12 +42,13 @@ const FreeTagGenerator = () => {
           <section className="ftg-copy">
             <h2 className="policy-title">Ready-made tag sets</h2>
             <p>
-              Want a look first? These sets are free to copy. See all of them in <Link to={TAG_HUB_PATH}>type beat tags</Link>.
+              Want a look first? These sets are free to copy. See all of them in <Link to={TAG_HUB_PATH}>type beat tags</Link>, or see which artists are{" "}
+              <Link to={TRENDING_PAGE.path}>trending this week</Link>.
             </p>
             <ul className="ftg-examples">
               {FREE_TAG_PAGE.featured.map((slug) => (
                 <li key={slug}>
-                  <Link to={tagSetPath(slug)}>{TAG_SETS[slug].name} type beat tags</Link>
+                  <Link to={tagSetLink(slug)}>{TAG_SETS[slug].name} type beat tags</Link>
                   <p>{TAG_SETS[slug].sound}</p>
                 </li>
               ))}
@@ -45,7 +56,7 @@ const FreeTagGenerator = () => {
             <h2 className="policy-title">Tags by style</h2>
             <p className="ftg-links">
               {Object.entries(STYLES).map(([slug, st]) => (
-                <Link key={slug} to={tagSetPath(slug)}>{st.name}</Link>
+                <Link key={slug} to={tagSetLink(slug)}>{st.name}</Link>
               ))}
             </p>
           </section>
@@ -55,10 +66,14 @@ const FreeTagGenerator = () => {
             <p>These run in your browser, so there's no limit on how often you use them.</p>
             <p className="ftg-links">
               {Object.entries(TOOL_PAGES)
-                .filter(([, t]) => t.tool !== "tags")
+                .filter(([, t]) => t.tool !== "tags" && !t.account)
                 .map(([path, t]) => (
                   <Link key={path} to={path}>{t.nav}</Link>
                 ))}
+            </p>
+            <p>
+              Need to get a beat onto YouTube? The <Link to="/upload-mp3-to-youtube">free MP3 to YouTube uploader</Link> turns your
+              MP3 and a picture or GIF into a video on your channel, 3 a day with a free account.
             </p>
           </nav>
 
@@ -76,7 +91,8 @@ const FreeTagGenerator = () => {
             <h2 className="policy-title">What else SendMyBeat does</h2>
             <p>
               With an account you can write descriptions, turn your beat and artwork into a video with a visualizer, and upload it
-              straight to your YouTube channel. See <Link to="/">how it works</Link> or read <Link to="/about">about SendMyBeat</Link>.
+              straight to your YouTube channel. See <Link to="/">how it works</Link>, read <Link to="/about">about SendMyBeat</Link>, or{" "}
+              <Link to="/contact">contact us</Link>.
             </p>
             <ul>
               {Object.entries(TOOL_PAGES).map(([path, t]) => (
@@ -85,6 +101,7 @@ const FreeTagGenerator = () => {
               {Object.entries(GUIDES).map(([path, g]) => (
                 <li key={path}><Link to={path}>{g.h1}</Link></li>
               ))}
+              <li><Link to={BLOG.path}>Producer blog: guides for type beat channels</Link></li>
             </ul>
           </nav>
         </div>

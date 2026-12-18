@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/api/auth';
 import { AppIcon, Button } from '@/components/ui';
 import { UltraFill } from '@/components/ultra';
+import { useT } from '@/i18n';
 import { autoStartTour, closeTour, useTourOpen, wantsAutoTour } from '@/state/tour';
 import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
@@ -23,6 +24,7 @@ import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
 type TabName = 'Workflow' | 'Spotlight' | 'Analytics' | 'Profile';
 
+// kicker, title and body are translation keys, looked up at render.
 type Slide = {
   id: string;
   kicker: string;
@@ -35,56 +37,56 @@ type Slide = {
 const SLIDES: Slide[] = [
   {
     id: 'welcome',
-    kicker: 'Welcome',
-    title: 'Your beat, from folder to YouTube',
-    body: 'SendMyBeat writes your tags and description, makes the video and uploads it for you. Here’s a quick look around.',
+    kicker: 'tour.kickerWelcome',
+    title: 'tour.titleWelcome',
+    body: 'tour.bodyWelcome',
     art: () => <WelcomeArt />,
   },
   {
     id: 'build',
-    kicker: 'Step 1 · Build',
-    title: 'Start with tags',
-    body: 'Type what your beat sounds like or who it’s for and tap Generate. Save a description once and reuse it on every upload.',
+    kicker: 'tour.kickerBuild',
+    title: 'tour.titleBuild',
+    body: 'tour.bodyBuild',
     tab: 'Workflow',
     art: () => <BuildArt />,
   },
   {
     id: 'review',
-    kicker: 'Step 2 · Review',
-    title: 'Check it before it goes out',
-    body: 'Drop any tag you don’t like, then copy your tags and description in one tap.',
+    kicker: 'tour.kickerReview',
+    title: 'tour.titleReview',
+    body: 'tour.bodyReview',
     tab: 'Workflow',
     art: () => <ReviewArt />,
   },
   {
     id: 'upload',
-    kicker: 'Step 3 · Upload',
-    title: 'Make the video and publish',
-    body: 'Open Upload Studio, add your beat and cover art, pick a visualizer and publish straight to your channel.',
+    kicker: 'tour.kickerUpload',
+    title: 'tour.titleUpload',
+    body: 'tour.bodyUpload',
     tab: 'Workflow',
     art: () => <UploadArt />,
   },
   {
     id: 'spotlight',
-    kicker: 'Spotlight',
-    title: 'Get seen by other producers',
-    body: 'Get verified, show your best beats and see who’s trending this week.',
+    kicker: 'tour.kickerSpotlight',
+    title: 'tour.titleSpotlight',
+    body: 'tour.bodySpotlight',
     tab: 'Spotlight',
     art: () => <SpotlightArt />,
   },
   {
     id: 'analytics',
-    kicker: 'Analytics',
-    title: 'See what’s working',
-    body: 'A Pro look at your channel: which uploads land and what to fix next.',
+    kicker: 'tour.kickerAnalytics',
+    title: 'tour.titleAnalytics',
+    body: 'tour.bodyAnalytics',
     tab: 'Analytics',
     art: () => <AnalyticsArt />,
   },
   {
     id: 'profile',
-    kicker: 'You’re set',
-    title: 'Credits, plan and more',
-    body: 'Your credits, plan, theme and app icon live in Profile. You can watch this tour again there any time.',
+    kicker: 'tour.kickerProfile',
+    title: 'tour.titleProfile',
+    body: 'tour.bodyProfile',
     tab: 'Profile',
     art: () => <ProfileArt />,
   },
@@ -98,8 +100,8 @@ export function AppTour() {
   // Wait for the launch intro to finish before opening.
   useEffect(() => {
     if (!wantsAutoTour(user)) return;
-    const t = setTimeout(() => autoStartTour(user), 1700);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => autoStartTour(user), 1700);
+    return () => clearTimeout(timer);
   }, [user]);
 
   return <TourModal visible={open} onClose={() => closeTour(user?.id)} />;
@@ -108,6 +110,7 @@ export function AppTour() {
 export function TourModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
@@ -140,8 +143,8 @@ export function TourModal({ visible, onClose }: { visible: boolean; onClose: () 
             <Text style={{ color: C.t3 }}>/{String(SLIDES.length).padStart(2, '0')}</Text>
           </Text>
           {!last ? (
-            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Skip the tour">
-              <Text style={s.skip}>Skip</Text>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('tour.skipA11y')}>
+              <Text style={s.skip}>{t('tour.skip')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -154,15 +157,15 @@ export function TourModal({ visible, onClose }: { visible: boolean; onClose: () 
           onMomentumScrollEnd={onScrollEnd}
           style={{ flex: 1 }}>
           {SLIDES.map((slide) => (
-            <View key={slide.id} style={[s.slide, { width }]} accessible accessibilityLabel={`${slide.title}. ${slide.body}`}>
+            <View key={slide.id} style={[s.slide, { width }]} accessible accessibilityLabel={`${t(slide.title)}. ${t(slide.body)}`}>
               <View style={s.artCard}>
                 <View style={s.artBody}>{slide.art()}</View>
                 {slide.tab ? <TabStrip active={slide.tab} /> : null}
               </View>
               <View style={s.copy}>
-                <Text style={s.kicker}>{slide.kicker.toUpperCase()}</Text>
-                <Text style={s.title}>{slide.title}</Text>
-                <Text style={s.body}>{slide.body}</Text>
+                <Text style={s.kicker}>{t(slide.kicker).toUpperCase()}</Text>
+                <Text style={s.title}>{t(slide.title)}</Text>
+                <Text style={s.body}>{t(slide.body)}</Text>
               </View>
             </View>
           ))}
@@ -171,15 +174,15 @@ export function TourModal({ visible, onClose }: { visible: boolean; onClose: () 
         <View style={s.foot}>
           <View style={s.dots}>
             {SLIDES.map((slide, i) => (
-              <Pressable key={slide.id} onPress={() => goTo(i)} hitSlop={6} accessibilityLabel={`Go to ${slide.title}`}>
+              <Pressable key={slide.id} onPress={() => goTo(i)} hitSlop={6} accessibilityLabel={t('tour.goTo', { title: t(slide.title) })}>
                 <View style={[s.dot, i < index && { backgroundColor: C.t3 }, i === index && s.dotOn]} />
               </Pressable>
             ))}
           </View>
           <View style={s.actions}>
-            {index > 0 ? <Button title="Back" variant="secondary" size="md" onPress={() => goTo(index - 1)} style={{ flex: 1 }} /> : null}
+            {index > 0 ? <Button title={t('tour.back')} variant="secondary" size="md" onPress={() => goTo(index - 1)} style={{ flex: 1 }} /> : null}
             <Button
-              title={index === 0 ? 'Show me around' : last ? 'Start creating' : 'Next'}
+              title={index === 0 ? t('tour.showMeAround') : last ? t('tour.startCreating') : t('tour.next')}
               size="md"
               onPress={() => (last ? onClose() : goTo(index + 1))}
               style={{ flex: index > 0 ? 1.4 : 1 }}
@@ -194,18 +197,26 @@ export function TourModal({ visible, onClose }: { visible: boolean; onClose: () 
 // ---- the tab each part lives on ----
 
 const TABS: TabName[] = ['Workflow', 'Spotlight', 'Analytics', 'Profile'];
+// The tab bar's own titles (see app/(tabs)/_layout.tsx).
+const TAB_LABEL: Record<TabName, string> = {
+  Workflow: 'appSettings.tabWorkflow',
+  Spotlight: 'appSettings.tabSpotlight',
+  Analytics: 'appSettings.tabAnalytics',
+  Profile: 'appSettings.tabProfile',
+};
 
 function TabStrip({ active }: { active: TabName }) {
   const s = useStyles();
+  const t = useT();
   return (
-    <View style={s.tabs} accessibilityLabel={`On the ${active} tab`}>
-      {TABS.map((t) => {
-        const on = t === active;
+    <View style={s.tabs} accessibilityLabel={t('tour.onTab', { tab: t(TAB_LABEL[active]) })}>
+      {TABS.map((tab) => {
+        const on = tab === active;
         return (
-          <View key={t} style={[s.tab, on && s.tabOn]}>
+          <View key={tab} style={[s.tab, on && s.tabOn]}>
             <View style={[s.tabDot, on && s.tabDotOn]} />
             <Text style={[s.tabText, on && s.tabTextOn]} numberOfLines={1}>
-              {t}
+              {t(TAB_LABEL[tab])}
             </Text>
           </View>
         );
@@ -218,12 +229,13 @@ function TabStrip({ active }: { active: TabName }) {
 
 function WelcomeArt() {
   const s = useStyles();
+  const t = useT();
   return (
     <View style={{ alignItems: 'center', gap: 16 }}>
       <AppIcon size={76} />
       <Text style={s.brand}>SENDMYBEAT</Text>
       <View style={s.flow}>
-        {['Tags', 'Description', 'Upload'].map((label, i) => (
+        {[t('tour.artTags'), t('tour.artDescription'), t('tour.artUpload')].map((label, i) => (
           <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             {i > 0 ? <Text style={s.arrow}>→</Text> : null}
             <View style={s.chip}>
@@ -238,6 +250,7 @@ function WelcomeArt() {
 
 function BuildArt() {
   const s = useStyles();
+  const t = useT();
   const tags: [string, number][] = [
     ['dark trap beat', 92],
     ['type beat 2026', 88],
@@ -252,13 +265,13 @@ function BuildArt() {
         </Text>
         <View style={s.fieldBtn}>
           <UltraFill radius={8} sheen={false} />
-          <Text style={s.fieldBtnText}>Generate</Text>
+          <Text style={s.fieldBtnText}>{t('tour.artGenerate')}</Text>
         </View>
       </View>
       <View style={s.wrap}>
-        {tags.map(([t, score]) => (
-          <View key={t} style={s.chip}>
-            <Text style={s.chipText}>{t}</Text>
+        {tags.map(([tag, score]) => (
+          <View key={tag} style={s.chip}>
+            <Text style={s.chipText}>{tag}</Text>
             <Text style={s.chipScore}>{score}</Text>
           </View>
         ))}
@@ -270,14 +283,15 @@ function BuildArt() {
 function ReviewArt() {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   return (
     <View style={{ gap: 12, alignSelf: 'stretch' }}>
       <View style={s.wrap}>
-        {['dark trap beat', 'hard 808s', 'free for profit', 'sad piano'].map((t) => {
-          const dropped = t === 'sad piano';
+        {['dark trap beat', 'hard 808s', 'free for profit', 'sad piano'].map((tag) => {
+          const dropped = tag === 'sad piano';
           return (
-            <View key={t} style={[s.chip, dropped && { opacity: 0.45 }]}>
-              <Text style={[s.chipText, dropped && { textDecorationLine: 'line-through' }]}>{t}</Text>
+            <View key={tag} style={[s.chip, dropped && { opacity: 0.45 }]}>
+              <Text style={[s.chipText, dropped && { textDecorationLine: 'line-through' }]}>{tag}</Text>
               <Text style={[s.chipScore, dropped && { color: C.danger }]}>{dropped ? '×' : '✓'}</Text>
             </View>
           );
@@ -290,7 +304,7 @@ function ReviewArt() {
       </View>
       <View style={[s.fieldBtn, { alignSelf: 'flex-start', paddingHorizontal: 14 }]}>
         <UltraFill radius={8} sheen={false} />
-        <Text style={s.fieldBtnText}>Copy all</Text>
+        <Text style={s.fieldBtnText}>{t('tour.artCopyAll')}</Text>
       </View>
     </View>
   );
@@ -301,6 +315,7 @@ const WAVE = [0.35, 0.6, 0.9, 0.5, 0.75, 1, 0.65, 0.4, 0.8, 0.95, 0.55, 0.3, 0.7
 function UploadArt() {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   return (
     <View style={{ gap: 14, alignSelf: 'stretch' }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -315,7 +330,7 @@ function UploadArt() {
       </View>
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Text style={s.mono}>Publishing to YouTube</Text>
+          <Text style={s.mono}>{t('tour.artPublishing')}</Text>
           <Text style={[s.mono, { color: C.acc }]}>64%</Text>
         </View>
         <View style={s.track}>
@@ -329,6 +344,7 @@ function UploadArt() {
 function SpotlightArt() {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   return (
     <View style={{ gap: 8, alignSelf: 'stretch' }}>
       {[0.82, 0.64, 0.5].map((w, i) => (
@@ -341,7 +357,7 @@ function SpotlightArt() {
           </View>
           {i === 0 ? (
             <View style={s.verified}>
-              <Text style={s.verifiedText}>Verified ✓</Text>
+              <Text style={s.verifiedText}>{t('tour.artVerified')}</Text>
             </View>
           ) : null}
         </View>
@@ -355,6 +371,7 @@ const CHART = [0.35, 0.5, 0.42, 0.7, 0.55, 0.92, 0.62];
 function AnalyticsArt() {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   return (
     <View style={{ gap: 12, alignSelf: 'stretch' }}>
       <View style={s.chart}>
@@ -364,10 +381,10 @@ function AnalyticsArt() {
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <View style={[s.note, { borderColor: C.dangerLine, backgroundColor: C.dangerSoft }]}>
-          <Text style={[s.noteText, { color: C.danger }]}>Fix next</Text>
+          <Text style={[s.noteText, { color: C.danger }]}>{t('tour.artFixNext')}</Text>
         </View>
         <View style={[s.note, { borderColor: C.accLine, backgroundColor: C.accSoft }]}>
-          <Text style={[s.noteText, { color: C.acc }]}>Working well</Text>
+          <Text style={[s.noteText, { color: C.acc }]}>{t('tour.artWorking')}</Text>
         </View>
       </View>
     </View>
@@ -376,12 +393,13 @@ function AnalyticsArt() {
 
 function ProfileArt() {
   const s = useStyles();
+  const t = useT();
   return (
     <View style={{ gap: 14, alignSelf: 'stretch' }}>
       {(
         [
-          ['AI credits', 0.7],
-          ['Uploads', 0.45],
+          [t('tour.artCredits'), 0.7],
+          [t('tour.artUploads'), 0.45],
         ] as [string, number][]
       ).map(([label, v]) => (
         <View key={label} style={{ gap: 6 }}>
@@ -392,9 +410,9 @@ function ProfileArt() {
         </View>
       ))}
       <View style={s.wrap}>
-        {['Plan', 'Appearance', 'App icon'].map((t) => (
-          <View key={t} style={s.chip}>
-            <Text style={s.chipText}>{t}</Text>
+        {[t('tour.artPlan'), t('tour.artAppearance'), t('tour.artAppIcon')].map((label) => (
+          <View key={label} style={s.chip}>
+            <Text style={s.chipText}>{label}</Text>
           </View>
         ))}
       </View>

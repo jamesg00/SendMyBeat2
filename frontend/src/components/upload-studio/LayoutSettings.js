@@ -3,21 +3,29 @@ import { Film } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DEFAULT_VIDEO_RENDER_FPS, VIDEO_RENDER_FPS_OPTIONS } from "@/lib/constants";
 import StudioSection, { StudioSwitch } from "@/components/upload-studio/StudioSection";
+import { useI18n } from "@/lib/i18n";
 import { SCENE_BACKGROUNDS, SCENE_BACKGROUNDS_PAID_ONLY, sceneById, sceneValue } from "@/lib/sceneBackgrounds";
 
 // Video: the frame shape, frame rate, background behind the artwork, and the watermark.
+// Labels are translation keys, looked up at render.
 
 const ASPECTS = [
-  { value: "16:9", label: "YouTube", w: 32, h: 18 },
-  { value: "9:16", label: "Shorts", w: 14, h: 24 },
-  { value: "1:1", label: "Square", w: 22, h: 22 },
-  { value: "4:5", label: "Portrait", w: 19, h: 24 },
+  { value: "16:9", label: "studio.aspectYouTube", w: 32, h: 18 },
+  { value: "9:16", label: "studio.aspectShorts", w: 14, h: 24 },
+  { value: "1:1", label: "studio.aspectSquare", w: 22, h: 22 },
+  { value: "4:5", label: "studio.aspectPortrait", w: 19, h: 24 },
 ];
 const BACKGROUNDS = [
-  { value: "black", label: "Black" },
-  { value: "white", label: "White" },
-  { value: "blurred", label: "Blurred art" },
+  { value: "black", label: "studio.bgBlack" },
+  { value: "white", label: "studio.bgWhite" },
+  { value: "blurred", label: "studio.bgBlurred" },
 ];
+// Frame-rate options come from constants (English); their visible text is translated by value.
+const FPS_TEXT = {
+  "2": { label: "studio.fps2Label", description: "studio.fps2Desc" },
+  "30": { label: "studio.fps30Label", description: "studio.fps30Desc" },
+  "60": { label: "studio.fps60Label", description: "studio.fps60Desc" },
+};
 
 const LayoutSettings = ({
   videoAspectRatio,
@@ -33,14 +41,19 @@ const LayoutSettings = ({
   subscriptionStatus,
   onUpgrade,
   imagePreviewUrl,
+  locked = false,
 }) => {
+  const { t } = useI18n();
+  const fpsLabel = (option) => (FPS_TEXT[option.value] ? t(FPS_TEXT[option.value].label) : option.label);
+  const fpsDescription = (option) => (FPS_TEXT[option.value] ? t(FPS_TEXT[option.value].description) : option.description);
   const isPaid = Boolean(subscriptionStatus?.is_subscribed);
   const selectedFpsOption = VIDEO_RENDER_FPS_OPTIONS.find((option) => option.value === String(videoRenderFps)) || VIDEO_RENDER_FPS_OPTIONS[0];
   const aspect = ASPECTS.find((a) => a.value === videoAspectRatio) || ASPECTS[0];
 
   const scene = sceneById(backgroundColor);
-  const backgroundLabel = scene ? scene.label : BACKGROUNDS.find((b) => b.value === backgroundColor)?.label || "Black";
+  const backgroundLabel = scene ? scene.label : t(BACKGROUNDS.find((b) => b.value === backgroundColor)?.label || "studio.bgBlack");
   const pickScene = (id) => {
+    if (locked) return;
     if (SCENE_BACKGROUNDS_PAID_ONLY && !isPaid) {
       onUpgrade?.();
       return;
@@ -49,6 +62,7 @@ const LayoutSettings = ({
   };
 
   const toggleWatermark = (next) => {
+    if (locked) return;
     if (!isPaid && next) {
       onUpgrade?.();
       return;
@@ -57,29 +71,29 @@ const LayoutSettings = ({
   };
 
   let note = null;
-  if (isAnimatedVisual && String(videoRenderFps) === "2") note = { tone: "warn", text: "Animated artwork at 2 fps will look choppy. Use 30 fps for smooth motion." };
-  else if (scene) note = { tone: "acc", text: `${scene.label} moves with your beat and is recorded into the video at ${String(videoRenderFps) === "60" ? 60 : 30} fps.` };
-  else if (visualizerEnabled) note = { tone: "acc", text: "The visualizer is recorded into the video. Use 30 or 60 fps so it moves smoothly." };
-  else if (!isAnimatedVisual && ["30", "60"].includes(String(videoRenderFps))) note = { tone: "warn", text: "Still artwork looks the same at 2 fps and uploads much faster. Higher rates are for GIFs and visualizers." };
+  if (isAnimatedVisual && String(videoRenderFps) === "2") note = { tone: "warn", text: t("studio.noteAnimated2fps") };
+  else if (scene) note = { tone: "acc", text: t("studio.noteScene", { scene: scene.label }) };
+  else if (visualizerEnabled) note = { tone: "acc", text: t("studio.noteVisualizerFps") };
+  else if (!isAnimatedVisual && ["30", "60"].includes(String(videoRenderFps))) note = { tone: "warn", text: t("studio.noteStillArtwork") };
 
   return (
-    <StudioSection icon={Film} tone="amber" title="Video" summary={`${aspect.value} ${aspect.label} · ${selectedFpsOption.label.split(" ")[0]} fps · ${backgroundLabel} background`}>
+    <StudioSection icon={Film} tone="amber" locked={locked} title={t("studio.video")} summary={t("studio.videoSummary", { aspect: `${aspect.value} ${t(aspect.label)}`, fps: selectedFpsOption.label.split(" ")[0], background: backgroundLabel })}>
       <div className="us-field">
-        <span className="us-label">Shape</span>
-        <div className="us-aspects" role="radiogroup" aria-label="Video shape">
+        <span className="us-label">{t("studio.shape")}</span>
+        <div className="us-aspects" role="radiogroup" aria-label={t("studio.videoShape")}>
           {ASPECTS.map((a) => (
             <button key={a.value} type="button" role="radio" aria-checked={videoAspectRatio === a.value} className={`us-aspect ${videoAspectRatio === a.value ? "is-active" : ""}`} onClick={() => setVideoAspectRatio(a.value)}>
               <span className="us-aspect-frame" style={{ width: a.w, height: a.h }} aria-hidden="true" />
               <b>{a.value}</b>
-              <span>{a.label}</span>
+              <span>{t(a.label)}</span>
             </button>
           ))}
         </div>
       </div>
 
       <div className="us-field">
-        <span className="us-label">Background</span>
-        <div className="us-bgs" role="radiogroup" aria-label="Background">
+        <span className="us-label">{t("studio.background")}</span>
+        <div className="us-bgs" role="radiogroup" aria-label={t("studio.background")}>
           {BACKGROUNDS.map((b) => (
             <button key={b.value} type="button" role="radio" aria-checked={backgroundColor === b.value} className={`us-bg ${backgroundColor === b.value ? "is-active" : ""}`} onClick={() => setBackgroundColor(b.value)}>
               <span
@@ -87,15 +101,15 @@ const LayoutSettings = ({
                 style={b.value === "blurred" && imagePreviewUrl ? { backgroundImage: `url(${imagePreviewUrl})` } : undefined}
                 aria-hidden="true"
               />
-              {b.label}
+              {t(b.label)}
             </button>
           ))}
         </div>
       </div>
 
       <div className="us-field">
-        <span className="us-label">Animated scenes</span>
-        <div className="us-scenes" role="radiogroup" aria-label="Animated background">
+        <span className="us-label">{t("studio.animatedScenes")}</span>
+        <div className="us-scenes" role="radiogroup" aria-label={t("studio.animatedScenes")}>
           {SCENE_BACKGROUNDS.map((s) => {
             const value = sceneValue(s.id);
             const active = backgroundColor === value;
@@ -107,35 +121,33 @@ const LayoutSettings = ({
             );
           })}
         </div>
-        <span className="us-hint">
-          {SCENE_BACKGROUNDS_PAID_ONLY && !isPaid ? "On paid plans. " : ""}Night skylines that pulse with the beat, behind your artwork.
-        </span>
+        <span className="us-hint">{t("studio.sceneHint")}</span>
       </div>
 
       <div className="us-field">
-        <span className="us-label">Frame rate</span>
-        <Select value={String(videoRenderFps || DEFAULT_VIDEO_RENDER_FPS)} onValueChange={setVideoRenderFps}>
+        <span className="us-label">{t("studio.frameRate")}</span>
+        <Select value={String(videoRenderFps || DEFAULT_VIDEO_RENDER_FPS)} onValueChange={setVideoRenderFps} disabled={locked}>
           <SelectTrigger className="us-input">
-            <SelectValue placeholder="Choose FPS" />
+            <SelectValue placeholder={t("studio.chooseFps")} />
           </SelectTrigger>
           <SelectContent>
             {VIDEO_RENDER_FPS_OPTIONS.map((option) => (
               <SelectItem key={option.value} value={option.value}>
-                {option.label}
+                {fpsLabel(option)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <span className="us-hint">{selectedFpsOption.description}</span>
+        <span className="us-hint">{fpsDescription(selectedFpsOption)}</span>
         {note ? <span className={`us-note us-note--${note.tone}`}>{note.text}</span> : null}
       </div>
 
       <div className="us-row">
         <div className="us-row-text">
-          <b>Remove watermark</b>
-          <span>{isPaid ? "Hide the SendMyBeat link at the top of the video." : "On paid plans. The free version shows a small SendMyBeat link."}</span>
+          <b>{t("studio.removeWatermark")}</b>
+          <span>{isPaid ? t("studio.watermarkPaid") : t("studio.watermarkFree")}</span>
         </div>
-        <StudioSwitch checked={removeWatermark} onChange={toggleWatermark} label="Remove watermark" />
+        <StudioSwitch checked={removeWatermark} onChange={toggleWatermark} label={t("studio.removeWatermark")} />
       </div>
     </StudioSection>
   );

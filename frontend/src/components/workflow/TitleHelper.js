@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { Check, Circle } from "lucide-react";
 import { API } from "@/App";
+import { useI18n } from "@/lib/i18n";
 
 // Title help for an upload: ideas built from the chosen tag run's best keywords (tap one to use
 // it) and live checks on the title as it's typed. Neither costs a credit or YouTube quota.
@@ -49,6 +50,7 @@ export function useTitleChecks(title, tagRunId) {
 }
 
 const TitleHelper = ({ tagRunId, beatName, title, onPickTitle }) => {
+  const { t } = useI18n();
   const ideas = useTitleIdeas(tagRunId, beatName);
   const checks = useTitleChecks(title, tagRunId);
   const misses = (checks?.checks || []).filter((check) => !check.ok);
@@ -59,7 +61,7 @@ const TitleHelper = ({ tagRunId, beatName, title, onPickTitle }) => {
     <div className="th">
       {ideas.length ? (
         <div className="th-ideas">
-          <span className="th-label">Title ideas from your tag run · tap to use</span>
+          <span className="th-label">{t("workflow.titleIdeas")}</span>
           <div className="th-chips">
             {ideas.map((idea) => (
               <button
@@ -80,8 +82,8 @@ const TitleHelper = ({ tagRunId, beatName, title, onPickTitle }) => {
       {checks ? (
         <div className="th-checks" aria-live="polite">
           <span className="th-score">
-            Title score <b>{checks.score}</b>
-            {misses.length ? null : <span className="th-allgood"> · every check passes</span>}
+            {t("workflow.titleScore")} <b>{checks.score}</b>
+            {misses.length ? null : <span className="th-allgood"> · {t("workflow.allChecksPass")}</span>}
           </span>
           <ul>
             {(checks.checks || []).map((check) => (

@@ -5,9 +5,11 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Platform } from 'react-native';
 
 import * as api from '@/api/endpoints';
+import { ApiError } from '@/api/client';
 import type { PickedFile, TagRun, UploadJob, YouTubeUploadOptions } from '@/api/endpoints';
+import { t, useLanguage } from '@/i18n';
 import { getSubscription, openPaywall, requireCredit } from '@/state/billing';
-import { VIZ_DEFAULTS, getBaker, isProStyle, pickStyle, type BakeProgress, type VizSettings } from '@/state/visualizer';
+import { VIZ_DEFAULTS, currentMode, getBaker, isProStyle, pickStyle, type BakeProgress, type VizSettings } from '@/state/visualizer';
 import { useDraft, type DraftDescription } from '@/state/draft';
 
 // Upload Studio lives here instead of in the screen, so closing the studio keeps the draft and
@@ -46,6 +48,10 @@ export type StudioSettings = {
   /** Added to the end of the description as "BPM: 140 | Key: F minor". */
   bpm: string;
   musicKey: string;
+  /** The hashtag line the picked tags last added to the description (see syncHashtagLine), so a new pick swaps it. */
+  hashtagLine: string;
+  /** Which tag run and hashtags that line was made for, so it's only redone when they change. */
+  hashtagKey: string;
   /** A picture for the middle of the visualizer instead of the artwork (on this phone only). */
   logo: { uri: string; name: string } | null;
   /** Publish later (ISO time); null publishes as soon as it's uploaded. */
@@ -57,6 +63,22 @@ export type StudioSettings = {
   /** A custom thumbnail, uploaded like the artwork. */
   thumb: FileSlot | null;
 };
+
+/**
+ * While an upload is on its way (the visualizer render here, sending, the server's job) everything
+ * that shapes the video is locked. The title, description and tags can still change until the
+ * job starts sending the video to YouTube: before the job exists they're read when it's created,
+ * after that each edit is sent to the job.
+ */
+export type JobDetails = { title: string; description: string; run: TagRun | null };
+type SyncedDetails = { title: string; description: string; tagsId: string };
+export type DetailsSync = 'saving' | 'saved' | 'invalid' | 'error' | null;
+/** Settings that stay editable while the video renders (they only change the details). */
+const DETAIL_KEYS: (keyof StudioSettings)[] = ['title', 'descText', 'bpm', 'musicKey', 'hashtagLine', 'hashtagKey'];
+/** Job stages where the details are already going to YouTube. */
+const DETAILS_SENT_STAGES = ['youtube_upload', 'cleanup'];
+const TITLE_LIMIT = 100;
+const titleOk = (title: string) => !!title.trim() && title.trim().length <= TITLE_LIMIT;
 
 /** The artwork's layout, which the Image tab can undo. */
 export type Transform = Pick<StudioSettings, 'scaleX' | 'scaleY' | 'posX' | 'posY' | 'rotation' | 'flipH' | 'flipV'>;
@@ -92,6 +114,9 @@ type Saved = StudioSettings & {
   phase: Phase;
   run: TagRun | null;
   description: DraftDescription;
+  /** The running job's details as edited here, and what the job has. */
+  jobDetails?: JobDetails | null;
+  jobSynced?: SyncedDetails | null;
 };
 
 const DEFAULTS: StudioSettings = {
@@ -106,6 +131,8 @@ const DEFAULTS: StudioSettings = {
   descText: null,
   bpm: '',
   musicKey: '',
+  hashtagLine: '',
+  hashtagKey: '',
   logo: null,
   publishAt: null,
   playlist: false,
@@ -117,9 +144,9 @@ const DEFAULTS: StudioSettings = {
 export function scheduleProblem(iso: string | null, now = Date.now()) {
   if (!iso) return null;
   const at = new Date(iso).getTime();
-  if (Number.isNaN(at)) return 'Pick a date and time.';
-  if (at < now + 15 * 60 * 1000) return 'Schedule it at least 15 minutes from now.';
-  if (at > now + 180 * 24 * 3600 * 1000) return 'Schedule it within the next 180 days.';
+  if (Number.isNaN(at)) return t('studio.pickDateTime');
+  if (at < now + 15 * 60 * 1000) return t('studio.scheduleTooSoon');
+  if (at > now + 180 * 24 * 3600 * 1000) return t('studio.scheduleTooLate');
   return null;
 }
 
@@ -181,6 +208,15 @@ type Studio = StudioSettings & {
   missing: string | null;
   /** While the visualizer video is being made on the phone, before it's sent. */
   bake: BakeProgress | null;
+  /** An upload is on its way: only the title, description and tags can change. */
+  locked: boolean;
+  /** The video is going to YouTube: the details can't change either. */
+  detailsLocked: boolean;
+  /** The running upload's title, description and tags, editable until detailsLocked. */
+  jobDetails: JobDetails | null;
+  editJobDetails: (patch: Partial<JobDetails>) => void;
+  /** Whether the last edit reached the job. */
+  detailsSync: DetailsSync;
   set: (patch: Partial<StudioSettings>) => void;
   setViz: (patch: Partial<VizSettings>) => void;
   /** Picks a visualizer style and resets its look to that style's preset. */
@@ -207,9 +243,15 @@ type Studio = StudioSettings & {
 const StudioContext = createContext<Studio | null>(null);
 
 export function StudioProvider({ children }: { children: ReactNode }) {
+  // Re-render on a language change so `missing` and other lines follow it.
+  useLanguage();
   const draft = useDraft();
   const [saved] = useState(loadSaved);
-  const [settings, setSettings] = useState<StudioSettings>(() => ({ ...DEFAULTS, ...saved, viz: { ...VIZ_DEFAULTS, ...saved?.viz } }));
+  const [settings, setSettings] = useState<StudioSettings>(() => {
+    const viz = { ...VIZ_DEFAULTS, ...saved?.viz };
+    // A saved retired style comes back as the one that replaced it.
+    return { ...DEFAULTS, ...saved, viz: { ...viz, mode: currentMode(viz.mode) } };
+  });
   const [bake, setBake] = useState<BakeProgress | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [audio, setAudio] = useState<FileSlot | null>(saved?.audio ?? null);
@@ -222,6 +264,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (p.kind === 'job') return { ...p, startedAt: p.startedAt || Date.now(), log: p.log ?? [] };
     return p;
   });
+  const [jobDetails, setJobDetails] = useState<JobDetails | null>(saved?.jobDetails ?? null);
+  const [jobSynced, setJobSynced] = useState<SyncedDetails | null>(saved?.jobSynced ?? null);
+  const [detailsRejected, setDetailsRejected] = useState(false);
+  const [detailsSync, setDetailsSync] = useState<DetailsSync>(null);
+  const detailsSeq = useRef(0);
   const restored = useRef(false);
   const templateId = useRef(saved?.description?.id ?? draft.description.id);
   const synced = useRef(!saved?.description);
@@ -243,21 +290,86 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     }
     if (templateId.current === draft.description.id) return;
     templateId.current = draft.description.id;
-    setSettings((cur) => (cur.descText === null ? cur : { ...cur, descText: null }));
+    // A cleared hashtagKey has Details put the picked tags' hashtags back on the new text.
+    setSettings((cur) => (cur.descText === null && !cur.hashtagKey ? cur : { ...cur, descText: null, hashtagKey: '' }));
   }, [draft.description.id]);
 
   useEffect(() => {
     if (!stateFile || !dir) return;
-    const snapshot: Saved = { ...settings, audio, image, phase, run: draft.run, description: draft.description };
+    const snapshot: Saved = { ...settings, audio, image, phase, run: draft.run, description: draft.description, jobDetails, jobSynced };
     try {
       if (!dir.exists) dir.create({ intermediates: true });
       stateFile.write(JSON.stringify(snapshot));
     } catch {
       // saving is best effort
     }
-  }, [settings, audio, image, phase, draft.run, draft.description]);
+  }, [settings, audio, image, phase, draft.run, draft.description, jobDetails, jobSynced]);
 
   const jobId = phase.kind === 'job' ? phase.job.id : null;
+  const locked = !!bake || phase.kind === 'sending' || phase.kind === 'job';
+  const detailsLocked = phase.kind === 'job' && (detailsRejected || DETAILS_SENT_STAGES.includes(phase.job.stage ?? ''));
+  const lockedRef = useRef({ locked, detailsLocked });
+  lockedRef.current = { locked, detailsLocked };
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+
+  // Once the upload is over (or never started) the job's details go away.
+  const inFlight = phase.kind === 'sending' || phase.kind === 'job';
+  useEffect(() => {
+    if (inFlight) return;
+    detailsSeq.current += 1;
+    setJobDetails(null);
+    setJobSynced(null);
+    setDetailsRejected(false);
+    setDetailsSync(null);
+  }, [inFlight]);
+
+  // Edits to the running job's details are sent shortly after typing stops. Answers to older
+  // requests are dropped; a 409 means the video already started going to YouTube.
+  useEffect(() => {
+    if (!jobId || !jobDetails || !jobSynced || detailsLocked) return;
+    const body: { title?: string; description?: string; tags_id?: string } = {};
+    let invalid = false;
+    if (jobDetails.title !== jobSynced.title) {
+      if (titleOk(jobDetails.title)) body.title = jobDetails.title.trim();
+      else invalid = true;
+    }
+    if (jobDetails.description !== jobSynced.description) {
+      if (jobDetails.description.trim()) body.description = jobDetails.description;
+      else invalid = true;
+    }
+    const runId = jobDetails.run?.id ?? '';
+    if (runId !== jobSynced.tagsId) body.tags_id = runId;
+    if (!Object.keys(body).length) {
+      setDetailsSync((cur) => (invalid ? 'invalid' : cur === 'invalid' ? 'saved' : cur));
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const seq = ++detailsSeq.current;
+      setDetailsSync('saving');
+      try {
+        await api.updateUploadJobDetails(jobId, body);
+        if (seq !== detailsSeq.current) return;
+        setJobSynced((cur) =>
+          cur && {
+            title: body.title !== undefined ? jobDetails.title : cur.title,
+            description: body.description ?? cur.description,
+            tagsId: body.tags_id ?? cur.tagsId,
+          },
+        );
+        setDetailsSync(invalid ? 'invalid' : 'saved');
+      } catch (e) {
+        if (seq !== detailsSeq.current) return;
+        if (e instanceof ApiError && e.status === 409) {
+          setDetailsRejected(true);
+          setDetailsSync(null);
+          return;
+        }
+        setDetailsSync('error');
+      }
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [jobId, jobDetails, jobSynced, detailsLocked]);
 
   // Clears the beat, artwork and settings while keeping the phase (and the tags and description).
   const clearDraft = useCallback(() => {
@@ -289,11 +401,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (job.status === 'succeeded') {
           finish({
             url: job.result?.video_url,
-            message: job.result?.message ?? 'Video uploaded to YouTube.',
+            message: job.result?.message ?? t('studio.videoUploaded'),
             warnings: job.result?.warnings?.length ? job.result.warnings : undefined,
           });
         } else if (job.status === 'failed' || job.status === 'cancelled') {
-          setPhase({ kind: 'error', message: job.status === 'cancelled' ? 'Upload cancelled.' : (job.error ?? 'YouTube upload failed.') });
+          setPhase({ kind: 'error', message: job.status === 'cancelled' ? t('studio.uploadCancelled') : (job.error ?? t('studio.youtubeUploadFailed')) });
         } else {
           setPhase((cur) => {
             const log = cur.kind === 'job' ? cur.log : [];
@@ -321,11 +433,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const { file_id } = await upload({ ...f, uri });
       setSlot({ name: f.name, uri, fileId: file_id, status: 'ready' });
     } catch (e) {
-      setSlot({ name: f.name, uri, status: 'error', error: e instanceof Error ? e.message : 'Upload failed' });
+      setSlot({ name: f.name, uri, status: 'error', error: e instanceof Error ? e.message : t('studio.uploadFailed') });
     }
   };
 
   const pickAudio = async () => {
+    if (lockedRef.current.locked) return;
     const res = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true });
     if (res.canceled) return;
     const a = res.assets[0];
@@ -333,6 +446,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   };
 
   const pickImage = async () => {
+    if (lockedRef.current.locked) return;
     // iPhone photos are HEIC, which the server rejects; "compatible" makes iOS hand back a JPEG instead.
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
@@ -350,6 +464,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   // The logo only goes into the visualizer video made on this phone, so it isn't uploaded.
   const pickLogo = async () => {
+    if (lockedRef.current.locked) return;
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 1,
@@ -365,6 +480,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   // A custom thumbnail goes up like the artwork; YouTube gets it after the video is in.
   const pickThumb = async () => {
+    if (lockedRef.current.locked) return;
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 1,
@@ -381,20 +497,20 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const { file_id } = await api.uploadImage({ uri: a.uri, name, mimeType, file: a.file });
       slot({ name, uri: a.uri, fileId: file_id, status: 'ready' });
     } catch (e) {
-      slot({ name, uri: a.uri, status: 'error', error: e instanceof Error ? e.message : 'Upload failed' });
+      slot({ name, uri: a.uri, status: 'error', error: e instanceof Error ? e.message : t('studio.uploadFailed') });
     }
   };
 
   const s = settings;
   const finalDescription = withBeatMeta(s.descText ?? draft.description.content, s.bpm, s.musicKey);
   const missing = !s.title.trim()
-    ? 'Add a video title'
+    ? t('studio.missingTitle')
     : audio?.status !== 'ready'
-      ? 'Add your beat'
+      ? t('studio.missingBeat')
       : image?.status !== 'ready'
-        ? 'Add artwork'
+        ? t('studio.addArtwork')
         : s.thumb?.status === 'uploading'
-          ? 'Wait for the thumbnail to upload'
+          ? t('studio.missingThumb')
           : scheduleProblem(s.publishAt);
 
   const publish = async () => {
@@ -404,7 +520,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (withViz && isProStyle(s.viz.mode)) {
       const sub = getSubscription();
       if (sub && !sub.is_subscribed) {
-        openPaywall('needs_plan', 'Premium visualizers need a Plus or Pro plan.');
+        openPaywall('needs_plan', t('studio.premiumVizNeedsPlan'));
         return;
       }
     }
@@ -414,23 +530,33 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (withViz) {
       const baker = getBaker();
       if (!baker) {
-        setPhase({ kind: 'error', message: 'Open the preview so the visualizer can render, then try again.' });
+        setPhase({ kind: 'error', message: t('studio.openPreviewToRender') });
         return;
       }
       setBake({ stage: 'rendering', value: 0 });
       try {
-        baked = await baker(s.fps === '60' ? '60' : '30', setBake);
+        baked = await baker(s.fps === '60' ? '60' : '30', setBake, !s.noWatermark);
       } catch (e) {
         setBake(null);
-        setPhase({ kind: 'error', message: e instanceof Error ? e.message : "The visualizer video couldn't be made." });
+        setPhase({ kind: 'error', message: e instanceof Error ? e.message : t('studio.vizVideoFailed') });
         return;
       }
       setBake(null);
     }
+    // The render can take minutes and the details stay editable meanwhile, so read them now. A
+    // title or description emptied during the render falls back to the one at the press.
+    const latest = settingsRef.current;
+    const latestDraft = draftRef.current;
+    const latestDescription = withBeatMeta(latest.descText ?? latestDraft.description.content, latest.bpm, latest.musicKey);
+    const sendTitle = titleOk(latest.title) ? latest.title.trim() : s.title.trim();
+    const sendDescription = latestDescription.trim() ? latestDescription : finalDescription;
+    const { description, run } = latestDraft;
+    // What the job will have; edits after this are sent to it.
+    setJobDetails({ title: sendTitle, description: sendDescription, run });
+    setJobSynced({ title: sendTitle, description: sendDescription, tagsId: run?.id ?? '' });
     setPhase({ kind: 'sending' });
     try {
       // The upload endpoint needs a saved description; starter templates get saved on first use.
-      const { description, run } = draft;
       let descriptionId = description.id;
       if (!description.saved) {
         const created = await api.createDescription(description.title, description.content);
@@ -438,13 +564,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         draft.setDescription({ ...description, id: created.id, saved: true });
       }
       const res = await api.startYouTubeUpload({
-        title: s.title.trim(),
+        title: sendTitle,
         descriptionId,
         tagsId: run?.id,
         privacy: s.privacy,
         audioFileId: audio.fileId,
         // Sent every time, like the website, so edits made here and the BPM/key line go up with this video.
-        descriptionOverride: finalDescription || undefined,
+        descriptionOverride: sendDescription || undefined,
         imageFileId: baked ? baked.fileId : image.fileId,
         baked: !!baked,
         visualizerStyle: baked ? s.viz.mode : undefined,
@@ -466,15 +592,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       });
       if (res.job?.id) {
         const now = Date.now();
-        setPhase({ kind: 'job', job: res.job, startedAt: now, log: [{ at: now, text: 'Sent beat and artwork to SendMyBeat' }] });
+        setPhase({ kind: 'job', job: res.job, startedAt: now, log: [{ at: now, text: t('studio.logSent') }] });
       }
-      else finish({ url: res.video_url, message: res.message ?? 'Upload started.' });
+      else finish({ url: res.video_url, message: res.message ?? t('studio.uploadStarted') });
     } catch (e) {
-      setPhase({ kind: 'error', message: e instanceof Error ? e.message : 'Upload failed.' });
+      setPhase({ kind: 'error', message: e instanceof Error ? e.message : t('studio.uploadFailedDot') });
     }
   };
 
   const reset = () => {
+    if (lockedRef.current.locked) return;
     clearDraft();
     setPhase({ kind: 'idle' });
   };
@@ -485,9 +612,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     setCancelling(true);
     try {
       const res = await api.cancelJob(phase.job.id);
-      if (res.job?.status === 'cancelled') setPhase({ kind: 'error', message: 'Upload cancelled.' });
+      if (res.job?.status === 'cancelled') setPhase({ kind: 'error', message: t('studio.uploadCancelled') });
     } catch (e) {
-      setPhase((cur) => (cur.kind === 'job' ? { ...cur, log: [...cur.log, { at: Date.now(), text: e instanceof Error ? e.message : "Couldn't cancel" }] } : cur));
+      setPhase((cur) => (cur.kind === 'job' ? { ...cur, log: [...cur.log, { at: Date.now(), text: e instanceof Error ? e.message : t('studio.cancelFailed') }] } : cur));
     } finally {
       setCancelling(false);
     }
@@ -512,14 +639,40 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     active: !!audio || !!image || phase.kind !== 'idle',
     missing,
     bake,
-    set: (patch) => setSettings((cur) => ({ ...cur, ...patch })),
+    locked,
+    detailsLocked,
+    jobDetails,
+    detailsSync,
+    // While locked only the details change; once they've gone to YouTube nothing does.
+    set: (patch) => {
+      const { locked: isLocked, detailsLocked: detailsGone } = lockedRef.current;
+      if (detailsGone) return;
+      const allowed = isLocked
+        ? (Object.fromEntries(Object.entries(patch).filter(([k]) => DETAIL_KEYS.includes(k as keyof StudioSettings))) as Partial<StudioSettings>)
+        : patch;
+      if (!Object.keys(allowed).length) return;
+      setSettings((cur) => ({ ...cur, ...allowed }));
+    },
+    editJobDetails: (patch) => {
+      if (lockedRef.current.detailsLocked) return;
+      setJobDetails((cur) => (cur ? { ...cur, ...patch } : cur));
+      // Kept in the draft too, so a retry after a failed upload uses them.
+      if (patch.title !== undefined) setSettings((cur) => ({ ...cur, title: patch.title! }));
+      if (patch.description !== undefined) setSettings((cur) => ({ ...cur, descText: patch.description! }));
+      if (patch.run !== undefined) draft.setRun(patch.run);
+    },
     // A visualizer at 2 fps is a slideshow: turning it on moves the frame rate to 30.
-    setViz: (patch) =>
+    setViz: (patch) => {
+      if (lockedRef.current.locked) return;
       setSettings((cur) => {
         const viz = { ...cur.viz, ...patch };
         return { ...cur, viz, fps: viz.enabled && cur.fps === '2' ? '30' : cur.fps };
-      }),
-    pickVizStyle: (mode) => setSettings((cur) => ({ ...cur, viz: pickStyle(cur.viz, mode) })),
+      });
+    },
+    pickVizStyle: (mode) => {
+      if (lockedRef.current.locked) return;
+      setSettings((cur) => ({ ...cur, viz: pickStyle(cur.viz, mode) }));
+    },
     // Fresh drafts start with "<search> type beat" as the title.
     open: () => {
       if (!settings.title && draft.run) setSettings((cur) => ({ ...cur, title: `${draft.run!.query} type beat` }));

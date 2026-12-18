@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 // The Upload Studio preview on the landing page: a 16:9 render with blurred artwork behind the
 // cover and a visualizer that moves with a made-up beat. Pick a style to see how it changes.
@@ -14,6 +15,36 @@ export const RENDER_STYLES = [
   { mode: "jelly", name: "Jelly", pro: true },
 ];
 const STYLE_COUNT = 21; // 8 free styles plus 13 Pro styles in lib/constants.js
+
+// Bar styles get a drawn glyph: their icon PNGs are wide, thin lines that turn grey and faint
+// when shrunk to a small tile. Fewer, thicker bars in the same mint-to-blue as the round icons
+// keep all five tiles the same weight. Each bar gets its own solid colour rather than a
+// url(#gradient) fill: the preview is mounted twice (a hidden phone copy comes first), and a
+// gradient id that resolves to the hidden copy draws nothing. Heights are 0 to 1.
+const MONSTERCAT_BARS = [1, 0.92, 0.7, 0.42, 0.3, 0.48, 0.66, 0.5, 0.36, 0.46, 0.34, 0.22];
+const SPECTRUM_BARS = [0.3, 0.42, 0.62, 0.4, 0.55, 1, 0.95, 0.5, 0.62, 0.38, 0.46, 0.3];
+const PROXIMITY_BARS = [0.18, 0.34, 0.26, 0.5, 0.36, 0.82, 1, 0.82, 0.36, 0.5, 0.26, 0.34, 0.18];
+const barX = (i, n) => 4 + (i * 44) / (n - 1);
+// Mint (#8BFFD0) on the left to blue (#4C8DFF) on the right.
+const barColor = (i, n) => {
+  const t = n > 1 ? i / (n - 1) : 0;
+  const mix = (a, b) => Math.round(a + (b - a) * t);
+  return `rgb(${mix(0x8b, 0x4c)}, ${mix(0xff, 0x8d)}, ${mix(0xd0, 0xff)})`;
+};
+const GLYPHS = {
+  monstercat: MONSTERCAT_BARS.map((v, i, a) => (
+    <line key={i} x1={barX(i, a.length)} x2={barX(i, a.length)} y1={24} y2={24 - v * 21} stroke={barColor(i, a.length)} strokeWidth="2.6" />
+  )),
+  spectrum: SPECTRUM_BARS.map((v, i, a) => (
+    <g key={i} stroke={barColor(i, a.length)} strokeWidth="2.6">
+      <line x1={barX(i, a.length)} x2={barX(i, a.length)} y1={24} y2={24 - v * 17} />
+      <line x1={barX(i, a.length)} x2={barX(i, a.length)} y1={20.5 - v * 17 - 2.5} y2={20.5 - v * 17 - 2.4} />
+    </g>
+  )),
+  proximity: PROXIMITY_BARS.map((v, i, a) => (
+    <line key={i} x1={barX(i, a.length)} x2={barX(i, a.length)} y1={13 - v * 10.5} y2={13 + v * 10.5} stroke={barColor(i, a.length)} strokeWidth="2.4" />
+  )),
+};
 
 const COVER = "/landing/cover.jpg";
 const MINT = "#8BFFD0";
@@ -211,6 +242,7 @@ function draw(ctx, w, h, mode, t, img, state) {
 }
 
 export default function RenderPreview() {
+  const { t } = useI18n();
   const [mode, setMode] = useState("circle");
   const [playing, setPlaying] = useState(() => !reduced());
   const [pos, setPos] = useState(START);
@@ -260,10 +292,14 @@ export default function RenderPreview() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (playing) tRef.current = START + ((tRef.current - START + dt) % (LENGTH - START));
-      if (visibleRef.current && size.w) draw(ctx, size.w, size.h, mode, tRef.current, imgRef.current, stateRef.current);
-      if (now - lastPos > 250) {
-        lastPos = now;
-        setPos(tRef.current);
+      // Off screen (or the hidden copy for the other screen size): no drawing and no re-render
+      // of the player, so a phone isn't busy with a preview nobody can see.
+      if (visibleRef.current && size.w) {
+        draw(ctx, size.w, size.h, mode, tRef.current, imgRef.current, stateRef.current);
+        if (now - lastPos > 250) {
+          lastPos = now;
+          setPos(tRef.current);
+        }
       }
       if (playing) raf = requestAnimationFrame(tick);
     };
@@ -288,14 +324,20 @@ export default function RenderPreview() {
     <div className="lp-prev lp-render">
       <div className="lp-video" ref={frameRef}>
         <img className="lp-video-bg" src={COVER} alt="" aria-hidden="true" />
-        <canvas ref={canvasRef} className="lp-video-canvas" role="img" aria-label={`Example render with the ${style.name} visualizer around the cover art`} />
-        <span className="lp-video-badge smb-mono">16:9 · 1080p · Blurred art</span>
+        <canvas ref={canvasRef} className="lp-video-canvas" role="img" aria-label={t("landing.renderAria", { style: style.name })} />
+        <span className="lp-video-badge smb-mono">{t("landing.renderBadge")}</span>
       </div>
 
-      <div className="lp-viz-pick" role="radiogroup" aria-label="Visualizer style">
+      <div className="lp-viz-pick" role="radiogroup" aria-label={t("landing.vizStyleAria")}>
         {RENDER_STYLES.map((s) => (
           <button key={s.mode} type="button" role="radio" aria-checked={mode === s.mode} className={`lp-viz ${mode === s.mode ? "is-active" : ""}`} onClick={() => setMode(s.mode)}>
-            <img src={`/visualizer-icons/${s.mode}.png`} alt="" aria-hidden="true" loading="lazy" draggable="false" />
+            {GLYPHS[s.mode] ? (
+              <svg viewBox="0 0 52 26" aria-hidden="true" fill="none" strokeLinecap="round">
+                {GLYPHS[s.mode]}
+              </svg>
+            ) : (
+              <img src={`/visualizer-icons/${s.mode}.png`} alt="" aria-hidden="true" loading="lazy" draggable="false" />
+            )}
             <span>
               {s.name}
               {s.pro ? <em className="lp-pro">Pro</em> : null}
@@ -303,10 +345,10 @@ export default function RenderPreview() {
           </button>
         ))}
       </div>
-      <p className="lp-viz-note">{RENDER_STYLES.length} of {STYLE_COUNT} visualizer styles. Each one moves with your beat.</p>
+      <p className="lp-viz-note">{t("landing.vizNote", { shown: RENDER_STYLES.length, total: STYLE_COUNT })}</p>
 
       <div className="lp-player">
-        <button type="button" className="lp-play" onClick={() => setPlaying((p) => !p)} aria-label={playing ? "Pause the preview" : "Play the preview"}>
+        <button type="button" className="lp-play" onClick={() => setPlaying((p) => !p)} aria-label={playing ? t("landing.pausePreview") : t("landing.playPreview")}>
           {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
         </button>
         <span className="smb-mono lp-time">{fmt(pos)}</span>
@@ -319,10 +361,10 @@ export default function RenderPreview() {
       </div>
 
       <div className="lp-prev-rows">
-        <div><span>Title</span><b>ken carson type beat – “vamp”</b></div>
-        <div><span>Tags</span><b>ken carson · 64 tags</b></div>
-        <div><span>Visualizer</span><b>{style.name}</b></div>
-        <div><span>Privacy</span><b>Public</b></div>
+        <div><span>{t("landing.rowTitle")}</span><b>ken carson type beat – “vamp”</b></div>
+        <div><span>{t("landing.rowTags")}</span><b>{t("landing.rowTagsValue", { artist: "ken carson", count: 64 })}</b></div>
+        <div><span>{t("landing.rowVisualizer")}</span><b>{style.name}</b></div>
+        <div><span>{t("landing.rowPrivacy")}</span><b>{t("landing.rowPublic")}</b></div>
       </div>
     </div>
   );

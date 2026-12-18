@@ -8,143 +8,42 @@ import { API } from "@/App";
 import { toast } from "sonner";
 import { Sparkles, Youtube, AlertCircle, Link, CircleAlert, CheckCircle2, Music, BarChart3 } from "lucide-react";
 import SubscriptionBanner from "@/components/SubscriptionBanner";
+import RewardPlusNotice, { formatRewardEnd } from "@/components/RewardPlusNotice";
 import AppShell, { planLabelFor } from "@/components/AppShell";
 import ThemePicker from "@/components/ThemePicker";
 import { useNavigate } from "react-router-dom";
+import { takeClaimSlug } from "@/lib/underground";
 import UpgradeModal from "@/components/UpgradeModal";
 import AdBanner from "@/components/AdBanner";
 import ProgressBar from "@/components/ProgressBar";
 import PublishWorkflow from "@/components/workflow/PublishWorkflow";
+import TrendingArtistsBox from "@/components/seo/TrendingArtistsBox";
 import ChannelReport from "@/components/analytics/ChannelReport";
 import StylePlanCard from "@/components/pros/StylePlanCard";
 import { useStylePlan } from "@/components/pros/prosData";
 import { AccountLinksCard, CreditsCard, FeedbackCard, StylePlanSection, SupportCard, VerificationCard } from "@/components/profile/ProfileExtras";
+import AccountEmailCard from "@/components/profile/AccountEmailCard";
+import EmailPreferencesCard from "@/components/profile/EmailPreferencesCard";
+import DeleteAccountCard from "@/components/profile/DeleteAccountCard";
 import { clearAuthToken } from "@/lib/auth";
+import { identify, reset as resetAnalytics, track, trackOnce } from "@/lib/analytics";
+import { freeGenerationsUsed, paywallMessage } from "@/lib/utils";
 import ProductTour from "@/components/tour/ProductTour";
-import { markTourSeen, shouldAutoStartTour } from "@/components/tour/tourStorage";
+import LaunchWeekFeedback from "@/components/LaunchWeekFeedback";
+import ProducerNameStep from "@/components/onboarding/ProducerNameStep";
+import { firstVisitPlan, markTourSeen, shouldAutoStartTour } from "@/components/tour/tourStorage";
+import LanguagePicker from "@/components/LanguagePicker";
+import { useI18n, t as tNow } from "@/lib/i18n";
+import { localizedDescriptionTemplates } from "@/lib/descriptionTemplates";
 
 const TAG_LIMIT = 120;
 const TAG_HISTORY_LIMIT = 100;
 const DEFAULT_TAG_PROVIDER = "grok";
 const DASHBOARD_TABS = [
-  { value: "workflow", label: "Create" },
+  { value: "workflow", label: "Drop" },
   { value: "analytics", label: "Analytics", proOnly: true },
 ];
 
-const DESCRIPTION_TEMPLATES = [
-  {
-    id: "basic-type-beat",
-    name: "Basic Type Beat",
-    blurb: "Simple SEO-friendly layout for standard YouTube beat uploads.",
-    content: `🔥 Purchase / Download:
-
-🎵 BPM:
-🎹 Key:
-🎧 Genre:
-
-📩 Contact:
-Email:
-
-📺 YouTube:
-
-⚠️ Usage:
-Free for non-profit use only.
-Credit: Prod. by [Your Name]
-
-🏷️ Tags:
-#typebeat #[artistname]typebeat #[genre]beat`,
-  },
-  {
-    id: "beat-sales",
-    name: "Beat Sales",
-    blurb: "Built to drive traffic to your beat store and license page.",
-    content: `🛒 Buy / Lease This Beat:
-
-💰 Licensing:
-Basic Lease -
-Premium Lease -
-Exclusive -
-
-📧 Business Email:
-
-📺 YouTube:
-
-🎧 More Beats / Playlist:
-
-🏷️ Tags:
-#beatsforsale #typebeat #[genre]beat`,
-  },
-  {
-    id: "seo-discovery",
-    name: "SEO Discovery",
-    blurb: "Keyword-first structure for artist, subgenre, and discovery terms.",
-    content: `🎤 Artist / Style:
-🔥 Mood / Subgenre:
-
-🎵 BPM:
-🎹 Key:
-
-🛒 Buy / Lease:
-
-📩 Custom Beat Contact:
-Email:
-
-📺 YouTube:
-
-🏷️ Search Tags:
-#[artistname]typebeat
-#[subgenre]typebeat
-#[year]typebeat
-#freestylebeat`,
-  },
-  {
-    id: "free-profit",
-    name: "Free for Profit",
-    blurb: "Clear rules for downloads, credits, and commercial upgrades.",
-    content: `🔥 FREE FOR PROFIT 🔥
-
-🎧 Free Download:
-
-📌 Rules:
-1. Credit: Prod. by [Your Name]
-2. Lease required for Spotify / Apple Music / DSP release
-3. Contact for exclusive rights
-
-📩 Email:
-
-📺 YouTube:
-
-🎵 Beat Details:
-BPM:
-Key:
-
-🏷️ Tags:
-#freeforprofit #typebeat #freerapbeat`,
-  },
-  {
-    id: "channel-conversion",
-    name: "Channel Conversion",
-    blurb: "For producers pushing repeat listeners into playlists, socials, and store clicks.",
-    content: `🛒 Buy / Lease:
-
-🎵 BPM:
-🎹 Key:
-
-🔥 More Beats:
-Playlist:
-
-📧 Business Contact:
-Email:
-
-📺 YouTube:
-
-⚠️ Rights:
-All rights reserved unless licensed.
-
-🏷️ Tags:
-#typebeat #beatsforsale #[artistname]typebeat`,
-  },
-];
 
 const toSafeNumber = (value, fallback = 0) => {
   const parsed = Number(value);
@@ -166,18 +65,35 @@ const normalizeAnalyticsText = (value) => {
     .trim();
 };
 
+const normalizeExplainedTips = (raw) => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  Object.entries(raw).forEach(([section, items]) => {
+    const tips = toSafeArray(items)
+      .filter((item) => item && typeof item === "object")
+      .map((item) => ({
+        point: normalizeAnalyticsText(item.point),
+        detail: normalizeAnalyticsText(item.detail),
+        example: normalizeAnalyticsText(item.example),
+      }))
+      .filter((tip) => tip.point);
+    if (tips.length) out[section] = tips;
+  });
+  return out;
+};
+
 const normalizeAnalyticsData = (raw) => {
   if (!raw || typeof raw !== "object") return null;
   const insights = raw.insights && typeof raw.insights === "object" ? raw.insights : {};
 
   return {
-    channel_name: typeof raw.channel_name === "string" ? raw.channel_name : "Unknown Channel",
+    channel_name: typeof raw.channel_name === "string" ? raw.channel_name : tNow("dashboard.unknownChannel"),
     subscriber_count: toSafeNumber(raw.subscriber_count, 0),
     total_views: toSafeNumber(raw.total_views, 0),
     total_videos: toSafeNumber(raw.total_videos, 0),
     recent_videos: toSafeArray(raw.recent_videos).map((video) => ({
       id: video?.id,
-      title: typeof video?.title === "string" ? video.title : "Untitled",
+      title: typeof video?.title === "string" ? video.title : tNow("dashboard.untitled"),
       views: toSafeNumber(video?.views, 0),
       likes: toSafeNumber(video?.likes, 0),
       comments: toSafeNumber(video?.comments, 0),
@@ -196,6 +112,8 @@ const normalizeAnalyticsData = (raw) => {
       content_strategy: toSafeArray(insights.content_strategy).map(normalizeAnalyticsText).filter(Boolean),
       discoverability_tactics: toSafeArray(insights.discoverability_tactics).map(normalizeAnalyticsText).filter(Boolean),
       internet_money_lessons: toSafeArray(insights.internet_money_lessons).map(normalizeAnalyticsText).filter(Boolean),
+      // Each tip with what it means for this channel and an example, keyed by the list above.
+      explained: normalizeExplainedTips(insights.explained),
     },
   };
 };
@@ -237,6 +155,7 @@ const normalizeAnalyticsData = (raw) => {
 
 const Dashboard = ({ setIsAuthenticated }) => {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [user, setUser] = useState(null);
   const [tagQuery, setTagQuery] = useState("");
   const [customTags, setCustomTags] = useState("");
@@ -249,6 +168,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
   const [tagHistory, setTagHistory] = useState([]);
   const [selectedTagHistoryIds, setSelectedTagHistoryIds] = useState([]);
   const [activeTagHistoryId, setActiveTagHistoryId] = useState(null);
+  const [freshTagRunId, setFreshTagRunId] = useState(null);
+  const [ratingTags, setRatingTags] = useState(false);
   const [activeTab, setActiveTab] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get("tab");
     return ["workflow", "analytics", "settings"].includes(requested) ? requested : "workflow";
@@ -292,6 +213,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
   // Guided tour: opens by itself once for new accounts, from ?tour=1, or from Settings.
   const [tourOpen, setTourOpen] = useState(false);
+  // A new account's first visit: quick upload is picked and in view, and the tour waits.
+  const [firstUploadFocus, setFirstUploadFocus] = useState(false);
   const tourAutoChecked = useRef(false);
   const tourTimerRef = useRef(null);
 
@@ -313,9 +236,11 @@ const Dashboard = ({ setIsAuthenticated }) => {
     userLoaded &&
     adEligibleTabs
   );
+  // Template names and blurbs in the current language; the template text itself stays as written.
+  const descriptionTemplates = localizedDescriptionTemplates(t);
   const visibleDescriptionTemplates = showAllDescriptionTemplates
-    ? DESCRIPTION_TEMPLATES
-    : DESCRIPTION_TEMPLATES.slice(0, 2);
+    ? descriptionTemplates
+    : descriptionTemplates.slice(0, 2);
 
   const handleDashboardTabChange = (nextTab) => {
     if (nextTab === "analytics" && isAnalyticsLocked) {
@@ -332,6 +257,11 @@ const Dashboard = ({ setIsAuthenticated }) => {
     fetchSubscriptionStatus();
   }, []);
 
+  // Tell analytics who this is (id, username and plan only).
+  useEffect(() => {
+    if (user?.id) identify(user, { plan: subscriptionStatus?.plan });
+  }, [user, subscriptionStatus?.plan]);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("upgraded") !== "true") {
@@ -340,14 +270,15 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
     syncSubscriptionStatus({ silent: true })
       .then((data) => {
-        if (data?.is_subscribed) {
-          toast.success(data.trial ? "Your free trial is on" : `Your ${data.plan === "max" ? "Pro" : "Plus"} plan is active`);
+        if (data?.is_subscribed && !data.reward_plus) {
+          track("upgraded", { plan: data.plan, trial: !!data.trial });
+          toast.success(data.trial ? t("dashboard.trialOn") : t("dashboard.planActive", { plan: data.plan === "max" ? "Pro" : "Plus" }));
         } else {
-          toast.error("Payment return detected, but billing has not synced yet. Try Refresh Billing Status.");
+          toast.error(t("dashboard.billingNotSynced"));
         }
       })
       .catch(() => {
-        toast.error("Could not verify your subscription yet. Try Refresh Billing Status.");
+        toast.error(t("dashboard.verifyFailed"));
       })
       .finally(() => {
         params.delete("upgraded");
@@ -358,7 +289,8 @@ const Dashboard = ({ setIsAuthenticated }) => {
   }, []);
 
   useEffect(() => {
-    if (tourAutoChecked.current || !userLoaded || !user || !subscriptionStatus || showUpgradeModal) return undefined;
+    // A new account picks its producer name first; the tour waits until that is saved.
+    if (tourAutoChecked.current || !userLoaded || !user || user.needs_producer_name || !subscriptionStatus || showUpgradeModal) return undefined;
     tourAutoChecked.current = true;
     const params = new URLSearchParams(window.location.search);
     const asked = params.get("tour") === "1";
@@ -368,6 +300,13 @@ const Dashboard = ({ setIsAuthenticated }) => {
       window.history.replaceState({}, "", `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}${window.location.hash || ""}`);
     }
     if (!asked && !shouldAutoStartTour(user)) return undefined;
+    // First the first beat, then the tour: a new account lands on quick upload, and the tour
+    // opens by itself on their next visit (it is always in Settings too).
+    if (!asked && firstVisitPlan(user.id) === "upload") {
+      setActiveTab("workflow");
+      setFirstUploadFocus(true);
+      return undefined;
+    }
     // A short pause so the page has settled before it dims.
     tourTimerRef.current = window.setTimeout(() => {
       setActiveTab("workflow");
@@ -377,6 +316,14 @@ const Dashboard = ({ setIsAuthenticated }) => {
   }, [userLoaded, user, subscriptionStatus, showUpgradeModal]);
 
   useEffect(() => () => window.clearTimeout(tourTimerRef.current), []);
+
+  // Signed up from an Underground profile's "claim it" button: go back there once, after a new
+  // account has picked its producer name.
+  useEffect(() => {
+    if (!userLoaded || !user || user.needs_producer_name) return;
+    const claimSlug = takeClaimSlug();
+    if (claimSlug) navigate(`/underground/${claimSlug}`);
+  }, [userLoaded, user, navigate]);
 
   const startTour = () => {
     setActiveTab("workflow");
@@ -417,7 +364,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
       const response = await axios.get(`${API}/auth/me`);
       setUser(response.data);
     } catch (error) {
-      toast.error("Failed to fetch user data");
+      toast.error(t("dashboard.fetchUserFailed"));
     } finally {
       setUserLoaded(true);
     }
@@ -428,7 +375,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
       const response = await axios.get(`${API}/descriptions`);
       setDescriptions(response.data);
     } catch (error) {
-      toast.error("Failed to fetch descriptions");
+      toast.error(t("dashboard.fetchDescriptionsFailed"));
     } finally {
       setDescriptionsLoaded(true);
     }
@@ -505,13 +452,19 @@ const Dashboard = ({ setIsAuthenticated }) => {
       const response = await axios.post(`${API}/subscription/sync`);
       setSubscriptionStatus(response.data);
       if (!silent) {
-        toast.success(response.data?.is_subscribed ? "Subscription refreshed" : "No active paid subscription found");
+        toast.success(
+          response.data?.reward_plus
+            ? t("dashboard.rewardPlusSynced", { date: formatRewardEnd(response.data.reward_ends_at) })
+            : response.data?.is_subscribed
+              ? t("dashboard.subscriptionRefreshed")
+              : t("dashboard.noPaidSubscription"),
+        );
       }
       return response.data;
     } catch (error) {
       const detail = error?.response?.data?.detail;
       if (!silent) {
-        toast.error(typeof detail === "string" ? detail : "Failed to refresh billing status");
+        toast.error(typeof detail === "string" ? detail : t("dashboard.refreshBillingFailed"));
       }
       throw error;
     } finally {
@@ -520,6 +473,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
   };
 
   const handleUpgrade = async (plan = "plus", trial = false) => {
+    track("upgrade_clicked", { plan, trial: Boolean(trial) });
     setUpgradingSubscription(true);
     try {
       const response = await axios.post(`${API}/subscription/create-checkout`, {
@@ -532,7 +486,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
       // Already subscribed: the server switched the plan in place, no checkout page.
       if (response.data?.switched) {
         await syncSubscriptionStatus({ silent: true });
-        toast.success(`You're on ${plan === "plus" ? "Plus" : "Pro"} now`);
+        toast.success(t("dashboard.switchedPlan", { plan: plan === "plus" ? "Plus" : "Pro" }));
         setShowUpgradeModal(false);
         setUpgradingSubscription(false);
         return;
@@ -541,15 +495,16 @@ const Dashboard = ({ setIsAuthenticated }) => {
       window.location.href = response.data.checkout_url;
     } catch (error) {
       const detail = error?.response?.data?.detail;
-      toast.error(typeof detail === "string" ? detail : detail?.message || "Failed to start checkout");
+      toast.error(typeof detail === "string" ? detail : detail?.message || t("dashboard.checkoutFailed"));
       setUpgradingSubscription(false);
     }
   };
 
   const handleLogout = () => {
     clearAuthToken();
+    resetAnalytics();
     setIsAuthenticated(false);
-    toast.success("Logged out successfully");
+    toast.success(t("dashboard.loggedOut"));
   };
 
   const pollBackgroundJobUntilDone = async (jobId, { intervalMs = 2500, maxAttempts = 480 } = {}) => {
@@ -557,17 +512,17 @@ const Dashboard = ({ setIsAuthenticated }) => {
       const response = await axios.get(`${API}/jobs/${jobId}`);
       const job = response?.data?.job;
       if (!job) {
-        throw new Error("Job status response missing job data");
+        throw new Error(t("dashboard.jobMissing"));
       }
       if (job.status === "succeeded") {
         return job.result;
       }
       if (job.status === "failed") {
-        throw new Error(job.error || "Background job failed");
+        throw new Error(job.error || t("dashboard.jobFailed"));
       }
       await new Promise((resolve) => window.setTimeout(resolve, intervalMs));
     }
-    throw new Error("Background job timed out");
+    throw new Error(t("dashboard.jobTimedOut"));
   };
 
   const getApiErrorMessage = (error, fallback) => {
@@ -580,39 +535,45 @@ const Dashboard = ({ setIsAuthenticated }) => {
   const handleAnalyzeChannel = async () => {
     setLoadingAnalytics(true);
     setProgressActive(true);
-    setProgressMessage("📈 Analyzing your channel performance and generating AI growth strategy...");
+    setProgressMessage(t("dashboard.progressAnalyze"));
     setProgressDuration(45000);
     try {
       const response = await axios.post(`${API}/youtube/analytics`);
       if (response?.data?.result) {
         setAnalyticsData(normalizeAnalyticsData(response.data.result));
-        toast.success(response?.data?.cached ? "Loaded recent channel analysis" : "Channel analysis complete!");
+        toast.success(response?.data?.cached ? t("dashboard.analysisLoaded") : t("dashboard.analysisComplete"));
         await fetchSubscriptionStatus();
         return;
       }
       const jobId = response?.data?.job?.id;
       if (!jobId) {
-        throw new Error("Channel analytics job was not created");
+        throw new Error(t("dashboard.jobMissing"));
       }
       const result = await pollBackgroundJobUntilDone(jobId, { intervalMs: 3000 });
       setAnalyticsData(normalizeAnalyticsData(result));
-      toast.success("Channel analysis complete!");
+      toast.success(t("dashboard.analysisComplete"));
 
       // Refresh credits after analysis
       await fetchSubscriptionStatus();
     } catch (error) {
       if (error.response?.status === 402) {
-      const detail = error.response.data.detail;
-      toast.error(detail.message || "Analytics limit reached");
+      track("paywall_shown", { feature: "channel_analytics" });
+      toast.error(paywallMessage(error, t("dashboard.analyticsLimit")));
       setShowUpgradeModal(true);
       } else if (error.response?.status === 400) {
         const detail = error.response?.data?.detail;
-        toast.error(typeof detail === "string" ? detail : (detail?.message || "Please connect your YouTube account first"));
+        const message = typeof detail === "string" ? detail : (detail?.message || t("dashboard.connectYoutubeFirst"));
+        if (detail?.code === "youtube_stats_permission") {
+          // One more Google permission (read the channel), asked for on its own screen.
+          toast.error(message, { duration: 12000, action: { label: "Allow", onClick: () => connectYouTube({ stats: true }) } });
+        } else {
+          toast.error(message);
+        }
       } else if (error.response?.status === 401) {
-        toast.error("YouTube auth expired. Reconnect your YouTube account.");
+        toast.error(t("dashboard.youtubeAuthExpired"));
       } else {
         console.error("Analytics error:", error);
-        toast.error(getApiErrorMessage(error, "Failed to analyze channel"));
+        toast.error(getApiErrorMessage(error, t("dashboard.analyzeFailed")));
       }
 
       // Still refresh credits on error to show updated count
@@ -626,7 +587,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
   const handleGenerateTags = async (e) => {
     e.preventDefault();
     if (!tagQuery.trim()) {
-      toast.error("Please enter a search query");
+      toast.error(t("dashboard.enterQuery"));
       return;
     }
 
@@ -644,8 +605,9 @@ const Dashboard = ({ setIsAuthenticated }) => {
     setTagDebug(null);
     setShowTagDebug(false);
     setProgressActive(true);
-    setProgressMessage("Generating optimized tags using AI + YouTube signals...");
+    setProgressMessage(t("dashboard.progressTags"));
     setProgressDuration(45000); // 45 seconds for tag generation
+    track("tag_run_started", { query_length: tagQuery.trim().length, custom_tag_count: customTagsArray.length });
 
     try {
       const response = await axios.post(
@@ -663,12 +625,15 @@ const Dashboard = ({ setIsAuthenticated }) => {
       setGeneratedTagScores(buildTagScoreMap(resultPayload?.scored_tags || []));
       setActiveTagHistoryId(resultPayload.id);
       setSelectedTagHistoryIds([resultPayload.id]);
+      setFreshTagRunId(resultPayload.id);
       setTagDebug(canViewTagDebug ? resultPayload?.debug || null : null);
       upsertTagHistoryItem(resultPayload);
       const minScore = resultPayload?.debug?.source_counts?.min_publish_score
         ?? resultPayload?.debug?.tag_metrics?.effective_min_score
         ?? 58;
-      toast.success(`Generated ${resultPayload.tags.length} high-intent tags (score ≥ ${minScore})`);
+      toast.success(t("dashboard.tagsGenerated", { count: resultPayload.tags.length, min: minScore }));
+      track("tag_run_completed", { tag_count: resultPayload.tags.length });
+      trackOnce("smb_first_tag_run", "first_tag_run", { tag_count: resultPayload.tags.length });
 
       // Refresh credits after a short delay to ensure backend has updated
       setTimeout(() => {
@@ -678,16 +643,17 @@ const Dashboard = ({ setIsAuthenticated }) => {
     } catch (error) {
       // Check if cancelled
       if (axios.isCancel(error)) {
-        toast.info("Tag generation cancelled. No credits used.");
+        toast.info(t("dashboard.tagGenCancelled"));
         return;
       }
 
       // Handle credit limit
       if (error.response?.status === 402) {
+        track("paywall_shown", { feature: "tag_generation" });
         setShowUpgradeModal(true);
-        toast.error("Daily limit reached! Upgrade to continue.");
+        toast.error(paywallMessage(error, freeGenerationsUsed()));
       } else {
-        toast.error(getApiErrorMessage(error, "Failed to generate tags"));
+        toast.error(getApiErrorMessage(error, t("dashboard.generateTagsFailed")));
       }
 
       // Refresh credits even on error
@@ -735,9 +701,9 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
     try {
       document.execCommand('copy');
-      toast.success("Tags copied to clipboard!");
+      toast.success(t("dashboard.tagsCopied"));
     } catch (err) {
-      toast.error("Failed to copy tags");
+      toast.error(t("dashboard.copyTagsFailed"));
     }
 
     document.body.removeChild(textArea);
@@ -745,7 +711,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
   const handleAddMoreTags = async () => {
     if (!additionalTags.trim()) {
-      toast.error("Please enter tags to add");
+      toast.error(t("dashboard.enterTagsToAdd"));
       return;
     }
 
@@ -772,7 +738,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
     // Check limit
     if (uniqueTags.length > TAG_LIMIT) {
       const excess = uniqueTags.length - TAG_LIMIT;
-      toast.error(`Cannot add all tags. Would exceed ${TAG_LIMIT} limit by ${excess} tags.`);
+      toast.error(t("dashboard.tagLimitExceeded", { limit: TAG_LIMIT, excess }));
       return;
     }
 
@@ -790,7 +756,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
           next[key] = {
             tag,
             score: 52,
-            reason: "Manually added by the user. No model quality rating yet.",
+            reason: t("dashboard.manualTagReason"),
             source: "manual",
           };
         }
@@ -810,13 +776,13 @@ const Dashboard = ({ setIsAuthenticated }) => {
         setGeneratedTagScores(buildTagScoreMap(response.data?.scored_tags || []));
         upsertTagHistoryItem(response.data);
       } catch (error) {
-        toast.error("Added locally, but failed to save tag feedback");
+        toast.error(t("dashboard.tagFeedbackSaveFailed"));
       }
     }
     setTagDebug(null);
     setShowTagDebug(false);
     setAdditionalTags(""); // Clear input
-    toast.success(`Added ${newTags.length} tags! Total: ${uniqueTags.length}/${TAG_LIMIT}`);
+    toast.success(t("dashboard.tagsAdded", { count: newTags.length, total: uniqueTags.length, limit: TAG_LIMIT }));
   };
 
   const fetchTagDebug = async (tagId) => {
@@ -857,7 +823,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
         setGeneratedTagScores(buildTagScoreMap(nextActiveItem?.scored_tags || []));
         setTagQuery(nextActiveItem.query || "");
         fetchTagDebug(nextActiveItem.id);
-        toast.success("Tags loaded!");
+        toast.success(t("dashboard.tagsLoaded"));
       }
     } else {
       setGeneratedTags([]);
@@ -871,7 +837,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
   const handleJoinSelectedTagHistory = async () => {
     const selectedItems = tagHistory.filter((item) => selectedTagHistoryIds.includes(item.id));
     if (selectedItems.length < 2) {
-      toast.error("Select at least two generations to join");
+      toast.error(t("dashboard.selectTwoToJoin"));
       return;
     }
 
@@ -901,7 +867,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
       const joinPayload = queuedJobId ? await pollBackgroundJobUntilDone(queuedJobId, { intervalMs: 2500, maxAttempts: 480 }) : joinResponse.data;
       const optimizedTags = Array.isArray(joinPayload?.tags) ? joinPayload.tags : [];
       if (!optimizedTags.length) {
-        toast.error("AI join returned no tags. Please try again.");
+        toast.error(t("dashboard.joinNoTags"));
         return;
       }
 
@@ -919,17 +885,17 @@ const Dashboard = ({ setIsAuthenticated }) => {
       });
       upsertTagHistoryItem(saveResponse.data);
       setActiveTagHistoryId(saveResponse.data.id);
+      setFreshTagRunId(saveResponse.data.id);
       setGeneratedTagScores(buildTagScoreMap(saveResponse.data?.scored_tags || []));
       setJoiningTagsProgress(100);
-      toast.success(
-        `AI joined ${selectedItems.length} generations! Optimized to ${optimizedTags.length} SEO tags.`
-      );
+      toast.success(t("dashboard.joinDone", { count: selectedItems.length, tags: optimizedTags.length }));
     } catch (error) {
       if (error.response?.status === 402) {
+        track("paywall_shown", { feature: "tag_join" });
         setShowUpgradeModal(true);
-        toast.error("Daily limit reached! Upgrade to continue.");
+        toast.error(paywallMessage(error, freeGenerationsUsed()));
       } else {
-        toast.error(getApiErrorMessage(error, "Failed to join with AI. Please try again."));
+        toast.error(getApiErrorMessage(error, t("dashboard.joinFailed")));
       }
     } finally {
       if (joinProgressIntervalRef.current) {
@@ -954,7 +920,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
   const handleDeleteTagHistoryItem = async (itemId) => {
     try {
       await axios.delete(`${API}/tags/history/${itemId}`);
-      const updatedHistory = tagHistory.filter((t) => t.id !== itemId);
+      const updatedHistory = tagHistory.filter((entry) => entry.id !== itemId);
       setTagHistory(updatedHistory);
       setSelectedTagHistoryIds((prev) => {
         const nextSelected = prev.filter((entryId) => entryId !== itemId);
@@ -980,9 +946,24 @@ const Dashboard = ({ setIsAuthenticated }) => {
         }
         return nextSelected;
       });
-      toast.success("Generation deleted");
+      toast.success(t("dashboard.generationDeleted"));
     } catch (error) {
-      toast.error("Failed to delete");
+      toast.error(t("dashboard.deleteFailed"));
+    }
+  };
+
+  const handleRateTagQuality = async (rating) => {
+    if (!activeTagHistoryId || ratingTags) return;
+    setRatingTags(true);
+    try {
+      const response = await axios.post(`${API}/tags/history/${activeTagHistoryId}/quality`, { rating });
+      upsertTagHistoryItem(response.data);
+      track("tag_quality_rated", { rating });
+      toast.success(t("workflow.tagQualityThanks"));
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || t("workflow.tagQualityFailed"));
+    } finally {
+      setRatingTags(false);
     }
   };
 
@@ -997,9 +978,9 @@ const Dashboard = ({ setIsAuthenticated }) => {
       });
       setTagDebug(null);
       setShowTagDebug(false);
-      toast.success("Tag removed");
+      toast.success(t("dashboard.tagRemoved"));
     } catch (error) {
-      toast.error("Failed to persist tag removal");
+      toast.error(t("dashboard.tagRemoveFailed"));
     }
   };
 
@@ -1014,9 +995,9 @@ const Dashboard = ({ setIsAuthenticated }) => {
       textarea.select();
       try {
         document.execCommand('copy');
-        toast.success("Description copied to clipboard!");
+        toast.success(t("dashboard.descriptionCopied"));
       } catch (err) {
-        toast.error("Failed to copy description");
+        toast.error(t("dashboard.copyDescriptionFailed"));
       }
       document.body.removeChild(textarea);
     };
@@ -1024,7 +1005,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
     // Try modern API first, fallback if blocked
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(content)
-        .then(() => toast.success("Description copied to clipboard!"))
+        .then(() => toast.success(t("dashboard.descriptionCopied")))
         .catch(() => fallbackCopy());
     } else {
       fallbackCopy();
@@ -1033,18 +1014,18 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
   const handleSaveDescription = async () => {
     if (!newDescription.title.trim() || !newDescription.content.trim()) {
-      toast.error("Please fill in both title and content");
+      toast.error(t("dashboard.fillTitleContent"));
       return;
     }
 
     setLoadingDescriptions(true);
     try {
       await axios.post(`${API}/descriptions`, newDescription);
-      toast.success("Description saved successfully!");
+      toast.success(t("dashboard.descriptionSaved"));
       setNewDescription({ title: "", content: "" });
       fetchDescriptions();
     } catch (error) {
-      toast.error("Failed to save description");
+      toast.error(t("dashboard.saveDescriptionFailed"));
     } finally {
       setLoadingDescriptions(false);
     }
@@ -1055,14 +1036,12 @@ const Dashboard = ({ setIsAuthenticated }) => {
       ...prev,
       content: template.content,
     }));
-    toast.success(`${template.name} template loaded`);
+    toast.success(t("dashboard.templateLoaded", { name: template.name }));
   };
 
   const handleDeleteDescription = async (id) => {
     // Confirmation dialog
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this description?\n\nThis action cannot be undone. This is your last chance to save it!"
-    );
+    const confirmed = window.confirm(t("dashboard.confirmDeleteDescription"));
 
     if (!confirmed) {
       return; // User cancelled, don't delete
@@ -1070,10 +1049,10 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
     try {
       await axios.delete(`${API}/descriptions/${id}`);
-      toast.success("Description deleted");
+      toast.success(t("dashboard.descriptionDeleted"));
       fetchDescriptions();
     } catch (error) {
-      toast.error("Failed to delete description");
+      toast.error(t("dashboard.deleteDescriptionFailed"));
     }
   };
 
@@ -1085,23 +1064,24 @@ const Dashboard = ({ setIsAuthenticated }) => {
         title: editingDesc.title,
         content: editingDesc.content
       });
-      toast.success("Description updated!");
+      toast.success(t("dashboard.descriptionUpdated"));
       setEditingDesc(null);
       fetchDescriptions();
     } catch (error) {
-      toast.error("Failed to update description");
+      toast.error(t("dashboard.updateDescriptionFailed"));
     }
   };
 
-  const connectYouTube = async () => {
+  const connectYouTube = async ({ stats = false } = {}) => {
     try {
-      const response = await axios.get(`${API}/youtube/auth-url`);
+      // stats asks Google for read access to the channel, when channel analysis first needs it.
+      const response = await axios.get(`${API}/youtube/auth-url`, stats === true ? { params: { stats: true } } : undefined);
       window.location.href = response.data.auth_url;
     } catch (error) {
       if (error.response?.status === 400) {
-        toast.error("Google OAuth not configured. Please add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to backend/.env");
+        toast.error(t("dashboard.oauthNotConfigured"));
       } else {
-        toast.error("Failed to connect YouTube");
+        toast.error(t("dashboard.connectYoutubeFailed"));
       }
     }
   };
@@ -1111,9 +1091,9 @@ const Dashboard = ({ setIsAuthenticated }) => {
       await axios.delete(`${API}/youtube/disconnect`);
       setYoutubeConnected(false);
       setYoutubeEmail("");
-      toast.success("YouTube disconnected");
+      toast.success(t("dashboard.youtubeDisconnected"));
     } catch (error) {
-      toast.error("Failed to disconnect YouTube");
+      toast.error(t("dashboard.disconnectYoutubeFailed"));
     }
   };
 
@@ -1122,7 +1102,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
       const response = await axios.post(`${API}/subscription/portal`);
       window.location.href = response.data.url;
     } catch (error) {
-      toast.error("Failed to open subscription management");
+      toast.error(t("dashboard.billingPortalFailed"));
     }
   };
 
@@ -1135,9 +1115,9 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
 
   const pageTitles = {
-    workflow: { title: "Create", crumb: "Tags, description and upload for one beat" },
-    analytics: { title: "Analytics", crumb: "How your channel is doing" },
-    settings: { title: "Settings", crumb: "Plan, Google account and theme" },
+    workflow: { title: t("dashboard.titleDrop"), crumb: t("dashboard.crumbDrop") },
+    analytics: { title: t("dashboard.titleAnalytics"), crumb: t("dashboard.crumbAnalytics") },
+    settings: { title: t("dashboard.titleSettings"), crumb: t("dashboard.crumbSettings") },
   };
   const currentPage = pageTitles[activeTab] || pageTitles.workflow;
 
@@ -1165,8 +1145,10 @@ const Dashboard = ({ setIsAuthenticated }) => {
       creditsTotal={subscriptionStatus.daily_credits_total}
       uploadsTotal={subscriptionStatus.upload_credits_total}
       plan={subscriptionStatus.plan}
+      counter={subscriptionStatus.counter}
       resetsAt={subscriptionStatus.resets_at}
       isSubscribed={subscriptionStatus.is_subscribed}
+      rewardPlus={Boolean(subscriptionStatus.reward_plus)}
       onUpgrade={() => setShowUpgradeModal(true)}
       API={API}
       showManageButton={false}
@@ -1195,12 +1177,14 @@ const Dashboard = ({ setIsAuthenticated }) => {
         {!youtubeConnected && (
           <div className="smb-notice">
             <Youtube className="smb-ico" aria-hidden="true" />
-            <p>Connect Google to upload to YouTube and verify your Spotlight profile.</p>
+            <p>{t("dashboard.connectNotice")}</p>
             <Button onClick={connectYouTube} className="smb-btn smb-btn--sec smb-btn--sm">
-              Connect
+              {t("dashboard.connect")}
             </Button>
           </div>
         )}
+
+        <RewardPlusNotice status={subscriptionStatus} onPlans={() => setShowUpgradeModal(true)} />
 
         <ProgressBar
           isActive={progressActive}
@@ -1223,6 +1207,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
           <TabsContent value="workflow" className="space-y-4 sm:space-y-6 dashboard-section ucr-create">
             {stylePlan ? <StylePlanCard plan={stylePlan} onChange={setStylePlan} /> : null}
             <PublishWorkflow
+              focusQuickUpload={firstUploadFocus}
               subscriptionStatus={subscriptionStatus}
               youtubeConnected={youtubeConnected}
               youtubeProfilePicture={youtubeProfilePicture}
@@ -1239,6 +1224,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
               }}
               onOpenUpgrade={() => setShowUpgradeModal(true)}
               hasPaidAnalyticsAccess={hasPaidAnalyticsAccess}
+              onDescriptionSaved={fetchDescriptions}
               tagsSectionProps={{
                 tagHistory,
                 selectedTagHistoryIds,
@@ -1267,16 +1253,22 @@ const Dashboard = ({ setIsAuthenticated }) => {
                 setShowTagDebug,
                 tagQuery,
                 setTagQuery,
+                tagSuggestions: <TrendingArtistsBox onPick={setTagQuery} limit={6} />,
                 minPublishScore:
                   tagDebug?.source_counts?.min_publish_score
                   ?? tagDebug?.tag_metrics?.effective_min_score
                   ?? 58,
+                qualityRating: tagHistory.find((entry) => entry.id === activeTagHistoryId)?.quality_rating || null,
+                ratingTags,
+                handleRateTagQuality,
+                freshTagRunId,
+                onFreshTagRunSeen: () => setFreshTagRunId(null),
               }}
               descriptionsSectionProps={{
                 descriptions,
                 newDescription,
                 visibleDescriptionTemplates,
-                descriptionTemplates: DESCRIPTION_TEMPLATES,
+                descriptionTemplates,
                 showAllDescriptionTemplates,
                 setShowAllDescriptionTemplates,
                 handleApplyDescriptionTemplate,
@@ -1302,6 +1294,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
                 descriptions,
                 tagHistory,
                 API,
+                onTagRunAdded: upsertTagHistoryItem,
                 onUpgrade: () => setShowUpgradeModal(true),
                 onDisconnectYouTube: disconnectYouTube,
                 onConnectYouTube: connectYouTube,
@@ -1317,27 +1310,29 @@ const Dashboard = ({ setIsAuthenticated }) => {
               <StylePlanSection />
               <section className="smb-card u-edge u-edge--glow">
                 <div className="smb-card-head">
-                  <h2 className="smb-card-title">Plan</h2>
+                  <h2 className="smb-card-title">{t("settings.plan")}</h2>
                   <span className="smb-badge">{planLabelFor(subscriptionStatus) || "Free"}</span>
                 </div>
                 <p className="smb-t2">
-                  {subscriptionStatus?.is_subscribed
+                  {subscriptionStatus?.reward_plus
+                    ? t("settings.planRewardPlus", { plan: subscriptionStatus.reward_plan === "max" ? "Pro" : "Plus", date: formatRewardEnd(subscriptionStatus.reward_ends_at) })
+                    : subscriptionStatus?.is_subscribed
                     ? subscriptionStatus?.trial
-                      ? "Your free trial is on. You can manage or cancel it in billing."
-                      : "Your paid plan is active."
-                    : "You're on the free plan."}
+                      ? t("settings.planTrial")
+                      : t("settings.planPaid")
+                    : t("settings.planFree")}
                 </p>
-                {subscriptionStatus?.is_subscribed ? (
+                {subscriptionStatus?.is_subscribed && !subscriptionStatus?.reward_plus ? (
                   <Button onClick={handleManageSubscriptionPortal} className="smb-btn smb-btn--sec smb-btn--full">
-                    Manage billing
+                    {t("settings.manageBilling")}
                   </Button>
                 ) : (
                   <div className="smb-row-2">
                     <Button onClick={() => setShowUpgradeModal(true)} className="smb-btn smb-btn--pri">
-                      See plans
+                      {t("settings.seePlans")}
                     </Button>
                     <Button onClick={() => syncSubscriptionStatus()} className="smb-btn smb-btn--sec" disabled={syncingSubscription}>
-                      {syncingSubscription ? "Refreshing..." : "Refresh billing"}
+                      {syncingSubscription ? t("settings.refreshing") : t("settings.refreshBilling")}
                     </Button>
                   </div>
                 )}
@@ -1345,54 +1340,68 @@ const Dashboard = ({ setIsAuthenticated }) => {
 
               <section className="smb-card">
                 <div className="smb-card-head">
-                  <h2 className="smb-card-title">Google account</h2>
+                  <h2 className="smb-card-title">{t("settings.googleAccount")}</h2>
                   {youtubeConnected ? (
-                    <span className="smb-pill smb-pill--ok"><span className="smb-pill-dot" />Connected</span>
+                    <span className="smb-pill smb-pill--ok"><span className="smb-pill-dot" />{t("settings.connected")}</span>
                   ) : (
-                    <span className="smb-pill smb-pill--warn">Not connected</span>
+                    <span className="smb-pill smb-pill--warn">{t("settings.notConnected")}</span>
                   )}
                 </div>
                 <p className="smb-t2">
                   {youtubeConnected
-                    ? `${youtubeName || youtubeEmail || "Your Google account"} is used for YouTube uploads.`
-                    : "Connect a Google account to upload to YouTube."}
+                    ? t("settings.googleUsedFor", { name: youtubeName || youtubeEmail || t("settings.yourGoogleAccount") })
+                    : t("settings.connectGoogleHint")}
                 </p>
                 {youtubeConnected ? (
                   <Button onClick={disconnectYouTube} className="smb-btn smb-btn--sec smb-btn--full">
-                    Disconnect
+                    {t("settings.disconnect")}
                   </Button>
                 ) : (
                   <Button onClick={connectYouTube} className="smb-btn smb-btn--pri smb-btn--full">
                     <Youtube className="h-4 w-4 mr-2" />
-                    Connect Google
+                    {t("settings.connectGoogle")}
                   </Button>
                 )}
               </section>
 
+              <AccountEmailCard user={user} onSaved={(email) => setUser((prev) => (prev ? { ...prev, email } : prev))} />
+              <EmailPreferencesCard
+                user={user}
+                onSaved={(emailOptIn, emailOptInAt) => setUser((prev) => (prev ? { ...prev, email_opt_in: emailOptIn, email_opt_in_at: emailOptInAt } : prev))}
+              />
+
               <section className="smb-card smb-span-2" data-testid="tour-settings-card">
                 <div className="smb-card-head">
-                  <h2 className="smb-card-title">Tour</h2>
-                  <span className="smb-mono smb-t3">About a minute</span>
+                  <h2 className="smb-card-title">{t("settings.tour")}</h2>
+                  <span className="smb-mono smb-t3">{t("settings.tourLength")}</span>
                 </div>
                 <div className="smb-tour-cta">
-                  <p className="smb-t2">A quick walk through tags, descriptions, uploads, credits and Spotlight.</p>
+                  <p className="smb-t2">{t("settings.tourBody")}</p>
                   <Button onClick={startTour} className="smb-btn smb-btn--sec" data-testid="take-tour-settings">
-                    Take the tour
+                    {t("settings.takeTour")}
                   </Button>
                 </div>
               </section>
 
               <section className="smb-card smb-span-2">
                 <div className="smb-card-head">
-                  <h2 className="smb-card-title">Theme</h2>
-                  <span className="smb-mono smb-t3">Same palettes as the app</span>
+                  <h2 className="smb-card-title">{t("settings.theme")}</h2>
+                  <span className="smb-mono smb-t3">{t("settings.themeHint")}</span>
                 </div>
                 <ThemePicker />
+              </section>
+
+              <section className="smb-card smb-span-2" data-testid="language-settings-card">
+                <div className="smb-card-head">
+                  <h2 className="smb-card-title">{t("common.language")}</h2>
+                </div>
+                <LanguagePicker />
               </section>
 
               <FeedbackCard />
               <SupportCard subscription={subscriptionStatus} onFounding={() => handleUpgrade("founding", false)} />
               <AccountLinksCard onNavigate={(path) => navigate(path)} onLogout={handleLogout} />
+              <DeleteAccountCard user={user} subscription={subscriptionStatus} onDeleted={() => { clearAuthToken(); resetAnalytics(); setIsAuthenticated(false); }} />
             </div>
           </TabsContent>
 
@@ -1402,12 +1411,12 @@ const Dashboard = ({ setIsAuthenticated }) => {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <BarChart3 className="h-5 w-5" />
-                  YouTube Channel Analytics
+                  {t("dashboard.analyticsTitle")}
                 </CardTitle>
                 <CardDescription>
                   {hasPaidAnalyticsAccess
-                    ? "Get AI-powered insights on your channel performance (uses 1 AI credit)"
-                    : "Channel analytics is part of Pro."}
+                    ? t("dashboard.analyticsDescPro")
+                    : t("dashboard.analyticsDescLocked")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -1415,7 +1424,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
                   <Alert>
                     <AlertCircle className="h-4 w-4" />
                     <AlertDescription>
-                      Channel analytics is part of Pro ($10/mo): your channel health, upload-by-upload reviews and what to do next.
+                      {t("dashboard.analyticsProAlert")}
                     </AlertDescription>
                   </Alert>
                 )}
@@ -1424,7 +1433,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
                     <Alert>
                       <AlertCircle className="h-4 w-4" />
                       <AlertDescription>
-                        Connect your YouTube account first to analyze your channel.
+                        {t("dashboard.connectToAnalyze")}
                       </AlertDescription>
                     </Alert>
                   ) : hasPaidAnalyticsAccess ? (
@@ -1434,7 +1443,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
                       className="w-full btn-modern"
                     >
                       <Sparkles className="mr-2 h-5 w-5" />
-                      {loadingAnalytics ? "Analyzing..." : "Analyze My Channel"}
+                      {loadingAnalytics ? t("dashboard.analyzing") : t("dashboard.analyzeChannel")}
                     </Button>
                   ) : (
                     <Button
@@ -1442,7 +1451,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
                       className="w-full btn-modern"
                     >
                       <Sparkles className="mr-2 h-5 w-5" />
-                      Get Pro for channel analytics
+                      {t("dashboard.getProAnalytics")}
                     </Button>
                   )}
 
@@ -1454,7 +1463,11 @@ const Dashboard = ({ setIsAuthenticated }) => {
         </Tabs>
       </AppShell>
 
+      <ProducerNameStep open={Boolean(user?.needs_producer_name)} suggestedName={user?.username} onDone={(u) => setUser(u)} />
+
       <ProductTour open={tourOpen} onStep={handleTourStep} onClose={handleTourClose} />
+      {user?.id && <LaunchWeekFeedback key={user.id} API={API} userId={user.id}
+        paused={!subscriptionStatus || tourOpen || firstUploadFocus || shouldAutoStartTour(user) || showUpgradeModal || Boolean(user.needs_producer_name) || progressActive} />}
 
       <UpgradeModal
         open={showUpgradeModal}

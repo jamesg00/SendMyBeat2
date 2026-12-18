@@ -4,11 +4,11 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#000000" />
-        <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; font-src 'self' data: https:; style-src 'self' 'unsafe-inline' https:; script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://www.googletagmanager.com https://www.googletagservices.com https://ep2.adtrafficquality.google https://us.i.posthog.com https://us-assets.i.posthog.com; connect-src 'self' https: ws: wss:; frame-src 'self' https://googleads.g.doubleclick.net https://tpc.googlesyndication.com; upgrade-insecure-requests" />
+        <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; font-src 'self' data: https:; style-src 'self' 'unsafe-inline' https:; script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://www.googletagmanager.com https://www.googletagservices.com https://ep2.adtrafficquality.google https://us.i.posthog.com https://us-assets.i.posthog.com; connect-src 'self' https: ws: wss:; frame-src 'self' https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.youtube-nocookie.com https://www.youtube.com; upgrade-insecure-requests" />
         <meta name="referrer" content="strict-origin-when-cross-origin" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Michroma&display=swap" />
         <script>
           /* Apply the saved palette before React loads so the page doesn't flash. */
           (function () {
@@ -31,10 +31,10 @@
         </script>
         
         <!-- Primary Meta Tags -->
-        <title>SendMyBeat: tags, video and upload for type-beat producers</title>
-        <meta name="title" content="SendMyBeat: tags, video and upload for type-beat producers" />
-        <meta name="description" content="SendMyBeat turns a finished beat into a YouTube upload: tags that rank, a description, a visualizer video and the upload itself. Try it free, no card needed." />
-        <meta name="keywords" content="youtube tag generator, beat producer, type beat tags, youtube seo, music producer tools, youtube analytics, beat maker, producer growth, youtube optimization, ai tag generator, free youtube tags, beat marketing" />
+        <title>SendMyBeat: Upload Beats to YouTube Free | Tags, Visualizer, No Card</title>
+        <meta name="title" content="SendMyBeat: Upload Beats to YouTube Free | Tags, Visualizer, No Card" />
+        <meta name="description" content="Free beat uploader for YouTube: generate type beat tags, render a visualizer video, and publish to your own channel. A clean TunesToTube alternative — try it free, no card needed." />
+        <meta name="keywords" content="upload beats to youtube free, free tunestotube alternative, free beat uploader, youtube tag generator, type beat tags, beat visualizer, music producer tools, youtube seo, free youtube tags" />
         <meta name="author" content="SendMyBeat" />
         <meta name="robots" content="index, follow" />
         <meta name="language" content="English" />
@@ -50,17 +50,19 @@
         <!-- Open Graph / Facebook -->
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://www.sendmybeat.com/" />
-        <meta property="og:title" content="SendMyBeat: tags, video and upload for type-beat producers" />
-        <meta property="og:description" content="Tags that rank, a description, a visualizer video and the upload itself, from one page. Try it free, no card needed." />
-        <meta property="og:image" content="https://www.sendmybeat.com/sendmybeat.png" />
+        <meta property="og:title" content="SendMyBeat: Upload Beats to YouTube Free | Tags, Visualizer, No Card" />
+        <meta property="og:description" content="Free beat uploader for YouTube: tags, visualizer video, and upload to your own channel. A clean TunesToTube alternative — try it free, no card needed." />
+        <meta property="og:image" content="https://www.sendmybeat.com/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
         <meta property="og:site_name" content="SendMyBeat" />
         
         <!-- Twitter -->
         <meta property="twitter:card" content="summary_large_image" />
         <meta property="twitter:url" content="https://www.sendmybeat.com/" />
-        <meta property="twitter:title" content="SendMyBeat: tags, video and upload for type-beat producers" />
-        <meta property="twitter:description" content="Tags that rank, a description, a visualizer video and the upload itself, from one page. Try it free, no card needed." />
-        <meta property="twitter:image" content="https://www.sendmybeat.com/sendmybeat.png" />
+        <meta property="twitter:title" content="SendMyBeat: Upload Beats to YouTube Free | Tags, Visualizer, No Card" />
+        <meta property="twitter:description" content="Free beat uploader for YouTube: tags, visualizer video, and upload to your own channel. A clean TunesToTube alternative — try it free, no card needed." />
+        <meta property="twitter:image" content="https://www.sendmybeat.com/og-image.png" />
         
         <!-- Canonical URL: set per page by src/lib/RouteMeta.js, so it isn't hard-coded here
              (a fixed homepage canonical told search engines every page was a copy of the homepage). -->
@@ -73,9 +75,9 @@
           "name": "SendMyBeat",
           "applicationCategory": "MultimediaApplication",
           "operatingSystem": "Web",
-          "description": "Beat-to-YouTube tool for beat producers: AI tags from live YouTube data, descriptions, visualizer videos and direct uploads, with free starter credits and no card needed.",
+          "description": "Beat-to-YouTube tool for beat producers: AI tags from live YouTube data, descriptions, visualizer videos and direct uploads, with 5 free AI tag generations a day and no card needed.",
           "url": "https://www.sendmybeat.com",
-          "screenshot": "https://www.sendmybeat.com/sendmybeat.png",
+          "screenshot": "https://www.sendmybeat.com/og-image.png",
           "featureList": [
             "AI tag generation from live YouTube data",
             "YouTube Channel Analytics",
@@ -108,6 +110,9 @@
       Learn how to configure a non-root public URL by running `npm run build`.
     -->
         
+        <!-- Lets AdSense confirm the site belongs to this publisher account. -->
+        <meta name="google-adsense-account" content="ca-pub-2777610112879824" />
+
         <!-- Google AdSense, async. Not on /viz-embed: the mobile app shows that page inside its
              Upload Studio, and an ad frame there takes over the preview. -->
         <script>

@@ -3,6 +3,8 @@ import { ChevronDown } from "lucide-react";
 
 // One look for every block in Upload Studio: an icon chip, a title, a one-line summary, and an
 // optional switch or chevron on the right. Collapsible sections open and close from the header.
+// `locked` turns off every control in the body and the header action (they sit in a disabled
+// fieldset); the header itself still opens and closes, so a locked section can still be read.
 
 export const StudioSwitch = ({ checked, onChange, label, disabled = false }) => (
   <button
@@ -33,7 +35,7 @@ export const StudioSeg = ({ value, onChange, options, label }) => (
   </div>
 );
 
-const StudioSection = ({ icon: Icon, title, summary, action = null, collapsible = false, open = true, onToggle, tone = "default", children, className = "" }) => {
+const StudioSection = ({ icon: Icon, title, summary, action = null, collapsible = false, open = true, onToggle, tone = "default", locked = false, children, className = "" }) => {
   const bodyId = useId();
   const showBody = !collapsible || open;
   const head = (
@@ -50,7 +52,7 @@ const StudioSection = ({ icon: Icon, title, summary, action = null, collapsible 
     </>
   );
   return (
-    <section className={`us-sec ${showBody ? "is-open" : ""} ${className}`}>
+    <section className={`us-sec ${showBody ? "is-open" : ""} ${locked ? "is-locked" : ""} ${className}`}>
       <div className="us-head">
         {collapsible ? (
           <button type="button" className="us-head-btn" onClick={() => onToggle?.(!open)} aria-expanded={open} aria-controls={bodyId}>
@@ -60,12 +62,16 @@ const StudioSection = ({ icon: Icon, title, summary, action = null, collapsible 
         ) : (
           <div className="us-head-btn is-static">{head}</div>
         )}
-        {action ? <div className="us-head-action">{action}</div> : null}
+        {action ? (
+          <fieldset className="us-head-action us-lock" disabled={locked}>
+            {action}
+          </fieldset>
+        ) : null}
       </div>
       {showBody && children ? (
-        <div className="us-body" id={bodyId}>
+        <fieldset className="us-body us-lock" id={bodyId} disabled={locked}>
           {children}
-        </div>
+        </fieldset>
       ) : null}
     </section>
   );

@@ -1,0 +1,22 @@
+# Keep the build context tiny. Uploads live on a volume; deps install from requirements.txt.
+.venv
+venv
+__pycache__
+*.py[cod]
+*$py.class
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+uploads
+uploads/**
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.git
+.gitignore
+.idea
+.vscode

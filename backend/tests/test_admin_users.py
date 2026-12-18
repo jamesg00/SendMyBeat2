@@ -62,9 +62,15 @@ class TestAdminUsers(unittest.IsolatedAsyncioTestCase):
         self.mock_db.youtube_connections.find = MagicMock(return_value=FakeCursor([
             {"user_id": "user_1", "google_email": "producer@example.com"}
         ]))
+        self.mock_db.producer_profiles.find = MagicMock(return_value=FakeCursor([
+            {"user_id": "user_1", "featured": True}
+        ]))
 
         with patch("backend.server._is_admin_user", return_value=True):
             response = await server.get_admin_users(search="prod", current_user=self.admin_user)
+        self.assertTrue(response["users"][0]["spotlight_featured"])
+        self.assertTrue(response["users"][0]["has_profile"])
+        self.assertFalse(response["users"][0]["pays"])
 
         self.assertTrue(response["success"])
         self.assertEqual(response["users"][0]["username"], "producer")

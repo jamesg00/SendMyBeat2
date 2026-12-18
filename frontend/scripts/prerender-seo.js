@@ -69,10 +69,13 @@ function footer(m) {
     ["/free-tag-generator", "Free tag generator"],
     ...toolLinks(m),
     [m.TAG_HUB_PATH, "Type beat tags"],
+    [m.TRENDING_PAGE.path, m.TRENDING_PAGE.nav],
     ...Object.entries(m.GUIDES)
       .filter(([p]) => p !== m.TAG_HUB_PATH)
       .map(([p, g]) => [p, g.h1]),
+    [m.BLOG.path, "Producer blog"],
     ["/about", "About"],
+    ["/contact", "Contact"],
     ["/?signup=1", "Sign up free"],
   ];
   return `<nav class="ftg-copy" aria-label="SendMyBeat">${linkRow(links)}</nav>`;
@@ -86,37 +89,150 @@ function freeTagBody(m, year) {
       `<p>${a("/free-tag-generator", "Generate my tags", "smb-btn smb-btn--pri smb-btn--lg")}</p>` +
       `<section class="ftg-copy">${sections(p.how)}</section>` +
       `<section class="ftg-copy"><h2 class="policy-title">Ready-made tag sets</h2><ul class="ftg-examples">${p.featured
-        .map((s) => `<li>${a(m.tagSetPath(s), `${m.TAG_SETS[s].name} type beat tags`)}<p>${esc(m.TAG_SETS[s].sound)}</p></li>`)
+        .map((s) => `<li>${a(m.tagSetLink(s), `${m.TAG_SETS[s].name} type beat tags`)}<p>${esc(m.TAG_SETS[s].sound)}</p></li>`)
         .join("")}</ul><h2 class="policy-title">Tags by style</h2>${linkRow(
-        Object.entries(m.STYLES).map(([s, st]) => [m.tagSetPath(s), st.name])
+        Object.entries(m.STYLES).map(([s, st]) => [m.tagSetLink(s), st.name])
       )}</section>` +
-      toolNav(m, "More free tools, no sign-up", (t) => t.tool !== "tags") +
+      toolNav(m, "More free tools, no sign-up", (t) => t.tool !== "tags" && !t.account) +
+      toolNav(m, "Free with an account", (t) => t.account) +
       faqHtml(m, p.faq, year) +
       footer(m)
   );
 }
 
-function guideBody(m, pagePath) {
-  const g = m.GUIDES[pagePath];
+// Related link blocks ("related" in seoModel.js: one block or a list) and a CTA box whose
+// first link is the main button. Shared by guides, blog posts and tool pages.
+const relatedHtml = (m, related) =>
+  m
+    .relatedBlocks(related)
+    .map((r) => `<section class="ftg-copy"><h2 class="policy-title">${esc(r.heading)}</h2><p>${esc(r.body)}</p>${linkRow(r.links)}</section>`)
+    .join("");
+const ctaBox = (c) =>
+  `<section class="ftg-cta policy-feature-card u-cta"><h2 class="policy-title">${esc(c.heading)}</h2><p>${esc(c.body)}</p><p>${c.links
+    .map(([href, text], i) => a(href, text, `smb-btn ${i === 0 ? "smb-btn--pri" : "smb-btn--sec"} smb-btn--lg`))
+    .join(" ")}</p></section>`;
+
+const GUIDE_CTA = {
+  heading: "Try it on your next beat",
+  body: "Run the tag generator free, 3 times a day with no account. Sign up free for 5 generations a day and 3 Upload Studio videos, no card needed.",
+  links: [
+    ["/free-tag-generator", "Free tag generator"],
+    ["/?signup=1", "Sign up free"],
+  ],
+};
+
+// A blog post's ready-made tag set ("tagSet"), the same one its tag page shows.
+function postTagSet(m, slug, year) {
+  const set = m.TAG_SETS[slug];
+  if (!set) return "";
+  const tags = m.tagsFor(slug, year);
+  const query = `${set.name.toLowerCase()} type beat`;
+  return `<section class="ftg-result"><div class="ftg-result-head"><h2 class="policy-title">${esc(set.name)} type beat tags to copy</h2><span class="smb-mono smb-t3 text-xs">${
+    tags.length
+  } tags, ${m.youtubeTagChars(tags)} of 500 characters</span></div>${tagList(tags)}<p>${a(
+    m.freeTagLink(query),
+    "Generate fresh tags free",
+    "smb-btn smb-btn--pri"
+  )} ${a(m.tagSetLink(slug), `${set.name} tag page`, "smb-btn smb-btn--sec")}</p></section>`;
+}
+
+// Guides and blog posts share this template (pages/TypeBeatSeoPage.js).
+function guideBody(m, pagePath, year) {
+  const post = m.BLOG_POSTS[pagePath];
+  const g = post || m.GUIDES[pagePath];
+  const y = (text) => m.withYear(text, year);
   const hub =
     pagePath === m.TAG_HUB_PATH
-      ? `<nav class="ftg-copy" aria-label="Tag sets"><h2 class="policy-title">Tags by artist</h2>${m
+      ? `<nav class="ftg-copy" aria-label="Tag sets"><h2 class="policy-title">Tags by artist</h2><p>Not sure who to make a beat for? See the ${a(
+          m.TRENDING_PAGE.path,
+          "type beats trending this week"
+        )}.</p>${linkRow(
+          m.FEATURED_TAG_SETS.filter((s) => m.ARTISTS[s]).map((s) => [m.tagSetLink(s), m.ARTISTS[s].name])
+        )}<h2 class="policy-title">Every artist</h2><p>Artists without a full page open the free generator with their type beat search filled in.</p>${m
           .artistsByLetter()
-          .map(([letter, list]) => `<h3 class="policy-title ftg-q">${esc(letter)}</h3>${linkRow(list.map(([s, name]) => [m.tagSetPath(s), name]))}`)
+          .map(([letter, list]) => `<h3 class="policy-title ftg-q">${esc(letter)}</h3>${linkRow(list.map(([s, name]) => [m.tagSetLink(s), name]))}`)
           .join("")}<h2 class="policy-title">Tags by style</h2>${linkRow(
-          Object.entries(m.STYLES).map(([s, x]) => [m.tagSetPath(s), x.name])
+          Object.entries(m.STYLES).map(([s, x]) => [m.tagSetLink(s), x.name])
         )}</nav>`
       : "";
+  const eyebrow = post
+    ? `<p class="smb-eyebrow">${a(m.BLOG.path, "Producer blog")} / <time datetime="${esc(post.date)}">${esc(m.postDate(post.date))}</time></p>`
+    : `<p class="smb-eyebrow">SendMyBeat guides</p>`;
+  const posts = m.blogPostList().filter(([p]) => p !== pagePath);
   return shell(
-    `<p class="smb-eyebrow">SendMyBeat guides</p><h1 class="policy-title ftg-h1">${esc(g.h1)}</h1>` +
-      `<p class="policy-muted ftg-lede">${esc(g.lede)}</p>${hub}` +
-      `<section class="ftg-copy">${sections(g.sections)}</section>` +
-      `<section class="ftg-cta policy-feature-card"><h2 class="policy-title">Try it on your next beat</h2><p>Run the tag generator once for free, no account. Sign up for 3 free generations and 3 uploads, no card needed.</p><p>${a(
-        "/free-tag-generator",
-        "Free tag generator",
-        "smb-btn smb-btn--pri smb-btn--lg"
-      )}</p></section>` +
-      toolNav(m, "Free tools, no sign-up") +
+    `${eyebrow}<h1 class="policy-title ftg-h1">${esc(y(g.h1))}</h1>` +
+      `<p class="policy-muted ftg-lede">${esc(y(g.lede))}</p>` +
+      (g.tagSet ? postTagSet(m, g.tagSet, year) : "") +
+      hub +
+      `<section class="ftg-copy">${sections(g.sections.map(([h, b]) => [y(h), y(b)]))}</section>` +
+      relatedHtml(m, g.related) +
+      ctaBox(g.cta || GUIDE_CTA) +
+      (g.faq ? faqHtml(m, g.faq, year) : "") +
+      toolNav(m, "Free tools, no sign-up", (t) => !t.account) +
+      toolNav(m, "Free with an account", (t) => t.account) +
+      `<nav class="ftg-copy" aria-label="Producer blog"><h2 class="policy-title">${post ? "More from the blog" : "From the producer blog"}</h2>${linkRow([
+        ...posts.map(([p, x]) => [p, y(x.h1)]),
+        [m.BLOG.path, "All posts"],
+      ])}</nav>` +
+      footer(m)
+  );
+}
+
+function blogIndexBody(m, year) {
+  const b = m.BLOG;
+  return shell(
+    `<p class="smb-eyebrow">SendMyBeat blog</p><h1 class="policy-title ftg-h1">${esc(b.h1)}</h1>` +
+      `<p class="policy-muted ftg-lede">${esc(b.lede)}</p>` +
+      `<section class="ftg-copy"><ul class="ftg-examples">${m
+        .blogPostList()
+        .map(
+          ([p, post]) =>
+            `<li>${a(p, m.withYear(post.h1, year))}<p><time datetime="${esc(post.date)}">${esc(m.postDate(post.date))}</time>. ${esc(
+              m.withYear(post.summary, year)
+            )}</p></li>`
+        )
+        .join("")}</ul></section>` +
+      ctaBox({
+        heading: "Put it into practice",
+        body: "SendMyBeat turns one search into scored tags, titles and a description, makes your beat into a video and uploads it to your channel. Sign up free for 5 generations a day and 3 Upload Studio videos, no card needed.",
+        links: [
+          ["/?signup=1", "Sign up free"],
+          ["/free-tag-generator", "Try the free tag generator"],
+        ],
+      }) +
+      toolNav(m, "Free tools") +
+      footer(m)
+  );
+}
+
+// /trending-type-beats (pages/TrendingTypeBeats.js). The ranking is live data the page fetches
+// in the browser, so the static page carries the explanation, popular artist tag pages, the
+// FAQ and the links, never rows that could go stale.
+function trendingBody(m, year) {
+  const p = m.TRENDING_PAGE;
+  const popular = m.trendingFallbackArtists(20);
+  return shell(
+    `<p class="smb-eyebrow">Refreshed twice a day</p><h1 class="policy-title ftg-h1">${esc(p.h1)}</h1>` +
+      `<p class="policy-muted ftg-lede">${esc(p.lede)}</p>` +
+      `<section class="ftg-result trd"><div class="ftg-result-head"><h2 class="policy-title">This week's list</h2></div><p class="trd-note">The ranked list loads in your browser from the latest refresh. Until then, start from the artists below or ${a(
+        m.TAG_HUB_PATH,
+        "browse type beat tags for every artist"
+      )}.</p></section>` +
+      `<section class="ftg-copy">${sections(p.how)}</section>` +
+      `<nav class="ftg-copy" aria-label="Popular artist tag pages"><h2 class="policy-title">Popular type beat tags</h2><p>Ready-made tag sets for the artists producers make the most type beats for. See every artist on the ${a(
+        m.TAG_HUB_PATH,
+        "type beat tags"
+      )} page.</p>${linkRow(popular.map(([s, name]) => [m.tagSetLink(s), name]))}</nav>` +
+      ctaBox({
+        heading: "Make tags for the artist you picked",
+        body: "The free tag generator reads today's YouTube searches for your artist and scores every tag. 3 free runs a day with no account, and signing up free gets you 5 AI generations a day plus 3 Upload Studio videos, no card needed.",
+        links: [
+          [m.FREE_TAG_PAGE.path, "Free tag generator"],
+          ["/?signup=1", "Sign up free"],
+        ],
+      }) +
+      faqHtml(m, p.faq, year) +
+      toolNav(m, "Free tools") +
       footer(m)
   );
 }
@@ -125,20 +241,34 @@ function tagSetBody(m, slug, year) {
   const p = m.tagSetPage(slug);
   const tags = m.tagsFor(slug, year);
   const others = m.moreTagSets(slug, 24);
+  const searches = m.searchesFor(slug, year);
+  const moreTags = m.moreTagsFor ? m.moreTagsFor(slug, year) : [];
   return shell(
     `<p class="smb-eyebrow">${a(m.TAG_HUB_PATH, "Type beat tags")} / ${esc(p.name)}</p>` +
       `<h1 class="policy-title ftg-h1">${esc(p.h1)}</h1><p class="policy-muted ftg-lede">${esc(p.lede)}</p>` +
       `<section class="ftg-result"><h2 class="policy-title">Tags to copy</h2><p class="smb-mono smb-t3 text-xs">${tags.length} tags, ${m.youtubeTagChars(
         tags
       )} of 500 characters</p>${tagList(tags)}<p>${a(m.freeTagLink(p.query), "Generate fresh tags free", "smb-btn smb-btn--pri")}</p></section>` +
+      (moreTags.length
+        ? `<section class="ftg-result"><h2 class="policy-title">More tags to swap in</h2><p class="policy-muted">These didn't fit in the 500 characters above. Swap one in for a tag that doesn't describe your beat.</p>${tagList(
+            moreTags
+          )}</section>`
+        : "") +
+      (searches.length
+        ? `<section class="ftg-result"><h2 class="policy-title">What buyers search on YouTube</h2><p class="smb-mono smb-t3 text-xs">From YouTube search suggestions, checked ${esc(
+            p.searchedOn
+          )}.</p>${linkRow(searches.map((q) => [m.freeTagLink(q), q]))}</section>`
+        : "") +
       `<section class="ftg-copy"><h2 class="policy-title">What buyers expect from a ${esc(p.query)}</h2><p>${esc(p.sound)} Tempo is ${esc(
         p.bpm
-      )}.</p><h2 class="policy-title">How to use these tags</h2><p>${esc(p.howTo)}</p></section>` +
+      )}.</p>${p.insight ? `<p>${esc(p.insight)}</p>` : ""}<h2 class="policy-title">A title that matches</h2><p>Most titles that rank for this search follow the same order: free or not, the artist, "type beat", the year, your beat's name, then a style. For example: <code>${esc(
+        m.withYear(p.titleExample, year)
+      )}</code></p><h2 class="policy-title">How to use these tags</h2><p>${esc(p.howTo)}</p></section>` +
       faqHtml(m, p.faq, year) +
       `<nav class="ftg-copy" aria-label="Related tag sets"><h2 class="policy-title">Related type beat tags</h2><ul>${p.related
-        .map((s) => `<li>${a(m.tagSetPath(s), `${m.TAG_SETS[s].name} type beat tags`)}</li>`)
+        .map((s) => `<li>${a(m.tagSetLink(s), `${m.TAG_SETS[s].name} type beat tags`)}</li>`)
         .join("")}</ul><h2 class="policy-title">More ${p.kind === "artist" ? "artists" : "styles"}</h2>${linkRow(
-        others.map(([s, x]) => [m.tagSetPath(s), x.name])
+        others.map(([s, x]) => [m.tagSetLink(s), x.name])
       )}</nav>` +
       footer(m)
   );
@@ -173,8 +303,17 @@ function toolExample(m, t, tools, year) {
     `<div class="ftg-result-head"><h2 class="policy-title">${esc(h)}</h2>${note ? `<span class="smb-mono smb-t3 text-xs">${esc(note)}</span>` : ""}</div>`;
   if (t.tool === "tags") {
     return `<section class="ftg-result" id="tool">${head("Or start from a ready-made tag set")}${linkRow(
-      m.FREE_TAG_PAGE.featured.map((s) => [m.tagSetPath(s), `${m.TAG_SETS[s].name} type beat tags`])
+      m.FREE_TAG_PAGE.featured.map((s) => [m.tagSetLink(s), `${m.TAG_SETS[s].name} type beat tags`])
     )}</section>`;
+  }
+  if (t.tool === "upload") {
+    return `<section class="ftg-result mup" id="tool">${head("Upload your MP3 in four steps", "3 free uploads a day")}<ol class="mup-steps">${(t.steps || [])
+      .map(([title, body]) => `<li><strong>${esc(title)}</strong><span>${esc(body)}</span></li>`)
+      .join("")}</ol><p class="mup-actions">${a("/?signup=1", "Sign up free to upload", "smb-btn smb-btn--pri smb-btn--lg")} ${a(
+      "/?login=1",
+      "Log in",
+      "smb-btn smb-btn--sec smb-btn--lg"
+    )}</p></section>`;
   }
   if (!tools) return "";
   if (t.tool === "title") {
@@ -206,13 +345,35 @@ function toolExample(m, t, tools, year) {
   return "";
 }
 
+// The free uploader pages' pitch for a SendMyBeat account (UPLOAD_PITCH in seoModel.js).
+function uploadPitch(m) {
+  const p = m.UPLOAD_PITCH;
+  return (
+    `<section class="ftg-cta policy-feature-card u-cta mup-pitch"><h2 class="policy-title">${esc(p.heading)}</h2><p>${esc(p.body)}</p>` +
+    `<ul class="mup-features">${p.features
+      .map((f) => `<li><strong>${esc(f.title)}${f.pro ? ' <span class="smb-pill">Pro</span>' : ""}</strong><span>${esc(f.body)}</span></li>`)
+      .join("")}</ul>` +
+    `<ul class="mup-plans">${p.plans
+      .map(
+        (x) =>
+          `<li><strong>${esc(x.name)} <span class="smb-mono">${esc(x.price)}${x.per.startsWith("/") ? esc(x.per) : ""}</span></strong><span>${esc(
+            x.lines.slice(0, 2).join(", ")
+          )}${x.id === "trial" ? ", no card" : ""}</span></li>`
+      )
+      .join("")}</ul>` +
+    `<p>${a(p.signup[0], p.signup[1], "smb-btn smb-btn--pri smb-btn--lg")} ${a(p.home[0], p.home[1], "smb-btn smb-btn--sec smb-btn--lg")}</p></section>`
+  );
+}
+
 function toolBody(m, pagePath, year, tools) {
   const t = m.TOOL_PAGES[pagePath];
   const others = Object.entries(m.TOOL_PAGES).filter(([p]) => p !== pagePath);
   const cta =
-    t.tool === "tags"
+    t.tool === "upload"
+      ? uploadPitch(m)
+      : t.tool === "tags"
       ? ""
-      : `<section class="ftg-cta policy-feature-card u-cta"><h2 class="policy-title">Need tags for this beat too?</h2><p>The tag generator pulls YouTube tags from live searches for your artist. One run is free with no account, and signing up free adds 3 more AI generations and 3 YouTube uploads, no card needed.</p><p>${a(
+      : `<section class="ftg-cta policy-feature-card u-cta"><h2 class="policy-title">Need tags for this beat too?</h2><p>The tag generator pulls YouTube tags from live searches for your artist. You get 3 free runs a day with no account, and signing up free gets you 5 AI generations a day plus 3 Upload Studio videos, no card needed.</p><p>${a(
           "/free-tag-generator",
           "Free tag generator",
           "smb-btn smb-btn--pri smb-btn--lg"
@@ -224,11 +385,14 @@ function toolBody(m, pagePath, year, tools) {
       toolExample(m, t, tools, year) +
       `<section class="ftg-copy">${sections([...t.how, ...(t.extra || [])].map(([h, b]) => [h, m.withYear(b, year)]))}</section>` +
       cta +
+      (t.pitch ? ctaBox(t.pitch) : "") +
+      relatedHtml(m, t.related) +
       faqHtml(m, t.faq, year) +
       `<nav class="ftg-copy" aria-label="Free tools"><h2 class="policy-title">More free tools</h2>${linkRow([
         ["/free-tag-generator", "Free tag generator"],
         ...others.map(([p, x]) => [p, x.nav]),
         [m.TAG_HUB_PATH, "Type beat tags"],
+        [m.TRENDING_PAGE.path, m.TRENDING_PAGE.nav],
       ])}</nav>` +
       footer(m)
   );
@@ -249,10 +413,15 @@ function homeBody(m, year) {
       `<p class="policy-muted ftg-lede">${esc(h.lede)}</p>` +
       `<p class="ftg-links">${a("/?signup=1", "Start free", "smb-btn smb-btn--pri smb-btn--lg")} ${a(
         "/free-tag-generator",
-        "Try one free tag run",
+        "Try the free tag generator",
         "smb-btn smb-btn--sec smb-btn--lg"
       )}</p>` +
       `<section class="ftg-copy"><ul>${h.ticks.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>` +
+      (h.publicValue
+        ? `<section class="ftg-copy"><h2 class="policy-title">${esc(h.publicValue.title)}</h2><p>${esc(h.publicValue.body)}</p>${h.publicValue.points
+            .map((p) => `<h3 class="policy-title ftg-q">${esc(p.title)}</h3><p>${esc(p.body)}</p>`)
+            .join("")}<p>${a("/contact", "Contact SendMyBeat")}</p></section>`
+        : "") +
       `<section class="ftg-copy"><h2 class="policy-title">How it works</h2>${h.steps
         .map((s, i) => `<h3 class="policy-title ftg-q">${i + 1}. ${esc(s.title)}</h3><p>${esc(s.body)}</p>`)
         .join("")}</section>` +
@@ -265,10 +434,13 @@ function homeBody(m, year) {
       `<section class="ftg-copy"><h2 class="policy-title">Free tools and guides</h2>${linkRow([
         ["/free-tag-generator", "Free tag generator"],
         [m.TAG_HUB_PATH, "Type beat tags"],
+        [m.TRENDING_PAGE.path, m.TRENDING_PAGE.nav],
         ...tools,
         ...guides,
+        [m.BLOG.path, "Producer blog"],
+        ...m.blogPostList().map(([p, x]) => [p, m.withYear(x.h1, year)]),
       ])}<h2 class="policy-title">Popular type beat tags</h2>${linkRow(
-        m.FREE_TAG_PAGE.featured.map((s) => [m.tagSetPath(s), `${m.TAG_SETS[s].name} type beat tags`])
+        m.FREE_TAG_PAGE.featured.map((s) => [m.tagSetLink(s), `${m.TAG_SETS[s].name} type beat tags`])
       )}</section>` +
       faqHtml(m, h.faq, year) +
       footer(m)
@@ -330,7 +502,9 @@ function renderPage(m, template, pagePath, year, tools) {
 
   let body = "";
   if (pagePath === m.FREE_TAG_PAGE.path) body = freeTagBody(m, year);
-  else if (m.GUIDES[pagePath]) body = guideBody(m, pagePath);
+  else if (m.GUIDES[pagePath] || m.BLOG_POSTS[pagePath]) body = guideBody(m, pagePath, year);
+  else if (pagePath === m.BLOG.path) body = blogIndexBody(m, year);
+  else if (pagePath === m.TRENDING_PAGE.path) body = trendingBody(m, year);
   else if (m.TOOL_PAGES && m.TOOL_PAGES[pagePath]) body = toolBody(m, pagePath, year, tools);
   else if (pagePath.startsWith(`${m.TAG_HUB_PATH}/`)) body = tagSetBody(m, pagePath.slice(m.TAG_HUB_PATH.length + 1), year);
   if (body) {

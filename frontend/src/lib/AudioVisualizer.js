@@ -1,6 +1,6 @@
 import { STYLE_KIND, drawBlob, drawDotRing, drawMirrorBars, drawNcsRing, drawProximity, drawWave } from "@/lib/visualizerStyles";
 import { BeatEngine, createFrame, fillFromAnalyser } from "@/lib/viz2/engine";
-import { drawV2, isV2Mode, rgbArray } from "@/lib/viz2";
+import { VIZ_POS_LIMIT, VIZ_SIZE_MAX, VIZ_SIZE_MIN, drawV2, ensureTextFont, isV2Mode, rgbArray, vizBox } from "@/lib/viz2";
 const IS_MOBILE = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 768px)").matches;
 
 // Magic Number Constants for better maintainability and readability
@@ -133,10 +133,37 @@ export function v2Effects(o = {}) {
     glow: clampNum(o.vizGlow, 0, 1, 0),
     opacity: clampNum(o.vizOpacity, 0.1, 1, 1),
     thickness: clampNum(o.vizThickness, 0.5, 3, 1),
-    size: clampNum(o.vizSize, 0.5, 1.5, 1),
+    size: clampNum(o.vizSize, VIZ_SIZE_MIN, VIZ_SIZE_MAX, 1),
   };
   fx.layered = fx.shadow > 0 || fx.glow > 0 || fx.opacity < 1 || fx.thickness !== 1;
   return fx;
+}
+
+/**
+ * Where the visualizer sits: moved by (x, y) in half-frames (1 = its centre on the right or bottom
+ * edge), turned by rot degrees and sized by size, all around the style's own box (vizBox).
+ */
+export function vizPlacement(o = {}) {
+  return {
+    x: clampNum(o.vizX, -VIZ_POS_LIMIT, VIZ_POS_LIMIT, 0),
+    y: clampNum(o.vizY, -VIZ_POS_LIMIT, VIZ_POS_LIMIT, 0),
+    rot: clampNum(o.vizRot, -180, 180, 0),
+    size: clampNum(o.vizSize, VIZ_SIZE_MIN, VIZ_SIZE_MAX, 1),
+  };
+}
+
+/** Apply the visualizer's place to a context whose units are the w x h design frame. */
+export function applyPlacement(ctx, o, w, h) {
+  const p = vizPlacement(o);
+  if (!p.x && !p.y && !p.rot && p.size === 1) return false;
+  const box = vizBox(o.mode, w, h, { radius: o.radius, reach: o.maxBarLength });
+  const cx = box.cx * w;
+  const cy = box.cy * h;
+  ctx.translate(cx + (p.x * w) / 2, cy + (p.y * h) / 2);
+  if (p.rot) ctx.rotate((p.rot * Math.PI) / 180);
+  if (p.size !== 1) ctx.scale(p.size, p.size);
+  ctx.translate(-cx, -cy);
+  return true;
 }
 
 /** Make `ctx.lineWidth = x` store x * scale.k, so every style's lines get thicker or thinner. */
@@ -256,6 +283,7 @@ export default class AudioVisualizer {
 
     this.resize = this.resize.bind(this);
     this.loop = this.loop.bind(this);
+    this.loadTextFont();
     this.buildBinMap();
     this.resize();
     window.addEventListener("resize", this.resize);
@@ -279,6 +307,23 @@ export default class AudioVisualizer {
     if (typeof next.bars === "number" || typeof next.minHz === "number" || typeof next.maxHz === "number") {
       this.buildBinMap();
     }
+    if ("vizFont" in next || "vizText" in next || "mode" in next) this.loadTextFont();
+  }
+
+  /**
+   * Contour (the text style): fetch the picked font, then lay the text out again in it straight away. Until it has
+   * loaded the style draws in its fallback font. The video export waits for the font before its first frame.
+   */
+  loadTextFont() {
+    const o = this.options;
+    if (o.mode !== "contour") return;
+    const key = `${o.vizFont}|${o.vizText}`;
+    if (this.textFontKey === key) return;
+    this.textFontKey = key;
+    ensureTextFont(o).then((ok) => {
+      const state = this.v2State && this.v2State.contour;
+      if (ok && state) state.fpF = null; // re-measure in the new font on the next frame
+    });
   }
 
   /** Seeded random (mulberry32), so particles and shake repeat exactly from the same seed. */
@@ -1158,11 +1203,7 @@ export default class AudioVisualizer {
       target.setTransform(scale, 0, 0, scale, 0, 0);
     }
     target.save();
-    if (fx.size !== 1) {
-      target.translate(w / 2, h / 2);
-      target.scale(fx.size, fx.size);
-      target.translate(-w / 2, -h / 2);
-    }
+    applyPlacement(target, o, w, h);
     drawV2(target, mode, w, h, out, state, dt, {
       primary,
       secondary: rgbArray(o.particleColor),
@@ -1173,6 +1214,10 @@ export default class AudioVisualizer {
       ring: o.spectrumBorderEnabled !== false,
       radius: o.radius,
       reach: o.maxBarLength,
+      text: o.vizText,
+      font: o.vizFont,
+      textFill: o.vizTextFill,
+      color2: o.vizTextColor2,
     });
     target.restore();
     target.globalCompositeOperation = "source-over";
@@ -1265,6 +1310,28 @@ export default class AudioVisualizer {
       this.renderV2(dt, w, h);
       return;
     }
+    // The older styles move, turn and resize the same way as the new ones.
+    c.save();
+    try {
+      applyPlacement(c, this.options, w, h);
+      this.renderLegacy(dt, w, h);
+    } finally {
+      c.restore();
+    }
+    // Effects over the whole frame, wherever the visualizer is.
+    if (this.options.fxFlash && this.impactPulse > 0.08) {
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      c.fillStyle = `rgba(255, 255, 255, ${Math.min(0.12, this.impactPulse * 0.1)})`;
+      c.fillRect(0, 0, w, h);
+      c.restore();
+    }
+    if (this.options.fxVignette) this.drawVignette();
+  }
+
+  /** One frame of an older style (Trap, Wave, Mirror, Dots and the old bar styles). */
+  renderLegacy(dt, w, h) {
+    const c = this.ctx;
 
     const bars = this.computeBars();
 
@@ -1341,16 +1408,6 @@ export default class AudioVisualizer {
         else this.drawSpectrumAnalyzer(displayBars, w, h);
         c.restore();
     }
-
-    // Effects over any style.
-    if (this.options.fxFlash && this.impactPulse > 0.08) {
-      c.save();
-      c.globalCompositeOperation = "lighter";
-      c.fillStyle = `rgba(255, 255, 255, ${Math.min(0.12, this.impactPulse * 0.1)})`;
-      c.fillRect(0, 0, w, h);
-      c.restore();
-    }
-    if (this.options.fxVignette) this.drawVignette();
 
     if (this.barTransition > 0) {
       this.barTransition = Math.max(0, this.barTransition - (dt / this.barTransitionDuration));

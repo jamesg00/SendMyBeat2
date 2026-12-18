@@ -6,6 +6,7 @@ import Svg, { Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-nati
 
 import { PlayPauseIcon, TopLight } from '@/components/ui';
 import { UltraFill, gradAt, gradGlow } from '@/components/ultra';
+import { useT } from '@/i18n';
 import { iconUrl } from '@/state/visualizer';
 import { F, R, font, makeStyles, useColors } from '@/theme';
 
@@ -174,6 +175,8 @@ function Visualizer({ mode, t, w, h }: { mode: Mode; t: number; w: number; h: nu
 export function LandingRender() {
   const C = useColors();
   const s = useStyles();
+  // `t` is the preview's clock here, so the translator is `tr`.
+  const tr = useT();
   const reduceMotion = useReducedMotion();
   const [mode, setMode] = useState<Mode>('circle');
   const [playing, setPlaying] = useState(!reduceMotion);
@@ -209,7 +212,7 @@ export function LandingRender() {
   return (
     <View style={s.panel}>
       <TopLight />
-      <View style={s.video} onLayout={onLayout} accessible accessibilityRole="image" accessibilityLabel={`Example render with the ${style.name} visualizer around the cover art`}>
+      <View style={s.video} onLayout={onLayout} accessible accessibilityRole="image" accessibilityLabel={tr('studio.landingExampleA11y', { name: style.name })}>
         <Image source={COVER} style={s.videoBg} contentFit="cover" blurRadius={18} />
         <View style={s.videoShade} />
         {size.w ? (
@@ -233,7 +236,7 @@ export function LandingRender() {
             }}
           />
         ) : null}
-        <Text style={s.videoBadge}>16:9 · 1080p · Blurred art</Text>
+        <Text style={s.videoBadge}>16:9 · 1080p · {tr('studio.bgBlurred')}</Text>
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.pick} accessibilityRole="radiogroup">
@@ -257,11 +260,11 @@ export function LandingRender() {
         })}
       </ScrollView>
       <Text style={s.note}>
-        {STYLES.length} of {STYLE_COUNT} visualizer styles. Each one moves with your beat.
+        {tr('studio.landingStylesNote', { count: STYLES.length, total: STYLE_COUNT })}
       </Text>
 
       <View style={s.player}>
-        <Pressable onPress={() => setPlaying((p) => !p)} style={s.playBtn} hitSlop={4} accessibilityRole="button" accessibilityLabel={playing ? 'Pause the preview' : 'Play the preview'}>
+        <Pressable onPress={() => setPlaying((p) => !p)} style={s.playBtn} hitSlop={4} accessibilityRole="button" accessibilityLabel={playing ? tr('studio.pausePreview') : tr('studio.playPreview')}>
           <UltraFill radius={18} sheen={false} />
           <PlayPauseIcon playing={playing} size={11} color={C.onGrad} />
         </Pressable>
@@ -279,9 +282,9 @@ export function LandingRender() {
       </View>
       <View style={[s.uploadBtn, gradGlow(C, 0.8)]}>
         <UltraFill radius={R.card} />
-        <Text style={s.uploadText}>Upload to YouTube</Text>
+        <Text style={s.uploadText}>{tr('studio.uploadToYoutube')}</Text>
       </View>
-      <Text style={[s.time, { textAlign: 'center' }]}>mp4 · 1920×1080 · {style.name} · public</Text>
+      <Text style={[s.time, { textAlign: 'center' }]}>mp4 · 1920×1080 · {style.name} · {tr('studio.publicLower')}</Text>
     </View>
   );
 }

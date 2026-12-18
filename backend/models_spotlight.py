@@ -40,10 +40,28 @@ class ProducerProfile(BaseModel):
     current_streak: int = 0
     longest_streak: int = 0
     total_days_completed: int = 0
+    # Underground profiles: producers the admin added, shown at the top of Spotlight.
+    underground: bool = False
+    underground_id: Optional[str] = None
+    underground_slug: Optional[str] = None
+    claimed: Optional[bool] = None
+    samples: List[dict] = Field(default_factory=list)
+    share_path: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-SOCIAL_LINK_KEYS = {"youtube", "instagram", "tiktok", "twitter", "x", "beatstars", "soundcloud", "spotify", "website"}
+SOCIAL_LINK_KEYS = {
+    "youtube",
+    "instagram",
+    "tiktok",
+    "twitter",
+    "x",
+    "beatstars",
+    "traktrain",
+    "soundcloud",
+    "spotify",
+    "website",
+}
 _IMAGE_DATA_URL = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")
 # The server's own default avatar is a URL-encoded SVG; it's only ever shown as an image.
 _SVG_DATA_URL = re.compile(r"^data:image/svg\+xml(;utf8)?,")
@@ -147,3 +165,121 @@ class SpotlightResponse(BaseModel):
     trending_producers: List[ProducerProfile]
     new_producers: List[ProducerProfile]
     all_producers: List[ProducerProfile] = []
+    underground_producers: List[ProducerProfile] = []
+    # The admin's pick: one producer's YouTube video, shown at the top of Spotlight.
+    beat_of_week: Optional[dict] = None
+
+
+UNDERGROUND_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+UNDERGROUND_SLUG_MAX = 80
+UNDERGROUND_MAX_SAMPLES = 6
+
+
+def underground_slugify(value: str) -> str:
+    """Lowercase letters, digits and single dashes, at most UNDERGROUND_SLUG_MAX characters."""
+    slug = re.sub(r"[^a-z0-9]+", "-", (value or "").lower()).strip("-")
+    return slug[:UNDERGROUND_SLUG_MAX].strip("-")
+
+
+class UndergroundSample(BaseModel):
+    title: str = Field(default="", max_length=80)
+    url: str
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v):
+        return (v or "").strip()
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v):
+        cleaned = clean_public_link(v, field="Sample beat")
+        if not cleaned:
+            raise ValueError("Sample beat needs a link.")
+        return cleaned
+
+
+class UndergroundProfileUpdate(ProducerProfileUpdate):
+    """What the admin can set on an Underground profile. Every field is optional (for PATCH)."""
+    username: Optional[str] = None
+    slug: Optional[str] = None
+    samples: Optional[List[UndergroundSample]] = None
+    hidden: Optional[bool] = None
+    position: Optional[int] = Field(default=None, ge=-1000, le=1000)
+
+    @field_validator("username")
+    @classmethod
+    def _username(cls, v):
+        if v is None:
+            return v
+        v = " ".join(v.split())
+        if not v or len(v) > 60:
+            raise ValueError("Name must be 1 to 60 characters.")
+        return v
+
+    @field_validator("slug")
+    @classmethod
+    def _slug(cls, v):
+        if v is None:
+            return v
+        v = v.strip().lower()
+        if v and (len(v) > UNDERGROUND_SLUG_MAX or not UNDERGROUND_SLUG_RE.match(v)):
+            raise ValueError(
+                f"Link name can use letters, numbers and dashes (up to {UNDERGROUND_SLUG_MAX}). "
+                "Put full YouTube or social URLs in those fields, not here."
+            )
+        return v
+
+    @field_validator("samples")
+    @classmethod
+    def _samples(cls, v):
+        if v is not None and len(v) > UNDERGROUND_MAX_SAMPLES:
+            raise ValueError(f"Add at most {UNDERGROUND_MAX_SAMPLES} sample beats.")
+        return v
+
+
+class UndergroundProfileCreate(UndergroundProfileUpdate):
+    username: str
+
+
+class UndergroundClaimRequest(BaseModel):
+    message: str = Field(max_length=1000)
+    proof_url: Optional[str] = None
+
+    @field_validator("message")
+    @classmethod
+    def _message(cls, v):
+        v = (v or "").strip()
+        if len(v) < 10:
+            raise ValueError("Tell us a bit more (at least 10 characters).")
+        return v
+
+    @field_validator("proof_url")
+    @classmethod
+    def _proof(cls, v):
+        return clean_public_link(v or "", field="Proof") or None
+
+
+class UndergroundClaimReview(BaseModel):
+    action: str  # approve | reject
+    note: Optional[str] = Field(default=None, max_length=500)
+
+
+class BeatOfWeekRequest(BaseModel):
+    """The admin picks a SendMyBeat producer and one of their YouTube videos."""
+    user_id: str = Field(min_length=1, max_length=64)
+    youtube_url: str = Field(max_length=500)
+    title: Optional[str] = Field(default=None, max_length=200)
+    note: Optional[str] = Field(default=None, max_length=600)
+    send_email: bool = True
+
+    @field_validator("youtube_url")
+    @classmethod
+    def _youtube_url(cls, v):
+        try:
+            from backend.services.beat_of_week import youtube_video_id
+        except ImportError:
+            from services.beat_of_week import youtube_video_id
+        if not youtube_video_id(v):
+            raise ValueError("Paste a YouTube video link, like youtube.com/watch?v=… or youtu.be/….")
+        return v.strip()

@@ -2,7 +2,7 @@ import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import ProductTour from "../ProductTour";
-import { hasSeenTour, isNewAccount, markTourSeen, shouldAutoStartTour } from "../tourStorage";
+import { firstVisitPlan, hasSeenTour, isNewAccount, markTourSeen, shouldAutoStartTour } from "../tourStorage";
 
 jest.mock("lucide-react", () => ({
   ArrowLeft: () => <span />,
@@ -73,5 +73,16 @@ describe("tourStorage", () => {
     expect(hasSeenTour("u1")).toBe(true);
     expect(shouldAutoStartTour(user, now)).toBe(false);
     expect(shouldAutoStartTour({ id: "u2", created_at: "2026-11-24T12:00:00Z" }, now)).toBe(true);
+  });
+
+  it("puts the tour off on the first visit, for quick upload, and opens it on a later one", () => {
+    expect(firstVisitPlan("u1")).toBe("upload");
+    // The same visit (the dashboard opened again without a reload) still waits.
+    expect(firstVisitPlan("u1")).toBe("upload");
+    // A later visit: the key holds another page load's id.
+    window.localStorage.setItem("smb.tour.v1.later.u1", "an-earlier-visit");
+    expect(firstVisitPlan("u1")).toBe("tour");
+    // Each account is put off on its own.
+    expect(firstVisitPlan("u2")).toBe("upload");
   });
 });

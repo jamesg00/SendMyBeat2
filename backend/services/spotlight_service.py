@@ -7,17 +7,34 @@ from typing import Any, Callable
 
 from pydantic import BaseModel
 
+from . import producer_page
 
 
-def spotlight_trending_score(profile: dict, growth: dict) -> float:
-    """Rank for Spotlight: YouTube likes/views, in-app hearts and follows, and streak activity."""
+
+# Admin picks float to the top of Trending / Network ranking while Beat of the Week is live.
+BEAT_OF_WEEK_TRENDING_BONUS = 10_000.0
+FEATURED_TRENDING_BONUS = 1_200.0
+
+
+def spotlight_trending_score(
+    profile: dict,
+    growth: dict,
+    *,
+    beat_of_week_user_id: str | None = None,
+) -> float:
+    """Rank for Spotlight: YouTube likes/views, in-app hearts and follows, streak activity, and admin picks."""
     likes = float(profile.get("likes") or 0)
     views = float(profile.get("views") or 0)
     app_likes = float(profile.get("app_likes") or 0)
     followers = float(profile.get("followers") or 0)
     streak = float(growth.get("current_streak") or 0)
     days = float(growth.get("total_days_completed") or 0)
-    return likes * 4.0 + views * 0.15 + app_likes * 4.0 + followers * 6.0 + streak * 8.0 + days * 1.5
+    score = likes * 4.0 + views * 0.15 + app_likes * 4.0 + followers * 6.0 + streak * 8.0 + days * 1.5
+    if profile.get("featured"):
+        score += FEATURED_TRENDING_BONUS
+    if beat_of_week_user_id and profile.get("user_id") == beat_of_week_user_id:
+        score += BEAT_OF_WEEK_TRENDING_BONUS
+    return score
 
 class SpotlightService:
     def __init__(
@@ -97,10 +114,18 @@ class SpotlightService:
             ).model_dump()
 
         growth_by_user = {g.get("user_id"): g for g in growth_rows}
+        bow_doc = await self.db.beat_of_week.find_one(
+            {"ended_at": None},
+            {"_id": 0, "user_id": 1},
+            sort=[("created_at", -1)],
+        )
+        beat_of_week_user_id = (bow_doc or {}).get("user_id") or None
 
         def trending_score(profile: dict) -> float:
             growth = growth_by_user.get(profile.get("user_id"), {})
-            return spotlight_trending_score(profile, growth)
+            return spotlight_trending_score(
+                profile, growth, beat_of_week_user_id=beat_of_week_user_id
+            )
 
         def created_at_ts(profile: dict) -> float:
             value = profile.get("created_at")
@@ -168,9 +193,12 @@ class SpotlightService:
         if not youtube_url and profile.get("youtube_channel_id"):
             # No link on the profile: fall back to the channel they connected for uploads.
             youtube_url = f"https://www.youtube.com/channel/{profile['youtube_channel_id']}"
-        channel_top_beats, channel_perf = await asyncio.to_thread(self.fetch_channel_top_viewed_beats, youtube_url, 5)
+        # Ten newest uploads for the profile page's graph; the cards and likes still use the first five.
+        channel_uploads, channel_perf = await asyncio.to_thread(self.fetch_channel_top_viewed_beats, youtube_url, 10)
+        channel_top_beats = channel_uploads[:5]
         if channel_top_beats:
             top_beats = channel_top_beats
+        await self.record_channel_snapshot(user_id, channel_perf)
 
         spotlight_likes = int(profile.get("likes") or 0)
         if channel_top_beats:
@@ -203,8 +231,23 @@ class SpotlightService:
                 "performance": channel_perf,
             },
             "channel_top_beats": channel_top_beats,
+            "channel_uploads": channel_uploads,
             "member_since": (user_doc or {}).get("created_at"),
         }
+
+    async def record_channel_snapshot(self, user_id: str, performance: dict) -> None:
+        """Save today's public channel totals (one row per producer per day) for the profile page's growth graph."""
+        row = producer_page.snapshot(user_id, performance or {})
+        if not row:
+            return
+        try:
+            await self.db[producer_page.HISTORY].update_one(
+                {"user_id": user_id, "day": row["day"]},
+                {"$set": row},
+                upsert=True,
+            )
+        except Exception as exc:  # the graph is a nice-to-have; never fail the stats over it
+            self.logger.warning(f"Channel history save failed for {user_id}: {exc}")
 
     async def refresh_caches_once(self) -> dict[str, Any]:
         now = self.safe_iso_now()
@@ -216,10 +259,18 @@ class SpotlightService:
                 {"_id": 0, "user_id": 1, "current_streak": 1, "longest_streak": 1, "total_days_completed": 1},
             ).to_list(5000)
             growth_by_user = {g.get("user_id"): g for g in growth_rows}
+            bow_doc = await self.db.beat_of_week.find_one(
+                {"ended_at": None},
+                {"_id": 0, "user_id": 1},
+                sort=[("created_at", -1)],
+            )
+            beat_of_week_user_id = (bow_doc or {}).get("user_id") or None
 
             def trending_score(profile: dict) -> float:
                 growth = growth_by_user.get(profile.get("user_id"), {})
-                return spotlight_trending_score(profile, growth)
+                return spotlight_trending_score(
+                    profile, growth, beat_of_week_user_id=beat_of_week_user_id
+                )
 
             def created_at_ts(profile: dict) -> float:
                 value = profile.get("created_at")

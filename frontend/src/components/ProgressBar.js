@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
 
-const ProgressBar = ({ isActive, message = "Processing...", duration = 30000, onCancel }) => {
+const ProgressBar = ({ isActive, message, duration = 30000, onCancel }) => {
+  const { t } = useI18n();
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
@@ -38,9 +40,7 @@ const ProgressBar = ({ isActive, message = "Processing...", duration = 30000, on
 
   const handleCancel = () => {
     if (onCancel) {
-      const confirmed = window.confirm(
-        "Are you sure you want to cancel this operation?\n\nYour progress will be lost, but no credits will be used."
-      );
+      const confirmed = window.confirm(t("dashboard.confirmCancelOperation"));
       if (confirmed) {
         onCancel();
       }
@@ -52,15 +52,15 @@ const ProgressBar = ({ isActive, message = "Processing...", duration = 30000, on
       <div className="smb-progress-inner">
         <div className="smb-progress-row">
           <span className="smb-progress-dot" aria-hidden="true" />
-          <p className="smb-progress-message">{message}</p>
+          <p className="smb-progress-message">{message || t("dashboard.processing")}</p>
           <span className="smb-progress-pct">{Math.round(progress)}%</span>
           {onCancel && (
             <button
               type="button"
               onClick={handleCancel}
               className="smb-progress-cancel"
-              title="Cancel"
-              aria-label="Cancel"
+              title={t("dashboard.cancel")}
+              aria-label={t("dashboard.cancel")}
             >
               <X className="h-4 w-4" />
             </button>

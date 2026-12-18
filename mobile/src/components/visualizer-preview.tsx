@@ -4,10 +4,12 @@ import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-nativ
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
+import { useAuth } from '@/api/auth';
 import { currentToken } from '@/api/client';
 import type { YouTubeUploadOptions } from '@/api/endpoints';
+import { t as tNow, useT } from '@/i18n';
 import type { FileSlot, Transform } from '@/state/studio';
-import { SITE_URL, lookOf, onPlayer, setBaker, type BakeProgress, type VizSettings } from '@/state/visualizer';
+import { SITE_URL, lookOf, onPlayer, setBaker, textSettingsOf, type BakeProgress, type VizSettings } from '@/state/visualizer';
 import { F, makeStyles } from '@/theme';
 
 // The live visualizer over the preview, drawn by the website's /viz-embed page in a WebView. It
@@ -52,6 +54,7 @@ const mimeOf = (name: string) => {
 
 export function VisualizerPreview({ audio, image, format, bg, layout, viz, logo }: Props) {
   const s = useStyles();
+  const t = useT();
   const web = useRef<WebViewHandle>(null);
   const [ready, setReady] = useState(false);
   const [state, setState] = useState<'loading' | 'analysing' | 'ready' | 'error'>('loading');
@@ -65,7 +68,9 @@ export function VisualizerPreview({ audio, image, format, bg, layout, viz, logo 
   // Settings and layout, every time they change. The look goes over as resolved values, so the
   // page never has to guess a style's defaults.
   const look = lookOf(viz);
-  const settings = { mode: viz.mode, color: viz.color, color2: viz.color2, intensity: viz.intensity, ...look };
+  // Contour's text, font, fill and gradient colour travel with the other settings (the page ignores them for other styles).
+  const { user } = useAuth();
+  const settings = { mode: viz.mode, color: viz.color, color2: viz.color2, intensity: viz.intensity, ...look, ...textSettingsOf(viz, user) };
   const key = JSON.stringify([settings, format, bg, layout]);
   useEffect(() => {
     if (!ready) return;
@@ -118,7 +123,7 @@ export function VisualizerPreview({ audio, image, format, bg, layout, viz, logo 
       () => {
         if (!alive) return;
         setState('error');
-        setError("Couldn't read the beat for the visualizer.");
+        setError(tNow('studio.vizReadFailed'));
       },
     );
     return () => {
@@ -136,21 +141,21 @@ export function VisualizerPreview({ audio, image, format, bg, layout, viz, logo 
   useEffect(() => {
     if (!ready) return;
     setBaker(
-      (fps, onProgress) =>
+      (fps, onProgress, watermark) =>
         new Promise((resolve, reject) => {
           const token = currentToken();
           if (!token) {
-            reject(new Error('Sign in again to render the visualizer.'));
+            reject(new Error(tNow('studio.vizSignIn')));
             return;
           }
           bakeRef.current = { resolve, reject, onProgress };
-          post({ type: 'bake', fps, token });
+          post({ type: 'bake', fps, token, watermark: watermark === true });
         }),
     );
     return () => {
       setBaker(null);
       if (bakeRef.current) {
-        bakeRef.current.reject(new Error('The visualizer preview closed before the video was made.'));
+        bakeRef.current.reject(new Error(tNow('studio.vizClosed')));
         bakeRef.current = null;
       }
       post({ type: 'cancel' });
@@ -167,7 +172,7 @@ export function VisualizerPreview({ audio, image, format, bg, layout, viz, logo 
     switch (m.type) {
       case 'ready':
         setReady(true);
-        if (!m.canExport) setError("This phone's browser can't render video, so uploads with a visualizer won't work here yet. Update iOS (16.4 or later) or Android System WebView.");
+        if (!m.canExport) setError(t('studio.vizCantExport'));
         break;
       case 'analysed':
         setState('ready');
@@ -194,7 +199,7 @@ export function VisualizerPreview({ audio, image, format, bg, layout, viz, logo 
   if (Platform.OS === 'web') {
     return (
       <View style={s.fill}>
-        <Text style={s.note}>The visualizer preview runs in the iPhone and Android app. On the web, use sendmybeat.com.</Text>
+        <Text style={s.note}>{t('studio.vizWebNote')}</Text>
       </View>
     );
   }
@@ -221,14 +226,14 @@ export function VisualizerPreview({ audio, image, format, bg, layout, viz, logo 
         onShouldStartLoadWithRequest={allowVizLoad}
         onError={() => {
           setState('error');
-          setError("Couldn't load the visualizer. Check your connection.");
+          setError(t('studio.vizLoadFailed'));
         }}
-        accessibilityLabel="Visualizer preview"
+        accessibilityLabel={t('studio.vizPreview')}
       />
       {state === 'loading' || state === 'analysing' ? (
         <View style={s.overlay} pointerEvents="none">
           <ActivityIndicator color="#ffffff" size="small" />
-          <Text style={s.overlayText}>{state === 'loading' ? 'Loading visualizer' : 'Reading the beat'}</Text>
+          <Text style={s.overlayText}>{state === 'loading' ? t('studio.vizLoading') : t('studio.vizReading')}</Text>
         </View>
       ) : null}
       {error ? (

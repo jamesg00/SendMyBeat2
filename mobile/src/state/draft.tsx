@@ -4,6 +4,7 @@ import { pollJob } from '@/api/client';
 import * as api from '@/api/endpoints';
 import type { TagRun } from '@/api/endpoints';
 import { DESCRIPTION_TEMPLATES } from '@/data/templates';
+import { t } from '@/i18n';
 import { readJSON, removeJSON, writeJSON } from '@/state/persist';
 
 // What the Workflow tab hands to Upload Studio: the chosen tag run and description.
@@ -57,7 +58,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
       setRun(result);
       setLastGenerated(result);
     } else {
-      setGenerationError(error instanceof Error ? error.message : 'Tag generation failed.');
+      setGenerationError(error instanceof Error ? error.message : t('studio.tagGenFailed'));
     }
     return result;
   };

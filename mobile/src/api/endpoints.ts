@@ -3,7 +3,17 @@ import { File } from 'expo-file-system';
 import { api, runJob, type JobProgress } from './client';
 
 // Shapes follow the Pydantic models in backend/server.py and backend/models_spotlight.py.
-export type User = { id: string; username: string; is_admin?: boolean; email?: string | null; created_at?: string | null };
+export type User = {
+  id: string;
+  username: string;
+  is_admin?: boolean;
+  email?: string | null;
+  created_at?: string | null;
+  needs_producer_name?: boolean;
+  /** Marketing email consent: true / false, or null when never asked (counts as no). */
+  email_opt_in?: boolean | null;
+  email_opt_in_at?: string | null;
+};
 export type TokenResponse = { access_token: string; token_type: string; user: User };
 
 export type SubscriptionStatus = {
@@ -18,7 +28,7 @@ export type SubscriptionStatus = {
   /** In the free trial: credits are per day until trial_ends_at. */
   trial?: boolean;
   trial_available?: boolean;
-  /** "starter" = a free account's one-time credits, "daily" = the trial, "monthly" = a paid plan. */
+  /** "starter" = a free account (AI generations reset daily, Upload Studio videos are one-time), "daily" = the trial, "monthly" = a paid plan, "reward" = free reward Plus (daily). */
   counter?: string;
   trial_ends_at?: string | null;
   /** Copying a pro's style, pro breakdowns, channel analytics and the job queue. */
@@ -26,6 +36,18 @@ export type SubscriptionStatus = {
   founding_member?: boolean;
   founding_spots_left?: number | null;
   plan_version?: number;
+  /** Plus from a free reward, not Stripe: there's no billing to manage. Ends at reward_ends_at. */
+  reward_plus?: boolean;
+  reward_kind?: 'launch_week' | 'streak' | 'beat_battle' | 'admin' | null;
+  reward_ends_at?: string | null;
+  /** 'plus', or 'max' (Pro) for a gifted Pro week such as the beat battle prize. */
+  reward_plan?: 'plus' | 'max' | null;
+  /** Days in a row with a tag generation or an upload; streak_goal in a row earns a free Plus day. */
+  streak_days?: number;
+  streak_goal?: number;
+  streak_today?: boolean;
+  /** False for paying accounts: show no streak to them. */
+  streak_reward_available?: boolean;
 };
 export type CheckoutPlan = 'plus' | 'max' | 'founding';
 export type BillingConfig = {
@@ -44,7 +66,10 @@ export type ScoredTag = {
   /** `record`: how videos uploaded with this tag did against their channels' normal (once enough exist). */
   signals?: { demand: TagLevel; competition: TagLevel; record?: 'proven' | 'weak'; record_videos?: number };
 };
-export type TagRun = { id: string; query: string; tags: string[]; scored_tags?: ScoredTag[]; created_at?: string };
+/** template_slug is set on runs made from a ready-made template (see applyTagTemplate). */
+export type TagRun = { id: string; query: string; tags: string[]; scored_tags?: ScoredTag[]; created_at?: string; template_slug?: string | null };
+/** A ready-made tag set for one artist or style, the same researched tags as the website's /type-beat-tags pages. */
+export type TagTemplate = { slug: string; name: string; kind: 'artist' | 'style'; researched: boolean; tags: string[] };
 export type Description = { id: string; title: string; content: string; is_ai_generated?: boolean };
 export type YouTubeStatus = {
   connected: boolean;
@@ -69,6 +94,9 @@ export type ChannelVideo = {
 };
 /** One AI review per recent upload; index 1 is the newest upload. */
 export type VideoReview = { index: number; verdict?: string; reason?: string; fix?: string; better_title?: string };
+/** One analytics tip: a short headline, what it means for this channel, and an example. */
+export type InsightTip = { point: string; detail?: string; example?: string };
+
 export type ChannelAnalytics = {
   channel_name: string;
   subscriber_count: number;
@@ -83,6 +111,8 @@ export type ChannelAnalytics = {
     what_works?: string[];
     critical_issues?: string[];
     immediate_actions?: string[];
+    /** Each tip with what it means for this channel and an example, keyed by the list name above. */
+    explained?: Record<string, InsightTip[] | undefined>;
     [key: string]: unknown;
   };
 };
@@ -135,13 +165,44 @@ export type Spotlight = {
   trending_producers: Producer[];
   new_producers: Producer[];
   all_producers?: Producer[];
+  /** Admin-made profiles for underground producers, shown first in Spotlight. */
+  underground_producers?: UndergroundCard[];
+  /** The admin's pick of one producer's YouTube video, shown at the top of Spotlight. */
+  beat_of_week?: BeatOfWeek | null;
 };
+/** Beat of the Week, as backend/services/beat_of_week.py public_view sends it. */
+export type BeatOfWeek = {
+  id?: string;
+  user_id?: string | null;
+  username: string;
+  avatar_url?: string | null;
+  title: string;
+  note?: string;
+  video_id: string;
+  youtube_url: string;
+  thumbnail_url?: string;
+};
+/** A producer profile the admin made before the producer had an account. The real producer can claim it. */
+export type UndergroundCard = Producer & {
+  underground: true;
+  underground_id: string;
+  underground_slug: string;
+  /** True once the real producer's claim was approved. */
+  claimed: boolean;
+  samples?: { title: string; url: string }[];
+  /** "/underground/<slug>"; the full link is https://sendmybeat.com + share_path. */
+  share_path: string;
+};
+export type UndergroundClaim = { id: string; status: 'pending' | 'approved' | 'rejected'; note: string | null; created_at: string };
 
 export const login = (username: string, password: string) =>
   api<TokenResponse>('/auth/login', { body: { username, password } });
 export const register = (username: string, password: string) =>
   api<TokenResponse>('/auth/register', { body: { username, password } });
 export const me = () => api<User>('/auth/me');
+export type EmailPreferences = { success: boolean; email_opt_in: boolean; email_opt_in_at: string | null };
+export const setEmailPreferences = (emailOptIn: boolean) =>
+  api<EmailPreferences>('/auth/email-preferences', { method: 'PUT', body: { email_opt_in: emailOptIn } });
 
 export const subscriptionStatus = () => api<SubscriptionStatus>('/subscription/status');
 export const syncSubscription = () => api<SubscriptionStatus>('/subscription/sync', { method: 'POST' });
@@ -156,6 +217,13 @@ export const createTip = (body: { amount_cents: number; success_url: string; can
 export const billingPortal = (returnUrl: string) =>
   api<{ url: string }>(`/subscription/portal?${new URLSearchParams({ return_url: returnUrl }).toString()}`, { method: 'POST' });
 export const tagHistory = () => api<TagRun[]>('/tags/history');
+/** Every template, researched sets first, with the year already filled into the tags. */
+export const tagTemplates = () => api<{ year: number; templates: TagTemplate[] }>('/tags/templates');
+// Copies a template into the producer's history so it can be chosen by id like any run.
+// The server returns the same run on repeat calls. Not named use*: it isn't a React hook,
+// and the React Compiler would treat a use* call inside a press handler as one.
+export const applyTagTemplate = (slug: string) =>
+  api<TagRun & { template_slug?: string }>(`/tags/templates/${encodeURIComponent(slug)}`, { method: 'POST' });
 export const deleteTagRun = (id: string) => api<unknown>(`/tags/history/${id}`, { method: 'DELETE' });
 export type TitleIdea = { title: string; keywords: string[]; coverage: number; length: number; score?: number };
 /** Video titles built from a run's best keywords (no credit used). */
@@ -178,6 +246,26 @@ export const youtubeStatus = () => api<YouTubeStatus>('/youtube/status');
 export const analyzeChannel = (onProgress?: JobProgress) => runJob<ChannelAnalytics>('/youtube/analytics', {}, 3000, onProgress);
 export const spotlight = () => api<Spotlight>('/producers/spotlight');
 export const producerStats = (userId: string) => api<ProducerStats>(`/producers/${userId}/stats`);
+export type ProducerChannel = {
+  connected?: boolean;
+  title?: string | null;
+  url?: string | null;
+  subscribers: number;
+  views: number;
+  videos: number;
+  uploads: ProducerBeat[];
+  history: { day: string; subscribers: number; views: number; videos: number }[];
+};
+/** A producer's public page: share path, rank and their YouTube channel's public numbers. */
+export type ProducerPage = { page_path: string; rank?: number | null; youtube?: ProducerChannel | null };
+export const producerPage = (handle: string) => api<ProducerPage>(`/producers/page/${encodeURIComponent(handle)}`);
+export const underground = () => api<{ producers: UndergroundCard[] }>('/underground');
+export const undergroundProfile = (slug: string) => api<{ profile: UndergroundCard }>(`/underground/${encodeURIComponent(slug)}`);
+/** Your claim on an Underground profile (signed in), and whether you already own it. */
+export const myUndergroundClaim = (slug: string) =>
+  api<{ claim: UndergroundClaim | null; owns: boolean }>(`/underground/${encodeURIComponent(slug)}/claim`);
+export const claimUnderground = (slug: string, body: { message: string; proof_url?: string }) =>
+  api<{ claim: UndergroundClaim }>(`/underground/${encodeURIComponent(slug)}/claim`, { body });
 export const myProducer = () => api<Producer>('/producers/me');
 export type VerificationRequest = { stage_name?: string; main_platform_url?: string; notable_work?: string; reason: string; pro_id?: string };
 export const applyForVerification = (body: VerificationRequest) => api<Producer>('/producers/verification/apply', { body });
@@ -229,7 +317,19 @@ export const reviewVerification = (userId: string, action: 'approve' | 'reject',
 export type ProfileUpdate = { bio?: string; tags?: string[]; social_links?: Record<string, string> };
 export const updateMyProducer = (body: ProfileUpdate) => api<Producer>('/producers/me', { method: 'PUT', body });
 export const uploadAvatar = (f: PickedFile) => api<{ avatar_url: string }>('/producers/avatar', { body: fileForm(f) });
-export const uploadBanner = (f: PickedFile) => api<{ banner_url: string }>('/producers/banner', { body: fileForm(f) });
+/** The part of the photo that becomes the banner, as fractions (0..1) of the photo shown upright. */
+export type BannerCrop = { x: number; y: number; w: number; h: number };
+/** Upload a banner; with a crop the server cuts that part out and saves it at 4:1. */
+export function uploadBanner(f: PickedFile, crop?: BannerCrop) {
+  const form = fileForm(f);
+  if (crop) {
+    form.append('crop_x', crop.x.toFixed(6));
+    form.append('crop_y', crop.y.toFixed(6));
+    form.append('crop_w', crop.w.toFixed(6));
+    form.append('crop_h', crop.h.toFixed(6));
+  }
+  return api<{ banner_url: string }>('/producers/banner', { body: form });
+}
 export const setTopBeatLink = (url: string, title?: string) =>
   api<{ top_beat: TopBeat }>('/producers/top-beat', { method: 'PUT', body: { url, title } });
 export function uploadTopBeatAudio(f: PickedFile, title: string) {
@@ -424,6 +524,16 @@ export function checkThumbnail(input: { imageFileId: string; title: string; tags
 }
 
 export const uploadJob = (id: string) => api<{ job?: UploadJob }>(`/youtube/upload-jobs/${id}`);
+
+/** What an upload job will send to YouTube. */
+export type UploadJobDetails = { title: string; description: string; tags_id: string; tags: string[] };
+/**
+ * Change the title, description (the full text YouTube shows) or tag run of an upload while it
+ * renders. Fields left out stay; an empty tags_id clears the tags. Answers 409 once the video has
+ * started going to YouTube.
+ */
+export const updateUploadJobDetails = (id: string, body: { title?: string; description?: string; tags_id?: string }) =>
+  api<{ success: boolean; job?: UploadJob; details?: UploadJobDetails }>(`/youtube/upload-jobs/${id}/details`, { method: 'PATCH', body });
 /** Stop one of your jobs: queued ones cancel at once, running ones at their next step. */
 export const cancelJob = (id: string) => api<{ cancelled: boolean; job?: UploadJob }>(`/jobs/${id}/cancel`, { method: 'POST' });
 

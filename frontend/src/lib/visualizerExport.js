@@ -1,6 +1,10 @@
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 import AudioVisualizer from "@/lib/AudioVisualizer";
 import { ANALYSIS_STEP_HZ } from "@/lib/offlineAnalysis";
+import { ensureTextFont } from "@/lib/viz2";
+import { visualizerBitrate } from "@/lib/visualizerUpload";
+import { drawWatermark } from "@/lib/watermark";
+import { encoderDequeued, yieldToPage } from "@/lib/yieldToPage";
 
 // Renders the visualizer video frame by frame, for the whole song, at the exact output size and
 // frame rate, and encodes it with the browser's own video encoder. Nothing is recorded from the
@@ -50,15 +54,20 @@ async function pickEncoderConfig(width, height, fps, bitrate) {
  * @param {number} job.fps            30 or 60
  * @param {number} job.duration       seconds of video to produce
  * @param {(ctx: CanvasRenderingContext2D, w: number, h: number) => void} job.drawBackdrop
- *        draws everything behind the visualizer (background + artwork); called once
+ *        draws everything behind the visualizer (background + artwork); called once, or again
+ *        each time the animated artwork (backdropFrames) moves to a new frame
+ * @param {{ frameAt: (t: number) => Promise<number> } | null} [job.backdropFrames]  an animated
+ *        GIF (openAnimatedGif): stepped to each video frame's time; drawBackdrop draws its current frame
  * @param {(ctx: CanvasRenderingContext2D, w: number, h: number, seconds: number, step: number) => void} [job.drawAnimatedBackdrop]
- *        draws a moving background under the static backdrop, every frame (the static backdrop
- *        is then drawn over it, so it should leave its background transparent)
+ *        draws a moving background (an animated scene) under the backdrop, every frame; the
+ *        backdrop is drawn over it, so it should leave its own background transparent
+ * @param {{ spec: object, strip: HTMLImageElement } | null} [job.watermark]  from prepareWatermark; drawn
+ *        on top of every frame so the server can copy the video instead of re-encoding it
  * @param {(fraction: number) => void} [job.onProgress]
  * @param {AbortSignal} [job.signal]
- * @returns {Promise<{ blob: Blob, frames: number, fps: number, width: number, height: number, codec: string, seconds: number }>}
+ * @returns {Promise<{ blob: Blob, frames: number, fps: number, width: number, height: number, codec: string, seconds: number, watermarked: boolean }>}
  */
-export async function exportVisualizerVideo({ analyser, beatTrack, options, size, designSize, fps, duration, drawBackdrop, drawAnimatedBackdrop, onProgress, signal }) {
+export async function exportVisualizerVideo({ analyser, beatTrack, options, size, designSize, fps, duration, drawBackdrop, drawAnimatedBackdrop, backdropFrames, watermark, onProgress, signal }) {
   if (!canExportOffline()) throw new Error("This browser can't encode video.");
   const [width, height] = size;
   const totalFrames = Math.max(1, Math.ceil(duration * fps));
@@ -66,18 +75,23 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
 
   // Bitrate: plenty for bars over a still picture, and capped so a long beat stays under the
   // server's 200 MB upload limit.
-  const targetBitrate = fps > 30 ? 7_000_000 : 4_500_000;
-  const bitrate = Math.round(Math.min(targetBitrate, (170 * 1024 * 1024 * 8) / Math.max(1, duration)));
+  const bitrate = visualizerBitrate(fps, duration);
   const picked = await pickEncoderConfig(width, height, fps, bitrate);
   if (!picked) throw new Error("No video encoder is available for this size.");
 
-  // Static layer: drawn once, reused for every frame.
+  // The layer behind the visualizer: drawn once and reused for every frame. With an animated GIF
+  // it is drawn again whenever the GIF moves to its next frame (a GIF changes far less often
+  // than the video's frame rate, so most video frames still reuse it).
   const backdrop = document.createElement("canvas");
   backdrop.width = width;
   backdrop.height = height;
-  drawBackdrop(backdrop.getContext("2d"), width, height);
+  const backdropCtx = backdrop.getContext("2d");
+  let backdropFrame = -1;
+  if (backdropFrames) backdropFrame = await backdropFrames.frameAt(0);
+  drawBackdrop(backdropCtx, width, height);
 
-  // The visualizer draws into its own canvas at the exact output size.
+  // The visualizer draws into its own canvas at the exact output size. With no options (an
+  // animated background alone) there is no visualizer.
   let step = 0;
   let vizCanvas = null;
   let viz = null;
@@ -92,7 +106,8 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
       fill: (out) => analyser.fillStep(step, out),
     });
     if (beatTrack) viz.setBeatProvider((A) => beatTrack.fillStep(step, A));
-    await Promise.all([waitForImage(viz.centerImage), waitForImage(viz.recordImage)]);
+    // Pictures, and the text style's font, before the first frame, so no frame is drawn without them.
+    await Promise.all([waitForImage(viz.centerImage), waitForImage(viz.recordImage), ensureTextFont(options)]);
   }
 
   const composite = document.createElement("canvas");
@@ -118,6 +133,15 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
       if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError");
       if (encodeError) throw encodeError;
 
+      if (backdropFrames) {
+        const gifFrame = await backdropFrames.frameAt(frame / fps);
+        if (gifFrame !== backdropFrame) {
+          backdropFrame = gifFrame;
+          backdropCtx.clearRect(0, 0, width, height);
+          drawBackdrop(backdropCtx, width, height);
+        }
+      }
+
       if (viz) {
         for (let s = 0; s < stepsPerFrame; s += 1) {
           viz.renderFrame(1 / SIM_HZ);
@@ -137,17 +161,19 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
         ctx.drawImage(backdrop, 0, 0);
       }
       if (vizCanvas) ctx.drawImage(vizCanvas, 0, 0);
+      if (watermark) drawWatermark(ctx, watermark, frame, fps);
 
       const videoFrame = new window.VideoFrame(composite, { timestamp: Math.round(frame * frameDuration), duration: Math.round(frameDuration) });
       encoder.encode(videoFrame, { keyFrame: frame % (fps * 2) === 0 });
       videoFrame.close();
 
       // Don't let frames pile up in the encoder, and let the page breathe so progress can show.
+      // Neither wait uses setTimeout, which a hidden tab slows to once a second.
       if (encoder.encodeQueueSize > 6 || frame % 15 === 0) {
         onProgress?.(frame / totalFrames);
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        while (encoder.encodeQueueSize > 6) {
-          await new Promise((resolve) => setTimeout(resolve, 4));
+        await yieldToPage();
+        while (encoder.encodeQueueSize > 6 && !encodeError) {
+          await encoderDequeued(encoder);
         }
       }
     }
@@ -171,5 +197,6 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
     height,
     codec: picked.config.codec,
     seconds: (performance.now() - started) / 1000,
+    watermarked: Boolean(watermark),
   };
 }

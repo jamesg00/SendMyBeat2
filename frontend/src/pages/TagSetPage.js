@@ -5,9 +5,12 @@ import { toast } from "sonner";
 import { Copy, Sparkles } from "lucide-react";
 import { API } from "@/App";
 import { Button } from "@/components/ui/button";
-import { TAG_HUB_PATH, TAG_SETS, freeTagLink, moreTagSets, tagSetPage, tagSetPath, tagsFor, withYear, youtubeTagChars } from "@/lib/seoModel";
+import { TAG_HUB_PATH, TAG_SETS, freeTagLink, moreTagSets, moreTagsFor, searchesFor, tagSetLink, tagSetPage, tagsFor, withYear, youtubeTagChars } from "@/lib/seoModel";
+import { t as tNow, useI18n } from "@/lib/i18n";
+import { richText } from "@/pages/tools/toolKit";
 import "@/pages/PolicyPages.css";
 import "@/pages/FreeTagGenerator.css";
+import BackToDrop from "@/components/seo/BackToDrop";
 
 const YEAR = new Date().getFullYear();
 const SKELETON_WIDTHS = [148, 196, 124, 172, 210, 136];
@@ -17,41 +20,47 @@ const copyText = async (text, done) => {
     await navigator.clipboard.writeText(text);
     toast.success(done);
   } catch {
-    toast.error("Couldn't copy. Select the tags and copy them yourself.");
+    toast.error(tNow("tools.copyFailedTags"));
   }
 };
 
-// What people type into YouTube search for this artist or style right now, from the backend's
-// weekly autocomplete cache. Hidden while there's nothing to show (empty list or failed request).
-const BuyerSearches = ({ query }) => {
-  const [searches, setSearches] = useState(null); // null while loading
+// What people type into YouTube search for this artist or style. Indexed pages start from the
+// searches saved in seoModel.js (so the prerendered page carries them too); the backend's weekly
+// autocomplete cache replaces them once it loads. Hidden when there's nothing to show.
+const BuyerSearches = ({ query, initial, checkedOn }) => {
+  const { t } = useI18n();
+  const [live, setLive] = useState(null); // null while loading
 
   useEffect(() => {
     let cancelled = false;
-    setSearches(null);
+    setLive(null);
     axios
       .get(`${API}/seo/searches`, { params: { q: query } })
       .then((res) => {
         if (cancelled) return;
         const list = Array.isArray(res.data?.suggestions) ? res.data.suggestions : [];
-        setSearches(list.filter((s) => typeof s === "string" && s.trim()).slice(0, 10));
+        setLive(list.filter((s) => typeof s === "string" && s.trim()).slice(0, 10));
       })
       .catch(() => {
-        if (!cancelled) setSearches([]);
+        if (!cancelled) setLive([]);
       });
     return () => {
       cancelled = true;
     };
   }, [query]);
 
+  const saved = initial && initial.length ? initial : null;
+  const fresh = live && live.length ? live : null;
+  const searches = fresh || saved || (live === null ? null : []);
   if (searches && searches.length === 0) return null;
   const loading = searches === null;
+  const note = fresh ? t("tools.liveNote") : t("tools.checkedNote", { date: checkedOn });
 
   return (
-    <section className="ftg-result" aria-label={`What buyers search for ${query}`} aria-busy={loading}>
+    <section className="ftg-result" aria-label={t("tools.buyersSearchAria", { query })} aria-busy={loading}>
       <div className="ftg-result-head">
-        <h2 className="policy-title">What buyers search this week</h2>
-        <span className="smb-mono smb-t3 text-xs">Live from YouTube search suggestions, updated weekly.</span>
+        <h2 className="policy-title">{t("tools.buyersSearchTitle")}</h2>
+        <span className="smb-mono smb-t3 text-xs">{loading ? t("tools.loadingSuggestions") : note}</span>
       </div>
       {loading ? (
         <ul className="ftg-tags" aria-hidden="true">
@@ -64,12 +73,12 @@ const BuyerSearches = ({ query }) => {
           <ul className="ftg-tags">
             {searches.map((s) => (
               <li key={s} className="inline-flex items-center gap-2">
-                <Link to={freeTagLink(s)} title={`Generate tags for "${s}"`}>{s}</Link>
+                <Link to={freeTagLink(s)} title={t("tools.generateTagsFor", { query: s })}>{s}</Link>
                 <button
                   type="button"
-                  onClick={() => copyText(s, "Tag copied")}
-                  aria-label={`Copy "${s}"`}
-                  title="Copy tag"
+                  onClick={() => copyText(s, t("tools.tagCopied"))}
+                  aria-label={t("tools.copyQuoted", { text: s })}
+                  title={t("tools.copyTag")}
                   className="inline-flex items-center opacity-60 hover:opacity-100"
                 >
                   <Copy className="h-3 w-3" aria-hidden="true" />
@@ -78,8 +87,8 @@ const BuyerSearches = ({ query }) => {
             ))}
           </ul>
           <div className="flex flex-wrap gap-3">
-            <Button type="button" onClick={() => copyText(searches.join(", "), "Searches copied as tags")} className="smb-btn smb-btn--sec">
-              <Copy className="h-4 w-4" aria-hidden="true" /> Copy these
+            <Button type="button" onClick={() => copyText(searches.join(", "), t("tools.searchesCopied"))} className="smb-btn smb-btn--sec">
+              <Copy className="h-4 w-4" aria-hidden="true" /> {t("tools.copyThese")}
             </Button>
           </div>
         </>
@@ -92,17 +101,21 @@ const BuyerSearches = ({ query }) => {
 // and a one-tap route into the free generator with the search already filled in.
 const TagSetPage = () => {
   const { slug } = useParams();
+  const { t } = useI18n();
   const page = tagSetPage(slug);
 
   if (!page) {
     return (
       <div className="policy-shell">
         <div className="policy-wrap container mx-auto px-4 py-6 md:px-6 md:py-10">
+          <BackToDrop />
           <div className="policy-card ftg p-5 sm:p-8 md:p-10">
-            <h1 className="policy-title ftg-h1">No tag set for that one yet</h1>
+            <h1 className="policy-title ftg-h1">{t("tools.noTagSetTitle")}</h1>
             <p className="policy-muted ftg-lede">
-              Generate tags for any artist with the <Link to="/free-tag-generator">free tag generator</Link>, or pick one from{" "}
-              <Link to={TAG_HUB_PATH}>type beat tags</Link>.
+              {richText(t("tools.noTagSetBody"), {
+                generator: <Link to="/free-tag-generator">{t("tools.freeTagGeneratorLink")}</Link>,
+                hub: <Link to={TAG_HUB_PATH}>{t("tools.typeBeatTagsLink")}</Link>,
+              })}
             </p>
           </div>
         </div>
@@ -111,12 +124,14 @@ const TagSetPage = () => {
   }
 
   const tags = tagsFor(slug, YEAR);
-  const copyAll = () => copyText(tags.join(", "), "Tags copied");
+  const moreTags = moreTagsFor(slug, YEAR);
+  const copyAll = () => copyText(tags.join(", "), t("tools.tagsCopied"));
   const others = moreTagSets(slug, 24);
 
   return (
     <div className="policy-shell">
       <div className="policy-wrap container mx-auto px-4 py-6 md:px-6 md:py-10">
+        <BackToDrop />
         <article className="policy-card ftg p-5 sm:p-8 md:p-10">
           <p className="smb-eyebrow">
             <Link to={TAG_HUB_PATH}>Type beat tags</Link> / {page.name}
@@ -124,11 +139,11 @@ const TagSetPage = () => {
           <h1 className="policy-title ftg-h1">{page.h1}</h1>
           <p className="policy-muted ftg-lede">{page.lede}</p>
 
-          <section className="ftg-result" aria-label={`${page.name} type beat tags`}>
+          <section className="ftg-result" aria-label={t("tools.typeBeatTagsTitle", { name: page.name })}>
             <div className="ftg-result-head">
-              <h2 className="policy-title">Tags to copy</h2>
+              <h2 className="policy-title">{t("tools.tagsToCopy")}</h2>
               <span className="smb-mono smb-t3 text-xs">
-                {tags.length} tags, {youtubeTagChars(tags)} of 500 characters
+                {t("tools.tagsAndChars", { count: tags.length, chars: youtubeTagChars(tags), limit: 500 })}
               </span>
             </div>
             <ul className="ftg-tags">
@@ -138,20 +153,40 @@ const TagSetPage = () => {
             </ul>
             <div className="flex flex-wrap gap-3">
               <Button type="button" onClick={copyAll} className="smb-btn smb-btn--sec">
-                <Copy className="h-4 w-4" aria-hidden="true" /> Copy all tags
+                <Copy className="h-4 w-4" aria-hidden="true" /> {t("tools.copyAllTags")}
               </Button>
               <Link to={freeTagLink(page.query)} className="smb-btn smb-btn--pri">
-                <Sparkles className="h-4 w-4" aria-hidden="true" /> Generate fresh tags free
+                <Sparkles className="h-4 w-4" aria-hidden="true" /> {t("tools.generateFreshFree")}
               </Link>
             </div>
           </section>
 
-          <BuyerSearches query={page.query} />
+          {moreTags.length ? (
+            <section className="ftg-result" aria-label="More tags to swap in">
+              <h2 className="policy-title">More tags to swap in</h2>
+              <p className="policy-muted">
+                These didn&apos;t fit in the 500 characters above. Swap one in for a tag that doesn&apos;t describe your beat.
+              </p>
+              <ul className="ftg-tags">
+                {moreTags.map((tag) => (
+                  <li key={tag}>{tag}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <BuyerSearches query={page.query} initial={searchesFor(slug, YEAR)} checkedOn={page.searchedOn} />
 
           <section className="ftg-copy">
             <h2 className="policy-title">What buyers expect from a {page.query}</h2>
             <p>
               {page.sound} Tempo is {page.bpm}.
+            </p>
+            {page.insight ? <p>{page.insight}</p> : null}
+            <h2 className="policy-title">A title that matches</h2>
+            <p>
+              Most titles that rank for this search follow the same order: free or not, the artist, &quot;type beat&quot;, the year, your beat&apos;s name,
+              then a style. For example: <code>{withYear(page.titleExample, YEAR)}</code>
             </p>
             <h2 className="policy-title">How to use these tags</h2>
             <p>{page.howTo}</p>
@@ -171,7 +206,7 @@ const TagSetPage = () => {
             <h2 className="policy-title">Get tags for your exact beat</h2>
             <p>
               This set is a starting point. The free generator checks today's YouTube searches and the tags on {page.query}s that already
-              rank, then scores and trims them for you. One run free, no account.
+              rank, then scores and trims them for you. 3 free runs a day, no account.
             </p>
             <div className="flex flex-wrap gap-3">
               <Link to={freeTagLink(page.query)} className="smb-btn smb-btn--pri smb-btn--lg">Try the free generator</Link>
@@ -183,13 +218,13 @@ const TagSetPage = () => {
             <h2 className="policy-title">Related type beat tags</h2>
             <ul>
               {page.related.map((s) => (
-                <li key={s}><Link to={tagSetPath(s)}>{TAG_SETS[s].name} type beat tags</Link></li>
+                <li key={s}><Link to={tagSetLink(s)}>{TAG_SETS[s].name} type beat tags</Link></li>
               ))}
             </ul>
             <h2 className="policy-title">More {page.kind === "artist" ? "artists" : "styles"}</h2>
             <p className="ftg-links">
               {others.map(([s, set]) => (
-                <Link key={s} to={tagSetPath(s)}>{set.name}</Link>
+                <Link key={s} to={tagSetLink(s)}>{set.name}</Link>
               ))}
             </p>
           </nav>

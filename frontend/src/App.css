@@ -1186,8 +1186,8 @@ h1, h2, h3, h4, h5, h6 {
   --slider-accent: var(--c-warn);
 }
 
-/* Upload preview watermark: the server's dark box at the top left, with the line scrolling
-   on a loop inside it. Size and place are set inline to match the render. */
+/* Upload preview watermark: dark box at the top left. Upload Studio scrolls the line;
+   the free MP3→YouTube tool uses .upload-watermark-marquee--still (box stays, text does not move). */
 .upload-watermark-marquee {
   position: absolute;
   overflow: hidden;
@@ -1199,7 +1199,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .upload-watermark-track {
   display: inline-flex;
-  animation: uploadWatermarkScroll 9s linear infinite;
+  animation: uploadWatermarkScroll var(--wm-duration, 8s) linear infinite;
   white-space: nowrap;
 }
 
@@ -1209,6 +1209,17 @@ h1, h2, h3, h4, h5, h6 {
   font-family: "DejaVu Sans", Verdana, sans-serif;
   font-weight: 700;
   color: #ffffff;
+}
+
+.upload-watermark-marquee--still .upload-watermark-track {
+  display: block;
+  animation: none;
+}
+.upload-watermark-marquee--still .upload-watermark-text {
+  padding-right: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 @keyframes uploadWatermarkScroll {
@@ -1763,3 +1774,50 @@ button span,
   }
 }
 
+
+/* Language picker (components/LanguagePicker.js) */
+.smb-lang-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--c-t2, currentColor);
+  font-size: 0.875rem;
+}
+.smb-lang-picker .smb-lang-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  pointer-events: none;
+}
+.smb-lang-picker select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--c-line, rgba(127, 127, 127, 0.35));
+  border-radius: 999px;
+  padding: 0.3rem 0.9rem 0.3rem 0.7rem;
+  cursor: pointer;
+  max-width: 11rem;
+}
+.smb-lang-picker select:focus-visible {
+  outline: 2px solid var(--c-acc, #2ee59d);
+  outline-offset: 2px;
+}
+.smb-lang-picker select option {
+  color: var(--c-text, #111);
+  background: var(--c-card, #fff);
+}
+.smb-lang-picker--compact {
+  font-size: 0.8rem;
+}
+.smb-lang-picker--compact select {
+  padding: 0.2rem 0.6rem;
+  max-width: 8.5rem;
+}
+/* The code span only shows where a page asks for it (see LandingPage.css). */
+.smb-lang-picker .smb-lang-code {
+  display: none;
+}

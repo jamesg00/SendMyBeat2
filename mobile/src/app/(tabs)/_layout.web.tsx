@@ -1,27 +1,29 @@
 import { Tabs, TabList, TabSlot, TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui';
 import { Pressable, Text, View, type ViewStyle } from 'react-native';
 
+import { useT } from '@/i18n';
 import { font, makeStyles, useColors } from '@/theme';
 
 // Web has no system tab bar, so draw the floating pill from the design.
 export default function WebTabLayout() {
   const styles = useStyles();
+  const t = useT();
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
         <View style={styles.bar}>
           <TabTrigger name="index" href="/" asChild>
-            <TabButton>Workflow</TabButton>
+            <TabButton>{t('appSettings.tabWorkflow')}</TabButton>
           </TabTrigger>
           <TabTrigger name="spotlight" href="/spotlight" asChild>
-            <TabButton>Spotlight</TabButton>
+            <TabButton>{t('appSettings.tabSpotlight')}</TabButton>
           </TabTrigger>
           <TabTrigger name="analytics" href="/analytics" asChild>
-            <TabButton>Analytics</TabButton>
+            <TabButton>{t('appSettings.tabAnalytics')}</TabButton>
           </TabTrigger>
           <TabTrigger name="prefs" href="/prefs" asChild>
-            <TabButton>Profile</TabButton>
+            <TabButton>{t('appSettings.tabProfile')}</TabButton>
           </TabTrigger>
         </View>
       </TabList>

@@ -8,6 +8,7 @@ import type { PlanAssist, PlanStep, StylePlan } from '@/api/endpoints';
 import { openPro, Ring } from '@/components/pros';
 import { Button, JobProgress, Meter, TopLight } from '@/components/ui';
 import { AccentBar } from '@/components/ultra';
+import { useT } from '@/i18n';
 import { useDraft, type DraftDescription } from '@/state/draft';
 import { agentBusy, dismissAgent, runAgent, useAgentRuns, type AgentRun } from '@/state/plan-agent';
 import { useStudio } from '@/state/studio';
@@ -18,15 +19,15 @@ import { F, display, font, makeStyles, useColors } from '@/theme';
 // and puts a title in Upload Studio; for anything outside the app it writes what to send.
 // Upload steps tick themselves off from your uploads.
 
+// label and note are translation keys, looked up at render.
 type Action = { label: string; agent: boolean; note?: string };
 
 function actionFor(step: PlanStep): Action | null {
   if (step.done) return null;
-  if (step.kind === 'uploads') return { label: 'Open Upload Studio', agent: false };
-  if (step.kind === 'title_formula' || step.kind === 'title_pair')
-    return { label: 'Write titles', agent: true, note: '1 credit · fills your Upload Studio title' };
-  if (step.link === 'descriptions') return { label: 'Do it for me', agent: true, note: '1 credit · edits your description, you can undo' };
-  return { label: 'Help me', agent: true, note: '1 credit · writes it for you to copy' };
+  if (step.kind === 'uploads') return { label: 'plans.openStudio', agent: false };
+  if (step.kind === 'title_formula' || step.kind === 'title_pair') return { label: 'plans.writeTitles', agent: true, note: 'plans.writeTitlesNote' };
+  if (step.link === 'descriptions') return { label: 'plans.doItForMe', agent: true, note: 'plans.doItForMeNote' };
+  return { label: 'plans.helpMe', agent: true, note: 'plans.helpMeNote' };
 }
 
 // Results the agent already put into the app, so that happens once (the panel remounts as you
@@ -39,6 +40,7 @@ const agentDescription = (d: DraftDescription) => (d.saved ? { id: d.id } : { co
 export function PlanWorkflow({ plan, onChange }: { plan: StylePlan; onChange: (plan: StylePlan | null) => void }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const runs = useAgentRuns();
   const studio = useStudio();
   const { description } = useDraft();
@@ -68,11 +70,11 @@ export function PlanWorkflow({ plan, onChange }: { plan: StylePlan; onChange: (p
         onPress={() => openPro(plan.pro_id)}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}
         accessibilityRole="button"
-        accessibilityHint="Opens the producer's page">
+        accessibilityHint={t('plans.opensProducer')}>
         <Ring value={plan.total ? plan.done / plan.total : 0} size={52} stroke={6} label={`${plan.done}/${plan.total}`} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={s.kicker}>YOUR PLAN · {plan.pro_name.toUpperCase()}’S STYLE</Text>
-          <Text style={s.title}>{plan.next ? 'Next up, step by step' : 'Every step done'}</Text>
+          <Text style={s.kicker}>{t('plans.planKicker', { name: plan.pro_name.toUpperCase() })}</Text>
+          <Text style={s.title}>{plan.next ? t('plans.nextUp') : t('plans.allDone')}</Text>
         </View>
         <Text style={{ color: C.t3, fontSize: 18, ...font() }}>›</Text>
       </Pressable>
@@ -101,8 +103,8 @@ export function PlanWorkflow({ plan, onChange }: { plan: StylePlan; onChange: (p
                   <Text style={[s.stepText, step.done && { color: C.t3 }, isNext && !step.done && font('600')]}>{step.text}</Text>
                   <Text style={s.meta}>
                     {step.move}
-                    {step.target ? ` · ${step.count ?? 0}/${step.target} from your uploads` : ''}
-                    {ticking === step.id ? ' · Saving…' : ''}
+                    {step.target ? ` · ${t('plans.fromUploads', { count: step.count ?? 0, target: step.target })}` : ''}
+                    {ticking === step.id ? ` · ${t('plans.saving')}` : ''}
                   </Text>
                   {step.target && !step.done ? <Meter value={(step.count ?? 0) / step.target} color={C.acc} height={2} gradient /> : null}
                 </View>
@@ -110,8 +112,8 @@ export function PlanWorkflow({ plan, onChange }: { plan: StylePlan; onChange: (p
 
               {action && !agentRun ? (
                 <View style={s.actions}>
-                  <Button title={action.label} size="sm" variant={isNext ? 'primary' : 'secondary'} onPress={() => act(step, action)} />
-                  {action.note ? <Text style={s.credit}>{action.note}</Text> : null}
+                  <Button title={t(action.label)} size="sm" variant={isNext ? 'primary' : 'secondary'} onPress={() => act(step, action)} />
+                  {action.note ? <Text style={s.credit}>{t(action.note)}</Text> : null}
                 </View>
               ) : null}
 
@@ -128,14 +130,15 @@ type Panel = { step: PlanStep; onTicked: (plan: StylePlan | null) => void; redo:
 
 function AgentPanel({ step, run, onTicked, redo }: Panel & { run: AgentRun }) {
   const s = useStyles();
+  const t = useT();
   if (agentBusy(run)) {
     return (
       <JobProgress
-        title="Plan agent"
+        title={t('plans.planAgent')}
         startedAt={run.startedAt}
         expectedSec={25}
         progress={run.progress}
-        steps={['Reading their titles and yours', 'Writing it', 'Putting it in the app']}
+        steps={[t('plans.agentReading'), t('plans.agentWriting'), t('plans.agentPutting')]}
       />
     );
   }
@@ -144,8 +147,8 @@ function AgentPanel({ step, run, onTicked, redo }: Panel & { run: AgentRun }) {
       <View style={s.panel}>
         <Text style={s.error}>{run.error}</Text>
         <View style={s.row}>
-          <Button title="Try again" size="sm" variant="secondary" onPress={redo} />
-          <Button title="Dismiss" size="sm" variant="plain" onPress={() => dismissAgent(step.id)} />
+          <Button title={t('plans.tryAgain')} size="sm" variant="secondary" onPress={redo} />
+          <Button title={t('plans.dismiss')} size="sm" variant="plain" onPress={() => dismissAgent(step.id)} />
         </View>
       </View>
     );
@@ -168,6 +171,7 @@ const openStudio = (studio: ReturnType<typeof useStudio>) => {
 function DescriptionDone({ step, result, onTicked, redo }: Panel & { result: Extract<PlanAssist, { mode: 'description' }> }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const studio = useStudio();
   const { description, setDescription } = useDraft();
   const [busy, setBusy] = useState(false);
@@ -201,7 +205,7 @@ function DescriptionDone({ step, result, onTicked, redo }: Panel & { result: Ext
       if (step.kind === 'manual') onTicked((await api.tickPlanStep(step.id, false)).plan);
       dismissAgent(step.id);
     } catch (e) {
-      setNote(e instanceof Error ? e.message : 'Could not undo it.');
+      setNote(e instanceof Error ? e.message : t('plans.undoError'));
     } finally {
       setBusy(false);
     }
@@ -214,23 +218,22 @@ function DescriptionDone({ step, result, onTicked, redo }: Panel & { result: Ext
           <Text style={s.checkMark}>✓</Text>
         </View>
         <Text style={[s.summary, { flex: 1, color: C.text }]}>
-          {result.created ? `Saved a new description, “${title}”.` : `Rewrote your description “${title}”.`} Upload Studio uses it for
-          your next upload.
+          {result.created ? t('plans.descSaved', { title }) : t('plans.descRewrote', { title })}
         </Text>
       </View>
       {result.summary ? <Text style={s.summary}>{result.summary}</Text> : null}
-      <Pressable onPress={() => setExpanded((v) => !v)} accessibilityRole="button" accessibilityHint={expanded ? 'Shows less' : 'Shows the whole description'}>
+      <Pressable onPress={() => setExpanded((v) => !v)} accessibilityRole="button" accessibilityHint={expanded ? t('plans.showsLess') : t('plans.showsAll')}>
         <Text style={s.content} numberOfLines={expanded ? undefined : 6}>
           {result.content}
         </Text>
-        <Text style={s.more}>{expanded ? 'Show less' : 'Show all'}</Text>
+        <Text style={s.more}>{expanded ? t('plans.showLess') : t('plans.showAll')}</Text>
       </Pressable>
       {note ? <Text style={s.error}>{note}</Text> : null}
       <View style={s.row}>
-        <Button title="Open Upload Studio" size="sm" onPress={() => openStudio(studio)} />
-        <Button title={busy ? 'Undoing…' : 'Undo'} size="sm" variant="secondary" onPress={() => void undo()} />
-        <Button title="Redo" size="sm" variant="secondary" onPress={redo} />
-        <Button title="Close" size="sm" variant="plain" onPress={() => dismissAgent(step.id)} />
+        <Button title={t('plans.openStudio')} size="sm" onPress={() => openStudio(studio)} />
+        <Button title={busy ? t('plans.undoing') : t('plans.undo')} size="sm" variant="secondary" onPress={() => void undo()} />
+        <Button title={t('plans.redo')} size="sm" variant="secondary" onPress={redo} />
+        <Button title={t('plans.close')} size="sm" variant="plain" onPress={() => dismissAgent(step.id)} />
       </View>
     </View>
   );
@@ -241,6 +244,7 @@ function DescriptionDone({ step, result, onTicked, redo }: Panel & { result: Ext
 function Draft({ step, result, onTicked, redo }: Panel & { result: Exclude<PlanAssist, { mode: 'description' }> }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const studio = useStudio();
   const [note, setNote] = useState<string | null>(null);
 
@@ -257,34 +261,33 @@ function Draft({ step, result, onTicked, redo }: Panel & { result: Exclude<PlanA
   };
   const copy = async (text: string) => {
     await Clipboard.setStringAsync(text);
-    setNote('Copied');
+    setNote(t('plans.copied'));
   };
 
   return (
     <View style={s.panel}>
-      <Text style={s.kicker}>{result.mode === 'titles' ? 'PLAN AGENT · TITLES' : 'PLAN AGENT · READY TO SEND'}</Text>
+      <Text style={s.kicker}>{result.mode === 'titles' ? t('plans.agentTitlesKicker') : t('plans.agentReadyKicker')}</Text>
       {result.summary ? <Text style={s.summary}>{result.summary}</Text> : null}
 
       {result.mode === 'titles' ? (
         <View>
-          {result.titles.map((t) => {
-            const on = t === studio.title;
+          {result.titles.map((title) => {
+            const on = title === studio.title;
             return (
               <Pressable
-                key={t}
-                onPress={() => studio.set({ title: t })}
+                key={title}
+                onPress={() => studio.set({ title })}
                 style={s.titleRow}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
-                accessibilityLabel={`Use “${t}” as your Upload Studio title`}>
+                accessibilityLabel={t('plans.useTitleA11y', { title })}>
                 <View style={[s.radio, on && { borderColor: C.acc, backgroundColor: C.acc }]}>{on ? <Text style={s.radioMark}>✓</Text> : null}</View>
-                <Text style={[s.titleText, on && { color: C.text }]}>{t}</Text>
+                <Text style={[s.titleText, on && { color: C.text }]}>{title}</Text>
               </Pressable>
             );
           })}
           <Text style={s.credit}>
-            {result.titles.includes(studio.title) ? 'That one is your Upload Studio title now. ' : 'Tap one to make it your Upload Studio title. '}
-            This step ticks itself off when you upload.
+            {result.titles.includes(studio.title) ? t('plans.titlePicked') : t('plans.titleTap')}
           </Text>
         </View>
       ) : (
@@ -296,15 +299,15 @@ function Draft({ step, result, onTicked, redo }: Panel & { result: Exclude<PlanA
       {note ? <Text style={s.credit}>{note}</Text> : null}
       <View style={s.row}>
         {result.mode === 'titles' ? (
-          <Button title="Open Upload Studio" size="sm" onPress={() => openStudio(studio)} />
+          <Button title={t('plans.openStudio')} size="sm" onPress={() => openStudio(studio)} />
         ) : (
-          <Button title="Copy" size="sm" onPress={() => void copy(result.content)} />
+          <Button title={t('plans.copy')} size="sm" onPress={() => void copy(result.content)} />
         )}
         {result.mode === 'help' && step.kind === 'manual' && !step.done ? (
-          <Button title="Mark done" size="sm" variant="secondary" onPress={() => void markDone().then(() => dismissAgent(step.id))} />
+          <Button title={t('plans.markDone')} size="sm" variant="secondary" onPress={() => void markDone().then(() => dismissAgent(step.id))} />
         ) : null}
-        <Button title="Redo" size="sm" variant="secondary" onPress={redo} />
-        <Button title="Close" size="sm" variant="plain" onPress={() => dismissAgent(step.id)} />
+        <Button title={t('plans.redo')} size="sm" variant="secondary" onPress={redo} />
+        <Button title={t('plans.close')} size="sm" variant="plain" onPress={() => dismissAgent(step.id)} />
       </View>
     </View>
   );

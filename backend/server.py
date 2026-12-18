@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, UploadFile, File, Form, Request, Response
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, UploadFile, File, Form, Request, Response, Query
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
@@ -11,7 +11,7 @@ import logging
 import asyncio
 import random
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 from typing import Annotated, List, Optional, Dict, Any, Literal
 import uuid
 from datetime import datetime, timezone, timedelta
@@ -25,6 +25,8 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
 import json
+from fractions import Fraction
+from functools import lru_cache
 import base64
 import shutil
 import stripe
@@ -47,41 +49,85 @@ from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 from zoneinfo import ZoneInfo
 try:
     from backend.storage import media_storage
+    from backend.services.channel_insights import explain_insights
     from backend.services.background_jobs import BackgroundJobService
     from backend.services.spotlight_service import SpotlightService
     from backend.services import tag_metrics as tag_metrics_service  # noqa: F401
+    from backend.services import tag_mix as tag_mix_service  # noqa: F401
     from backend.services import tag_autocomplete as tag_autocomplete_service  # noqa: F401
     from backend.services import tag_outcomes as tag_outcomes_service  # noqa: F401
     from backend.services import tag_titles as tag_titles_service  # noqa: F401
+    from backend.services import watermark as watermark_service
     from backend.services import youtube_quota as youtube_quota_service  # noqa: F401
+    from backend.services import free_uploader as free_uploader_service  # noqa: F401
+    from backend.services import free_tag_runs as free_tag_runs_service  # noqa: F401
+    from backend.services import seo_trending as seo_trending_service  # noqa: F401
     from backend.services import description_builder as description_builder_service  # noqa: F401
     from backend.services import publish_extras as publish_extras_service  # noqa: F401
     from backend.services import thumbnail_legibility as thumbnail_legibility_service  # noqa: F401
     from backend.services import pros as pros_service  # noqa: F401
+    from backend.services import watchdog as watchdog_service  # noqa: F401
+    from backend.services import rewards as rewards_service  # noqa: F401
+    from backend.services import gift_plan as gift_plan_service  # noqa: F401
+    from backend.services import underground as underground_service  # noqa: F401
+    from backend.services import banner_crop as banner_crop_service
+    from backend.services import producer_page as producer_page_service
+    from backend.services import beat_of_week as beat_of_week_service
+    from backend.services import email_consent as email_consent_service
+    from backend.services import growth_metrics as growth_metrics_service  # noqa: F401
+    from backend.services import last_seen as last_seen_service
     from backend.models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
         SpotlightResponse,
+        BeatOfWeekRequest,
+        UndergroundClaimRequest,
+        UndergroundClaimReview,
+        UndergroundProfileCreate,
+        UndergroundProfileUpdate,
+        underground_slugify,
         VerificationApplicationRequest,
         VerificationReviewRequest,
     )
 except ImportError:
     from storage import media_storage
+    from services.channel_insights import explain_insights
     from services.background_jobs import BackgroundJobService
     from services.spotlight_service import SpotlightService
     from services import tag_metrics as tag_metrics_service
+    from services import tag_mix as tag_mix_service
     from services import tag_autocomplete as tag_autocomplete_service
     from services import tag_outcomes as tag_outcomes_service
     from services import tag_titles as tag_titles_service
+    from services import watermark as watermark_service
     from services import youtube_quota as youtube_quota_service
+    from services import free_uploader as free_uploader_service
+    from services import free_tag_runs as free_tag_runs_service
+    from services import seo_trending as seo_trending_service
     from services import description_builder as description_builder_service
     from services import publish_extras as publish_extras_service
     from services import thumbnail_legibility as thumbnail_legibility_service
     from services import pros as pros_service
+    from services import watchdog as watchdog_service
+    from services import rewards as rewards_service
+    from services import gift_plan as gift_plan_service
+    from services import underground as underground_service  # noqa: F401
+    from services import banner_crop as banner_crop_service
+    from services import producer_page as producer_page_service
+    from services import beat_of_week as beat_of_week_service
+    from services import email_consent as email_consent_service
+    from services import growth_metrics as growth_metrics_service
+    from services import last_seen as last_seen_service
     from models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
         SpotlightResponse,
+        BeatOfWeekRequest,
+        UndergroundClaimRequest,
+        UndergroundClaimReview,
+        UndergroundProfileCreate,
+        UndergroundProfileUpdate,
+        underground_slugify,
         VerificationApplicationRequest,
         VerificationReviewRequest,
     )
@@ -130,11 +176,30 @@ ADMIN_USER_IDS = {
 }
 SENDGRID_API_KEY = os.environ.get('SENDGRID_API_KEY')
 SENDGRID_FROM_EMAIL = os.environ.get('SENDGRID_FROM_EMAIL')
+# Free email sending (password resets): any SMTP server, e.g. a Gmail account with an app password
+# (smtp.gmail.com, port 587). Used before SendGrid when set.
+SMTP_HOST = os.environ.get("SMTP_HOST", "").strip()
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587") or 587)
+SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+SMTP_FROM = os.environ.get("SMTP_FROM", "").strip() or SMTP_USER
+PASSWORD_RESET_TTL_MINUTES = int(os.environ.get("PASSWORD_RESET_TTL_MINUTES", "60"))
 VERIFICATION_REVIEW_EMAIL = os.environ.get("VERIFICATION_REVIEW_EMAIL", "jamesbeatsmanagement1234@gmail.com").strip()
+# Public Contact page + form: same mailbox Beat of the Week "reply to this email" reaches when
+# SMTP_FROM / SendGrid From is set. Override with CONTACT_EMAIL if you want a different inbox.
+CONTACT_EMAIL = (
+    os.environ.get("CONTACT_EMAIL", "").strip()
+    or SMTP_FROM
+    or (SENDGRID_FROM_EMAIL or "").strip()
+    or VERIFICATION_REVIEW_EMAIL
+)
 TEXTBELT_API_KEY = os.environ.get('TEXTBELT_API_KEY')
 REMINDER_SERIALIZER = URLSafeSerializer(REMINDER_SECRET)
 MAX_AUDIO_UPLOAD_BYTES = 200 * 1024 * 1024
-MAX_IMAGE_UPLOAD_BYTES = 12 * 1024 * 1024
+MAX_IMAGE_UPLOAD_BYTES = 20 * 1024 * 1024
+# Thumbnail checks carry the image as base64 inside the job document, and Mongo caps a
+# document at 16MB, so these stay smaller than ordinary image uploads.
+MAX_THUMBNAIL_CHECK_BYTES = 10 * 1024 * 1024
 MAX_VIDEO_VISUAL_BYTES = 200 * 1024 * 1024  # baked visualizer WebM/MP4 loops
 AUTH_RATE_LIMIT_WINDOW_SECONDS = 300
 AUTH_RATE_LIMIT_ATTEMPTS = 10
@@ -404,6 +469,33 @@ def _build_google_credentials_from_connection(connection: dict, scopes: Optional
 app = FastAPI()
 
 
+def _watchdog_token_payload(token: str) -> Optional[dict]:
+    try:
+        return jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    except Exception:
+        return None
+
+
+def _watchdog_is_admin_token(token: str) -> bool:
+    # Signature check only, no database call: this runs only for requests from blocked addresses.
+    payload = _watchdog_token_payload(token)
+    return bool(payload) and _is_admin_user({"id": payload.get("sub")})
+
+
+def _watchdog_identify_token(token: str) -> Optional[tuple[str, str]]:
+    payload = _watchdog_token_payload(token)
+    if not payload or not payload.get("sub"):
+        return None
+    return str(payload.get("sub")), str(payload.get("username") or "")
+
+
+# Flags attack-looking requests and enforces the admin's blocklist (services/watchdog.py).
+watchdog = watchdog_service.Watchdog(
+    is_admin_token=_watchdog_is_admin_token,
+    identify_token=_watchdog_identify_token,
+)
+
+
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
@@ -438,6 +530,9 @@ GROK_OUTPUT_COST = 10.0 / 1_000_000
 FREE_DAILY_AI_CREDITS = int(os.environ.get("FREE_DAILY_AI_CREDITS", "0"))
 FREE_DAILY_UPLOAD_CREDITS = int(os.environ.get("FREE_DAILY_UPLOAD_CREDITS", "0"))
 FREE_STARTER_AI_CREDITS = int(os.environ.get("FREE_STARTER_AI_CREDITS", "3"))
+# Free accounts get this many tag generations every day (reset at midnight UTC), so signing up
+# always beats staying logged out (3 a day). Upload Studio uploads stay one-time starter credits.
+FREE_ACCOUNT_DAILY_AI_CREDITS = int(os.environ.get("FREE_ACCOUNT_DAILY_AI_CREDITS", "5"))
 FREE_STARTER_UPLOAD_CREDITS = int(os.environ.get("FREE_STARTER_UPLOAD_CREDITS", "3"))
 # The card-up-front Stripe trial. Off by default: the free starter credits replace it.
 TRIAL_ENABLED = os.environ.get("TRIAL_ENABLED", "false").strip().lower() in {"1", "true", "yes"}
@@ -459,6 +554,12 @@ FOUNDING_MEMBER_LIMIT = int(os.environ.get("FOUNDING_MEMBER_LIMIT", "50"))
 TIP_AMOUNTS_CENTS = (300, 500, 1000)
 # Plus runs one background job at a time; Pro gets the job queue.
 BASIC_MAX_ACTIVE_JOBS = 1
+# Short AI checks that run beside other jobs instead of waiting their turn: they finish in
+# seconds, and producers without Pro could be refused a check while an upload was running.
+QUICK_JOB_TYPES = frozenset({"thumbnail_check"})
+# Each check is one AI call. Room for re-checking after every title or picture change, still
+# a brake on scripts.
+THUMBNAIL_CHECK_LIMIT_PER_10_MIN = 25
 PLUS_MONTHLY_AI_CREDITS = int(os.environ.get("PLUS_MONTHLY_AI_CREDITS", "150"))
 PLUS_MONTHLY_UPLOAD_CREDITS = int(os.environ.get("PLUS_MONTHLY_UPLOAD_CREDITS", "60"))
 PLUS_MONTHLY_LLM_COST_CAP_USD = float(os.environ.get("PLUS_MONTHLY_LLM_COST_CAP_USD", "2.50"))
@@ -474,6 +575,7 @@ _upload_job_worker_task: asyncio.Task | None = None
 _job_worker_tasks: list[asyncio.Task] = []
 _job_watchdog_task: asyncio.Task | None = None
 _spotlight_refresh_task: asyncio.Task | None = None
+_trending_refresh_task: asyncio.Task | None = None
 _tag_outcome_task: asyncio.Task | None = None
 UPLOAD_JOB_POLL_INTERVAL_SECONDS = int(os.environ.get("UPLOAD_JOB_POLL_INTERVAL_SECONDS", "2"))
 UPLOAD_JOB_STALE_AFTER_SECONDS = int(os.environ.get("UPLOAD_JOB_STALE_AFTER_SECONDS", "1800"))
@@ -489,6 +591,11 @@ YOUTUBE_RENDER_TIMEOUT_MAX_SECONDS = int(os.environ.get("YOUTUBE_RENDER_TIMEOUT_
 STATIC_STILL_ENCODE_FPS = 2
 YOUTUBE_RENDER_PRESET = str(os.environ.get("YOUTUBE_RENDER_PRESET", "veryfast")).strip() or "veryfast"
 YOUTUBE_RENDER_CRF = str(os.environ.get("YOUTUBE_RENDER_CRF", "26")).strip() or "26"
+# Settings when re-encoding an already-finished browser visualizer just to add the watermark
+# (only when the browser couldn't draw it in itself). veryfast is ~1.7x quicker than fast on the
+# 2 vCPU server; CRF 20 keeps it sharp because YouTube re-encodes it anyway.
+YOUTUBE_RENDER_VIDEO_PRESET = str(os.environ.get("YOUTUBE_RENDER_VIDEO_PRESET", "veryfast")).strip() or "veryfast"
+YOUTUBE_RENDER_VIDEO_CRF = str(os.environ.get("YOUTUBE_RENDER_VIDEO_CRF", "20")).strip() or "20"
 YOUTUBE_RENDER_MAX_HEIGHT = int(os.environ.get("YOUTUBE_RENDER_MAX_HEIGHT", "1080") or "1080")
 YOUTUBE_RENDER_FPS_ALLOWED = frozenset({2, 30, 60})
 # Legacy env/docs used 24 or 15; map to nearest allowed preset.
@@ -513,7 +620,9 @@ def _coerce_render_fps_default(raw: Any) -> int:
 
 YOUTUBE_RENDER_FPS_DEFAULT = _coerce_render_fps_default(os.environ.get("YOUTUBE_RENDER_FPS", "2"))
 YOUTUBE_MAX_AUDIO_DURATION_SECONDS = int(os.environ.get("YOUTUBE_MAX_AUDIO_DURATION_SECONDS", str(15 * 60)))
-GIF_TRANSCODE_MAX_FPS = int(os.environ.get("GIF_TRANSCODE_MAX_FPS", "15"))
+# Upload Studio's 30 fps choice should keep GIF motion near the preview. Cap at 30 so a 60 fps
+# pick doesn't encode a full-beat looped GIF at 60 (heavy GIFs still drop further below).
+GIF_TRANSCODE_MAX_FPS = int(os.environ.get("GIF_TRANSCODE_MAX_FPS", "30"))
 GIF_TRANSCODE_TIMEOUT_SECONDS = int(os.environ.get("GIF_TRANSCODE_TIMEOUT_SECONDS", "300"))
 GIF_TRANSCODE_MAX_HEIGHT = int(os.environ.get("GIF_TRANSCODE_MAX_HEIGHT", "720") or "720")
 GIF_TRANSCODE_PRESET = str(os.environ.get("GIF_TRANSCODE_PRESET", "ultrafast")).strip() or "ultrafast"
@@ -901,6 +1010,32 @@ def _resolve_gif_mux_fps(user_render_fps: int) -> int:
     return max(2, min(int(user_render_fps), GIF_TRANSCODE_MAX_FPS))
 
 
+# Frame rates the free uploader offers for a GIF; 15 is the default (Studio can go up to 30).
+FREE_UPLOADER_GIF_FPS_CHOICES = (10, 15)
+FREE_UPLOADER_GIF_FPS_DEFAULT = 15
+
+
+def _parse_free_uploader_gif_fps(raw: Any) -> int:
+    """The GIF frame rate picked on the free uploader. Anything else falls back to the default."""
+    try:
+        value = int(float(str(raw).strip()))
+    except (TypeError, ValueError):
+        return FREE_UPLOADER_GIF_FPS_DEFAULT
+    return value if value in FREE_UPLOADER_GIF_FPS_CHOICES else FREE_UPLOADER_GIF_FPS_DEFAULT
+
+
+def _gif_target_fps(payload: dict[str, Any], user_render_fps: int) -> int:
+    """The fps a GIF should play at. The free uploader sends gif_fps (its render fps is the 2 fps
+    still default, which would cut a GIF to 2 frames a second); Upload Studio uses its render fps."""
+    gif_fps = payload.get("gif_fps")
+    if gif_fps is not None:
+        try:
+            return max(2, min(int(gif_fps), GIF_TRANSCODE_MAX_FPS))
+        except (TypeError, ValueError):
+            pass
+    return int(user_render_fps)
+
+
 def _gif_cache_signature(*, source_sha256: str, cache_fps: int, max_height: int) -> str:
     return f"v{GIF_CACHE_VERSION}:{source_sha256}:{cache_fps}:{max_height}"
 
@@ -972,10 +1107,13 @@ def _resolve_gif_transcode_settings(
     heavy = (
         file_size >= GIF_TRANSCODE_HEAVY_BYTES_THRESHOLD
         or nb_frames >= GIF_TRANSCODE_HEAVY_FRAME_THRESHOLD
-        or max(int(meta.get("width") or 0), int(meta.get("height") or 0)) > 960
     )
-    if heavy:
+    wide = max(int(meta.get("width") or 0), int(meta.get("height") or 0)) > 960
+    if heavy or wide:
         max_height = min(max_height, 480)
+    if heavy:
+        # Long or very large GIFs: fewer frames keeps the one-time conversion inside its timeout.
+        # A wide GIF only gets the smaller frame; its frame count is what costs time, not its size.
         cache_fps = min(cache_fps, 10)
     return {"cache_fps": cache_fps, "max_height": max_height, "nb_frames": nb_frames, "file_size": file_size}
 
@@ -1322,8 +1460,11 @@ def _append_ffmpeg_visual_input(
     render_fps: str,
     loop_video: bool,
 ) -> None:
-    if loop_video or visual_kind == "video":
+    if loop_video:
         command.extend(["-stream_loop", "-1", "-i", str(visual_path)])
+        return
+    if visual_kind == "video":
+        command.extend(["-i", str(visual_path)])
         return
     command.extend(["-f", "image2", "-loop", "1", "-framerate", render_fps, "-i", str(visual_path)])
 
@@ -1535,29 +1676,76 @@ class User(BaseModel):
     reminder_time: str = "12:00"
     reminder_tz: str = "America/Los_Angeles"
     reminder_last_sent: Optional[str] = None
+    # New accounts get a placeholder username and pick their producer name on their first visit.
+    needs_producer_name: bool = False
+    # False for Google-only accounts (Settings asks them to type DELETE instead of a password).
+    has_password: bool = True
+    # Whether SendMyBeat may email them news (Beat of the Week, announcements). None = never asked,
+    # which counts as no. Account emails like password reset don't depend on it.
+    email_opt_in: Optional[bool] = None
+    email_opt_in_at: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+def _normalize_email(value: Optional[str]) -> Optional[str]:
+    """Lowercased, checked email address, or None for blank. Raises ValueError if it's not an address."""
+    raw = (value or "").strip()
+    if not raw:
+        return None
+    if len(raw) > 254:
+        raise ValueError("That email address is too long.")
+    from email_validator import validate_email, EmailNotValidError
+    try:
+        return validate_email(raw, check_deliverability=False).normalized.lower()
+    except EmailNotValidError:
+        raise ValueError("Enter a valid email address.")
+
+
+def _normalize_username(value: Optional[str]) -> str:
+    """The username format: lowercase a-z, 0-9, _ . - with no spaces, 3 to 32 characters."""
+    normalized = re.sub(r"\s+", "", (value or "").strip().lower())
+    if not re.fullmatch(r"[a-z0-9_.-]{3,32}", normalized):
+        raise ValueError("Username must be 3-32 chars and use only letters, numbers, ., _, or -.")
+    return normalized
+
+
+def _validate_new_password(value: str) -> str:
+    raw = value or ""
+    if len(raw) < 8 or len(raw) > 128:
+        raise ValueError("Password must be between 8 and 128 characters.")
+    if raw.strip() != raw:
+        raise ValueError("Password cannot start or end with spaces.")
+    return raw
+
+
 class UserRegister(BaseModel):
-    username: str
+    # The website signs up with email and password only; the producer name is picked in the app.
+    # Older mobile builds still send a username, and for them the email stays optional.
+    username: Optional[str] = None
     password: str
+    email: Optional[str] = None
+
+    @field_validator("email")
+    @classmethod
+    def validate_email_field(cls, value: Optional[str]) -> Optional[str]:
+        return _normalize_email(value)
 
     @field_validator("username")
     @classmethod
-    def validate_username(cls, value: str) -> str:
-        normalized = re.sub(r"\s+", "", (value or "").strip().lower())
-        if not re.fullmatch(r"[a-z0-9_.-]{3,32}", normalized):
-            raise ValueError("Username must be 3-32 chars and use only letters, numbers, ., _, or -.")
-        return normalized
+    def validate_username(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or not value.strip():
+            return None
+        return _normalize_username(value)
+
+    @model_validator(mode="after")
+    def require_email_or_username(self):
+        if not self.username and not self.email:
+            raise ValueError("Enter your email address.")
+        return self
 
     @field_validator("password")
     @classmethod
     def validate_password(cls, value: str) -> str:
-        raw = value or ""
-        if len(raw) < 8 or len(raw) > 128:
-            raise ValueError("Password must be between 8 and 128 characters.")
-        if raw.strip() != raw:
-            raise ValueError("Password cannot start or end with spaces.")
-        return raw
+        return _validate_new_password(value)
 
 class UserLogin(BaseModel):
     username: str
@@ -1570,6 +1758,52 @@ class UserLogin(BaseModel):
         if not normalized:
             raise ValueError("Username is required.")
         return normalized
+
+class ProducerNameRequest(BaseModel):
+    name: str = Field(..., max_length=64)
+    # The first-run screen's "Email me SendMyBeat news" checkbox (unticked by default).
+    # Older app builds don't send it, which leaves the choice unasked.
+    email_opt_in: Optional[bool] = None
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        normalized = re.sub(r"\s+", "", (value or "").strip().lower())
+        if not re.fullmatch(r"[a-z0-9_.-]{3,32}", normalized):
+            raise ValueError("Use 3 to 32 letters, numbers, dots, dashes or underscores.")
+        return normalized
+
+
+class DeleteAccountRequest(BaseModel):
+    # Accounts with a password type it again; everyone types DELETE.
+    password: Optional[str] = Field(None, max_length=256)
+    confirm: str = Field(..., max_length=32)
+
+
+class ForgotPasswordRequest(BaseModel):
+    # A username or the email on the account.
+    identifier: str = Field(..., min_length=1, max_length=254)
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=20, max_length=200)
+    password: str
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        return _validate_new_password(value)
+
+class AccountEmailRequest(BaseModel):
+    email: Optional[str] = None
+
+    @field_validator("email")
+    @classmethod
+    def validate_email_field(cls, value: Optional[str]) -> Optional[str]:
+        return _normalize_email(value)
+
+class EmailPreferencesRequest(BaseModel):
+    email_opt_in: bool
+
 
 class ReminderSettingsRequest(BaseModel):
     email_enabled: bool = False
@@ -1670,8 +1904,16 @@ class TagGenerationResponse(BaseModel):
     scored_tags: List[Dict[str, Any]] = Field(default_factory=list)
     excluded_tags: Optional[List[str]] = None
     feedback_summary: Dict[str, int] = Field(default_factory=dict)
+    quality_rating: Optional[Literal["good", "fair", "bad"]] = None
+    quality_rated_at: Optional[str] = None
     debug: Optional[Dict[str, Any]] = None
+    # Set when the run is a copy of a ready-made template (an artist or style slug).
+    template_slug: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class TagQualityRequest(BaseModel):
+    rating: Literal["good", "fair", "bad"]
 
 
 class TagDebugResponse(BaseModel):
@@ -1705,6 +1947,8 @@ class YouTubeConnectionStatus(BaseModel):
     name: Optional[str] = None
     playlists_allowed: bool = False
     custom_thumbnails_allowed: Optional[bool] = None  # None until the first try
+    upload_allowed: bool = True  # False when Google's grant has no upload access
+    stats_allowed: bool = True  # False when the grant can't read the channel (asked for when needed)
 
 class YouTubeAnalyticsResponse(BaseModel):
     channel_name: str
@@ -1803,8 +2047,24 @@ class SubscriptionStatus(BaseModel):
     founding_member: bool = False
     founding_spots_left: Optional[int] = None
     plan_version: int = 1
-    # "starter" = a free account's one-time credits, "daily" = the trial, "monthly" = a paid plan.
+    # "starter" = a free account (daily generations, one-time uploads), "daily" = the trial, "monthly" = a paid plan,
+    # "reward" = free Plus from a reward (daily credits, no billing).
     counter: Optional[str] = None
+    # Free Plus from a reward (launch week or a 7-day streak). No Stripe subscription behind it.
+    reward_plus: bool = False
+    reward_kind: Optional[Literal["launch_week", "streak", "beat_battle", "admin"]] = None
+    reward_ends_at: Optional[str] = None
+    # "plus", or "max" (Pro) for a gifted Pro week such as the beat battle prize.
+    reward_plan: Optional[str] = None
+    # A time-limited Pro gift from an admin (services/gift_plan.py): "max" while it runs, and when it
+    # ends by itself. Not a subscription; billing never sees it.
+    gift_plan: Optional[str] = None
+    gift_expires_at: Optional[str] = None
+    # Days in a row with a tag generation or upload, and the run that earns a free Plus day.
+    streak_days: int = 0
+    streak_goal: int = 7
+    streak_today: bool = False
+    streak_reward_available: bool = False
 
 class CheckoutSessionRequest(BaseModel):
     success_url: str = Field(max_length=2000)
@@ -2173,7 +2433,9 @@ async def _sync_user_subscription_from_stripe(user_doc: dict) -> dict:
         seen_sub_ids.add(sub_id)
         deduped_subscriptions.append(subscription)
 
-    best_subscription = _pick_best_stripe_subscription(deduped_subscriptions)
+    best_subscription = _pick_best_stripe_subscription(
+        [s for s in deduped_subscriptions if not _is_reward_subscription(s)]
+    )
     updates: dict[str, Any] = {}
     if customer_id:
         updates["stripe_customer_id"] = customer_id
@@ -2241,9 +2503,176 @@ async def _daily_usage(user_id: str, user_doc: dict) -> tuple[int, int, str]:
     return credits_used, uploads_used, resets_at
 
 
+def _reward_status_fields(user_doc: dict, real_plan: str) -> dict:
+    """Reward Plus and streak fields for the status. Rewards only ever apply on top of Free."""
+    reward = rewards_service.active_reward(user_doc) if real_plan == "free" else None
+    streak = rewards_service.streak_state(user_doc)
+    return {
+        "reward_plus": bool(reward),
+        "reward_kind": reward["kind"] if reward else None,
+        "reward_ends_at": reward["ends_at"] if reward else None,
+        "reward_plan": reward["plan"] if reward else None,
+        "streak_days": streak["days"],
+        "streak_goal": rewards_service.STREAK_GOAL_DAYS,
+        "streak_today": streak["today"],
+        "streak_reward_available": rewards_service.STREAK_REWARD_ENABLED and real_plan == "free",
+    }
+
+
+async def _record_reward_activity(user_id: str) -> None:
+    """A tag generation or upload happened: count today toward the streak, and on every
+    STREAK_GOAL_DAYS-th day in a row give a free Plus day to users on Free. Never raises."""
+    try:
+        days = await rewards_service.record_activity(db, user_id)
+        if not rewards_service.streak_reward_due(days):
+            return
+        user_doc = await db.users.find_one({"id": user_id})
+        if not user_doc or _resolve_subscription_plan(user_doc) != "free":
+            return
+        await rewards_service.grant_plus(
+            db, user_id, kind=rewards_service.STREAK,
+            duration=timedelta(hours=rewards_service.STREAK_REWARD_HOURS),
+        )
+        _spawn_reward_stripe_sync(user_id)
+    except Exception as exc:
+        logging.error(f"Streak reward failed for user {user_id}: {exc}")
+
+
+# Free rewards (launch week, streak days, beat battle and admin gifts) also show in Stripe: each one
+# is a trialing subscription on the user's Stripe customer, ending when the reward ends. It has no
+# card, so Stripe cancels it at the end of the trial and nobody is ever charged. The app still
+# reads the reward from the user doc; these subscriptions are tagged free_reward=1 and are never
+# taken as the user's paid plan (webhooks and the Stripe sync skip them).
+REWARD_STRIPE_MIRROR = os.environ.get("REWARD_STRIPE_MIRROR", "true").strip().lower() in {"1", "true", "yes"}
+_REWARD_SUB_LIVE = {"trialing", "active", "past_due", "incomplete", "unpaid"}
+_reward_sync_tasks: set = set()
+
+
+def _is_reward_subscription(subscription: Optional[dict]) -> bool:
+    return str(((subscription or {}).get("metadata") or {}).get("free_reward") or "") == "1"
+
+
+async def _ensure_stripe_customer(user_doc: dict) -> Optional[str]:
+    customer_id = str(user_doc.get("stripe_customer_id") or "").strip()
+    if customer_id:
+        return customer_id
+    customer = await asyncio.to_thread(
+        stripe.Customer.create,
+        email=user_doc.get("email") or None,
+        name=user_doc.get("producer_name") or user_doc.get("username") or None,
+        metadata={"user_id": str(user_doc["id"])},
+        idempotency_key=f"reward-customer-{user_doc['id']}",
+    )
+    customer_id = str(customer["id"])
+    await db.users.update_one({"id": user_doc["id"]}, {"$set": {"stripe_customer_id": customer_id}})
+    return customer_id
+
+
+async def _cancel_reward_stripe_subscription(user_id: str) -> None:
+    """End the user's reward subscription in Stripe now (they started paying, took the reward
+    back, or deleted their account). Never raises."""
+    try:
+        user_doc = await db.users.find_one({"id": user_id}, {"_id": 0, "reward_stripe_subscription_id": 1})
+        sub_id = str((user_doc or {}).get("reward_stripe_subscription_id") or "").strip()
+        if not sub_id or not stripe.api_key:
+            return
+        try:
+            subscription = await asyncio.to_thread(stripe.Subscription.retrieve, sub_id)
+            if subscription.get("status") in _REWARD_SUB_LIVE:
+                await asyncio.to_thread(stripe.Subscription.cancel, sub_id)
+        except stripe.error.InvalidRequestError:
+            pass  # Already gone.
+        await db.users.update_one({"id": user_id}, {"$unset": {"reward_stripe_subscription_id": ""}})
+    except Exception as exc:
+        logging.error(f"Could not cancel reward subscription for user {user_id}: {exc}")
+
+
+async def _sync_reward_to_stripe(user_id: str) -> None:
+    """Make Stripe match the user's free reward: a trialing subscription to Plus (or Pro) that
+    ends when the reward ends, or none. Only for users on Free. Never raises."""
+    if not REWARD_STRIPE_MIRROR or not stripe.api_key:
+        return
+    try:
+        user_doc = await db.users.find_one({"id": user_id, "deleted": {"$ne": True}})
+        if not user_doc:
+            return
+        reward = rewards_service.active_reward(user_doc)
+        if not reward or _resolve_subscription_plan(user_doc) != "free":
+            await _cancel_reward_stripe_subscription(user_id)
+            return
+        ends_at = datetime.fromisoformat(reward["ends_at"])
+        if ends_at.tzinfo is None:
+            ends_at = ends_at.replace(tzinfo=timezone.utc)
+        trial_end = int(ends_at.timestamp())
+        if trial_end - int(datetime.now(timezone.utc).timestamp()) < 120:
+            return  # Ends in a moment anyway.
+        plan = reward["plan"]
+        price_id = await _stripe_price_id(plan)
+        metadata = {
+            "user_id": str(user_id), "free_reward": "1", "reward": str(reward["kind"]),
+            "plan": plan, "plan_version": str(PLAN_VERSION),
+        }
+        sub_id = str(user_doc.get("reward_stripe_subscription_id") or "").strip()
+        if sub_id:
+            try:
+                subscription = await asyncio.to_thread(stripe.Subscription.retrieve, sub_id)
+            except stripe.error.InvalidRequestError:
+                subscription = None
+            if subscription and subscription.get("status") == "trialing":
+                changes: dict[str, Any] = {"trial_end": trial_end, "metadata": metadata, "proration_behavior": "none"}
+                item = subscription["items"]["data"][0]
+                if str((item.get("price") or {}).get("id") or "") != price_id:
+                    changes["items"] = [{"id": item["id"], "price": price_id}]
+                await asyncio.to_thread(stripe.Subscription.modify, sub_id, **changes)
+                return
+        customer_id = await _ensure_stripe_customer(user_doc)
+        label = "Pro" if plan == "max" else "Plus"
+        subscription = await asyncio.to_thread(
+            stripe.Subscription.create,
+            customer=customer_id,
+            items=[{"price": price_id}],
+            trial_end=trial_end,
+            trial_settings={"end_behavior": {"missing_payment_method": "cancel"}},
+            metadata=metadata,
+            description=f"Free {label} reward ({str(reward['kind']).replace('_', ' ')}), no charge",
+            idempotency_key=f"reward-sub-{user_id}-{trial_end}",
+        )
+        await db.users.update_one({"id": user_id}, {"$set": {"reward_stripe_subscription_id": str(subscription["id"])}})
+    except Exception as exc:
+        logging.error(f"Could not show the reward in Stripe for user {user_id}: {exc}")
+
+
+def _spawn_reward_stripe_sync(user_id: str) -> None:
+    """Run _sync_reward_to_stripe in the background, so a signup or tag run doesn't wait on Stripe."""
+    if not REWARD_STRIPE_MIRROR:
+        return
+    task = asyncio.create_task(_sync_reward_to_stripe(user_id))
+    _reward_sync_tasks.add(task)
+    task.add_done_callback(_reward_sync_tasks.discard)
+
+
+async def _backfill_reward_stripe_subscriptions() -> None:
+    """At startup: rewards that are running but not in Stripe yet (granted before this existed,
+    or Stripe was down) get their Stripe subscription. Never raises."""
+    if not REWARD_STRIPE_MIRROR or not stripe.api_key:
+        return
+    try:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        cursor = db.users.find(
+            {"reward_plus_until": {"$gt": now_iso}, "reward_stripe_subscription_id": {"$exists": False},
+             "deleted": {"$ne": True}},
+            {"_id": 0, "id": 1},
+        ).limit(500)
+        async for doc in cursor:
+            await _sync_reward_to_stripe(doc["id"])
+    except Exception as exc:
+        logging.error(f"Reward Stripe backfill failed: {exc}")
+
+
 async def get_user_subscription_status(user_id: str) -> dict:
     """The user's plan and credits. `counter` says which usage fields their credits come from:
-    "monthly" for paid plans, "daily" for the free trial, "starter" for free accounts' one-time credits."""
+    "monthly" for paid plans, "daily" for the free trial, "starter" for free accounts (daily
+    generations plus one-time upload credits)."""
     user_doc = await db.users.find_one({"id": user_id})
 
     if not user_doc:
@@ -2262,7 +2691,14 @@ async def get_user_subscription_status(user_id: str) -> dict:
             "cost_guardrail_hit": False,
         }
 
+    # `plan` is the real (paid) plan, from the subscription fields only. A running Pro gift
+    # (services/gift_plan.py) raises what the user gets to Pro until gift_plan_expires_at, checked
+    # here on every read, so it ends by itself. A paying Pro user is unaffected.
     plan = _resolve_subscription_plan(user_doc)
+    gift = gift_plan_service.active_gift(user_doc)
+    if gift and gift_plan_service.effective_plan(plan, user_doc) == plan:
+        gift = None  # Already on that plan or higher (a paying Pro user).
+    gifted_plan = gift["plan"] if gift else None
     version = int(user_doc.get("plan_version") or 1)
     trialing = plan in {"plus", "max"} and str(user_doc.get("subscription_status") or "").lower() == "trialing"
     common = {
@@ -2270,17 +2706,46 @@ async def get_user_subscription_status(user_id: str) -> dict:
         "founding_member": bool(user_doc.get("founding_member")),
         "trial_ends_at": user_doc.get("trial_ends_at") if trialing else None,
         # Pro features (copying a pro's style, pro breakdowns, channel analytics, the job queue):
-        # the $10 plan, and admins (by user id) so they can test them. Credits still follow the plan.
-        "pro_access": plan == "max" or _is_admin_user(user_doc),
+        # the $10 plan, a running Pro gift, and admins (by user id) so they can test them.
+        # Credits still follow the plan.
+        "pro_access": plan == "max" or gifted_plan == "max" or _is_admin_user(user_doc),
         "trial_available": TRIAL_ENABLED and plan == "free" and not user_doc.get("trial_used"),
+        "gift_plan": gifted_plan,
+        "gift_expires_at": gift["expires_at"] if gift else None,
+        **_reward_status_fields(user_doc, plan),
     }
+
+    if plan == "free" and (common.get("reward_plus") or gift):
+        # Free Plus from a reward, or a Pro gift: plan features with daily credits. Never changes
+        # what a paying user pays, and ends on its own when reward_ends_at / gift_expires_at passes.
+        credits_used, uploads_used, resets_at = await _daily_usage(user_id, user_doc)
+        # A gifted Pro week (the beat battle prize, or an admin Pro gift) gets Pro features and more daily room.
+        gifted_pro = gifted_plan == "max" or common.get("reward_plan") == "max"
+        ai_total = rewards_service.REWARD_PRO_DAILY_AI_CREDITS if gifted_pro else rewards_service.REWARD_DAILY_AI_CREDITS
+        upload_total = rewards_service.REWARD_PRO_DAILY_UPLOAD_CREDITS if gifted_pro else rewards_service.REWARD_DAILY_UPLOAD_CREDITS
+        return {
+            **common,
+            "is_subscribed": True,
+            "plan": "max" if gifted_pro else "plus",
+            "pro_access": bool(gifted_pro or common.get("pro_access")),
+            "counter": "reward",
+            "trial": False,
+            "trial_available": False,
+            "credits_remaining": max(0, ai_total - credits_used),
+            "credits_total": ai_total,
+            "upload_credits_remaining": max(0, upload_total - uploads_used),
+            "upload_credits_total": upload_total,
+            "resets_at": resets_at,
+            "monthly_llm_cost_usd": await _get_user_monthly_llm_cost(user_id),
+            "cost_guardrail_hit": False,
+        }
 
     if trialing:
         credits_used, uploads_used, resets_at = await _daily_usage(user_id, user_doc)
         return {
             **common,
             "is_subscribed": True,
-            "plan": plan,
+            "plan": gifted_plan or plan,
             "counter": "daily",
             "trial": True,
             "credits_remaining": max(0, TRIAL_DAILY_AI_CREDITS - credits_used),
@@ -2296,13 +2761,14 @@ async def get_user_subscription_status(user_id: str) -> dict:
         user_doc = await _ensure_plus_usage_month(user_id, user_doc)
         ai_used = int(user_doc.get("plus_monthly_ai_used") or 0)
         upload_used = int(user_doc.get("plus_monthly_upload_used") or 0)
-        limits = _get_paid_plan_limits(plan) or {}
+        # A paying Plus user with a running Pro gift gets Pro's monthly room until the gift ends.
+        limits = _get_paid_plan_limits(gifted_plan or plan) or {}
         llm_cost = await _get_user_monthly_llm_cost(user_id)
         cost_guardrail_hit = llm_cost >= float(limits.get("llm_cost_cap_usd") or 0.0)
         return {
             **common,
             "is_subscribed": True,
-            "plan": plan,
+            "plan": gifted_plan or plan,
             "counter": "monthly",
             "trial": False,
             "credits_remaining": max(0, int(limits.get("ai_credits") or 0) - ai_used),
@@ -2314,8 +2780,8 @@ async def get_user_subscription_status(user_id: str) -> dict:
             "cost_guardrail_hit": cost_guardrail_hit,
         }
 
-    # Free: the one-time starter credits (they don't reset).
-    credits_used = int(user_doc.get("free_ai_used") or 0)
+    # Free: daily generations (reset at midnight UTC) and one-time starter upload credits.
+    credits_used, _, resets_at = await _daily_usage(user_id, user_doc)
     uploads_used = int(user_doc.get("free_upload_used") or 0)
     return {
         **common,
@@ -2323,11 +2789,11 @@ async def get_user_subscription_status(user_id: str) -> dict:
         "plan": "free",
         "counter": "starter",
         "trial": False,
-        "credits_remaining": max(0, FREE_STARTER_AI_CREDITS - credits_used),
-        "credits_total": FREE_STARTER_AI_CREDITS,
+        "credits_remaining": max(0, FREE_ACCOUNT_DAILY_AI_CREDITS - credits_used),
+        "credits_total": FREE_ACCOUNT_DAILY_AI_CREDITS,
         "upload_credits_remaining": max(0, FREE_STARTER_UPLOAD_CREDITS - uploads_used),
         "upload_credits_total": FREE_STARTER_UPLOAD_CREDITS,
-        "resets_at": None,
+        "resets_at": resets_at,
         "monthly_llm_cost_usd": await _get_user_monthly_llm_cost(user_id),
         "cost_guardrail_hit": False,
     }
@@ -2338,7 +2804,7 @@ def _usage_fields(status: dict) -> tuple[str, str]:
     if counter == "monthly":
         return "plus_monthly_ai_used", "plus_monthly_upload_used"
     if counter == "starter":
-        return "free_ai_used", "free_upload_used"
+        return "daily_usage_count", "free_upload_used"
     return "daily_usage_count", "daily_upload_count"
 
 
@@ -2347,11 +2813,20 @@ def _paywall_detail(status: dict, what: str) -> dict:
     if status.get("plan") == "free":
         if status.get("trial_available"):
             message = f"Start your {TRIAL_DAYS}-day free trial to use {what}."
+        elif what != "uploads" and int(status.get("credits_total") or 0) > 0:
+            # Every AI feature shares the free account's daily credits.
+            message = (f"You've used today's {int(status.get('credits_total') or 0)} free credits. "
+                       "You get more tomorrow, or pick a plan to keep going now.")
+            return {"message": message, "code": "needs_plan", "resets_at": status.get("resets_at")}
         elif int(status.get("credits_total") or 0) > 0 or int(status.get("upload_credits_total") or 0) > 0:
             message = f"You've used your free {what}. Pick a plan to keep going."
         else:
             message = f"Pick a plan to use {what}."
         return {"message": message, "code": "needs_plan"}
+    if status.get("reward_plus") or status.get("counter") == "reward":
+        label = "Pro" if status.get("plan") == "max" else "Plus"
+        return {"message": f"You've used today's free {label} {what}. More tomorrow, or pick a plan to keep going now.",
+                "code": "needs_plan", "resets_at": status.get("resets_at")}
     if status.get("trial"):
         return {"message": f"You've used today's trial {what}. More tomorrow, or start your plan now.", "code": "trial_limit", "resets_at": status.get("resets_at")}
     if status.get("cost_guardrail_hit"):
@@ -2389,7 +2864,7 @@ async def _reserve_ai_credit(user_id: str) -> bool:
         return True
     if status.get("cost_guardrail_hit"):
         return False
-    default_limit = FREE_STARTER_AI_CREDITS if status.get("plan") == "free" else 0
+    default_limit = FREE_ACCOUNT_DAILY_AI_CREDITS if status.get("plan") == "free" else 0
     field, limit = _usage_fields(status)[0], int(status.get("credits_total", default_limit) or 0)
     if limit <= 0:
         return False
@@ -2496,10 +2971,12 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
             raise HTTPException(status_code=401, detail="Invalid token")
         existing_user = await db.users.find_one(
             {"id": user_id, "deleted": {"$ne": True}},
-            {"_id": 0, "id": 1, "username": 1},
+            {"_id": 0, "id": 1, "username": 1, **last_seen_service.SEEN_FIELDS},
         )
         if not existing_user:
             raise HTTPException(status_code=401, detail="User no longer exists.")
+        # First signed-in request of the Pacific day: save last_seen_at / active_days (once a day).
+        await last_seen_service.record_seen(db, existing_user)
         return {"id": user_id, "username": username}
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
@@ -2902,12 +3379,32 @@ async def _guard_heavy_feature(
         raise HTTPException(status_code=503, detail={"message": controls.get("overload_message"), "code": "heavy_jobs_disabled"})
 
     job_stats = await _get_queue_load()
-    if job_type:
+    if job_type in QUICK_JOB_TYPES:
+        # A quick check runs beside whatever else the producer has going (an upload, a tag
+        # run). It only waits for an earlier check of the same kind, so checks can't pile up.
+        try:
+            same_kind_active = await db.upload_jobs.count_documents(
+                {
+                    "user_id": current_user["id"],
+                    "type": job_type,
+                    "status": {"$in": ["queued", "processing"]},
+                }
+            )
+        except (AttributeError, TypeError):
+            same_kind_active = 0
+        if same_kind_active >= 1:
+            raise HTTPException(
+                status_code=429,
+                detail={"message": "Your last check is still running. It'll be done in a moment.", "code": "check_already_running"},
+            )
+    elif job_type:
         try:
             user_active_jobs = await db.upload_jobs.count_documents(
                 {
                     "user_id": current_user["id"],
                     "status": {"$in": ["queued", "processing"]},
+                    # Quick checks don't count toward the one-job-at-a-time rule.
+                    "type": {"$nin": sorted(QUICK_JOB_TYPES)},
                 }
             )
         except (AttributeError, TypeError):
@@ -2935,6 +3432,21 @@ async def _guard_heavy_feature(
                 "processing_jobs": job_stats.get("processing"),
             },
         )
+
+
+def _merge_typed_and_run_tags(typed_tags: list[str] | None, run_tags: list[str] | None) -> list[str]:
+    """Typed tags first, then a tag run's, without repeats (any case), within the tag limits."""
+    merged: list[str] = []
+    seen: set[str] = set()
+    for tag in [*(typed_tags or []), *(run_tags or [])]:
+        if not isinstance(tag, str):
+            continue
+        key = " ".join(tag.strip().lower().split())
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        merged.append(tag)
+    return _clean_youtube_tags(merged)
 
 
 def _clean_youtube_tags(raw_tags: list[str] | None) -> list[str]:
@@ -3244,6 +3756,12 @@ async def _touch_upload_job_heartbeat(
     )
 
 
+def _job_cancel_error_code(cancelled_by: Optional[str]) -> str:
+    """USER_CANCELLED when the job's owner pressed Cancel, ADMIN_CANCELLED for an admin clear or
+    an older job that has no record of who asked."""
+    return "USER_CANCELLED" if str(cancelled_by or "").strip().lower() == "user" else "ADMIN_CANCELLED"
+
+
 async def _assert_job_not_cancel_requested(job_id: str, *, stage: str) -> None:
     job_doc = await _get_background_job(job_id)
     if job_doc and job_doc.get("cancel_requested"):
@@ -3426,24 +3944,25 @@ def _escape_ffmpeg_text(value: str) -> str:
     return text
 
 
-YOUTUBE_WATERMARK_TEXT = "Upload your beats online: https://sendmybeat.com"
-YOUTUBE_WATERMARK_FONT_FILE = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-# The watermark line scrolls inside its box, so watermarked still covers encode at least
-# this many fps (instead of 2) to keep the scroll smooth.
-YOUTUBE_WATERMARK_SCROLL_FPS = max(2, min(60, int(os.environ.get("YOUTUBE_WATERMARK_SCROLL_FPS", "15") or "15")))
+YOUTUBE_WATERMARK_TEXT = watermark_service.WATERMARK_TEXT
+YOUTUBE_WATERMARK_FONT_FILE = watermark_service.WATERMARK_FONT_FILE
+# Upload Studio's scrolling watermark needs enough frames/sec so the line doesn't look steppy
+# (15 fps jumps ~5px/frame at the default scroll speed). 30 matches the Medium render preset.
+# The free MP3→YouTube watermark is still (no scroll), so it skips this bump.
+YOUTUBE_WATERMARK_SCROLL_FPS = max(2, min(60, int(os.environ.get("YOUTUBE_WATERMARK_SCROLL_FPS", "30") or "30")))
 
 
-def _measure_watermark_text(text: str, font_size: int) -> tuple[int, int]:
-    """Width and line height of the watermark text in pixels, in the font FFmpeg draws it with."""
-    try:
-        from PIL import ImageFont
+def _youtube_watermark_geometry(target_w: int, target_h: int) -> dict[str, Any]:
+    return watermark_service.watermark_geometry(
+        target_w, target_h, font_file=YOUTUBE_WATERMARK_FONT_FILE, text=YOUTUBE_WATERMARK_TEXT,
+    )
 
-        font = ImageFont.truetype(YOUTUBE_WATERMARK_FONT_FILE, font_size)
-        left, _top, right, _bottom = font.getbbox(text)
-        ascent, descent = font.getmetrics()
-        return int(right - left), int(ascent + descent)
-    except Exception:
-        return int(len(text) * font_size * 0.66), int(font_size * 1.2)
+
+def _watermark_scrolls(payload: dict[str, Any] | None = None) -> bool:
+    """Upload Studio scrolls the watermark line. The free MP3→YouTube tool, and a quick upload
+    whose visual is a still image (set at render time as watermark_still), keep it still."""
+    payload = payload or {}
+    return not (bool(payload.get("free_uploader")) or bool(payload.get("watermark_still")))
 
 
 def _build_youtube_watermark_graph(
@@ -3453,41 +3972,38 @@ def _build_youtube_watermark_graph(
     target_w: int,
     target_h: int,
     fps: int,
+    scroll: bool = True,
 ) -> str:
-    """The watermark from the first Upload Studio: bold white "Upload your beats online:
-    https://sendmybeat.com" in a dark box at the top left. The box stays put and the line
-    scrolls on a loop inside it (clipped to the box)."""
-    # The original was drawn at 20px on a 1280x720 frame; keep the same proportions.
-    scale = max(1.0, target_w / 1280.0)
-    font_size = int(round(20 * scale))
-    pad = int(round(8 * scale))
-    margin = int(round(20 * scale))
-    gap = int(round(60 * scale))
-    speed = int(round(70 * scale))  # pixels per second
+    """Bold white "Upload your beats online: https://sendmybeat.com" in a dark box at the top left.
 
-    text_w, line_h = _measure_watermark_text(YOUTUBE_WATERMARK_TEXT, font_size)
-    box_x = max(0, margin - pad)
-    box_y = max(0, margin - pad)
-    box_w = min(text_w + 2 * pad, max(2, target_w - 2 * box_x))
-    box_w += box_w % 2
-    box_h = line_h + 2 * pad
-    box_h += box_h % 2
-
+    Upload Studio scrolls the line inside the box (same geometry as the browser bake).
+    The free MP3→YouTube tool keeps the box but leaves the text still.
+    """
+    geometry = _youtube_watermark_geometry(target_w, target_h)
+    box = geometry["box"]
+    pad = int(geometry["pad"])
     text = _escape_ffmpeg_text(YOUTUBE_WATERMARK_TEXT)
     font = f"fontfile={YOUTUBE_WATERMARK_FONT_FILE}:" if Path(YOUTUBE_WATERMARK_FONT_FILE).exists() else ""
-    scroll_x = f"{pad}-mod(t*{speed},tw+{gap})"
-    copy_a = f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x='{scroll_x}':y={pad}"
-    copy_b = f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x='{scroll_x}+tw+{gap}':y={pad}"
+    font_size = int(geometry["font_size"])
+    if scroll:
+        speed = int(geometry["speed"])
+        period = int(geometry["period"])
+        scroll_x = f"{pad}-mod(t*{speed},{period})"
+        draw = (
+            f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x='{scroll_x}':y={pad},"
+            f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x='{scroll_x}+{period}':y={pad}"
+        )
+    else:
+        draw = f"drawtext={font}text='{text}':fontcolor=white:fontsize={font_size}:x={pad}:y={pad}"
     return (
-        f"color=c=black@0.6:s={box_w}x{box_h}:r={fps},format=rgba,{copy_a},{copy_b}[wmbox];"
-        f"[{input_label}][wmbox]overlay=x={box_x}:y={box_y}:shortest=1[{output_label}]"
+        f"color=c=black@{watermark_service.WATERMARK_BOX_OPACITY}:s={box['w']}x{box['h']}:r={fps},format=rgba,{draw}[wmbox];"
+        f"[{input_label}][wmbox]overlay=x={box['x']}:y={box['y']}:shortest=1[{output_label}]"
     )
 
 
 def _apply_watermark_scroll_fps(render_payload: dict[str, Any]) -> bool:
-    """Raise the encode fps for watermarked renders so the scrolling line moves smoothly.
-    Returns True if the fps was raised."""
-    if render_payload.get("remove_watermark"):
+    """Raise encode fps for scrolling watermarks. Still free-uploader watermarks skip this."""
+    if render_payload.get("remove_watermark") or not _watermark_scrolls(render_payload):
         return False
     if _resolve_ffmpeg_mux_fps(render_payload) >= YOUTUBE_WATERMARK_SCROLL_FPS:
         return False
@@ -3541,6 +4057,12 @@ def _resolve_youtube_render_dimensions(payload: dict[str, Any]) -> tuple[int, in
 def _build_render_filter(payload: dict[str, Any]) -> str:
     target_w, target_h = _resolve_youtube_render_dimensions(payload)
     render_fps = _resolve_ffmpeg_mux_fps(payload)
+    if payload.get("_video_matches_output"):
+        # The video already contains the complete frame; only the watermark changes pixels.
+        return _build_youtube_watermark_graph(
+            input_label="0:v", output_label="vout", target_w=target_w,
+            target_h=target_h, fps=render_fps, scroll=_watermark_scrolls(payload),
+        )
     scale_x = float(payload["image_scale_x"])
     scale_y = float(payload["image_scale_y"])
     pos_x = float(payload["image_pos_x"])
@@ -3611,10 +4133,31 @@ def _build_render_filter(payload: dict[str, Any]) -> str:
             target_w=target_w,
             target_h=target_h,
             fps=render_fps,
+            scroll=_watermark_scrolls(payload),
         )
     else:
         filter_chain += f";[{composite_label}]null[vout]"
     return filter_chain
+
+
+def _probe_audio_codec(audio_path: Path) -> str:
+    """The first audio stream's codec name (e.g. "mp3"), or "" when it can't be read."""
+    try:
+        completed = subprocess.run(
+            [_resolve_ffprobe_binary(), "-v", "error", "-select_streams", "a:0",
+             "-show_entries", "stream=codec_name", "-of", "default=noprint_wrappers=1:nokey=1", str(audio_path)],
+            capture_output=True, text=True, timeout=5, check=False,
+        )
+    except Exception:
+        return ""
+    if completed.returncode != 0:
+        return ""
+    return (completed.stdout or "").strip().splitlines()[0].strip().lower() if (completed.stdout or "").strip() else ""
+
+
+# Audio codecs an MP4 can carry as-is, so a still-image render can copy the beat instead of
+# re-encoding it (most of a still render's time). YouTube takes MP3 and AAC in MP4.
+MP4_COPYABLE_AUDIO_CODECS = frozenset({"mp3", "aac"})
 
 
 def _probe_audio_duration_seconds(audio_path: Path) -> float:
@@ -3648,6 +4191,62 @@ def _probe_audio_duration_seconds(audio_path: Path) -> float:
     if duration_seconds <= 0:
         raise HTTPException(status_code=400, detail="Audio file appears to be empty or invalid.")
     return duration_seconds
+
+
+def _stream_has_rotation(stream: dict[str, Any]) -> bool:
+    if stream.get("tags", {}).get("rotate"):
+        return True
+    for item in stream.get("side_data_list") or []:
+        if not isinstance(item, dict):
+            continue
+        if item.get("rotation") not in (None, 0, 0.0, "0"):
+            return True
+    return False
+
+
+VIDEO_PASSTHROUGH_FPS_TOLERANCE = 0.002
+VIDEO_PASSTHROUGH_DURATION_SLACK_SECONDS = 0.5
+
+
+def _video_matches_output(video_path: Path, payload: dict[str, Any], duration: float) -> bool:
+    """Conservatively verify a finished video, rather than trusting a browser flag or filename."""
+    neutral = {"image_scale_x": 1, "image_scale_y": 1, "image_pos_x": 0,
+               "image_pos_y": 0, "image_rotation": 0}
+    if any(float(payload.get(key, default)) != default for key, default in neutral.items()):
+        return False
+    if payload.get("image_flip_h") or payload.get("image_flip_v") or payload.get("blurred_background_input"):
+        return False
+    try:
+        probe = subprocess.run(
+            [_resolve_ffprobe_binary(), "-v", "error", "-select_streams", "v:0",
+             "-show_streams", "-of", "json", str(video_path)],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+        if probe.returncode != 0:
+            return False
+        stream = json.loads(probe.stdout)["streams"][0]
+        width, height = _resolve_youtube_render_dimensions(payload)
+        fps = _resolve_ffmpeg_mux_fps(payload)
+        # Browser encoders often omit field_order or report "unknown"; only reject interlaced.
+        field_order = stream.get("field_order")
+        # Browser muxers store frame times in their own timescale, so the frame rate can read as
+        # 59.99 or 60.01, and a beat's probed length includes encoder padding the browser's
+        # decoded length leaves out (an MP3 reads ~0.03 s longer). Allow for both.
+        return (
+            stream.get("codec_name") == "h264"
+            and stream.get("pix_fmt") == "yuv420p"
+            and (stream.get("width"), stream.get("height")) == (width, height)
+            and stream.get("sample_aspect_ratio") in (None, "N/A", "1:1")
+            and field_order in (None, "progressive", "unknown")
+            and abs(float(Fraction(stream["avg_frame_rate"])) - fps) <= fps * VIDEO_PASSTHROUGH_FPS_TOLERANCE
+            and abs(float(Fraction(stream["r_frame_rate"])) - fps) <= fps * VIDEO_PASSTHROUGH_FPS_TOLERANCE
+            and abs(float(stream["start_time"])) < 0.05
+            and float(stream["duration"]) >= duration - VIDEO_PASSTHROUGH_DURATION_SLACK_SECONDS
+            and not _stream_has_rotation(stream)
+        )
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError, TypeError, ZeroDivisionError):
+        # Unknown or unsupported metadata takes the existing encode path.
+        return False
 
 
 async def _render_youtube_video(
@@ -3706,7 +4305,7 @@ async def _render_youtube_video(
                     visual_source_path, gif_mux_fps = await _get_or_create_gif_mp4_cache(
                         image_upload,
                         image_path,
-                        user_render_fps=user_render_fps,
+                        user_render_fps=_gif_target_fps(payload, user_render_fps),
                         on_gif_encode_progress=gif_progress_cb,
                     )
                     if job_id:
@@ -3765,6 +4364,9 @@ async def _render_youtube_video(
                 visualizer_payload = render_payload.get("visualizer") if isinstance(render_payload.get("visualizer"), dict) else {}
                 visualizer_enabled = bool(visualizer_payload.get("enabled"))
                 static_still = visual_kind == "image" and not is_gif_visual and not visualizer_enabled
+                if static_still and render_payload.get("quick_upload"):
+                    # Quick upload of a still image: keep the watermark still so the render stays fast.
+                    render_payload["watermark_still"] = True
                 static_encode_capped = _apply_render_mux_fps(
                     render_payload,
                     user_render_fps=user_render_fps,
@@ -3780,6 +4382,40 @@ async def _render_youtube_video(
                     audio_duration_seconds,
                     mux_fps,
                 )
+
+                video_matches_output = False
+                if visual_kind == "video" and not is_gif_visual:
+                    video_matches_output = await asyncio.to_thread(
+                        _video_matches_output, visual_source_path, render_payload, audio_duration_seconds,
+                    )
+                watermark_baked = False
+                watermark_check: dict[str, Any] | None = None
+                if video_matches_output and not render_payload.get("remove_watermark"):
+                    # The browser draws the watermark into visualizer videos. When it's there,
+                    # copy the video instead of re-encoding every frame just to draw it again.
+                    watermark_baked, watermark_check = await asyncio.to_thread(
+                        watermark_service.verify_baked_watermark,
+                        visual_source_path,
+                        _youtube_watermark_geometry(target_w, target_h),
+                        fps=mux_fps,
+                        duration_seconds=audio_duration_seconds,
+                        ffmpeg_bin=ffmpeg_bin,
+                        font_file=YOUTUBE_WATERMARK_FONT_FILE,
+                    )
+                    logging.info("Baked watermark check job=%s ok=%s detail=%s", job_id, watermark_baked, watermark_check)
+                copy_video = video_matches_output and (bool(render_payload.get("remove_watermark")) or watermark_baked)
+                render_payload["_video_matches_output"] = video_matches_output
+                if video_matches_output:
+                    loop_video = False
+                if copy_video and job_id:
+                    encode_progress_cb = _make_job_encode_progress_callback(
+                        job_id, asyncio.get_running_loop(),
+                        progress_min=JOB_PROGRESS_ENCODE_MIN, progress_max=JOB_PROGRESS_ENCODE_MAX,
+                        message_prefix="Adding audio to rendered video...",
+                    )
+                logging.info("Video processing mode=%s audio=%s image=%s",
+                             "copy" if copy_video else "watermark_only" if video_matches_output else "full_encode",
+                             audio_upload.get("id"), image_upload.get("id"))
 
                 command = [ffmpeg_bin, "-nostdin", "-y", "-loglevel", "error"]
                 if blurred_bg_path:
@@ -3803,39 +4439,38 @@ async def _render_youtube_video(
                     audio_input_index = 1
 
                 render_payload["audio_input_index"] = audio_input_index
-                filter_complex = _build_render_filter(render_payload)
+                # Finished browser videos keep sharper settings; artwork/GIF paths stay on the
+                # cheaper defaults so long still/GIF jobs do not time out on small hosts.
+                # Image-only fast paths (free uploader, quick upload card) copy an MP3/AAC beat as-is:
+                # no quality loss, and the render finishes several times faster.
+                copy_audio = False
+                if static_still and (render_payload.get("free_uploader") or render_payload.get("quick_upload")):
+                    copy_audio = (await asyncio.to_thread(_probe_audio_codec, audio_path)) in MP4_COPYABLE_AUDIO_CODECS
+                audio_options = ["-c:a", "copy"] if copy_audio else ["-c:a", "aac", "-b:a", "192k"]
+                encode_preset = YOUTUBE_RENDER_VIDEO_PRESET if video_matches_output else YOUTUBE_RENDER_PRESET
+                encode_crf = YOUTUBE_RENDER_VIDEO_CRF if video_matches_output else YOUTUBE_RENDER_CRF
+                video_options = ["-map", "0:v:0", "-c:v", "copy"] if copy_video else [
+                    "-filter_complex", _build_render_filter(render_payload), "-map", "[vout]",
+                    "-c:v", "libx264", "-preset", encode_preset,
+                    "-crf", encode_crf, "-pix_fmt", "yuv420p",
+                    "-threads", FFMPEG_THREADS, "-r", render_fps_value,
+                ]
 
                 command.extend(
                     [
                         "-i",
                         str(audio_path),
-                        "-filter_complex",
-                        filter_complex,
-                        "-map",
-                        "[vout]",
+                        *video_options,
                         "-map",
                         f"{audio_input_index}:a",
-                        "-c:v",
-                        "libx264",
-                        "-preset",
-                        YOUTUBE_RENDER_PRESET,
-                        "-crf",
-                        YOUTUBE_RENDER_CRF,
-                        "-pix_fmt",
-                        "yuv420p",
-                        "-c:a",
-                        "aac",
-                        "-b:a",
-                        "192k",
-                        "-threads",
-                        FFMPEG_THREADS,
-                        "-r",
-                        render_fps_value,
+                        *audio_options,
                         "-movflags",
                         "+faststart",
                         "-t",
                         f"{audio_duration_seconds:.3f}",
-                        "-shortest",
+                        # A copied video can end a few frames before the beat's padded length;
+                        # keep every bit of audio rather than cutting it to the video.
+                        *([] if copy_video else ["-shortest"]),
                     ]
                 )
                 if visual_kind != "video":
@@ -3844,6 +4479,8 @@ async def _render_youtube_video(
 
                 if job_id:
                     encode_message = "Encoding video... 0%"
+                    if copy_video:
+                        encode_message = "Adding audio to rendered video... 0%"
                     if static_encode_capped:
                         encode_message = (
                             f"Encoding still cover at {mux_fps} fps "
@@ -3966,10 +4603,14 @@ async def _render_youtube_video(
                     "fps": mux_fps,
                     "render_fps": user_render_fps,
                     "mux_fps": mux_fps,
-                    "video_codec": "libx264",
-                    "audio_codec": "aac",
-                    "preset": YOUTUBE_RENDER_PRESET,
-                    "crf": YOUTUBE_RENDER_CRF,
+                    "video_codec": "copy" if copy_video else "libx264",
+                    "video_stream_copied": copy_video,
+                    "video_layout_skipped": video_matches_output,
+                    "watermark_baked": watermark_baked,
+                    **({"watermark_check": watermark_check} if watermark_check else {}),
+                    "audio_codec": "copy" if copy_audio else "aac",
+                    "preset": None if copy_video else encode_preset,
+                    "crf": None if copy_video else encode_crf,
                     "render_duration_seconds": round(render_duration_seconds, 3),
                     "layout_mode": (
                         "fill_frame"
@@ -4009,10 +4650,37 @@ async def _render_youtube_video(
 
 
 # Premium visualizers (paid plans: plus, and max which the app calls Pro). The browser bakes the video, so the server checks the style it declares.
+# Sphere, Wake, Lattice, Dust and Silk replaced Turntable, Waterfall, Groove, Analyzer Dots and Terrain Sun; the old names stay premium because an older app still declares them.
 PREMIUM_VISUALIZER_MODES = frozenset({
-    "ridgeline", "ring-ridges", "analyzer-dots", "dot-record", "dot-rings", "jelly-dots", "jelly",
-    "waterfall", "dot-terrain", "terrain", "groove", "turntable", "terrain-sun",
+    "ridgeline", "ring-ridges", "dust", "dot-record", "dot-rings", "jelly-dots", "jelly",
+    "wake", "dot-terrain", "terrain", "lattice", "sphere", "silk",
+    "waterfall", "turntable", "groove", "analyzer-dots", "terrain-sun",
+    # Contour, the text style (added; it replaced nothing). Its text, font and fill are drawn in the browser and never sent here.
+    "contour",
 })
+
+
+# Plans that may turn the watermark off (remove_watermark), and so get no watermark on free uploads.
+WATERMARK_REMOVAL_PLANS = frozenset({"plus", "max"})
+# The free uploader takes a still image or a GIF, never a video clip.
+FREE_UPLOADER_VISUAL_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
+# The dashboard's quick upload takes a still picture only, so it stays fast. GIFs and clips go
+# through the moving upload (Upload Studio), which encodes them properly.
+QUICK_UPLOAD_VISUAL_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
+QUICK_UPLOAD_STILL_ONLY_MESSAGE = (
+    "Quick upload takes a JPG, PNG or WEBP picture. Use the moving video upload for GIFs."
+)
+
+
+def _free_uploader_visual_ext(upload_doc: dict | None) -> str:
+    """The stored visual's extension. The stored name uses the sniffed format, so it beats the
+    original filename."""
+    doc = upload_doc or {}
+    for field in ("stored_filename", "storage_key", "file_path", "original_filename"):
+        suffix = Path(str(doc.get(field) or "")).suffix.lower()
+        if suffix:
+            return suffix
+    return ""
 
 
 async def _build_youtube_upload_job_payload(
@@ -4045,7 +4713,28 @@ async def _build_youtube_upload_job_payload(
     playlist_mode: str | None = None,
     thumbnail_file_id: str | None = None,
     default_language: str | None = None,
+    tags: list[str] | None = None,
+    free_uploader: bool = False,
+    tag_set: str | None = None,
+    gif_fps: Any = None,
+    quick_upload: bool = False,
 ) -> dict[str, Any]:
+    """Validate an upload request and build the job payload.
+
+    free_uploader=True is the free "upload MP3 to YouTube" tool: no upload credit is needed, the
+    tags come in directly (`tags`), the description may be empty, the visual must be a still image
+    or a GIF, the visualizer and publish extras are off, and the watermark follows the plan.
+
+    quick_upload=True is the dashboard's quick upload card on the credit path: the description may
+    be empty, and a still image keeps the watermark still (fast render). It still takes a credit.
+    """
+    free_uploader = bool(free_uploader)
+    quick_upload = bool(quick_upload) and not free_uploader
+    connection = await db.youtube_connections.find_one(
+        {"user_id": current_user["id"]}, {"_id": 0, "scopes": 1}
+    )
+    if connection and _youtube_upload_scope_missing(connection.get("scopes")):
+        raise HTTPException(status_code=400, detail=YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE)
     safe_title = str(title or "").strip()
     if not safe_title:
         raise HTTPException(status_code=400, detail="Title is required.")
@@ -4067,8 +4756,18 @@ async def _build_youtube_upload_job_payload(
     except publish_extras_service.PublishOptionError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
+    if free_uploader:
+        # Nothing the free tool doesn't offer can ride along on a direct call.
+        publish_at = playlist_mode = thumbnail_file_id = default_language = None
+        visualizer_enabled = False
+        visualizer_settings_json = None
+        visualizer_style = None
+        safe_publish_at, safe_playlist_mode, safe_language = None, "none", None
+
     sub_status = await get_user_subscription_status(current_user["id"])
-    if remove_watermark and sub_status.get("plan") not in {"plus", "max"}:
+    # The watermark stays on unless the uploader switches it off, which only Plus and Max may do
+    # (the free uploader included).
+    if remove_watermark and sub_status.get("plan") not in WATERMARK_REMOVAL_PLANS:
         raise HTTPException(
             status_code=402,
             detail={
@@ -4104,7 +4803,7 @@ async def _build_youtube_upload_job_payload(
 
     safe_description_override = str(description_override or "").strip()
     description_doc = None
-    if safe_description_override:
+    if safe_description_override or free_uploader or (quick_upload and not str(description_id or "").strip()):
         description_content = safe_description_override
     else:
         safe_description_id = str(description_id or "").strip()
@@ -4118,7 +4817,7 @@ async def _build_youtube_upload_job_payload(
             raise HTTPException(status_code=404, detail="Referenced description not found.")
         description_content = str(description_doc.get("content") or "").strip()
 
-    if not description_content:
+    if not description_content and not free_uploader and not quick_upload:
         raise HTTPException(status_code=400, detail="Description content cannot be empty.")
 
     safe_audio_file_id = str(audio_file_id or "").strip()
@@ -4139,9 +4838,20 @@ async def _build_youtube_upload_job_payload(
     )
     if not image_upload:
         raise HTTPException(status_code=404, detail="Referenced image file not found.")
+    if free_uploader and _free_uploader_visual_ext(image_upload) not in FREE_UPLOADER_VISUAL_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail="Use a JPG, PNG or WEBP image, or a GIF. Video files can't be used with the free uploader.",
+        )
+    if quick_upload and (
+        _is_gif_visual_upload(image_upload)
+        or _free_uploader_visual_ext(image_upload) not in QUICK_UPLOAD_VISUAL_EXTENSIONS
+    ):
+        raise HTTPException(status_code=400, detail=QUICK_UPLOAD_STILL_ONLY_MESSAGE)
 
     tags_doc = None
     clean_tags: list[str] = []
+    typed_tags: list[str] = []
     safe_tags_id = str(tags_id or "").strip()
     if safe_tags_id:
         tags_doc = await db.tag_generations.find_one(
@@ -4150,7 +4860,12 @@ async def _build_youtube_upload_job_payload(
         )
         if not tags_doc:
             raise HTTPException(status_code=404, detail="Referenced tag generation not found.")
-        clean_tags = _clean_youtube_tags(tags_doc.get("tags"))
+        # Tags typed by hand go in front of the run's, so they're the ones kept if space runs out.
+        typed_tags = _clean_youtube_tags([tag for tag in (tags or []) if isinstance(tag, str)])
+        clean_tags = _merge_typed_and_run_tags(typed_tags, tags_doc.get("tags"))
+    elif tags is not None:
+        clean_tags = _clean_youtube_tags([tag for tag in tags if isinstance(tag, str)])
+        typed_tags = clean_tags
 
     render_settings = _normalize_upload_render_settings(
         aspect_ratio=aspect_ratio,
@@ -4168,11 +4883,24 @@ async def _build_youtube_upload_job_payload(
     )
     visualizer_payload = _normalize_visualizer_payload(visualizer_enabled, visualizer_settings_json)
 
-    await ensure_has_upload_credit(current_user["id"])
+    if not free_uploader:
+        await ensure_has_upload_credit(current_user["id"])
 
     resolved_description_id = str(
         (description_doc.get("id") if isinstance(description_doc, dict) else description_id) or ""
     ).strip()
+
+    free_fields: dict[str, Any] = {}
+    if free_uploader:
+        safe_tag_set = str(tag_set or "").strip()[:80] if isinstance(tag_set, str) else ""
+        free_fields = {
+            "free_uploader": True,
+            "tag_set": safe_tag_set or None,
+            # Only matters when the visual is a GIF; stills still encode as before.
+            "gif_fps": _parse_free_uploader_gif_fps(gif_fps),
+        }
+    elif quick_upload:
+        free_fields = {"quick_upload": True}
 
     return {
         "title": safe_title,
@@ -4180,6 +4908,7 @@ async def _build_youtube_upload_job_payload(
         "description": description_content,
         "tags_id": safe_tags_id,
         "tags": clean_tags,
+        "typed_tags": typed_tags,
         "privacy_status": safe_privacy_status,
         "audio_file_id": safe_audio_file_id,
         "image_file_id": safe_image_file_id,
@@ -4189,6 +4918,7 @@ async def _build_youtube_upload_job_payload(
         "playlist_mode": safe_playlist_mode,
         "thumbnail_file_id": safe_thumbnail_file_id or None,
         "default_language": safe_language,
+        **free_fields,
         **render_settings,
     }
 
@@ -4291,7 +5021,9 @@ async def _execute_youtube_upload_job(job: dict) -> dict:
     credentials = await refresh_youtube_token(user_id)
 
     await _assert_job_not_cancel_requested(job_id, stage="oauth_refresh")
-    await ensure_has_upload_credit(user_id)
+    free_upload = bool(payload.get("free_uploader"))
+    if not free_upload:  # free uploader jobs never use upload credits
+        await ensure_has_upload_credit(user_id)
     # Reserve one of today's YouTube uploads before spending CPU on the render. It is given back
     # if the job fails before the video starts going to YouTube.
     upload_quota_day = youtube_quota_service.quota_day()
@@ -4366,6 +5098,10 @@ async def _execute_youtube_upload_job(job: dict) -> dict:
             message="Uploading to YouTube...",
             extra_updates={"stage": "youtube_upload", "last_heartbeat_at": _safe_iso_now()},
         )
+        # The title, description and tags can be edited while the video renders. Read them again
+        # now: the edit route refuses once the stage is youtube_upload, so nothing lands after this.
+        payload = await _latest_upload_job_details(job_id, payload)
+        title = str(payload.get("title") or "").strip() or title
         logging.info("YouTube API upload started for job=%s title=%r", job_id, title)
         youtube = await asyncio.to_thread(build, "youtube", "v3", credentials=credentials)
         upload_body = publish_extras_service.build_upload_body({**payload, "title": title})
@@ -4407,8 +5143,12 @@ async def _execute_youtube_upload_job(job: dict) -> dict:
             raise HTTPException(status_code=500, detail="YouTube did not return a video ID.")
 
         video_url = f"https://www.youtube.com/watch?v={video_id}"
-        await consume_upload_credit(user_id)
+        # The video is on YouTube: from here a failure must not give the free slot back.
+        job["_youtube_video_id"] = video_id
+        if not free_upload:
+            await consume_upload_credit(user_id)
         await _record_upload_outcome(user_id=user_id, video_id=video_id, payload=payload)
+        await _record_reward_activity(user_id)
         extras = await _run_publish_extras(youtube, job_id=job_id, user_id=user_id, video_id=video_id, payload=payload)
         media_debug = {
             **media_debug,
@@ -4453,6 +5193,32 @@ async def _execute_youtube_upload_job(job: dict) -> dict:
             rendered_video_path.unlink(missing_ok=True)
         except Exception:
             pass
+
+
+# What can still change on an upload job while it renders, and the stages where it no longer can.
+UPLOAD_JOB_EDITABLE_FIELDS = ("title", "description", "tags_id", "tags")
+UPLOAD_JOB_DETAILS_LOCKED_STAGES = ("youtube_upload", "cleanup")
+UPLOAD_JOB_TITLE_LIMIT = 100  # YouTube's title limit, same as Upload Studio's
+UPLOAD_JOB_DETAILS_SENT_MESSAGE = "The video is already going to YouTube, so the details can't change now."
+
+
+async def _latest_upload_job_details(job_id: str, payload: dict) -> dict:
+    """The payload with the newest title, description and tags saved on the job. Nothing else changes."""
+    try:
+        fresh = await db.upload_jobs.find_one({"id": job_id}, {"_id": 0, "payload": 1})
+    except (AttributeError, TypeError):
+        fresh = None
+    except Exception as exc:  # the upload goes on with the details it started with
+        logging.warning("Could not re-read the details of upload job %s: %s", job_id, exc)
+        fresh = None
+    fresh_payload = fresh.get("payload") if isinstance(fresh, dict) else None
+    if not isinstance(fresh_payload, dict):
+        return payload
+    merged = dict(payload)
+    for key in UPLOAD_JOB_EDITABLE_FIELDS:
+        if key in fresh_payload:
+            merged[key] = fresh_payload[key]
+    return merged
 
 
 async def _run_publish_extras(youtube, *, job_id: str, user_id: str, video_id: str, payload: dict) -> dict:
@@ -4520,6 +5286,29 @@ def _outcome_youtube_client():
     return build("youtube", "v3", developerKey=key, cache_discovery=False) if key else None
 
 
+async def _release_free_upload_for_job(job: dict) -> None:
+    """Give a failed or cancelled free uploader job's daily slot back, once.
+
+    Not when the video already reached YouTube. The job doc's free_upload_released flag makes a
+    second call (or a second worker) a no-op.
+    """
+    payload = job.get("payload") or {}
+    if not payload.get("free_uploader") or job.get("_youtube_video_id"):
+        return
+    try:
+        result = await db.upload_jobs.update_one(
+            {"id": job.get("id"), "free_upload_released": {"$ne": True}},
+            {"$set": {"free_upload_released": True}},
+        )
+        if not int(getattr(result, "modified_count", 0) or 0):
+            return
+        await free_uploader_service.release_free_upload(
+            db, str(job.get("user_id") or ""), payload.get("free_upload_day") or None
+        )
+    except Exception as exc:
+        logging.warning("Could not give back the free upload for job %s: %s", job.get("id"), exc)
+
+
 async def _process_youtube_upload_job(job: dict) -> None:
     job_id = job["id"]
     try:
@@ -4541,17 +5330,21 @@ async def _process_youtube_upload_job(job: dict) -> None:
             },
         )
     except JobCancelledError as exc:
+        await _release_free_upload_for_job(job)
+        cancelled_doc = await _get_background_job(job_id) or {}
+        # Who asked: the owner's Cancel button stamps "user"; admin clears stamp "admin".
+        cancelled_by = str(cancelled_doc.get("cancel_requested_by") or "").strip().lower()
         await _update_upload_job(
             job_id,
             status="cancelled",
             progress=100,
-            message="YouTube upload cancelled.",
+            message="YouTube upload cancelled by the user." if cancelled_by == "user" else "YouTube upload cancelled.",
             error=str(exc),
             extra_updates={
                 "failed_at": _safe_iso_now(),
                 "worker_id": UPLOAD_JOB_WORKER_ID,
-                "error_code": "ADMIN_CANCELLED",
-                "failed_stage": str((await _get_background_job(job_id) or {}).get("stage") or "unknown"),
+                "error_code": _job_cancel_error_code(cancelled_by),
+                "failed_stage": str(cancelled_doc.get("stage") or "unknown"),
                 "last_heartbeat_at": _safe_iso_now(),
             },
         )
@@ -4571,8 +5364,12 @@ async def _process_youtube_upload_job(job: dict) -> None:
         elif "ffmpeg" in lowered or failed_stage == "ffmpeg_render":
             error_code = "FFMPEG_RENDER_FAILED"
             failed_stage = "ffmpeg_render"
+        elif _is_youtube_scope_error(error_message):
+            error_code = "YOUTUBE_PERMISSION_MISSING"
+            error_message = YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE
         elif "youtube" in lowered or failed_stage == "youtube_upload":
             error_code = "YOUTUBE_UPLOAD"
+        await _release_free_upload_for_job(job)
         await _update_upload_job(
             job_id,
             status="failed",
@@ -4595,11 +5392,16 @@ async def _build_channel_analytics_job_payload(current_user: dict) -> dict[str, 
     connection = await db.youtube_connections.find_one({"user_id": current_user['id']})
     if not connection:
         raise HTTPException(status_code=400, detail="YouTube account not connected")
+    if _youtube_stats_scope_missing(connection.get("scopes")):
+        raise HTTPException(
+            status_code=400,
+            detail={"message": YOUTUBE_STATS_SCOPE_MISSING_MESSAGE, "code": YOUTUBE_STATS_PERMISSION_CODE},
+        )
 
     cache_key = _build_ai_cache_key(
         namespace="channel_analytics",
         user_id=current_user["id"],
-        payload={"kind": "youtube_channel_overview_v2"},
+        payload={"kind": "youtube_channel_overview_v3"},
     )
 
     return {
@@ -4687,27 +5489,33 @@ LATEST UPLOADS:
 
 Compare titles of the uploads above average with those below it: artist names used, "type beat" wording, year, mood words, length, formatting.
 
-Respond with ONLY valid JSON, no markdown, in this exact shape. Keep every string under 20 words.
+Respond with ONLY valid JSON, no markdown, in this exact shape.
+
+Every tip in the lists below is an object with three parts, written for a producer who is new to YouTube:
+- "point": the tip itself in under 8 words.
+- "detail": one or two plain sentences (under 40 words) on what it means and why it matters for THIS channel. Name the uploads or view counts above that show it, for example "your 3 titles with FREE averaged 210 views, the rest 60". Explain any jargon (SEO, CTR, search terms) in plain words.
+- "example": a concrete example (under 25 words): a rewritten title from the list above, an exact wording to use, or the exact steps.
+
 {{
   "channel_health_score": "X/100 - one short reason",
   "title_patterns": {{
-    "winning": "What the best performing titles have in common",
-    "losing": "What the weakest titles have in common"
+    "winning": "What the best performing titles have in common, under 20 words",
+    "losing": "What the weakest titles have in common, under 20 words"
   }},
   "video_reviews": [
     {{"index": 1, "verdict": "strong or weak", "reason": "Why this title did or did not get views", "fix": "What to change, empty if strong", "better_title": "A rewritten title, empty if strong"}}
   ],
-  "what_works": ["Strength 1", "Strength 2"],
-  "critical_issues": ["Problem 1", "Problem 2"],
-  "immediate_actions": ["Action 1", "Action 2", "Action 3"],
-  "seo_optimization": ["Title tip", "Tag tip"],
-  "content_strategy": ["Next upload idea", "Upload frequency"],
-  "discoverability_tactics": ["Tactic 1", "Tactic 2"],
+  "what_works": [{{"point": "...", "detail": "...", "example": "..."}}, {{"point": "...", "detail": "...", "example": "..."}}],
+  "critical_issues": [{{"point": "...", "detail": "...", "example": "..."}}, {{"point": "...", "detail": "...", "example": "..."}}],
+  "immediate_actions": [{{"point": "...", "detail": "...", "example": "..."}}, {{"point": "...", "detail": "...", "example": "..."}}, {{"point": "...", "detail": "...", "example": "..."}}],
+  "seo_optimization": [{{"point": "Title tip", "detail": "...", "example": "..."}}, {{"point": "Tag tip", "detail": "...", "example": "..."}}],
+  "content_strategy": [{{"point": "Next upload idea", "detail": "...", "example": "..."}}, {{"point": "Upload frequency", "detail": "...", "example": "..."}}],
+  "discoverability_tactics": [{{"point": "...", "detail": "...", "example": "..."}}, {{"point": "...", "detail": "...", "example": "..."}}],
   "growth_roadmap": "Two sentences: the next milestone and what to track weekly.",
-  "internet_money_lessons": ["Lesson 1"]
+  "internet_money_lessons": [{{"point": "A lesson from successful producers", "detail": "...", "example": "..."}}]
 }}
 
-Include one video_reviews entry per upload listed, using its number as index. Be specific to these titles, not generic.
+Keep video_reviews strings under 20 words. Include one video_reviews entry per upload listed, using its number as index. Be specific to these titles, not generic.
 """
 
     await _update_upload_job(job["id"], progress=55, message="Generating AI channel insights...")
@@ -4774,6 +5582,9 @@ Include one video_reviews entry per upload listed, using its number as index. Be
                 "Please try again"
             ]
         }
+
+    # Headlines stay plain strings for older app builds; the explanations go under "explained".
+    insights = explain_insights(insights)
 
     await consume_credit(user_id)
     result = YouTubeAnalyticsResponse(
@@ -5481,9 +6292,32 @@ def _normalize_tag_list(raw_tags: list[str] | None, limit: int = 40) -> list[str
     return cleaned
 
 
-def _send_email_notification(to_email: str, subject: str, message: str) -> bool:
+def _send_email_notification(
+    to_email: str,
+    subject: str,
+    message: str,
+    html_body: Optional[str] = None,
+    reply_to: Optional[str] = None,
+    unsubscribe_url: Optional[str] = None,
+) -> bool:
     if not SENDGRID_API_KEY or not SENDGRID_FROM_EMAIL or not to_email:
         return False
+    content = [{"type": "text/plain", "value": message}]
+    if html_body:
+        content.append({"type": "text/html", "value": html_body})
+    payload: dict[str, Any] = {
+        "personalizations": [{"to": [{"email": to_email}]}],
+        "from": {"email": SENDGRID_FROM_EMAIL, "name": "SendMyBeat"},
+        "subject": subject,
+        "content": content,
+    }
+    if reply_to:
+        payload["reply_to"] = {"email": reply_to}
+    if unsubscribe_url:
+        payload["headers"] = {
+            "List-Unsubscribe": f"<{unsubscribe_url}>",
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        }
     try:
         resp = requests.post(
             "https://api.sendgrid.com/v3/mail/send",
@@ -5491,17 +6325,88 @@ def _send_email_notification(to_email: str, subject: str, message: str) -> bool:
                 "Authorization": f"Bearer {SENDGRID_API_KEY}",
                 "Content-Type": "application/json",
             },
-            json={
-                "personalizations": [{"to": [{"email": to_email}]}],
-                "from": {"email": SENDGRID_FROM_EMAIL},
-                "subject": subject,
-                "content": [{"type": "text/plain", "value": message}],
-            },
+            json=payload,
             timeout=12,
         )
         return resp.status_code < 400
     except Exception:
         return False
+
+
+def _send_smtp_email(
+    to_email: str,
+    subject: str,
+    message: str,
+    html_body: Optional[str] = None,
+    reply_to: Optional[str] = None,
+    unsubscribe_url: Optional[str] = None,
+) -> bool:
+    """Send an email (plain text, plus an HTML version when given) through the configured SMTP
+    server. Blocking; call via asyncio.to_thread. Same path Beat of the Week congrats use."""
+    if not SMTP_HOST or not SMTP_FROM or not to_email:
+        return False
+    import smtplib
+    import ssl
+    from email.message import EmailMessage
+    from email.utils import formataddr
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = formataddr(("SendMyBeat", SMTP_FROM))
+    msg["To"] = to_email
+    if reply_to:
+        msg["Reply-To"] = reply_to
+    if unsubscribe_url:
+        # Gmail and Apple Mail show their own Unsubscribe button for this (one-click, RFC 8058).
+        msg["List-Unsubscribe"] = f"<{unsubscribe_url}>"
+        msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+    msg.set_content(message)
+    if html_body:
+        msg.add_alternative(html_body, subtype="html")
+    try:
+        context = ssl.create_default_context()
+        if SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=context, timeout=15) as server:
+                if SMTP_USER:
+                    server.login(SMTP_USER, SMTP_PASSWORD)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
+                server.starttls(context=context)
+                if SMTP_USER:
+                    server.login(SMTP_USER, SMTP_PASSWORD)
+                server.send_message(msg)
+        return True
+    except Exception as exc:
+        logging.error(f"SMTP email failed: {type(exc).__name__}")
+        return False
+
+
+def _email_sending_configured() -> bool:
+    return bool((SMTP_HOST and SMTP_FROM) or (SENDGRID_API_KEY and SENDGRID_FROM_EMAIL))
+
+
+async def _send_account_email(
+    to_email: str,
+    subject: str,
+    message: str,
+    html_body: Optional[str] = None,
+    reply_to: Optional[str] = None,
+    unsubscribe_url: Optional[str] = None,
+) -> bool:
+    """SMTP first (free), then SendGrid if that's set up instead. Used by Beat of the Week and Contact.
+    News emails pass unsubscribe_url (the one-click address); account emails like resets don't."""
+    if SMTP_HOST and await asyncio.to_thread(
+        _send_smtp_email, to_email, subject, message, html_body, reply_to, unsubscribe_url
+    ):
+        return True
+    return await asyncio.to_thread(
+        _send_email_notification, to_email, subject, message, html_body, reply_to, unsubscribe_url
+    )
+
+
+def _password_reset_token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def _send_sms_notification(to_phone: str, message: str) -> bool:
@@ -5550,26 +6455,37 @@ def _send_verification_application_email(
 @api_router.post("/auth/register", response_model=TokenResponse)
 async def register(user_data: UserRegister, request: Request):
     await _check_rate_limit_persistent(f"auth:register:{_client_ip(request)}", AUTH_RATE_LIMIT_ATTEMPTS, AUTH_RATE_LIMIT_WINDOW_SECONDS)
-    # Check if user exists
-    existing_user = await db.users.find_one({"username": user_data.username})
-    if existing_user:
+    if user_data.email and await _email_in_use(user_data.email):
+        raise HTTPException(status_code=400, detail="An account with that email already exists. Log in, or reset your password.")
+    if user_data.username and await db.users.find_one({"username": user_data.username}, {"_id": 0, "id": 1}):
         raise HTTPException(status_code=400, detail="Username already exists")
-    
-    # Hash password
+
     # bcrypt is deliberately slow; run it off the event loop so other requests keep moving.
     hashed_password = await asyncio.to_thread(bcrypt.hash, user_data.password)
-    
-    # Create user
-    user = User(username=user_data.username, is_admin=False)
-    user_doc = user.model_dump()
-    user_doc['password_hash'] = hashed_password
-    user_doc['created_at'] = user_doc['created_at'].isoformat()
-    
-    try:
-        await db.users.insert_one(user_doc)
-    except DuplicateKeyError:
-        # Another signup for this username won the race; the unique index stopped this one.
-        raise HTTPException(status_code=400, detail="Username already exists")
+
+    # Signing up with just an email: a placeholder username until they pick a producer name. Not made
+    # from the email, since usernames show on public Spotlight profiles.
+    picks_name_later = not user_data.username
+    base = user_data.username or f"producer{secrets.randbelow(900000) + 100000}"
+    user = None
+    for _ in range(3):
+        username = await _unique_username(base) if picks_name_later else base
+        candidate = User(username=username, is_admin=False, email=user_data.email, needs_producer_name=picks_name_later)
+        user_doc = candidate.model_dump()
+        user_doc['password_hash'] = hashed_password
+        user_doc['created_at'] = user_doc['created_at'].isoformat()
+        try:
+            await db.users.insert_one(user_doc)
+            user = candidate
+            break
+        except DuplicateKeyError:
+            # Another signup took this username first; the unique index stopped this one.
+            if not picks_name_later:
+                raise HTTPException(status_code=400, detail="Username already exists")
+    if user is None:
+        raise HTTPException(status_code=409, detail="Couldn't create your account. Try again.")
+    if await rewards_service.maybe_grant_launch_week(db, user_doc):
+        _spawn_reward_stripe_sync(user_doc["id"])
     await _ensure_producer_profile(user.id, user.username)
     
     # Generate token
@@ -5581,8 +6497,16 @@ async def register(user_data: UserRegister, request: Request):
 async def login(user_data: UserLogin, request: Request):
     await _check_rate_limit_persistent(f"auth:login:{_client_ip(request)}", AUTH_RATE_LIMIT_ATTEMPTS, AUTH_RATE_LIMIT_WINDOW_SECONDS)
     await _check_rate_limit_persistent(f"auth:login-user:{user_data.username}", AUTH_USER_RATE_LIMIT_ATTEMPTS, AUTH_USER_RATE_LIMIT_WINDOW_SECONDS)
-    # Find user
-    user_doc = await db.users.find_one({"username": user_data.username, "deleted": {"$ne": True}})
+    # "username" is a username or, for accounts made with an email, the email address.
+    if "@" in user_data.username:
+        matches = await db.users.find(
+            {"email": user_data.username, "deleted": {"$ne": True}}, {"_id": 0, "id": 1}
+        ).to_list(2)
+        user_doc = None
+        if len(matches) == 1:
+            user_doc = await db.users.find_one({"id": matches[0]["id"]})
+    else:
+        user_doc = await db.users.find_one({"username": user_data.username, "deleted": {"$ne": True}})
     if not user_doc:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
@@ -5599,25 +6523,288 @@ async def login(user_data: UserLogin, request: Request):
         id=user_doc['id'],
         username=user_doc['username'],
         is_admin=_is_admin_user(user_doc),
+        email=user_doc.get('email'),
+        needs_producer_name=bool(user_doc.get('needs_producer_name')),
+        email_opt_in=user_doc.get('email_opt_in'),
+        email_opt_in_at=user_doc.get('email_opt_in_at'),
         created_at=datetime.fromisoformat(user_doc['created_at']) if isinstance(user_doc['created_at'], str) else user_doc['created_at']
     )
     
     return TokenResponse(access_token=access_token, user=user)
 
+
+async def _email_in_use(email: str) -> bool:
+    """Whether a live account already has this email, as its sign-up email or its Google email."""
+    pattern = {"$regex": f"^{re.escape(email)}$", "$options": "i"}
+    return bool(await db.users.find_one(
+        {"$or": [{"email": pattern}, {"google_email": pattern}], "deleted": {"$ne": True}},
+        {"_id": 0, "id": 1},
+    ))
+
+
+@api_router.post("/auth/producer-name", response_model=TokenResponse)
+async def set_producer_name(body: ProducerNameRequest, current_user: dict = Depends(get_current_user)):
+    """A new account's first step: swap the placeholder username for the producer name they pick."""
+    await _check_rate_limit_persistent(f"auth:producer-name:{current_user['id']}", 20, 600)
+    user_doc = await db.users.find_one({"id": current_user["id"], "deleted": {"$ne": True}}, {"_id": 0, "password_hash": 0})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="User not found")
+    if not user_doc.get("needs_producer_name"):
+        raise HTTPException(status_code=409, detail="Your producer name is already set.")
+    name = body.name
+    if name != user_doc.get("username"):
+        if await db.users.find_one({"username": name}, {"_id": 0, "id": 1}):
+            raise HTTPException(status_code=400, detail="That name is taken. Try another.")
+        try:
+            result = await db.users.update_one(
+                {"id": user_doc["id"], "needs_producer_name": True},
+                {"$set": {"username": name, "needs_producer_name": False}},
+            )
+        except DuplicateKeyError:
+            raise HTTPException(status_code=400, detail="That name is taken. Try another.")
+        if result.modified_count == 0:
+            raise HTTPException(status_code=409, detail="Your producer name is already set.")
+        await db.producer_profiles.update_one(
+            {"user_id": user_doc["id"]},
+            {"$set": {"username": name, "updated_at": datetime.now(timezone.utc)}},
+        )
+    else:
+        await db.users.update_one({"id": user_doc["id"]}, {"$set": {"needs_producer_name": False}})
+    if body.email_opt_in is not None:
+        consent = email_consent_service.consent_fields(body.email_opt_in, "signup")
+        await db.users.update_one({"id": user_doc["id"]}, {"$set": consent})
+        user_doc.update(consent)
+    await _ensure_producer_profile(user_doc["id"], name)
+
+    created_at = user_doc.get("created_at")
+    user_doc.update({"username": name, "needs_producer_name": False, "is_admin": _is_admin_user(user_doc)})
+    user_doc["created_at"] = datetime.fromisoformat(created_at) if isinstance(created_at, str) else (created_at or datetime.now(timezone.utc))
+    user = User(**user_doc)
+    return TokenResponse(access_token=create_access_token(user.id, user.username), user=user)
+
 @api_router.get("/auth/me", response_model=User)
 async def get_me(current_user: dict = Depends(get_current_user)):
     user_doc = await db.users.find_one(
         {"id": current_user['id'], "deleted": {"$ne": True}},
-        {"_id": 0, "password_hash": 0},
+        {"_id": 0},
     )
     if not user_doc:
         raise HTTPException(status_code=404, detail="User not found")
+    user_doc["has_password"] = bool(user_doc.pop("password_hash", None))
     
     if isinstance(user_doc['created_at'], str):
         user_doc['created_at'] = datetime.fromisoformat(user_doc['created_at'])
     user_doc["is_admin"] = _is_admin_user(user_doc)
 
     return User(**user_doc)
+
+
+_LIVE_SUBSCRIPTION_STATUSES = {"active", "trialing", "past_due", "unpaid", "incomplete"}
+
+
+@api_router.post("/auth/delete-account")
+async def delete_my_account(body: DeleteAccountRequest, current_user: dict = Depends(get_current_user)):
+    """Delete your own account: cancels a paid plan right away, removes your profile and YouTube link."""
+    user_id = current_user["id"]
+    await _check_rate_limit_persistent(f"auth:delete:{user_id}", 5, 900)
+    if (body.confirm or "").strip().upper() != "DELETE":
+        raise HTTPException(status_code=400, detail="Type DELETE to confirm.")
+
+    user_doc = await db.users.find_one({"id": user_id, "deleted": {"$ne": True}})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="User not found")
+    if _is_admin_user(user_doc):
+        raise HTTPException(status_code=400, detail="Admin accounts can't be deleted from here.")
+
+    password_hash = user_doc.get("password_hash")
+    if password_hash:
+        if not body.password or not await asyncio.to_thread(bcrypt.verify, body.password, password_hash):
+            raise HTTPException(status_code=401, detail="That password isn't right.")
+
+    await _cancel_reward_stripe_subscription(user_id)
+    # Stop billing before the account goes, so nobody pays for an account that no longer exists.
+    subscription_id = str(user_doc.get("stripe_subscription_id") or "").strip()
+    if subscription_id and stripe.api_key:
+        try:
+            subscription = await asyncio.to_thread(stripe.Subscription.retrieve, subscription_id)
+            if subscription.get("status") in _LIVE_SUBSCRIPTION_STATUSES:
+                await asyncio.to_thread(stripe.Subscription.cancel, subscription_id)
+        except stripe.error.InvalidRequestError as exc:
+            logging.warning(f"Delete account: subscription {subscription_id} not found or already ended: {exc}")
+        except Exception as exc:
+            logging.error(f"Delete account: could not cancel subscription {subscription_id}: {exc}")
+            raise HTTPException(
+                status_code=502,
+                detail="We couldn't cancel your plan just now, so your account wasn't deleted. Try again in a minute.",
+            )
+
+    await db.youtube_connections.delete_many({"user_id": user_id})
+    cleared = await _clear_user_spotlight_records(user_id)
+    result = await db.users.delete_one({"id": user_id})
+    logging.info(f"User {user_id} deleted their own account; cleared {cleared}")
+    return {"success": True, "deleted": bool(getattr(result, "deleted_count", 0))}
+
+
+_FORGOT_PASSWORD_REPLY = {
+    "success": True,
+    "message": "If that account has an email on file, a reset link is on its way. Check your inbox and spam folder.",
+}
+
+
+@api_router.post("/auth/forgot-password")
+async def forgot_password(body: ForgotPasswordRequest, request: Request):
+    """Email a one-hour reset link. Always gives the same answer, so it can't be used to find accounts."""
+    await _check_rate_limit_persistent(f"auth:forgot:{_client_ip(request)}", 5, 900)
+    identifier = re.sub(r"\s+", "", body.identifier.strip().lower())
+    if "@" in identifier:
+        try:
+            email = _normalize_email(identifier)
+        except ValueError:
+            return _FORGOT_PASSWORD_REPLY
+        users = await db.users.find(
+            {"email": email, "deleted": {"$ne": True}}, {"_id": 0, "id": 1, "username": 1, "email": 1}
+        ).to_list(5)
+    else:
+        user_doc = await db.users.find_one(
+            {"username": identifier, "deleted": {"$ne": True}}, {"_id": 0, "id": 1, "username": 1, "email": 1}
+        )
+        users = [user_doc] if user_doc and user_doc.get("email") else []
+    if not users:
+        return _FORGOT_PASSWORD_REPLY
+    if not _email_sending_configured():
+        logging.warning("Password reset asked for, but no email sending is configured (SMTP_HOST or SendGrid).")
+        return _FORGOT_PASSWORD_REPLY
+
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=PASSWORD_RESET_TTL_MINUTES)
+    links = []
+    for user_doc in users:
+        # One email per address per 15 minutes, whatever IP asks.
+        try:
+            await _check_rate_limit_persistent(f"auth:forgot-user:{user_doc['id']}", 3, 900)
+        except HTTPException:
+            continue
+        token = secrets.token_urlsafe(32)
+        await db.users.update_one(
+            {"id": user_doc["id"]},
+            {"$set": {
+                "password_reset_token_hash": _password_reset_token_hash(token),
+                "password_reset_expires_at": expires_at.isoformat(),
+            }},
+        )
+        links.append((user_doc["username"], f"{FRONTEND_URL.rstrip('/')}/reset-password?token={token}"))
+    if not links:
+        return _FORGOT_PASSWORD_REPLY
+
+    lines = [f"Username: {username}\nReset link: {link}" for username, link in links]
+    message = (
+        "Someone asked to reset the password for your SendMyBeat account.\n\n"
+        + "\n\n".join(lines)
+        + f"\n\nThe link works once and expires in {PASSWORD_RESET_TTL_MINUTES} minutes. "
+        "If you didn't ask for this, you can ignore this email; your password stays the same.\n"
+    )
+    sent = await _send_account_email(users[0]["email"], "Reset your SendMyBeat password", message)
+    if not sent:
+        logging.error("Password reset email could not be sent.")
+    return _FORGOT_PASSWORD_REPLY
+
+
+@api_router.post("/auth/reset-password", response_model=TokenResponse)
+async def reset_password(body: ResetPasswordRequest, request: Request):
+    """Set a new password from an emailed link, and sign in."""
+    await _check_rate_limit_persistent(f"auth:reset:{_client_ip(request)}", AUTH_RATE_LIMIT_ATTEMPTS, AUTH_RATE_LIMIT_WINDOW_SECONDS)
+    token_hash = _password_reset_token_hash(body.token.strip())
+    now_iso = datetime.now(timezone.utc).isoformat()
+    user_doc = await db.users.find_one({
+        "password_reset_token_hash": token_hash,
+        "password_reset_expires_at": {"$gt": now_iso},
+        "deleted": {"$ne": True},
+    })
+    if not user_doc:
+        raise HTTPException(status_code=400, detail="This reset link has expired or was already used. Ask for a new one.")
+    hashed_password = await asyncio.to_thread(bcrypt.hash, body.password)
+    # Clear the token in the same conditional write, so a link only works once.
+    result = await db.users.update_one(
+        {"id": user_doc["id"], "password_reset_token_hash": token_hash},
+        {
+            "$set": {"password_hash": hashed_password, "password_changed_at": now_iso},
+            "$unset": {"password_reset_token_hash": "", "password_reset_expires_at": ""},
+        },
+    )
+    if int(getattr(result, "modified_count", 0) or 0) != 1:
+        raise HTTPException(status_code=400, detail="This reset link has expired or was already used. Ask for a new one.")
+    await _ensure_producer_profile(user_doc["id"], user_doc["username"])
+    created_at = user_doc.get("created_at")
+    user = User(
+        id=user_doc["id"],
+        username=user_doc["username"],
+        is_admin=_is_admin_user(user_doc),
+        email=user_doc.get("email"),
+        needs_producer_name=bool(user_doc.get("needs_producer_name")),
+        created_at=datetime.fromisoformat(created_at) if isinstance(created_at, str) else (created_at or datetime.now(timezone.utc)),
+    )
+    return TokenResponse(access_token=create_access_token(user_doc["id"], user_doc["username"]), user=user)
+
+
+@api_router.put("/auth/email")
+async def update_account_email(body: AccountEmailRequest, current_user: dict = Depends(get_current_user)):
+    """Add, change or remove the email used for password resets."""
+    _enforce_action_rate_limit(
+        f"account_email:{current_user['id']}", limit=10, window_seconds=3600,
+        detail_message="Too many email changes. Try again in a bit.",
+    )
+    if body.email:
+        await db.users.update_one({"id": current_user["id"]}, {"$set": {"email": body.email}})
+    else:
+        await db.users.update_one({"id": current_user["id"]}, {"$unset": {"email": ""}})
+    return {"success": True, "email": body.email}
+
+
+@api_router.put("/auth/email-preferences")
+async def update_email_preferences(body: EmailPreferencesRequest, current_user: dict = Depends(get_current_user)):
+    """Settings: turn emails from SendMyBeat (Beat of the Week, news) on or off."""
+    _enforce_action_rate_limit(
+        f"email_prefs:{current_user['id']}", limit=30, window_seconds=3600,
+        detail_message="Too many changes. Try again in a bit.",
+    )
+    consent = email_consent_service.consent_fields(body.email_opt_in, "settings")
+    await db.users.update_one({"id": current_user["id"]}, {"$set": consent})
+    return {"success": True, "email_opt_in": consent["email_opt_in"], "email_opt_in_at": consent["email_opt_in_at"]}
+
+
+def _email_unsubscribe_links(user_id: str) -> dict:
+    """The footer link (a page on the site) and the one-click address mail apps use."""
+    token = email_consent_service.make_unsubscribe_token(user_id, JWT_SECRET)
+    return {
+        "page": email_consent_service.unsubscribe_page_url(FRONTEND_URL, token),
+        "one_click": email_consent_service.one_click_url(BACKEND_URL, token),
+    }
+
+
+async def _set_email_choice_from_link(token: str, opt_in: bool, request: Request) -> dict:
+    await _check_rate_limit_persistent(f"email:unsubscribe:{_client_ip(request)}", 30, 3600)
+    user_id = email_consent_service.read_unsubscribe_token(token, JWT_SECRET)
+    if not user_id:
+        raise HTTPException(status_code=400, detail="This link doesn't work. Change your email choice in Settings instead.")
+    result = await db.users.update_one(
+        {"id": user_id, "deleted": {"$ne": True}},
+        {"$set": email_consent_service.consent_fields(opt_in, "unsubscribe_link")},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="That account doesn't exist anymore.")
+    return {"success": True, "email_opt_in": opt_in}
+
+
+@api_router.post("/email/unsubscribe")
+async def email_unsubscribe(request: Request, token: str = Query(..., max_length=300)):
+    """The Unsubscribe link in emails (and mail apps' one-click unsubscribe). No sign-in needed:
+    the signed token only turns this one account's emails off."""
+    return await _set_email_choice_from_link(token, False, request)
+
+
+@api_router.post("/email/resubscribe")
+async def email_resubscribe(request: Request, token: str = Query(..., max_length=300)):
+    """"Changed your mind?" on the unsubscribe page: turns emails back on with the same link."""
+    return await _set_email_choice_from_link(token, True, request)
 
 @api_router.post("/theme/generate", response_model=ThemeGenerateResponse)
 async def generate_theme(request: ThemeGenerateRequest, current_user: dict = Depends(get_current_user)):
@@ -5699,44 +6886,100 @@ async def generate_theme(request: ThemeGenerateRequest, current_user: dict = Dep
 YOUTUBE_OAUTH_STATE_TTL = timedelta(minutes=15)
 
 
-async def _new_youtube_oauth_state(user_id: str) -> str:
+async def _new_youtube_oauth_state(user_id: str, requested_scope: str | None = None) -> str:
     state = secrets.token_urlsafe(32)
     await db.users.update_one(
         {"id": user_id},
         {"$set": {
             "youtube_oauth_state_hash": hashlib.sha256(state.encode()).hexdigest(),
             "youtube_oauth_state_expires": (datetime.now(timezone.utc) + YOUTUBE_OAUTH_STATE_TTL).isoformat(),
+            # What this link asked Google for, so the callback can check it was granted.
+            "youtube_oauth_requested_scope": requested_scope,
         }},
     )
     return state
 
 
-async def _use_youtube_oauth_state(user_id: str, state: str) -> bool:
-    """True once for the state this user was given; it's cleared so it can't be replayed."""
+async def _use_youtube_oauth_state(user_id: str, state: str) -> Optional[dict]:
+    """The user's state record, once, for the state this user was given (None otherwise); it's
+    cleared so it can't be replayed. Holds youtube_oauth_requested_scope when the link set one."""
     if not state:
-        return False
+        return None
     doc = await db.users.find_one_and_update(
         {
             "id": user_id,
             "youtube_oauth_state_hash": hashlib.sha256(state.encode()).hexdigest(),
             "youtube_oauth_state_expires": {"$gt": datetime.now(timezone.utc).isoformat()},
         },
-        {"$unset": {"youtube_oauth_state_hash": "", "youtube_oauth_state_expires": ""}},
-        projection={"_id": 0, "id": 1},
+        {"$unset": {"youtube_oauth_state_hash": "", "youtube_oauth_state_expires": "", "youtube_oauth_requested_scope": ""}},
+        projection={"_id": 0, "id": 1, "youtube_oauth_requested_scope": 1},
     )
-    return bool(doc)
+    return doc or None
 
 
-YOUTUBE_BASE_SCOPES = (
-    "https://www.googleapis.com/auth/youtube.upload",
-    "https://www.googleapis.com/auth/youtube.readonly",
-    "https://www.googleapis.com/auth/userinfo.email",
-)
 YOUTUBE_PLAYLIST_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
+YOUTUBE_UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+YOUTUBE_READONLY_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
+YOUTUBE_FULL_SCOPE = "https://www.googleapis.com/auth/youtube"
+# Scopes that allow videos.insert, and scopes that allow reading the producer's own channel.
+YOUTUBE_UPLOAD_CAPABLE_SCOPES = frozenset({YOUTUBE_UPLOAD_SCOPE, YOUTUBE_FULL_SCOPE, YOUTUBE_PLAYLIST_SCOPE})
+YOUTUBE_STATS_CAPABLE_SCOPES = frozenset({YOUTUBE_READONLY_SCOPE, YOUTUBE_FULL_SCOPE, YOUTUBE_PLAYLIST_SCOPE})
+YOUTUBE_STATS_SCOPE_MISSING_MESSAGE = (
+    "To read your channel stats, SendMyBeat needs one more permission from Google. "
+    "Tap Allow and it takes one click."
+)
+YOUTUBE_STATS_PERMISSION_CODE = "youtube_stats_permission"
+# Shown when Google gave us a YouTube connection without upload access (the producer unticked it).
+YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE = (
+    "SendMyBeat doesn't have permission to upload to your YouTube channel yet. Tap Connect "
+    "YouTube and press Allow on Google's screen."
+)
+
+
+def _youtube_upload_scope_missing(scopes: Any) -> bool:
+    """True only when the saved grant is known and has no upload access.
+
+    Connections saved before scopes were recorded have no list; those are left alone, since
+    many of them upload fine.
+    """
+    if scopes is None:
+        return False
+    if isinstance(scopes, str):
+        scopes = scopes.split()
+    return not (set(scopes or []) & YOUTUBE_UPLOAD_CAPABLE_SCOPES)
+
+
+def _youtube_stats_scope_missing(scopes: Any) -> bool:
+    """True only when the saved grant is known and can't read the producer's own channel."""
+    if scopes is None:
+        return False
+    if isinstance(scopes, str):
+        scopes = scopes.split()
+    return not (set(scopes or []) & YOUTUBE_STATS_CAPABLE_SCOPES)
+
+
+def _youtube_connect_scope(*, playlists: bool = False, stats: bool = False) -> str:
+    """The one scope a Connect YouTube link asks for.
+
+    Google shows tick boxes, which people untick, whenever a screen asks for more than one
+    permission or mixes sign-in with YouTube. One scope per screen gives a plain Allow button.
+    Uploads ask for youtube.upload; channel stats ask for youtube.readonly when first needed;
+    playlists ask for youtube.force-ssl, which also covers uploads and stats.
+    """
+    if playlists:
+        return YOUTUBE_PLAYLIST_SCOPE
+    if stats:
+        return YOUTUBE_READONLY_SCOPE
+    return YOUTUBE_UPLOAD_SCOPE
+
+
+def _is_youtube_scope_error(message: str) -> bool:
+    lowered = (message or "").lower()
+    return "insufficientpermissions" in lowered or "insufficient authentication scopes" in lowered
 
 
 @api_router.get("/youtube/auth-url")
-async def get_youtube_auth_url(playlists: bool = False, current_user: dict = Depends(get_current_user)):
+async def get_youtube_auth_url(playlists: bool = False, stats: bool = False, current_user: dict = Depends(get_current_user)):
     """Get the Google OAuth URL for YouTube access"""
     if GOOGLE_CLIENT_ID == 'your_google_client_id_here':
         raise HTTPException(
@@ -5744,17 +6987,18 @@ async def get_youtube_auth_url(playlists: bool = False, current_user: dict = Dep
             detail="Google OAuth not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env"
         )
     
-    # Create OAuth URL with YouTube upload and readonly scopes
+    # One permission per screen, so Google shows a plain Allow button with nothing to untick.
+    # include_granted_scopes keeps everything granted before (sign-in, earlier YouTube permissions).
+    requested_scope = _youtube_connect_scope(playlists=playlists, stats=stats)
     params = {
         'client_id': GOOGLE_CLIENT_ID,
         'redirect_uri': f"{FRONTEND_URL}/youtube-callback",
         'response_type': 'code',
-        # Playlists need a broader scope, so it's only asked for when the producer turns them on.
-        'scope': " ".join(YOUTUBE_BASE_SCOPES + ((YOUTUBE_PLAYLIST_SCOPE,) if playlists else ())),
+        'scope': requested_scope,
         'include_granted_scopes': 'true',
         'access_type': 'offline',
         'prompt': 'consent',
-        'state': await _new_youtube_oauth_state(current_user['id']),
+        'state': await _new_youtube_oauth_state(current_user['id'], requested_scope),
     }
     
     auth_url = f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}"
@@ -5794,8 +7038,10 @@ async def connect_youtube(
     """Exchange authorization code for tokens and store them"""
     if request is not None:
         await _check_rate_limit_persistent(f"youtube:connect:{current_user['id']}:{_client_ip(request)}", 12, 600)
-    if not await _use_youtube_oauth_state(current_user["id"], state):
+    state_doc = await _use_youtube_oauth_state(current_user["id"], state)
+    if not state_doc:
         raise HTTPException(status_code=400, detail="This YouTube link expired or wasn't started here. Try connecting again.")
+    requested_scope = str(state_doc.get("youtube_oauth_requested_scope") or YOUTUBE_UPLOAD_SCOPE)
     try:
         # Exchange code for tokens manually to avoid scope validation issues
         token_url = "https://oauth2.googleapis.com/token"
@@ -5822,10 +7068,29 @@ async def connect_youtube(
             client_secret=GOOGLE_CLIENT_SECRET
         )
         
-        # Get user email from Google
-        oauth2_service = await asyncio.to_thread(build, 'oauth2', 'v2', credentials=credentials)
-        user_info = await asyncio.to_thread(oauth2_service.userinfo().get().execute)
-        
+        granted = str(tokens.get("scope") or "").split()
+        if requested_scope == YOUTUBE_READONLY_SCOPE:
+            missing_message = YOUTUBE_STATS_SCOPE_MISSING_MESSAGE if _youtube_stats_scope_missing(granted) else None
+        elif requested_scope == YOUTUBE_PLAYLIST_SCOPE:
+            missing_message = None if YOUTUBE_PLAYLIST_SCOPE in granted else YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE
+        else:
+            missing_message = YOUTUBE_UPLOAD_SCOPE_MISSING_MESSAGE if _youtube_upload_scope_missing(granted) else None
+        if missing_message:
+            # Without the permission this link asked for, the feature would fail later (an upload
+            # at the very end, after the render), so the connection isn't saved.
+            logging.warning("YouTube connect without %s for user_id=%s", requested_scope, current_user['id'])
+            raise HTTPException(status_code=400, detail=missing_message)
+
+        # Name and email for the YouTube card. They come from the sign-in permissions, which
+        # include_granted_scopes carries over for Google accounts; an email account may not have
+        # them, and that's fine.
+        try:
+            oauth2_service = await asyncio.to_thread(build, 'oauth2', 'v2', credentials=credentials)
+            user_info = await asyncio.to_thread(oauth2_service.userinfo().get().execute)
+        except Exception as exc:
+            logging.info("YouTube connect: no Google profile for user_id=%s (%s)", current_user['id'], exc)
+            user_info = {}
+
         await _save_youtube_connection(current_user['id'], tokens, user_info)
 
         return {
@@ -5835,6 +7100,8 @@ async def connect_youtube(
             "name": user_info.get('name')
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         logging.error(f"YouTube connection error: {str(e)}")
         raise HTTPException(status_code=400, detail="Failed to connect YouTube account. Please try again.")
@@ -5844,7 +7111,13 @@ async def connect_youtube(
 # It reuses the YouTube redirect page; the state starts with GOOGLE_SIGNIN_STATE_PREFIX so that
 # page knows to sign in rather than link YouTube to an account that's already signed in.
 GOOGLE_SIGNIN_STATE_PREFIX = "signin."
-GOOGLE_SIGNIN_SCOPES = ("openid", "https://www.googleapis.com/auth/userinfo.profile") + YOUTUBE_BASE_SCOPES
+# Sign-in asks only for sign-in permissions, so Google shows no tick boxes. YouTube is a separate
+# one-permission screen afterwards (see _youtube_connect_scope).
+GOOGLE_SIGNIN_SCOPES = (
+    "openid",
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/userinfo.profile",
+)
 
 
 class GoogleSignInRequest(BaseModel):
@@ -5913,15 +7186,17 @@ async def _find_or_create_google_user(user_info: dict) -> dict:
     # A new account.
     base = _username_base_from_google(user_info)
     for _ in range(3):
-        user = User(username=await _unique_username(base), is_admin=False, email=email or None)
+        user = User(username=await _unique_username(base), is_admin=False, email=email or None, needs_producer_name=True)
         user_doc = user.model_dump()
         user_doc["created_at"] = user_doc["created_at"].isoformat()
         user_doc.update({"auth_provider": "google", "google_sub": google_sub, "google_email": email or None})
         try:
             await db.users.insert_one(user_doc)
-            return user_doc
         except DuplicateKeyError:
             continue
+        if await rewards_service.maybe_grant_launch_week(db, user_doc):
+            _spawn_reward_stripe_sync(user_doc["id"])
+        return user_doc
     raise HTTPException(status_code=409, detail="Couldn't create your account. Try again.")
 
 
@@ -5995,8 +7270,9 @@ async def google_signin(body: GoogleSignInRequest, request: Request):
 
     user_doc = await _find_or_create_google_user(user_info)
     granted = set(str(tokens.get("scope") or "").split())
-    # Google lets people untick scopes; connect YouTube only when upload access was granted.
-    if "https://www.googleapis.com/auth/youtube.upload" in granted:
+    # A returning producer may already have granted YouTube uploads (include_granted_scopes brings
+    # it back); connect YouTube only when upload access is in the grant.
+    if not _youtube_upload_scope_missing(granted):
         await _save_youtube_connection(user_doc["id"], tokens, user_info)
     await _link_google_profile(user_doc, user_info)
 
@@ -6006,6 +7282,7 @@ async def google_signin(body: GoogleSignInRequest, request: Request):
         username=user_doc["username"],
         is_admin=_is_admin_user(user_doc),
         email=user_doc.get("email"),
+        needs_producer_name=bool(user_doc.get("needs_producer_name")),
         created_at=datetime.fromisoformat(created_at) if isinstance(created_at, str) else (created_at or datetime.now(timezone.utc)),
     )
     return TokenResponse(access_token=create_access_token(user_doc["id"], user_doc["username"]), user=user)
@@ -6017,15 +7294,20 @@ async def get_youtube_status(current_user: dict = Depends(get_current_user)):
     connection = await db.youtube_connections.find_one({"user_id": current_user['id']})
     
     if connection:
+        upload_allowed = not _youtube_upload_scope_missing(connection.get('scopes'))
         return YouTubeConnectionStatus(
-            connected=True,
+            # "connected" means ready to upload: without that permission the app shows Connect,
+            # which asks Google for it.
+            connected=upload_allowed,
             email=connection.get('google_email'),
             profile_picture=connection.get('profile_picture'),
             name=connection.get('name'),
             playlists_allowed=publish_extras_service.has_playlist_scope(connection.get('scopes')),
             custom_thumbnails_allowed=connection.get('custom_thumbnails_allowed'),
+            upload_allowed=upload_allowed,
+            stats_allowed=not _youtube_stats_scope_missing(connection.get('scopes')),
         )
-    return YouTubeConnectionStatus(connected=False)
+    return YouTubeConnectionStatus(connected=False, upload_allowed=False, stats_allowed=False)
 
 @api_router.delete("/youtube/disconnect")
 async def disconnect_youtube(current_user: dict = Depends(get_current_user)):
@@ -6373,6 +7655,16 @@ async def _subscription_response(status: dict) -> SubscriptionStatus:
         founding_spots_left=await _founding_spots_left(),
         plan_version=int(status.get("plan_version") or 1),
         counter=status.get("counter"),
+        reward_plus=bool(status.get("reward_plus")),
+        reward_kind=status.get("reward_kind"),
+        reward_ends_at=status.get("reward_ends_at"),
+        reward_plan=status.get("reward_plan"),
+        gift_plan=status.get("gift_plan"),
+        gift_expires_at=status.get("gift_expires_at"),
+        streak_days=int(status.get("streak_days") or 0),
+        streak_goal=int(status.get("streak_goal") or rewards_service.STREAK_GOAL_DAYS),
+        streak_today=bool(status.get("streak_today")),
+        streak_reward_available=bool(status.get("streak_reward_available")),
     )
 
 
@@ -6578,6 +7870,17 @@ async def stripe_webhook(request: Request):
             fields["pending_checkout_session_id"] = None
             await db.users.update_one({"id": user_id}, {"$set": fields})
             logging.info(f"Subscription activated for user {user_id}")
+            # They pay now, so their free reward subscription in Stripe isn't needed any more.
+            await _cancel_reward_stripe_subscription(user_id)
+
+    elif event['type'] in ('customer.subscription.updated', 'customer.subscription.deleted') and _is_reward_subscription(event['data']['object']):
+        # A free reward subscription: never the user's paid plan. When it ends, forget it.
+        subscription = event['data']['object']
+        if event['type'] == 'customer.subscription.deleted' or subscription.get('status') not in _REWARD_SUB_LIVE:
+            await db.users.update_one(
+                {"reward_stripe_subscription_id": subscription.get('id')},
+                {"$unset": {"reward_stripe_subscription_id": ""}},
+            )
 
     elif event['type'] == 'customer.subscription.updated':
         subscription = event['data']['object']
@@ -6652,8 +7955,9 @@ async def get_subscription_config():
         ],
         "trial": {"days": TRIAL_DAYS, "daily_generations": TRIAL_DAILY_AI_CREDITS, "daily_uploads": TRIAL_DAILY_UPLOAD_CREDITS},
         "trial_enabled": TRIAL_ENABLED,
-        # One-time credits every free account starts with, no card needed.
-        "free": {"generations": FREE_STARTER_AI_CREDITS, "uploads": FREE_STARTER_UPLOAD_CREDITS},
+        # Free accounts, no card needed: generations every day, upload credits once.
+        "free": {"generations": FREE_ACCOUNT_DAILY_AI_CREDITS, "generations_period": "day",
+                 "uploads": FREE_STARTER_UPLOAD_CREDITS, "uploads_period": "once"},
         "founding": {"price_cents": FOUNDING_PRICE_CENTS, "interval": "year", "limit": FOUNDING_MEMBER_LIMIT},
         "tip_amounts_cents": list(TIP_AMOUNTS_CENTS),
     }
@@ -6941,21 +8245,30 @@ def _tag_exact_key(tag: str) -> str:
     return key
 
 
+_SEMANTIC_DROP_WORDS = {
+    "prod", "producer", "download", "copyright", "no", "official", "audio", "video", "lyrics",
+}
+_SEMANTIC_SAME_WORDS = {"beats": "beat", "instrumentals": "instrumental", "style": "type"}
+
+
 def _tag_semantic_key(tag: str) -> str:
+    """Tags that are the same search said another way: word order, a plural, another year.
+    "drake type beat 2026" = "drake type beat 2025" and "free drake type beat" = "drake type
+    beat free", but "drake type beat", "free drake type beat" and "drake instrumental" stay
+    apart: they're different searches. (This used to drop type/beat/free/instrumental and the
+    year, so every one of the artist's variants collapsed into one tag.)"""
     key = _tag_exact_key(tag)
     if not key:
         return ""
-
-    semantic_tokens: list[str] = []
+    tokens = []
     for token in key.split():
         if re.fullmatch(r"20\d{2}", token):
+            token = "{year}"
+        token = _SEMANTIC_SAME_WORDS.get(token, token)
+        if token in _SEMANTIC_DROP_WORDS:
             continue
-        if token in _TAG_NOISE_WORDS:
-            continue
-        semantic_tokens.append(token)
-
-    semantic = " ".join(semantic_tokens).strip()
-    return semantic or key
+        tokens.append(token)
+    return " ".join(sorted(set(tokens))) or key
 
 
 def _is_low_intent_tag(tag: str) -> bool:
@@ -7038,19 +8351,22 @@ def _score_tag_candidate(
     artist_key = _tag_exact_key(artist_name)
     query_tokens = {token for token in query_key.split() if token}
 
+    # "type beat" is not worth points of its own: it used to add about 18, so every list filled
+    # up with "<anything> type beat". A tag earns relevance by naming the artist, matching the
+    # query, or matching the beat's sound and lane (beat_tokens: the query's words plus the
+    # artist's styles and close artists when the site knows them).
+    content_words = [word for word in words if word not in _TAG_NOISE_WORDS]
     relevance = 40
     if artist_key and artist_key in exact:
         relevance += 20
-    overlap = len(query_tokens.intersection(words))
-    relevance += min(18, overlap * 5)
-    if "type beat" in exact:
-        relevance += 10
+    overlap = len(query_tokens.intersection(content_words))
+    relevance += min(18, overlap * 6)
+    lane_matches = sum(1 for word in content_words if word in beat_tokens and word not in query_tokens)
+    relevance += min(16, lane_matches * 8)
 
-    intent = 36
-    if "type beat" in exact:
-        intent += 18
-    if "instrumental" in exact:
-        intent += 7
+    intent = 46
+    if words and words[-1] in {"beat", "beats", "instrumental"}:
+        intent += 6
     if len(words) >= 3:
         intent += 4
 
@@ -7062,11 +8378,11 @@ def _score_tag_candidate(
     if any(token in beat_tokens for token in words):
         specificity += 10
 
-    clarity = 70
-    if re.search(r"\btype beat\b", exact):
-        clarity += 10
+    clarity = 76
     if re.search(r"\b[a-z0-9]+ x [a-z0-9]+\b", exact):
         clarity += 4
+    if re.search(r"\btype beat\b.*\btype beat\b", exact):
+        clarity -= 20
     if re.search(r"\s{2,}", tag):
         clarity -= 10
 
@@ -7076,9 +8392,10 @@ def _score_tag_candidate(
     generic_penalty = 0
     if _is_low_intent_tag(tag):
         generic_penalty += 18
-    if any(token in _GENERIC_BEAT_MODIFIERS for token in words) and "type beat" not in exact:
+    off_lane = [token for token in words if token in _GENERIC_BEAT_MODIFIERS and token not in beat_tokens]
+    if off_lane and not (artist_key and artist_key in exact):
         generic_penalty += 8
-    if len(words) == 1:
+    if len(words) == 1 and exact != artist_key and exact not in beat_tokens:
         generic_penalty += 10
 
     source_bonus = {
@@ -7089,8 +8406,15 @@ def _score_tag_candidate(
         "spotify_tracks": 6,
         "soundcloud": 5,
         "soundcloud_tracks": 5,
+        # The artist's biggest songs, researched from public charts ("sicko mode type beat").
+        "top_songs": 9,
         "custom": 4,
         "artist_nest": 7,
+        "curated": 10,
+        "artist_core": 7,
+        "artist_plain": 6,
+        "related": 5,
+        "style": 5,
         "llm": 2,
     }.get(source, 1)
 
@@ -7104,7 +8428,9 @@ def _score_tag_candidate(
         - feedback_penalty
         - generic_penalty
     )
-    score = max(1, min(100, round(raw_score / 2.1)))
+    # Centered so a well-fitting tag lands around 85-95 and a loose one well below. (raw / 2.1 put
+    # almost every tag at the 100 cap, so relevance told tags apart only through penalties.)
+    score = max(1, min(100, round((raw_score - 60) / 2.2)))
 
     if removed_count > kept_count and removed_count > 0:
         reason = "Previously removed by the user, so this tag is deprioritized."
@@ -7189,8 +8515,13 @@ def _is_generic_artist_modifier_tag(tag: str, artist_name: str, seed_tokens: set
         return False
 
     protected_tokens = {"type", "x", "and"}
-    modifier_tokens = [token for token in tokens if token in _GENERIC_BEAT_MODIFIERS and token not in protected_tokens]
-    if not modifier_tokens:
+    modifier_tokens = [
+        token for token in tokens
+        if token in _GENERIC_BEAT_MODIFIERS and token not in protected_tokens and token not in seed_tokens
+    ]
+    # One sound word is a real search ("ken carson rage type beat", "drake dark type beat");
+    # stacked ones are filler ("drake dark emotional hard type beat").
+    if len(modifier_tokens) < 2:
         return False
 
     # Drop artist + generic modifier + beat style patterns.
@@ -7360,7 +8691,10 @@ def _fetch_youtube_track_seeds_no_api(artist_name: str) -> list[str]:
 def _extract_typebeat_title_candidate(title: str, query: str) -> str:
     clean = html.unescape((title or "").replace("\\u0026", "&"))
     clean = re.sub(r"\[[^\]]*\]|\([^\)]*\)", " ", clean)
-    clean = re.split(r"\||•|prod by|producer:", clean, maxsplit=1, flags=re.IGNORECASE)[0]
+    clean = re.split(r"\||•|prod\.? by|producer:", clean, maxsplit=1, flags=re.IGNORECASE)[0]
+    # 'Drake Type Beat - "Gone"': what follows the dash or sits in quotes is the producer's own
+    # name for the beat, which nobody searches.
+    clean = re.split(r"\s[-–—]\s|[\"“”]", clean, maxsplit=1)[0]
     clean = re.sub(r"\b(official|audio|video|lyrics|free for profit|free)\b", " ", clean, flags=re.IGNORECASE)
     clean = re.sub(r"\b20\d{2}\b", " ", clean)
     clean = re.sub(r"\s+", " ", clean).strip(" -_,")
@@ -7422,6 +8756,7 @@ def _build_tag_generation_prompt(
     target_count: int,
     candidate_tags_text: str,
     artist_context: dict[str, Any],
+    profile: dict[str, Any] | None = None,
 ) -> str:
     channel_info = (
         f"Their YouTube channel appears to be '{artist_context.get('channel_title')}'."
@@ -7431,7 +8766,7 @@ def _build_tag_generation_prompt(
     top_videos = "\n".join(artist_context.get("top_video_titles") or []) or "No trusted video titles found."
     type_beat_results = "\n".join(artist_context.get("type_beat_search_results") or []) or "No trusted type beat search results found."
     underground_note = ""
-    if artist_context.get("is_likely_underground"):
+    if artist_context.get("is_likely_underground") and not profile:
         underground_note = f"""
 IMPORTANT: "{artist_name}" appears to be underground, emerging, or sparsely documented.
 - Do NOT default to mainstream artists with similar names.
@@ -7439,21 +8774,30 @@ IMPORTANT: "{artist_name}" appears to be underground, emerging, or sparsely docu
 - If search context is limited, stay anchored to the exact artist string "{artist_name}" and the niche signals below.
 - Prefer real niche search intent over generic broad genre filler.
 """
+    profile_note = ""
+    if profile:
+        profile_note = f"""
+WHAT WE KNOW ABOUT THIS {"STYLE" if profile.get("kind") == "style" else "ARTIST"} (checked by hand):
+- Styles: {", ".join(profile.get("styles") or []) or "n/a"}
+- Close artists buyers pair them with: {", ".join(profile.get("related") or []) or "n/a"}
+- Spellings people use: {", ".join(profile.get("aliases") or []) or "none"}
+- Sound words in this query: {", ".join(profile.get("descriptors") or []) or "none"}
+"""
+    type_beat_cap = tag_metrics_service.TYPE_BEAT_MAX
 
     return f"""You are an expert YouTube SEO specialist for beat producers.
 
 Create ONE refined YouTube tag set for: "{request_query}".
 
-GOAL:
-- Maximize discoverability for beat producers.
-- Keep tags tightly relevant and high-intent.
-- Return exactly {target_count} tags (or as close as possible, min 50).
+HOW YOUTUBE USES TAGS (keep this in mind):
+- Tags play a small role next to the title and description; they help most with spellings and
+  close variations. A short, varied, relevant list beats 50 near-identical "... type beat" tags.
+- YouTube allows 500 characters in total. Repeating "type beat" on every tag wastes them.
 
 ARTIST GROUNDING:
 Artist name: {artist_name}
 {channel_info}
-{underground_note}
-
+{underground_note}{profile_note}
 REAL SEARCH CONTEXT:
 Most trusted video/title signals:
 {top_videos}
@@ -7461,32 +8805,28 @@ Most trusted video/title signals:
 What appears for "{artist_name} type beat":
 {type_beat_results}
 
-Pre-qualified high-intent candidates (YouTube search demand scored; use these as your primary pool):
+Pre-qualified candidates (scored on YouTube search demand; prefer these):
 {candidate_tags_text}
 
-STRICT RULES:
-1) NO generic/filler tags like "chill beat", "vibe", "music", "instrumental music".
-2) NO redundant near-duplicates. Do NOT output multiple wording swaps for the same base keyword.
-3) Focus on search intent: exact artist type-beat terms, adjacent niche artists, specific subgenre/mood/tempo, era/project/song influence.
-4) Keep most tags short and practical (2-5 words), but allow a few long-tail queries.
-5) Every tag must be useful for THIS exact query context.
-6) If candidates are provided, use only the strongest ones (do not include all).
-7) Avoid low-value producer-only terms unless directly relevant: "free download", "no copyright", "fl studio", "logic pro", "ableton".
-8) Use the trusted context above to avoid mistaken artist-name swaps. Example: if the artist is underground, do not substitute a bigger mainstream artist with a similar name.
-9) If song/project/title signals are provided, include at least 10 tags directly based on those signals.
-10) Do NOT invent song names, collaborators, or projects that are not strongly implied by the trusted context.
-11) Score relevance: for EVERY pre-qualified candidate and every tag you return, give 0-100 for how well it fits THIS beat and artist
-    (100 = exactly what a listener searching for this beat types; 50 = loosely related; 0 = wrong artist, wrong sound or filler).
-    Judge fit only, not popularity; search demand is measured separately.
-12) Return STRICT JSON only in this schema:
-{{"tags":["tag1","tag2","tag3"],"relevance":{{"tag1":92,"tag2":75,"some rejected candidate":20}}}}
+RETURN about {target_count} tags in this mix:
+- "{artist_name} type beat" first, then 3-5 strong variants of it ("free ...", the year, an album or era, a pairing like "{artist_name} x <close artist> type beat").
+- The artist WITHOUT "type beat": "{artist_name}", "{artist_name} instrumental", "{artist_name} beat".
+- 3-6 close artists in the same lane: their bare names or "<name> instrumental", at most two as "<name> type beat".
+- 4-6 sound tags WITHOUT the word "type": genre, mood and subgenre, like "dark trap beat", "rnb instrumental", "melodic rap beat".
+- At most 3 song or album names with "type beat", only ones from the trusted context above.
 
-Required diversity mix (approximate):
-- 20-24 core artist/search intent tags
-- 10-14 adjacent artist crossover tags
-- 10-14 subgenre/mood/tempo tags
-- 8-12 era/project/song influence tags
-- 4-8 long-tail discovery tags
+STRICT RULES:
+1) At most {type_beat_cap} of the tags you return may contain "type beat". Most tags should NOT.
+2) NO generic filler like "music", "vibe", "instrumental music", "chill beat".
+3) NO near-duplicates or word-order swaps of the same tag.
+4) Keep most tags 1-4 words. Never paste a video title, a producer's beat name, brackets or quotes.
+5) Do NOT invent song names, collaborators or projects that the context doesn't support. If the artist is ambiguous, stay on the exact artist string.
+6) Skip "free download", "no copyright", "fl studio", "logic pro", "ableton".
+7) Score relevance: for EVERY pre-qualified candidate and every tag you return, give 0-100 for how well it fits THIS beat and artist
+   (100 = exactly what a listener searching for this beat types; 50 = loosely related; 0 = wrong artist, wrong sound or filler).
+   Judge fit only, not popularity; search demand is measured separately.
+8) Return STRICT JSON only in this schema:
+{{"tags":["tag1","tag2","tag3"],"relevance":{{"tag1":92,"tag2":75,"some rejected candidate":20}}}}
 """
 
 
@@ -7589,6 +8929,22 @@ def _parse_llm_json_tags(response_text: str) -> list[str]:
 
 # Relevance (0-100) a tag needs to fill out a short list without proven search demand.
 TAG_TOP_UP_MIN_RELEVANCE = 60
+# Points a tag the model picked gets when the final set is chosen.
+LLM_PICK_SELECTION_BONUS = 4
+# The artist page's strongest researched tags (tag_mix.researched_rank) get this lead when the set is chosen.
+RESEARCHED_TAG_SELECTION_BONUS = 3
+# The artist's 3 biggest songs ("sicko mode type beat") get the same lead, like the landing page examples.
+TOP_SONG_SELECTION_BONUS = 3
+TOP_SONGS_IN_SET = 3
+
+
+def _tag_anchor(query: str, artist_name: str) -> str:
+    """The tag that goes first: the search itself ("dark ken carson type beat") when it is a type
+    beat search for this artist, else "<artist> type beat"."""
+    exact = tag_mix_service.normalize(query)
+    if exact.endswith("type beat") and f" {artist_name} " in f" {exact} ":
+        return exact
+    return f"{artist_name} type beat"
 
 
 @api_router.post("/tags/generate")
@@ -7636,8 +8992,9 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
         }
         kept_tag_counts, removed_tag_counts = _build_tag_feedback_maps(prior_generations)
         
-        # Extract artist name from query (e.g., "drake type beat" -> "drake")
-        artist_name = _normalize_artist_query(request.query)
+        # Extract artist name from query (e.g., "drake type beat" -> "drake"). Sound words around a
+        # known artist ("dark drake type beat") describe the beat, not the artist.
+        artist_name, tag_profile = tag_mix_service.resolve_artist(_normalize_artist_query(request.query))
         
         # Search YouTube for artist context with exact-name grounding
         youtube_type_beat_tags: list[str] = []
@@ -7742,7 +9099,12 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
         source_status["spotify"] = "spotify_ok" if spotify_type_beat_tags else "spotify_missing_or_failed"
         source_status["soundcloud"] = "soundcloud_ok" if soundcloud_type_beat_tags else "soundcloud_missing_or_failed"
 
-        source_seed_tokens: set[str] = set()
+        top_song_type_beat_tags = tag_mix_service.top_song_tags(tag_profile)
+        source_status["top_songs"] = len(top_song_type_beat_tags)
+        top_song_keys = {_tag_exact_key(tag) for tag in top_song_type_beat_tags[:TOP_SONGS_IN_SET]}
+
+        source_seed_tokens: set[str] = set(tag_mix_service.curated_tokens(tag_profile))
+        source_seed_tokens.update(tag_mix_service.lane_tokens(tag_profile, request.query, artist_name))
         for seed in [*youtube_type_beat_tags, *spotify_type_beat_tags, *soundcloud_type_beat_tags]:
             for token in _tag_exact_key(seed).split():
                 if token in _TAG_NOISE_WORDS or len(token) <= 2:
@@ -7763,19 +9125,28 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             for token in _tag_exact_key(request.query).split()
             if token and token not in _TAG_NOISE_WORDS
         }
+        beat_tokens.update(tag_mix_service.lane_tokens(tag_profile, request.query, artist_name))
         min_publish_score = tag_metrics_service.TAG_MIN_PUBLISH_SCORE
         max_publish_tags = tag_metrics_service.TAG_MAX_PUBLISH_COUNT
 
-        target_count = min(64, max_publish_tags)
+        # About what fits in 500 characters, with some to spare: asking for 50+ invited filler.
+        target_count = 30
         custom_input_tags = [tag.strip() for tag in (request.custom_tags or []) if tag and tag.strip()]
         candidate_pool: list[str] = []
         candidate_source_map: dict[str, str] = {}
+        # Beyond "<song> type beat": the artist's researched tags, name, instrumentals, styles and
+        # close artists (services/tag_mix.py).
+        mix_candidates = tag_mix_service.build_mix_candidates(artist_name, request.query, profile=tag_profile)
+        source_status["artist_profile"] = (tag_profile or {}).get("slug") or "unknown"
+        researched_rank = tag_mix_service.researched_rank(tag_profile)
 
         for source_name, tags in [
-            ("youtube", youtube_type_beat_tags[:28]),
-            ("spotify", spotify_type_beat_tags[:18]),
-            ("soundcloud", soundcloud_type_beat_tags[:18]),
             ("custom", custom_input_tags[:40]),
+            ("top_songs", top_song_type_beat_tags[:8]),
+            *[(source, [tag]) for tag, source in mix_candidates],
+            ("youtube", youtube_type_beat_tags[:12]),
+            ("spotify", spotify_type_beat_tags[:8]),
+            ("soundcloud", soundcloud_type_beat_tags[:8]),
         ]:
             for tag in tags:
                 candidate_pool.append(tag)
@@ -7792,7 +9163,7 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             if key and key not in candidate_source_map:
                 candidate_source_map[key] = "artist_nest"
 
-        unique_candidate_pool = _append_unique_tags([], candidate_pool, max_tags=120)
+        unique_candidate_pool = _append_unique_tags([], candidate_pool, max_tags=140)
         tags_with_sources = [
             (tag, candidate_source_map.get(_tag_exact_key(tag), "candidate"))
             for tag in unique_candidate_pool
@@ -7873,12 +9244,13 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             target_count=target_count,
             candidate_tags_text=candidate_tags_text,
             artist_context=artist_context,
+            profile=tag_profile,
         )
 
         response = await llm_chat(
             system_message=(
                 "You are an expert YouTube SEO specialist for beat producers. "
-                "Only refine from the pre-qualified high-intent candidate pool. Return strict JSON."
+                "Build a varied, relevant tag set, mostly from the pre-qualified candidates. Return strict JSON."
             ),
             user_message=prompt,
             provider=llm_provider,
@@ -8027,13 +9399,14 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             try_push_tag(tag, matched_source, accepted_reason, max_tags=max_publish_tags)
 
         llm_selected_count = len(final_tags)
+        llm_picked_keys = {_tag_exact_key(tag) for tag in final_tags}
 
-        if len(final_tags) < tag_metrics_service.TAG_MIN_PACK_SIZE:
-            for tag in qualified_tags:
-                source = candidate_source_map.get(_tag_exact_key(tag), "qualified_seed")
-                try_push_tag(tag, source, "qualified_seed_fallback", max_tags=max_publish_tags)
-                if len(final_tags) >= tag_metrics_service.TAG_MIN_PACK_SIZE:
-                    break
+        # The model's picks lead, but the final set is chosen from them plus every other
+        # candidate that still clears the publish score once the model's relevance is blended in.
+        # Otherwise a reply of 30 "... type beat" tags left nothing else to balance the list with.
+        for tag in qualified_tags:
+            source = candidate_source_map.get(_tag_exact_key(tag), "qualified_seed")
+            try_push_tag(tag, source, "qualified_seed_fallback", max_tags=max_publish_tags)
 
         # Still short (e.g. an underground artist few people search yet): top up with the most
         # relevant remaining tags. They score lower, so they rank after the proven ones.
@@ -8064,9 +9437,20 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
         for entry in misspelling_entries:
             scored_by_key[_tag_exact_key(entry.get("tag", ""))] = entry
         final_tags = tag_metrics_service.select_tag_set(
-            [{"tag": tag, "score": (scored_by_key.get(_tag_exact_key(tag)) or {}).get("score") or 0} for tag in final_tags],
+            [
+                {
+                    "tag": tag,
+                    "score": ((scored_by_key.get(_tag_exact_key(tag)) or {}).get("score") or 0)
+                    + (LLM_PICK_SELECTION_BONUS if _tag_exact_key(tag) in llm_picked_keys else 0)
+                    + (RESEARCHED_TAG_SELECTION_BONUS if researched_rank.get(tag_mix_service.normalize(tag), 99) < tag_mix_service.RESEARCHED_TOP else 0)
+                    + (TOP_SONG_SELECTION_BONUS if _tag_exact_key(tag) in top_song_keys else 0),
+                    "source": candidate_source_map.get(_tag_exact_key(tag), "llm"),
+                }
+                for tag in final_tags
+            ],
             artist_name=artist_name,
             misspellings=misspelling_entries,
+            anchor=_tag_anchor(request.query, artist_name),
         )
         kept_keys = {_tag_exact_key(tag) for tag in final_tags}
         selected_tags_debug = [entry for entry in selected_tags_debug if _tag_exact_key(entry.get("tag", "")) in kept_keys]
@@ -8075,6 +9459,7 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             "youtube_seed_tags": len(youtube_type_beat_tags),
             "spotify_seed_tags": len(spotify_type_beat_tags),
             "soundcloud_seed_tags": len(soundcloud_type_beat_tags),
+            "top_song_tags": len(top_song_type_beat_tags),
             "custom_input_tags": len(custom_input_tags),
             "qualified_candidates": len(qualified_scored),
             "llm_raw_tags": len(parsed_tags),
@@ -8132,6 +9517,7 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             return tag_gen
 
         await db.tag_generations.insert_one(tag_doc)
+        await _record_reward_activity(current_user['id'])
         
         # Auto check-in for Grow in 120 (same logic as upload)
         try:
@@ -8186,10 +9572,12 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
         raise HTTPException(status_code=500, detail="Failed to generate tags. Please try again.")
 
 # ============ Free tag generator (no account) ============
-# One run per visitor, judged by both their network address and a random id the page keeps
-# in the browser, so clearing one of them isn't enough to go again. After that, the page asks
-# them to sign up. A daily cap across everyone protects the YouTube search quota.
+# A few runs per visitor per day (FREE_TAG_RUNS_PER_DAY, Pacific day), judged by both their
+# network address and a random id the page keeps in the browser, so clearing one of them isn't
+# enough to go again. After that, the page asks them to come back tomorrow or sign up. A daily cap
+# across everyone protects the YouTube search quota. Counting lives in services/free_tag_runs.py.
 FREE_TAG_DAILY_CAP = int(os.environ.get("FREE_TAG_DAILY_CAP", "150"))
+FREE_TAG_RUNS_PER_DAY = max(1, int(os.environ.get("FREE_TAG_RUNS_PER_DAY", "3")))
 # Which model writes free (no-account) tag runs. Grok, so the free page doesn't spend DeepSeek tokens.
 FREE_TAG_LLM_PROVIDER = (os.environ.get("FREE_TAG_LLM_PROVIDER") or "grok").strip().lower()
 
@@ -8205,51 +9593,115 @@ def _free_tag_keys(request: Request, visitor_id: str) -> list[str]:
     return [f"ip:{_hash(_client_ip(request))}", f"visitor:{_hash(visitor_id)}"]
 
 
+FREE_TAGS_USED_MESSAGE = (
+    "You've used today's {n} free tag runs. Come back tomorrow for more, "
+    "or sign up free to get 5 generations every day."
+)
+
+
+def _free_tags_used_error() -> HTTPException:
+    return HTTPException(status_code=402, detail={
+        "code": "free_tags_used",
+        "message": FREE_TAGS_USED_MESSAGE.format(n=FREE_TAG_RUNS_PER_DAY),
+        "runs_left": 0,
+        "runs_per_day": FREE_TAG_RUNS_PER_DAY,
+        "resets_at": _next_pacific_midnight_iso(),
+    })
+
+
+def _next_pacific_midnight_iso(now: Optional[datetime] = None) -> str:
+    """When the free tag runs come back: the next midnight Pacific (the quota day)."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        pacific = ZoneInfo("America/Los_Angeles")
+    except Exception:
+        pacific = timezone(timedelta(hours=-8))
+    local = now.astimezone(pacific)
+    next_day = local.date() + timedelta(days=1)
+    midnight = datetime(next_day.year, next_day.month, next_day.day, tzinfo=pacific)
+    return midnight.astimezone(timezone.utc).isoformat()
+
+
+@api_router.get("/promotions")
+async def get_promotions():
+    """The free Plus offers, for the landing, pricing and dashboard pages. No sign-in needed."""
+    spots_left = 0
+    try:
+        spots_left = await rewards_service.launch_week_spots_left(db)
+    except Exception as exc:
+        logging.error(f"Launch week spots lookup failed: {exc}")
+    return {
+        "launch_week": {
+            "enabled": bool(rewards_service.LAUNCH_WEEK_ENABLED and rewards_service.LAUNCH_WEEK_SPOTS > 0),
+            "spots_total": rewards_service.LAUNCH_WEEK_SPOTS,
+            "spots_left": spots_left,
+            "days": rewards_service.LAUNCH_WEEK_DAYS,
+        },
+        "streak": {
+            "enabled": bool(rewards_service.STREAK_REWARD_ENABLED),
+            "goal_days": rewards_service.STREAK_GOAL_DAYS,
+            "reward_hours": rewards_service.STREAK_REWARD_HOURS,
+        },
+    }
+
+
 @api_router.get("/free-tags/status")
 async def free_tag_status(request: Request, visitor_id: str = ""):
+    """How many free runs this visitor has left today. `used` (no runs left) is kept for older pages."""
     visitor_id = visitor_id[:64]
     keys = _free_tag_keys(request, visitor_id) if visitor_id else _free_tag_keys(request, "")[:1]
-    used = await db.free_tag_uses.find_one({"key": {"$in": keys}}, {"_id": 0, "key": 1})
-    return {"used": bool(used)}
+    try:
+        used_today = await free_tag_runs_service.runs_used_today(db, keys)
+    except Exception as exc:
+        logging.warning(f"Free tag status read failed: {exc}")
+        used_today = 0
+    runs_left = max(0, FREE_TAG_RUNS_PER_DAY - used_today)
+    return {
+        "used": runs_left == 0,
+        "runs_left": runs_left,
+        "runs_per_day": FREE_TAG_RUNS_PER_DAY,
+        "resets_at": _next_pacific_midnight_iso(),
+    }
 
 
 @api_router.post("/free-tags")
 async def free_tag_generate(body: FreeTagRequest, request: Request):
     await _check_rate_limit_persistent(f"free-tags:{_client_ip(request)}", 5, 3600)
     keys = _free_tag_keys(request, body.visitor_id)
-    if await db.free_tag_uses.find_one({"key": {"$in": keys}}, {"_id": 0, "key": 1}):
-        raise HTTPException(status_code=402, detail={
-            "code": "free_tags_used",
-            "message": "You've used your free tag run. Sign up to get 3 more free generations, then pick a plan.",
-        })
-    day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
-    if await db.free_tag_uses.count_documents({"kind": "ip", "created_at": {"$gte": day_start}}) >= FREE_TAG_DAILY_CAP:
+    # Reserve the run before generating, so two tabs can't both take the last one.
+    outcome, day = await free_tag_runs_service.try_reserve_run(
+        db, keys, per_day=FREE_TAG_RUNS_PER_DAY, site_cap=FREE_TAG_DAILY_CAP
+    )
+    if outcome == free_tag_runs_service.USED_UP:
+        raise _free_tags_used_error()
+    if outcome == free_tag_runs_service.BUSY:
         raise HTTPException(status_code=429, detail={
             "code": "free_tags_busy",
             "message": "The free tag generator is busy today. Sign up for free to generate tags now.",
         })
-    now = datetime.now(timezone.utc).isoformat()
-    # Reserve the visitor's one run before generating, so two tabs can't both get one.
-    reserved: list[str] = []
-    try:
-        for key in keys:
-            await db.free_tag_uses.insert_one({"key": key, "kind": key.split(":", 1)[0], "created_at": now})
-            reserved.append(key)
-    except DuplicateKeyError:
-        if reserved:
-            await db.free_tag_uses.delete_many({"key": {"$in": reserved}})
-        raise HTTPException(status_code=402, detail={
-            "code": "free_tags_used",
-            "message": "You've used your free tag run. Sign up to get 3 more free generations, then pick a plan.",
+    if outcome != free_tag_runs_service.RESERVED:
+        raise HTTPException(status_code=503, detail={
+            "code": "free_tags_unavailable",
+            "message": "The free tag generator is unavailable right now. Try again in a minute, or sign up free.",
         })
     guest = {"id": f"guest:{keys[1][-16:]}", "_execute_inline": True, "_guest": True}
     try:
         result = await generate_tags(TagGenerationRequest(query=body.query), current_user=guest)
-    except Exception:
-        # A failed run doesn't count against them.
-        await db.free_tag_uses.delete_many({"key": {"$in": keys}})
+    except BaseException:
+        # A failed (or cancelled) run doesn't count against them.
+        await free_tag_runs_service.release_run(db, keys, day)
         raise
-    return {"query": result.query, "tags": result.tags, "scored_tags": result.scored_tags}
+    try:
+        runs_left = max(0, FREE_TAG_RUNS_PER_DAY - await free_tag_runs_service.runs_used_today(db, keys))
+    except Exception:
+        runs_left = None
+    return {
+        "query": result.query,
+        "tags": result.tags,
+        "scored_tags": result.scored_tags,
+        "runs_left": runs_left,
+        "runs_per_day": FREE_TAG_RUNS_PER_DAY,
+    }
 
 
 SEO_SEARCHES_IP_LIMIT_PER_HOUR = int(os.environ.get("SEO_SEARCHES_IP_LIMIT_PER_HOUR", "60"))
@@ -8284,6 +9736,21 @@ async def seo_searches(request: Request, response: Response, q: str = ""):
     if result.get("suggestions"):
         response.headers["Cache-Control"] = "public, max-age=3600"
     return {"query": result["query"], "suggestions": result["suggestions"], "updated_at": result.get("updated_at")}
+
+
+@api_router.get("/seo/trending")
+async def seo_trending(request: Request, response: Response):
+    """Public: type beat artists rising this week, from the autocomplete demand the tag engine
+    collects (see services/seo_trending.py). Served from a stored snapshot that a background
+    refresh rebuilds every TRENDING_REFRESH_SECONDS (default 12h); a request never calls YouTube."""
+    await _check_rate_limit_persistent(f"seo-trending:{_client_ip(request)}", SEO_SEARCHES_IP_LIMIT_PER_HOUR, 3600)
+    try:
+        payload = await seo_trending_service.current_payload(db)
+    except Exception as exc:
+        logging.warning(f"SEO trending lookup failed: {exc}")
+        payload = seo_trending_service.empty_payload()
+    response.headers["Cache-Control"] = "public, max-age=1800" if payload.get("artists") else "no-store"
+    return payload
 
 
 @api_router.get("/tags/history", response_model=List[TagGenerationResponse])
@@ -8439,6 +9906,59 @@ async def update_tag_history(tag_id: str, request: TagHistoryUpdateRequest, curr
     return TagGenerationResponse(**_sanitize_tag_generation_doc(updated, current_user))
 
 
+@api_router.post("/tags/history/{tag_id}/quality", response_model=TagGenerationResponse)
+async def rate_tag_quality(tag_id: str, request: TagQualityRequest, current_user: dict = Depends(get_current_user)):
+    """Every signed-in user can mark a tag run Good / Fair / Bad. Admins read the mix on /admin/growth."""
+    _enforce_action_rate_limit(
+        f"tag_quality:{current_user['id']}",
+        limit=30,
+        window_seconds=600,
+        detail_message="Thanks — that's enough ratings for now. Try again in a bit.",
+    )
+    existing = await db.tag_generations.find_one(
+        {"id": tag_id, "user_id": current_user["id"]},
+        {"_id": 0, "id": 1, "query": 1},
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Tag generation not found")
+    rated_at = _safe_iso_now()
+    await db.tag_generations.update_one(
+        {"id": tag_id, "user_id": current_user["id"]},
+        {
+            "$set": {
+                "quality_rating": request.rating,
+                "quality_rated_at": rated_at,
+                "quality_user_id": current_user["id"],
+            }
+        },
+    )
+    # Mirror Fair/Bad into the admin inbox so Ops can skim quality without leaving Inbox.
+    if request.rating in ("fair", "bad"):
+        feedback_id = f"tag-quality:{tag_id}"
+        kind = "bug" if request.rating == "bad" else "idea"
+        query = str(existing.get("query") or "").strip()
+        doc = {
+            "id": feedback_id,
+            "user_id": current_user["id"],
+            "username": current_user.get("username"),
+            "kind": kind,
+            "source": "tag_quality",
+            "rating": request.rating,
+            "tag_id": tag_id,
+            "message": f"Tag run rated {request.rating.upper()}" + (f"\nQuery: {query}" if query else ""),
+            "screen": "Tag generator",
+            "platform": "web",
+            "status": "new",
+            "created_at": rated_at,
+        }
+        await db.feedback.update_one({"_id": feedback_id}, {"$setOnInsert": doc}, upsert=True)
+
+    updated = await db.tag_generations.find_one({"id": tag_id, "user_id": current_user["id"]}, {"_id": 0})
+    if updated and isinstance(updated.get("created_at"), str):
+        updated["created_at"] = datetime.fromisoformat(updated["created_at"])
+    return TagGenerationResponse(**_sanitize_tag_generation_doc(updated, current_user))
+
+
 async def _title_run_context(tag_id: str, user_id: str) -> tuple[str, list[dict[str, Any]]]:
     """The artist and scored tags of one of the user's tag runs, for title ideas and checks."""
     run = await db.tag_generations.find_one(
@@ -8502,6 +10022,61 @@ async def delete_tag_history(tag_id: str, current_user: dict = Depends(get_curre
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Tag generation not found")
     return {"message": "Tag generation deleted successfully"}
+
+
+TAG_TEMPLATE_NOT_FOUND = "That tag template doesn't exist."
+
+
+@api_router.get("/tags/templates")
+async def get_tag_templates(current_user: dict = Depends(get_current_user)):
+    """Ready-made tag sets (one per artist and style from the tag set pages) for Upload Studio."""
+    year = tag_mix_service.current_year()
+    return {"year": year, "templates": tag_mix_service.tag_templates(year)}
+
+
+@api_router.post("/tags/templates/{slug}", response_model=TagGenerationResponse)
+async def use_tag_template(slug: str, current_user: dict = Depends(get_current_user)):
+    """Copy a template into the user's tag runs so an upload can use it like any other run.
+
+    Costs no tag run. Picking the same template again returns the copy already saved, as long
+    as its tags are unchanged; an edited copy stays the user's and a fresh copy is made.
+    """
+    template = tag_mix_service.tag_template(slug)
+    if not template:
+        raise HTTPException(status_code=404, detail=TAG_TEMPLATE_NOT_FOUND)
+    tags = template["tags"]
+    existing = await db.tag_generations.find(
+        {"user_id": current_user["id"], "template_slug": template["slug"]},
+        {"_id": 0},
+    ).sort("created_at", -1).limit(10).to_list(10)
+    for doc in existing:
+        if list(doc.get("tags") or []) == tags:
+            if isinstance(doc.get("created_at"), str):
+                doc["created_at"] = datetime.fromisoformat(doc["created_at"])
+            return TagGenerationResponse(**_sanitize_tag_generation_doc(doc, current_user))
+
+    _enforce_action_rate_limit(
+        f"tag_template:{current_user['id']}",
+        limit=30,
+        window_seconds=900,
+        detail_message="Too many templates picked at once. Please wait a few minutes and try again.",
+    )
+    query = f"{template['name'].lower()} type beat"
+    scored_tags = await _rescore_tags(tags=tags, query=query)
+    tag_gen = TagGenerationResponse(
+        user_id=current_user["id"],
+        query=query,
+        tags=tags,
+        scored_tags=scored_tags,
+        excluded_tags=[],
+        feedback_summary={"accepted_count": len(tags), "removed_count": 0, "added_count": 0, "edited_count": 0},
+        template_slug=template["slug"],
+    )
+    tag_doc = tag_gen.model_dump()
+    tag_doc["query_key"] = _normalize_query_key(query)
+    tag_doc["created_at"] = tag_doc["created_at"].isoformat()
+    await db.tag_generations.insert_one(tag_doc)
+    return TagGenerationResponse(**_sanitize_tag_generation_doc(tag_gen.model_dump(), current_user))
 
 
 @api_router.post("/tags/join-ai")
@@ -8665,14 +10240,14 @@ Candidate pool:
         for tag in source_candidates:
             exact_key = _tag_exact_key(tag)
             if exact_key in final_exact_keys:
-                if exact_key and candidate_source_map.get(exact_key, "").startswith(("youtube", "spotify", "soundcloud")):
+                if exact_key and candidate_source_map.get(exact_key, "").startswith(("youtube", "spotify", "soundcloud", "top_songs")):
                     source_hits += 1
                 continue
             if source_hits >= 18 and len(final_tags) >= target_output:
                 break
             before_count = len(final_tags)
             try_push_tag(tag)
-            if len(final_tags) > before_count and candidate_source_map.get(exact_key, "").startswith(("youtube", "spotify", "soundcloud")):
+            if len(final_tags) > before_count and candidate_source_map.get(exact_key, "").startswith(("youtube", "spotify", "soundcloud", "top_songs")):
                 source_hits += 1
 
         for tag in user_candidates:
@@ -8718,7 +10293,7 @@ async def create_description(desc_data: DescriptionCreate, current_user: dict = 
     
     return description
 
-STORE_LINK_KEYS = ("beatstars", "airbit", "store", "website", "linktree")
+STORE_LINK_KEYS = ("beatstars", "traktrain", "airbit", "store", "website", "linktree")
 
 
 def _display_artist(query: str) -> str:
@@ -8918,7 +10493,7 @@ async def upload_image(file: UploadFile = File(...), current_user: dict = Depend
         if not image_bytes:
             raise HTTPException(status_code=400, detail="Empty image file.")
         if len(image_bytes) > effective_max:
-            size_label = "200MB" if file_ext in video_visual_extensions else "12MB"
+            size_label = "200MB" if file_ext in video_visual_extensions else f"{MAX_IMAGE_UPLOAD_BYTES // (1024 * 1024)}MB"
             raise HTTPException(status_code=400, detail=f"File is too large. Max size is {size_label}.")
         detected_ext = _sniff_visual_format(image_bytes[:8192])
         if not detected_ext:
@@ -9241,6 +10816,7 @@ def _attach_growth_to_profile(profile: ProducerProfile, growth_by_user: dict[str
     current_streak = int(growth.get("current_streak") or 0)
     longest_streak = int(growth.get("longest_streak") or 0)
     total_days_completed = int(growth.get("total_days_completed") or 0)
+    # Featured / Beat of the Week hosts get a meaningful tier bump so they sit higher on cards.
     spotlight_score = min(
         999,
         int(profile.views or 0) // 200
@@ -9248,7 +10824,7 @@ def _attach_growth_to_profile(profile: ProducerProfile, growth_by_user: dict[str
         + (current_streak * 5)
         + (longest_streak * 2)
         + (total_days_completed * 3)
-        + (60 if profile.featured else 0)
+        + (120 if profile.featured else 0)
         + (40 if profile.verification_status == "approved" else 0)
     )
     if spotlight_score >= 550:
@@ -9376,6 +10952,8 @@ def _fetch_channel_latest_uploads(youtube_url: str, top_k: int = 5) -> tuple[lis
                     "subscriber_count": int(stats.get("subscriberCount", 0) or 0),
                     "total_views": int(stats.get("viewCount", 0) or 0),
                     "total_videos": int(stats.get("videoCount", 0) or 0),
+                    # The channel's public name, for the producer page (never the Google account's name).
+                    "title": str((items[0].get("snippet") or {}).get("title") or "")[:100],
                 }
                 uploads_playlist_id = items[0].get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads", "")
     except Exception:
@@ -9513,6 +11091,20 @@ async def get_producer_spotlight(response: Response):
     """Get featured, trending, and new producers for the spotlight page."""
     # Profile edits patch the cache right away; don't let phones or proxies hold an older copy.
     response.headers["Cache-Control"] = "no-store"
+    result = await _spotlight_response_without_underground()
+    # Underground profiles sit at the top. They're read separately so admin edits show right away.
+    try:
+        result.underground_producers = await _underground_cards()
+    except Exception as exc:
+        logging.warning(f"Underground list failed: {exc}")
+    try:
+        result.beat_of_week = await _current_beat_of_week()
+    except Exception as exc:
+        logging.warning(f"Beat of the Week failed: {exc}")
+    return result
+
+
+async def _spotlight_response_without_underground() -> SpotlightResponse:
     cached = await _fresh_spotlight_payload()
     if cached is not None:
         return SpotlightResponse(**cached)
@@ -9596,6 +11188,10 @@ async def get_producer_stats(user_id: str, request: Request):
     user_doc = await db.users.find_one({"id": user_id, "deleted": {"$ne": True}}, {"_id": 0, "id": 1})
     if not user_doc:
         raise HTTPException(status_code=404, detail="Producer profile not found.")
+    return await _producer_stats_payload_cached(user_id)
+
+
+async def _producer_stats_payload_cached(user_id: str) -> dict:
     cached = await db.producer_stats_cache.find_one({"user_id": user_id}, {"_id": 0, "payload": 1})
     if cached and isinstance(cached.get("payload"), dict) and "email" not in ((cached["payload"].get("channel") or {})):
         return cached["payload"]
@@ -9603,6 +11199,73 @@ async def get_producer_stats(user_id: str, request: Request):
     await _ensure_producer_youtube_channel_id(user_id)
     payload = await _compute_producer_stats_payload(user_id)
     return _serialize_for_cache(payload)
+
+
+async def _find_page_producer(handle: str) -> Optional[dict]:
+    """The account a /producer/<name> address points at: the exact producer name first, then the same
+    name in any case when only one account has it, then an account id. Accounts still on a name
+    they haven't picked yet (Google sign-ups) get no page."""
+    handle = producer_page_service.clean_handle(handle)
+    if not handle:
+        return None
+    fields = {"_id": 0, "id": 1, "username": 1, "created_at": 1, "needs_producer_name": 1}
+    active = {"deleted": {"$ne": True}}
+    user_doc = await db.users.find_one({"username": handle, **active}, fields)
+    if not user_doc:
+        rows = await db.users.find(
+            {"username": producer_page_service.case_insensitive_query(handle), **active}, fields
+        ).to_list(2)
+        user_doc = rows[0] if len(rows) == 1 else None
+    if not user_doc:
+        user_doc = await db.users.find_one({"id": handle, **active}, fields)
+    if not user_doc or user_doc.get("needs_producer_name"):
+        return None
+    return user_doc
+
+
+@api_router.get("/producers/page/{handle}")
+async def get_producer_page(handle: str, request: Request, response: Response):
+    """A producer's public page: their Spotlight profile, rank and, with a YouTube channel, its public
+    numbers, recent uploads and daily totals for a graph. Works signed out; nothing private."""
+    _enforce_action_rate_limit(
+        f"producer_page:{_client_ip(request)}", limit=120, window_seconds=600,
+        detail_message="Too many requests. Please wait a moment.",
+    )
+    user_doc = await _find_page_producer(handle)
+    profile_doc = await db.producer_profiles.find_one({"user_id": user_doc["id"]}, {"_id": 0}) if user_doc else None
+    if not user_doc or not profile_doc:
+        raise HTTPException(status_code=404, detail="Producer not found.")
+    user_id = user_doc["id"]
+
+    growth = await db.growth_streaks.find_one({"user_id": user_id}, {"_id": 0}) or {}
+    built = await _build_spotlight_profiles([profile_doc], {user_id: growth})
+    card = built[0].model_dump() if built else {}
+    profile = {**profile_doc, **card, "social_links": profile_doc.get("social_links") or {}}
+
+    try:
+        stats_payload = await _producer_stats_payload_cached(user_id)
+    except HTTPException:
+        stats_payload = None
+    except Exception as exc:
+        logging.warning(f"Producer page stats failed for {user_id}: {exc}")
+        stats_payload = None
+    history = await db[producer_page_service.HISTORY].find(
+        {"user_id": user_id}, {"_id": 0, "day": 1, "subscribers": 1, "views": 1, "videos": 1}
+    ).sort("day", -1).to_list(producer_page_service.HISTORY_DAYS)
+    cached = await db.spotlight_cache.find_one({"key": "global"}, {"_id": 0, "payload.all_producers.user_id": 1})
+    rank = producer_page_service.spotlight_rank((cached or {}).get("payload"), user_id)
+    claimed = await db[underground_service.PROFILES].find_one(
+        {"claimed_by": user_id, "hidden": {"$ne": True}}, {"_id": 0, "slug": 1}
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return producer_page_service.build_page(
+        profile=profile,
+        stats_payload=stats_payload,
+        history=history,
+        member_since=user_doc.get("created_at"),
+        rank=rank,
+        underground_slug=(claimed or {}).get("slug"),
+    )
 
 @api_router.put("/producers/me", response_model=ProducerProfile)
 async def update_my_producer_profile(
@@ -9840,7 +11503,7 @@ async def _apply_top_beat_url_from_profile_form(user_id: str, url: str) -> None:
             "video_id": video_id,
             "url": f"https://www.youtube.com/watch?v={video_id}",
             "thumbnail": f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg",
-            "title": "Top beat",
+            "title": await asyncio.to_thread(_youtube_video_title, video_id) or "Top beat",
         }
     else:
         # Any other https page (BeatStars, SoundCloud…) is shown as a link to open.
@@ -10076,29 +11739,54 @@ async def upload_producer_avatar(
     return {"avatar_url": avatar_data_url}
 
 
+BANNER_MAX_BYTES = 10 * 1024 * 1024
+
+
+def _banner_url_from_bytes(image_bytes: bytes, crop: Optional[tuple[float, float, float, float]]) -> str:
+    """The part of the photo the producer picked as a 4:1 banner, or the old shrink-to-fit
+    when no crop was sent (app builds from before the banner cropper)."""
+    if crop is None:
+        return _image_data_url_from_bytes(image_bytes, max_dimensions=(1440, 360), fit="contain", quality=78)
+    try:
+        return banner_crop_service.cropped_banner_data_url(image_bytes, crop)
+    except banner_crop_service.BannerCropError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _banner_crop_from_form(
+    crop_x: Optional[float], crop_y: Optional[float], crop_w: Optional[float], crop_h: Optional[float]
+) -> Optional[tuple[float, float, float, float]]:
+    try:
+        return banner_crop_service.parse_crop(crop_x, crop_y, crop_w, crop_h)
+    except banner_crop_service.BannerCropError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @api_router.post("/producers/banner")
 async def upload_producer_banner(
     file: UploadFile = File(...),
+    crop_x: Optional[float] = Form(None),
+    crop_y: Optional[float] = Form(None),
+    crop_w: Optional[float] = Form(None),
+    crop_h: Optional[float] = Form(None),
     current_user: dict = Depends(get_current_user)
 ):
-    """Upload a profile banner and return a data URL that can be saved in profile."""
+    """Upload a profile banner and return a data URL that can be saved in profile.
+
+    crop_x/crop_y/crop_w/crop_h are the part of the photo the producer picked in the banner
+    cropper, as fractions of the upright photo."""
     allowed_types = {"image/jpeg", "image/png", "image/webp"}
     if file.content_type not in allowed_types:
         raise HTTPException(status_code=400, detail="Invalid image type. Use JPG, PNG, or WEBP.")
+    crop = _banner_crop_from_form(crop_x, crop_y, crop_w, crop_h)
 
-    MAX_SIZE = 4 * 1024 * 1024
-    image_bytes = await file.read(MAX_SIZE + 1)
+    image_bytes = await file.read(BANNER_MAX_BYTES + 1)
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Empty image file.")
-    if len(image_bytes) > MAX_SIZE:
-        raise HTTPException(status_code=400, detail="Image too large. Max size is 4MB.")
+    if len(image_bytes) > BANNER_MAX_BYTES:
+        raise HTTPException(status_code=400, detail="Image too large. Max size is 10MB.")
 
-    banner_data_url = _image_data_url_from_bytes(
-        image_bytes,
-        max_dimensions=(1440, 360),
-        fit="contain",
-        quality=78,
-    )
+    banner_data_url = _banner_url_from_bytes(image_bytes, crop)
     await db.producer_profiles.update_one(
         {"user_id": current_user["id"]},
         {"$set": {"banner_url": banner_data_url, "updated_at": datetime.now(timezone.utc)}},
@@ -10327,7 +12015,439 @@ async def admin_list_verification(status: str = "pending", current_user: dict = 
         raise HTTPException(status_code=403, detail="Only admins can review verification applications.")
     return {"applications": await _verification_applications(status)}
 
+# ============ Underground producers ============
+# Profiles the admin makes for producers he found. They show at the top of Spotlight with a
+# verified check; the real producer claims theirs and the admin approves the claim.
+
+UNDERGROUND_CACHE_SECONDS = 30
+_underground_cards_cache: dict[str, Any] = {"at": 0.0, "cards": None}
+
+
+def _invalidate_underground_cache() -> None:
+    _underground_cards_cache["cards"] = None
+
+
+def _require_admin(current_user: dict) -> None:
+    if not _is_admin_user(current_user):
+        raise HTTPException(status_code=403, detail="Admin access required.")
+
+
+async def _underground_owner_profiles(docs: list[dict]) -> dict[str, dict]:
+    """Claimed owners' own Spotlight profiles, for owners whose accounts still exist."""
+    owner_ids = [d["claimed_by"] for d in docs if d.get("claimed_by")]
+    if not owner_ids:
+        return {}
+    users = await db.users.find(
+        {"id": {"$in": owner_ids}, "deleted": {"$ne": True}}, {"_id": 0, "id": 1, "username": 1}
+    ).to_list(len(owner_ids))
+    live = {u["id"]: u for u in users}
+    profiles = await db.producer_profiles.find(
+        {"user_id": {"$in": list(live)}}, {"_id": 0, **{k: 1 for k in SPOTLIGHT_PROFILE_PROJECTION if k != "_id"}}
+    ).to_list(len(live) or 1)
+    out = {}
+    for profile in profiles:
+        user = live.get(profile.get("user_id")) or {}
+        profile["username"] = profile.get("username") or user.get("username")
+        out[profile["user_id"]] = profile
+    for user_id, user in live.items():
+        out.setdefault(user_id, {"user_id": user_id, "username": user.get("username")})
+    return out
+
+
+async def _underground_card_models(docs: list[dict]) -> list[ProducerProfile]:
+    owners = await _underground_owner_profiles(docs)
+    cards = []
+    for doc in sorted(docs, key=underground_service.sort_key):
+        owner = owners.get(doc.get("claimed_by")) if doc.get("claimed_by") else None
+        payload = underground_service.card(doc, owner)
+        payload["avatar_url"] = _normalize_spotlight_avatar_url(payload.get("avatar_url"))
+        payload = {k: v for k, v in payload.items() if v is not None}
+        cards.append(ProducerProfile(**payload))
+    return cards
+
+
+async def _underground_cards() -> list[ProducerProfile]:
+    """Visible Underground profiles in the admin's order, cached briefly (Spotlight loads them on every visit)."""
+    now = time.monotonic()
+    cached = _underground_cards_cache.get("cards")
+    if cached is not None and now - _underground_cards_cache["at"] < UNDERGROUND_CACHE_SECONDS:
+        return cached
+    docs = await db[underground_service.PROFILES].find({"hidden": {"$ne": True}}, {"_id": 0}).to_list(100)
+    cards = await _underground_card_models(docs)
+    _underground_cards_cache.update({"at": now, "cards": cards})
+    return cards
+
+
+async def _underground_by_slug(slug: str) -> dict:
+    doc = await db[underground_service.PROFILES].find_one(
+        {"slug": (slug or "").strip().lower(), "hidden": {"$ne": True}}, {"_id": 0}
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="That producer page doesn't exist.")
+    return doc
+
+
+@api_router.get("/underground")
+async def list_underground_producers():
+    return {"producers": [card.model_dump(mode="json") for card in await _underground_cards()]}
+
+
+@api_router.get("/underground/{slug}")
+async def get_underground_producer(slug: str):
+    doc = await _underground_by_slug(slug)
+    cards = await _underground_card_models([doc])
+    return {"profile": cards[0].model_dump(mode="json")}
+
+
+@api_router.get("/underground/{slug}/claim")
+async def get_my_underground_claim(slug: str, current_user: dict = Depends(get_current_user)):
+    doc = await _underground_by_slug(slug)
+    claim = await db[underground_service.CLAIMS].find_one(
+        {"profile_id": doc["id"], "user_id": current_user["id"]}, {"_id": 0}, sort=[("created_at", -1)]
+    )
+    return {
+        "claim": underground_service.public_claim(claim),
+        "owns": doc.get("claimed_by") == current_user["id"],
+    }
+
+
+@api_router.post("/underground/{slug}/claim")
+async def claim_underground_producer(
+    slug: str, request: UndergroundClaimRequest, current_user: dict = Depends(get_current_user)
+):
+    """A producer asks to own the Underground profile made for them. The admin reviews every claim."""
+    _enforce_action_rate_limit(
+        f"underground_claim:{current_user['id']}", limit=5, window_seconds=3600,
+        detail_message="Too many claim requests. Please try again later.",
+    )
+    doc = await _underground_by_slug(slug)
+    if doc.get("claimed_by") == current_user["id"]:
+        raise HTTPException(status_code=409, detail="This profile is already yours.")
+    if doc.get("claimed_by"):
+        raise HTTPException(status_code=409, detail="This profile has already been claimed.")
+    owns_other = await db[underground_service.PROFILES].find_one({"claimed_by": current_user["id"]}, {"_id": 0, "id": 1})
+    if owns_other:
+        raise HTTPException(status_code=409, detail="Your account already owns an Underground profile.")
+    pending = await db[underground_service.CLAIMS].find_one(
+        {"profile_id": doc["id"], "user_id": current_user["id"], "status": "pending"}, {"_id": 0}
+    )
+    if pending:
+        return {"claim": underground_service.public_claim(pending)}
+    claim = {
+        "id": uuid.uuid4().hex,
+        "profile_id": doc["id"],
+        "slug": doc.get("slug"),
+        "user_id": current_user["id"],
+        "username": current_user.get("username"),
+        "message": request.message,
+        "proof_url": request.proof_url,
+        "status": "pending",
+        "note": None,
+        "created_at": datetime.now(timezone.utc),
+    }
+    await db[underground_service.CLAIMS].insert_one(dict(claim))
+    return {"claim": underground_service.public_claim(claim)}
+
+
+async def _admin_underground_view(doc: dict) -> dict:
+    owner_name = None
+    if doc.get("claimed_by"):
+        owner = await db.users.find_one({"id": doc["claimed_by"]}, {"_id": 0, "username": 1})
+        owner_name = (owner or {}).get("username")
+    pending = await db[underground_service.CLAIMS].count_documents({"profile_id": doc["id"], "status": "pending"})
+    return underground_service.admin_view(doc, claimed_by_username=owner_name, pending_claims=pending)
+
+
+async def _unique_underground_slug(wanted: str, *, exclude_id: Optional[str] = None) -> str:
+    base = underground_slugify(wanted) or "producer"
+    for n in range(0, 50):
+        candidate = base if n == 0 else f"{base[:36]}-{n + 1}"
+        query: dict[str, Any] = {"slug": candidate}
+        if exclude_id:
+            query["id"] = {"$ne": exclude_id}
+        if not await db[underground_service.PROFILES].find_one(query, {"_id": 0, "id": 1}):
+            return candidate
+    return f"{base[:30]}-{uuid.uuid4().hex[:6]}"
+
+
+def _underground_fields(request: UndergroundProfileUpdate) -> dict:
+    fields = request.model_dump(exclude_unset=True, exclude={"slug"})
+    if "samples" in fields and fields["samples"] is not None:
+        fields["samples"] = [{"title": s["title"] or "Beat", "url": s["url"]} for s in fields["samples"]]
+    return {k: v for k, v in fields.items() if v is not None}
+
+
+@api_router.get("/admin/underground")
+async def admin_list_underground(current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    docs = await db[underground_service.PROFILES].find({}, {"_id": 0}).to_list(500)
+    docs.sort(key=underground_service.sort_key)
+    owner_ids = [d["claimed_by"] for d in docs if d.get("claimed_by")]
+    owners = {
+        u["id"]: u.get("username")
+        for u in await db.users.find({"id": {"$in": owner_ids}}, {"_id": 0, "id": 1, "username": 1}).to_list(len(owner_ids) or 1)
+    } if owner_ids else {}
+    pending_rows = await db[underground_service.CLAIMS].find({"status": "pending"}, {"_id": 0, "profile_id": 1}).to_list(1000)
+    pending_by_profile: dict[str, int] = {}
+    for row in pending_rows:
+        pending_by_profile[row.get("profile_id")] = pending_by_profile.get(row.get("profile_id"), 0) + 1
+    return {
+        "profiles": [
+            underground_service.admin_view(
+                d, claimed_by_username=owners.get(d.get("claimed_by")), pending_claims=pending_by_profile.get(d["id"], 0)
+            )
+            for d in docs
+        ],
+        "claims_pending": len(pending_rows),
+    }
+
+
+@api_router.post("/admin/underground")
+async def admin_create_underground(request: UndergroundProfileCreate, current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    now = datetime.now(timezone.utc)
+    doc = {
+        "id": uuid.uuid4().hex,
+        "slug": await _unique_underground_slug(request.slug or request.username),
+        "avatar_url": "", "banner_url": "", "bio": "", "social_links": {}, "tags": [],
+        "top_beat_url": "", "samples": [], "hidden": False, "position": 0,
+        **_underground_fields(request),
+        "claimed_by": None,
+        "created_by": current_user["id"],
+        "created_at": now,
+        "updated_at": now,
+    }
+    await db[underground_service.PROFILES].insert_one(dict(doc))
+    _invalidate_underground_cache()
+    return await _admin_underground_view(doc)
+
+
+@api_router.patch("/admin/underground/{profile_id}")
+async def admin_update_underground(
+    profile_id: str, request: UndergroundProfileUpdate, current_user: dict = Depends(get_current_user)
+):
+    _require_admin(current_user)
+    doc = await db[underground_service.PROFILES].find_one({"id": profile_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Profile not found.")
+    fields = _underground_fields(request)
+    if doc.get("claimed_by"):
+        blocked = set(fields) - underground_service.CLAIMED_ADMIN_FIELDS
+        if blocked or request.slug is not None:
+            raise HTTPException(status_code=409, detail="This producer claimed their profile, so they edit it now. You can still hide it or move it.")
+    if request.slug is not None and request.slug != doc.get("slug"):
+        fields["slug"] = await _unique_underground_slug(request.slug or fields.get("username") or doc.get("username"), exclude_id=profile_id)
+    fields["updated_at"] = datetime.now(timezone.utc)
+    await db[underground_service.PROFILES].update_one({"id": profile_id}, {"$set": fields})
+    doc.update(fields)
+    _invalidate_underground_cache()
+    return await _admin_underground_view(doc)
+
+
+@api_router.delete("/admin/underground/{profile_id}")
+async def admin_delete_underground(profile_id: str, current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    result = await db[underground_service.PROFILES].delete_one({"id": profile_id})
+    if not getattr(result, "deleted_count", 0):
+        raise HTTPException(status_code=404, detail="Profile not found.")
+    await db[underground_service.CLAIMS].delete_many({"profile_id": profile_id, "status": "pending"})
+    _invalidate_underground_cache()
+    return {"ok": True}
+
+
+@api_router.post("/admin/underground/image")
+async def admin_underground_image(
+    file: UploadFile = File(...),
+    kind: str = Form("avatar"),
+    crop_x: Optional[float] = Form(None),
+    crop_y: Optional[float] = Form(None),
+    crop_w: Optional[float] = Form(None),
+    crop_h: Optional[float] = Form(None),
+    current_user: dict = Depends(get_current_user),
+):
+    """Shrink a picture for an Underground profile and return it as a data URL (saved with the profile).
+    A banner can carry the crop picked in the banner cropper."""
+    _require_admin(current_user)
+    if kind not in {"avatar", "banner"}:
+        raise HTTPException(status_code=400, detail="kind must be avatar or banner.")
+    if file.content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(status_code=400, detail="Invalid image type. Use JPG, PNG, or WEBP.")
+    crop = _banner_crop_from_form(crop_x, crop_y, crop_w, crop_h) if kind == "banner" else None
+    max_size = BANNER_MAX_BYTES if kind == "banner" else 4 * 1024 * 1024
+    image_bytes = await file.read(max_size + 1)
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Empty image file.")
+    if len(image_bytes) > max_size:
+        raise HTTPException(status_code=400, detail=f"Image too large. Max size is {max_size // (1024 * 1024)}MB.")
+    if kind == "avatar":
+        url = _image_data_url_from_bytes(image_bytes, max_dimensions=(256, 256), fit="cover", quality=80)
+    else:
+        url = _banner_url_from_bytes(image_bytes, crop)
+    return {"url": url}
+
+
+@api_router.get("/admin/underground/claims")
+async def admin_list_underground_claims(status: str = "pending", current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    if status == "all":
+        query: dict[str, Any] = {}
+    elif status in underground_service.CLAIM_STATUSES:
+        query = {"status": status}
+    else:
+        raise HTTPException(status_code=400, detail="Status must be pending, approved, rejected or all.")
+    direction = 1 if status == "pending" else -1
+    claims = await db[underground_service.CLAIMS].find(query, {"_id": 0}).sort("created_at", direction).to_list(200)
+    profile_ids = list({c.get("profile_id") for c in claims})
+    user_ids = list({c.get("user_id") for c in claims})
+    profiles = {
+        p["id"]: p for p in await db[underground_service.PROFILES].find(
+            {"id": {"$in": profile_ids}}, {"_id": 0, "id": 1, "slug": 1, "username": 1, "avatar_url": 1}
+        ).to_list(len(profile_ids) or 1)
+    } if profile_ids else {}
+    users = {
+        u["id"]: u for u in await db.users.find(
+            {"id": {"$in": user_ids}}, {"_id": 0, "id": 1, "username": 1, "email": 1}
+        ).to_list(len(user_ids) or 1)
+    } if user_ids else {}
+    return {
+        "claims": [
+            underground_service.admin_claim(c, profile=profiles.get(c.get("profile_id")), user=users.get(c.get("user_id")))
+            for c in claims
+        ]
+    }
+
+
+@api_router.post("/admin/underground/claims/{claim_id}/review")
+async def admin_review_underground_claim(
+    claim_id: str, request: UndergroundClaimReview, current_user: dict = Depends(get_current_user)
+):
+    """Approve or reject a claim. Approving links the profile to the producer's account."""
+    _require_admin(current_user)
+    action = (request.action or "").strip().lower()
+    if action not in {"approve", "reject"}:
+        raise HTTPException(status_code=400, detail="Action must be 'approve' or 'reject'.")
+    claim = await db[underground_service.CLAIMS].find_one({"id": claim_id}, {"_id": 0})
+    if not claim:
+        raise HTTPException(status_code=404, detail="Claim not found.")
+    if claim.get("status") != "pending":
+        raise HTTPException(status_code=409, detail="This claim was already reviewed.")
+    now = datetime.now(timezone.utc)
+    note = (request.note or "").strip() or None
+    user_id = claim.get("user_id")
+
+    if action == "approve":
+        doc = await db[underground_service.PROFILES].find_one({"id": claim.get("profile_id")}, {"_id": 0})
+        if not doc:
+            raise HTTPException(status_code=404, detail="That profile was deleted.")
+        if doc.get("claimed_by") and doc["claimed_by"] != user_id:
+            raise HTTPException(status_code=409, detail="This profile was already claimed by someone else.")
+        user_doc = await db.users.find_one({"id": user_id, "deleted": {"$ne": True}}, {"_id": 0, "id": 1, "username": 1})
+        if not user_doc:
+            raise HTTPException(status_code=409, detail="That account no longer exists.")
+        owns_other = await db[underground_service.PROFILES].find_one(
+            {"claimed_by": user_id, "id": {"$ne": doc["id"]}}, {"_id": 0, "id": 1}
+        )
+        if owns_other:
+            raise HTTPException(status_code=409, detail="That account already owns another Underground profile.")
+        # Only link it if nobody else got there first.
+        linked = await db[underground_service.PROFILES].update_one(
+            {"id": doc["id"], "$or": [{"claimed_by": None}, {"claimed_by": {"$exists": False}}, {"claimed_by": user_id}]},
+            {"$set": {"claimed_by": user_id, "claimed_at": now, "updated_at": now}},
+        )
+        if not getattr(linked, "matched_count", 0):
+            raise HTTPException(status_code=409, detail="This profile was already claimed by someone else.")
+        own = await db.producer_profiles.find_one({"user_id": user_id}, {"_id": 0}) or {}
+        updates = underground_service.claim_profile_updates(doc, own)
+        updates.update({
+            "verification_status": "approved",
+            "verification_note": "Claimed their Underground profile.",
+            "verified_at": now,
+            "underground_slug": doc.get("slug"),
+            "updated_at": now,
+        })
+        await db.producer_profiles.update_one(
+            {"user_id": user_id},
+            {"$set": updates, "$setOnInsert": {"user_id": user_id, "username": user_doc.get("username"), "created_at": now}},
+            upsert=True,
+        )
+        top_beat_url = underground_service.needs_top_beat(doc, own)
+        if top_beat_url:
+            try:
+                await _apply_top_beat_url_from_profile_form(user_id, top_beat_url)
+            except Exception as exc:
+                logging.warning(f"Underground claim top beat copy failed for {user_id}: {exc}")
+        await db[underground_service.CLAIMS].update_many(
+            {"profile_id": doc["id"], "status": "pending", "id": {"$ne": claim_id}},
+            {"$set": {"status": "rejected", "note": "Another claim for this profile was approved.", "reviewed_at": now}},
+        )
+        await db.producer_stats_cache.delete_many({"user_id": user_id})
+        await _patch_spotlight_cache_profile(user_id)
+
+    await db[underground_service.CLAIMS].update_one(
+        {"id": claim_id},
+        {"$set": {"status": "approved" if action == "approve" else "rejected", "note": note,
+                  "reviewed_at": now, "reviewed_by": current_user["id"]}},
+    )
+    _invalidate_underground_cache()
+    claim.update({"status": "approved" if action == "approve" else "rejected", "note": note, "reviewed_at": now})
+    return {"claim": underground_service.public_claim(claim)}
+
+
 # ============ Feedback: bug reports and feature ideas ============
+
+class LaunchFeedbackRequest(BaseModel):
+    worked: str = Field(default="", max_length=1000)
+    improve: str = Field(default="", max_length=1000)
+    broken: str = Field(default="", max_length=1000)
+
+
+async def _launch_feedback_user(current_user: dict) -> dict:
+    user = await db.users.find_one({"id": current_user["id"]})
+    if not user or not user.get("launch_week_granted_at"):
+        raise HTTPException(status_code=403, detail="This survey is for launch-week recipients.")
+    return user
+
+
+@api_router.get("/feedback/launch-week")
+async def launch_feedback_status(current_user: dict = Depends(get_current_user)):
+    user = await db.users.find_one({"id": current_user["id"]}) or {}
+    if not user.get("launch_week_granted_at") or user.get("launch_feedback_dismissed"):
+        return {"eligible": False}
+    granted = rewards_service._parse_time(user.get("launch_week_granted_at"))
+    # Give new signups a day to try the product before asking for an opinion.
+    if not granted or datetime.now(timezone.utc) - granted < timedelta(days=1):
+        return {"eligible": False}
+    sent = await db.feedback.find_one({"_id": f"launch-week:{current_user['id']}"}, {"_id": 1})
+    return {"eligible": not bool(sent)}
+
+
+@api_router.post("/feedback/launch-week/dismiss")
+async def dismiss_launch_feedback(current_user: dict = Depends(get_current_user)):
+    await _launch_feedback_user(current_user)
+    await db.users.update_one({"id": current_user["id"]}, {"$set": {"launch_feedback_dismissed": True}})
+    return {"ok": True}
+
+
+@api_router.post("/feedback/launch-week")
+async def send_launch_feedback(req: LaunchFeedbackRequest, current_user: dict = Depends(get_current_user)):
+    user = await _launch_feedback_user(current_user)
+    answers = {key: getattr(req, key).strip() for key in ("worked", "improve", "broken")}
+    if len("".join(answers.values())) < 5:
+        raise HTTPException(status_code=422, detail="Please share at least five characters of feedback.")
+    _enforce_action_rate_limit(f"feedback:{current_user['id']}", limit=10, window_seconds=3600,
+                               detail_message="Thanks, that's plenty for now. Try again in a bit.")
+    feedback_id = f"launch-week:{current_user['id']}"
+    labels = {"worked": "What worked well", "improve": "What could be better", "broken": "What broke or needs fixing"}
+    doc = {
+        "id": feedback_id, "user_id": current_user["id"], "username": user.get("username"),
+        "kind": "bug" if answers["broken"] else "idea", "source": "launch_week",
+        "answers": answers, "message": "\n\n".join(f"{labels[k]}:\n{v}" for k, v in answers.items() if v),
+        "screen": "Free Plus week feedback", "platform": "web", "status": "new", "created_at": _safe_iso_now(),
+    }
+    # Mongo's unique _id makes retries and submissions from multiple tabs idempotent.
+    await db.feedback.update_one({"_id": feedback_id}, {"$setOnInsert": doc}, upsert=True)
+    return {"ok": True, "id": feedback_id}
+
 
 class FeedbackRequest(BaseModel):
     kind: Literal["bug", "idea"]
@@ -10337,6 +12457,13 @@ class FeedbackRequest(BaseModel):
     app_version: Optional[str] = Field(default=None, max_length=40)
     platform: Optional[str] = Field(default=None, max_length=20)
     device: Optional[str] = Field(default=None, max_length=120)
+
+
+class ContactRequest(BaseModel):
+    """Public Contact form — delivered with the same SMTP/SendGrid path as Beat of the Week."""
+    name: str = Field(min_length=1, max_length=80)
+    email: str = Field(min_length=3, max_length=254)
+    message: str = Field(min_length=10, max_length=4000)
 
 
 class FeedbackUpdateRequest(BaseModel):
@@ -10365,6 +12492,45 @@ async def send_feedback(req: FeedbackRequest, current_user: dict = Depends(get_c
     }
     await db.feedback.insert_one(doc)
     return {"ok": True, "id": doc["id"]}
+
+
+@api_router.get("/contact")
+async def contact_info():
+    """Public Contact page: the inbox Beat of the Week replies land in, and whether the form can send."""
+    email = (CONTACT_EMAIL or "").strip()
+    return {
+        "email": email if "@" in email else None,
+        "form_enabled": _email_sending_configured() and "@" in email,
+    }
+
+
+@api_router.post("/contact")
+async def send_contact(req: ContactRequest, request: Request):
+    """Public Contact form. Uses the same SMTP/SendGrid sender as Beat of the Week congrats emails."""
+    await _check_rate_limit_persistent(f"contact:{_client_ip(request)}", 5, 3600)
+    to_email = (CONTACT_EMAIL or "").strip()
+    if not to_email or "@" not in to_email:
+        raise HTTPException(status_code=503, detail="Contact email isn't set up yet. Try again later.")
+    if not _email_sending_configured():
+        raise HTTPException(status_code=503, detail="Email sending isn't set up on the server yet.")
+    try:
+        from_email = _normalize_email(req.email)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not from_email:
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+    name = " ".join((req.name or "").split()).strip() or "Visitor"
+    body = (req.message or "").strip()
+    subject = f"SendMyBeat contact: {name}"
+    text = (
+        f"Name: {name}\n"
+        f"Reply-to: {from_email}\n"
+        f"\n{body}\n"
+    )
+    sent = await _send_account_email(to_email, subject, text, reply_to=from_email)
+    if not sent:
+        raise HTTPException(status_code=502, detail="Couldn't send that message. Email us directly or try again later.")
+    return {"ok": True}
 
 
 @api_router.get("/feedback/mine")
@@ -10406,10 +12572,12 @@ async def admin_inbox_summary(current_user: dict = Depends(get_current_user)):
         db.feedback.count_documents({"kind": "idea", "status": open_statuses}),
         db.producer_profiles.count_documents({"verification_status": "pending"}),
     )
+    underground_pending = await db[underground_service.CLAIMS].count_documents({"status": "pending"})
     return {
         "bugs": {"new": bugs_new, "open": bugs_open},
         "ideas": {"new": ideas_new, "open": ideas_open},
         "verification": {"pending": verification_pending},
+        "underground": {"pending": underground_pending},
     }
 
 
@@ -10471,9 +12639,9 @@ async def check_thumbnail(
         await _guard_heavy_feature(current_user=current_user, feature_key="thumbnail_check", job_type="thumbnail_check")
         _enforce_action_rate_limit(
             f"thumbnail_check:{current_user['id']}",
-            limit=8,
+            limit=THUMBNAIL_CHECK_LIMIT_PER_10_MIN,
             window_seconds=600,
-            detail_message="Too many thumbnail check requests. Please wait a few minutes.",
+            detail_message="You've checked a lot of thumbnails. Please wait a few minutes.",
         )
 
         if not title.strip() or not tags.strip() or not description.strip():
@@ -10490,11 +12658,14 @@ async def check_thumbnail(
             allowed_types = {"image/jpeg", "image/png", "image/webp"}
             if file.content_type not in allowed_types:
                 raise HTTPException(status_code=400, detail="Invalid image type. Use JPG, PNG, or WEBP.")
-            image_bytes = await file.read(MAX_IMAGE_UPLOAD_BYTES + 1)
+            image_bytes = await file.read(MAX_THUMBNAIL_CHECK_BYTES + 1)
             if not image_bytes:
                 raise HTTPException(status_code=400, detail="No image provided for thumbnail check.")
-            if len(image_bytes) > MAX_IMAGE_UPLOAD_BYTES:
-                raise HTTPException(status_code=400, detail="Image is too large. Max size is 12MB.")
+            if len(image_bytes) > MAX_THUMBNAIL_CHECK_BYTES:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Image is too large. Max size is {MAX_THUMBNAIL_CHECK_BYTES // (1024 * 1024)}MB.",
+                )
             image_bytes_b64 = base64.b64encode(image_bytes).decode("utf-8")
             image_mime = file.content_type or image_mime
         elif safe_image_file_id:
@@ -10527,12 +12698,34 @@ async def check_thumbnail(
         raise HTTPException(status_code=500, detail="Failed to queue thumbnail check. Please try again.")
 
 
+@lru_cache(maxsize=16)
+def _youtube_watermark_spec_cached(width: int, height: int) -> dict[str, Any]:
+    return watermark_service.watermark_spec(
+        width, height, font_file=YOUTUBE_WATERMARK_FONT_FILE, text=YOUTUBE_WATERMARK_TEXT,
+    )
+
+
+@api_router.get("/youtube/watermark-spec")
+async def youtube_watermark_spec(width: int, height: int):
+    """Watermark geometry and text picture for one output size, for the browser to draw into
+    visualizer videos (then the server can copy the video instead of re-encoding it)."""
+    if not (16 <= width <= 4096 and 16 <= height <= 4096):
+        raise HTTPException(status_code=400, detail="width and height must be between 16 and 4096.")
+    # Geometry for the size the server will actually output. When the server scales the video
+    # (YOUTUBE_RENDER_MAX_HEIGHT), the sizes differ and the browser leaves the watermark to it.
+    out_w, out_h = _resolve_youtube_render_dimensions({"target_w": int(width), "target_h": int(height)})
+    spec = await asyncio.to_thread(_youtube_watermark_spec_cached, out_w, out_h)
+    return {"spec": spec}
+
+
 # ============ YouTube Upload Routes ============
 @api_router.post("/youtube/upload")
 async def upload_to_youtube(
     title: str = Form(...),
-    description_id: str = Form(...),
+    description_id: Optional[str] = Form(None),
     tags_id: str = Form(None),
+    tags: Optional[str] = Form(None),
+    quick_upload: bool = Form(False),
     privacy_status: str = Form("public"),
     audio_file_id: str = Form(...),
     image_file_id: str = Form(...),
@@ -10583,7 +12776,7 @@ async def upload_to_youtube(
         payload = await _build_youtube_upload_job_payload(
             current_user=current_user,
             title=title,
-            description_id=description_id,
+            description_id=description_id or "",
             tags_id=tags_id,
             privacy_status=privacy_status,
             audio_file_id=audio_file_id,
@@ -10609,6 +12802,9 @@ async def upload_to_youtube(
             playlist_mode=playlist_mode,
             thumbnail_file_id=thumbnail_file_id,
             default_language=default_language,
+            # Typed tags (JSON array). With a saved tag run picked too, they go in front of its tags.
+            tags=_parse_free_uploader_tags(tags) or None,
+            quick_upload=quick_upload,
         )
         job_doc = await _create_youtube_upload_job(current_user=current_user, payload=payload)
         logger.info(
@@ -10638,6 +12834,106 @@ async def get_youtube_upload_job(job_id: str, current_user: dict = Depends(get_c
     return {"success": True, "job": _sanitize_upload_job_doc(job)}
 
 
+class UploadJobDetailsUpdate(BaseModel):
+    """Title, description and tags of an upload job that hasn't reached YouTube. A field left out is kept."""
+    title: Optional[str] = Field(default=None, max_length=1000)
+    # The full description text, same as the upload route's description_override.
+    description: Optional[str] = Field(default=None, max_length=20000)
+    # A tag run id; an empty string clears the tags.
+    tags_id: Optional[str] = Field(default=None, max_length=200)
+
+
+def _upload_job_details(payload: dict) -> dict:
+    return {
+        "title": payload.get("title") or "",
+        "description": payload.get("description") or "",
+        "tags_id": payload.get("tags_id") or "",
+        "tags": [tag for tag in (payload.get("tags") or []) if isinstance(tag, str)],
+    }
+
+
+def _upload_job_details_editable(job: dict) -> bool:
+    return (
+        job.get("status") in {"queued", "processing"}
+        and job.get("stage") not in UPLOAD_JOB_DETAILS_LOCKED_STAGES
+        and not job.get("cancel_requested")
+    )
+
+
+@api_router.patch("/youtube/upload-jobs/{job_id}/details")
+async def update_youtube_upload_job_details(
+    job_id: str,
+    request: UploadJobDetailsUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    """Change the title, description or tags while the video renders, until it starts going to YouTube."""
+    owner_query = {"id": job_id, "user_id": current_user["id"], "type": "youtube_upload"}
+    job = await db.upload_jobs.find_one(owner_query, {"_id": 0})
+    if not job:
+        raise HTTPException(status_code=404, detail="Upload job not found")
+    if not _upload_job_details_editable(job):
+        raise HTTPException(status_code=409, detail=UPLOAD_JOB_DETAILS_SENT_MESSAGE)
+
+    payload = job.get("payload") or {}
+    sent = request.model_fields_set
+    updates: dict[str, Any] = {}
+    if "title" in sent and request.title is not None:
+        safe_title = request.title.strip()
+        if not safe_title:
+            raise HTTPException(status_code=400, detail="Title is required.")
+        if len(safe_title) > UPLOAD_JOB_TITLE_LIMIT:
+            raise HTTPException(status_code=400, detail=f"Title can be at most {UPLOAD_JOB_TITLE_LIMIT} characters.")
+        updates["payload.title"] = safe_title
+    if "description" in sent and request.description is not None:
+        safe_description = request.description.strip()
+        if not safe_description and not payload.get("free_uploader") and not payload.get("quick_upload"):
+            raise HTTPException(status_code=400, detail="Description content cannot be empty.")
+        updates["payload.description"] = safe_description
+    if "tags_id" in sent and request.tags_id is not None:
+        safe_tags_id = request.tags_id.strip()
+        clean_tags: list[str] = []
+        if safe_tags_id:
+            tags_doc = await db.tag_generations.find_one(
+                {"id": safe_tags_id, "user_id": current_user["id"]},
+                {"_id": 0},
+            )
+            if not tags_doc:
+                raise HTTPException(status_code=404, detail="Referenced tag generation not found.")
+            clean_tags = _merge_typed_and_run_tags(payload.get("typed_tags"), tags_doc.get("tags"))
+        else:
+            clean_tags = _clean_youtube_tags(payload.get("typed_tags"))
+        updates["payload.tags_id"] = safe_tags_id
+        updates["payload.tags"] = clean_tags
+
+    if not updates:
+        return {"success": True, "job": _sanitize_upload_job_doc(job), "details": _upload_job_details(payload)}
+
+    now = _safe_iso_now()
+    updates["details_updated_at"] = now
+    updates["updated_at"] = now
+    # One write, and only while the job still hasn't started going to YouTube. The worker flips the
+    # stage to youtube_upload before it reads the details, so an edit either lands before that read
+    # or is refused here.
+    result = await db.upload_jobs.update_one(
+        {
+            **owner_query,
+            "status": {"$in": ["queued", "processing"]},
+            "stage": {"$nin": list(UPLOAD_JOB_DETAILS_LOCKED_STAGES)},
+            "cancel_requested": {"$ne": True},
+        },
+        {"$set": updates},
+    )
+    if not int(getattr(result, "matched_count", 0) or 0):
+        raise HTTPException(status_code=409, detail=UPLOAD_JOB_DETAILS_SENT_MESSAGE)
+
+    updated = await db.upload_jobs.find_one(owner_query, {"_id": 0}) or job
+    return {
+        "success": True,
+        "job": _sanitize_upload_job_doc(updated),
+        "details": _upload_job_details(updated.get("payload") or {}),
+    }
+
+
 @api_router.get("/youtube/upload-jobs")
 async def list_youtube_upload_jobs(limit: int = 10, current_user: dict = Depends(get_current_user)):
     safe_limit = max(1, min(int(limit or 10), 50))
@@ -10649,6 +12945,165 @@ async def list_youtube_upload_jobs(limit: int = 10, current_user: dict = Depends
         "success": True,
         "jobs": [_sanitize_upload_job_doc(job) for job in jobs],
     }
+
+
+# ---- Free "upload MP3 to YouTube" tool ----------------------------------------------------
+# Audio + a still image or GIF -> a 16:9 video on the producer's own channel. No upload credits;
+# capped per account and site-wide each Pacific day (services/free_uploader.py).
+
+FREE_UPLOADER_TITLE_MAX = 100
+FREE_UPLOADER_DESCRIPTION_MAX = 5000
+FREE_UPLOADER_TAGS_MAX = 100
+
+
+def _free_uploader_user_cap_message(limit: int) -> str:
+    noun = "upload" if limit == 1 else "uploads"
+    return (
+        f"You've used today's {limit} free {noun}. More open after midnight Pacific time, "
+        "or upload now from the SendMyBeat Upload Studio with your upload credits."
+    )
+
+
+def _strip_youtube_angle_brackets(text: str) -> str:
+    """YouTube refuses titles and descriptions with < or >."""
+    return str(text or "").replace("<", "").replace(">", "")
+
+
+def _parse_free_uploader_tags(raw: Any) -> list[str]:
+    if not isinstance(raw, str) or not raw.strip():
+        return []
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="tags must be a JSON array of strings.")
+    if not isinstance(parsed, list) or not all(isinstance(tag, str) for tag in parsed):
+        raise HTTPException(status_code=400, detail="tags must be a JSON array of strings.")
+    return parsed[:FREE_UPLOADER_TAGS_MAX]
+
+
+@api_router.get("/free-upload/status")
+async def free_upload_status(current_user: dict = Depends(get_current_user)):
+    """What the free uploader can do for this account today."""
+    user_id = current_user["id"]
+    limit = free_uploader_service.FREE_UPLOADER_DAILY_PER_USER
+    used = await free_uploader_service.used_today(db, user_id)
+    sub_status = await get_user_subscription_status(user_id)
+    connection = await db.youtube_connections.find_one({"user_id": user_id}, {"_id": 0, "user_id": 1, "scopes": 1})
+    if connection and _youtube_upload_scope_missing(connection.get("scopes")):
+        connection = None  # Connected without upload permission: Connect asks for it.
+    slots_full = await free_uploader_service.global_slots_full(db) or await _youtube_upload_slots_full()
+    return {
+        "daily_limit": limit,
+        "used_today": used,
+        "left_today": max(0, limit - used),
+        "watermark": sub_status.get("plan") not in WATERMARK_REMOVAL_PLANS,
+        "youtube_connected": bool(connection),
+        "slots_full": bool(slots_full),
+    }
+
+
+@api_router.post("/free-upload/youtube")
+async def free_upload_to_youtube(
+    title: str = Form(""),
+    description: Optional[str] = Form(None),
+    tags: Optional[str] = Form(None),
+    tag_set: Optional[str] = Form(None),
+    privacy_status: str = Form("public"),
+    audio_file_id: str = Form(""),
+    image_file_id: str = Form(""),
+    gif_fps: Optional[str] = Form(None),
+    remove_watermark: bool = Form(False),
+    current_user: dict = Depends(get_current_user),
+):
+    """Queue a free upload: audio + image/GIF to the producer's channel, no credits needed.
+    remove_watermark is the uploader's switch; only Plus and Max may turn it on."""
+    user_id = current_user["id"]
+    reserved_day: str | None = None
+    try:
+        await _guard_heavy_feature(current_user=current_user, feature_key="youtube_upload", job_type="youtube_upload")
+        _enforce_action_rate_limit(
+            f"youtube_upload:{user_id}",
+            limit=6,
+            window_seconds=900,
+            detail_message="Too many YouTube upload requests. Please wait a bit before starting another one.",
+        )
+
+        safe_title = _strip_youtube_angle_brackets(title if isinstance(title, str) else "").strip()
+        if not safe_title:
+            raise HTTPException(status_code=400, detail="Title is required.")
+        if len(safe_title) > FREE_UPLOADER_TITLE_MAX:
+            raise HTTPException(status_code=400, detail=f"Title must be {FREE_UPLOADER_TITLE_MAX} characters or fewer.")
+        safe_description = _strip_youtube_angle_brackets(description if isinstance(description, str) else "").strip()
+        if len(safe_description) > FREE_UPLOADER_DESCRIPTION_MAX:
+            raise HTTPException(
+                status_code=400, detail=f"Description must be {FREE_UPLOADER_DESCRIPTION_MAX} characters or fewer."
+            )
+        tag_list = _parse_free_uploader_tags(tags)
+
+        if await _find_active_youtube_upload_job(current_user=current_user):
+            raise HTTPException(status_code=429, detail="A YouTube upload is already running. Wait for it to finish.")
+        limit = free_uploader_service.FREE_UPLOADER_DAILY_PER_USER
+        if await free_uploader_service.used_today(db, user_id) >= limit:
+            raise HTTPException(status_code=429, detail=_free_uploader_user_cap_message(limit))
+        if await free_uploader_service.global_slots_full(db) or await _youtube_upload_slots_full():
+            raise HTTPException(status_code=429, detail=YOUTUBE_DAILY_UPLOADS_USED_MESSAGE)
+
+        # Validate everything (YouTube connection, files, visual type) before taking a slot.
+        payload = await _build_youtube_upload_job_payload(
+            current_user=current_user,
+            title=safe_title,
+            description_id="",
+            tags_id=None,
+            privacy_status=privacy_status,
+            audio_file_id=audio_file_id,
+            image_file_id=image_file_id,
+            description_override=safe_description,
+            aspect_ratio="16:9",
+            image_scale=1.0,
+            image_scale_x=None,
+            image_scale_y=None,
+            image_pos_x=0.0,
+            image_pos_y=0.0,
+            image_rotation=0.0,
+            background_color="black",
+            remove_watermark=remove_watermark is True,  # a direct call's Form default counts as off
+            render_fps=YOUTUBE_RENDER_FPS_DEFAULT,
+            visualizer_enabled=False,
+            tags=tag_list,
+            free_uploader=True,
+            tag_set=tag_set,
+            gif_fps=gif_fps,
+        )
+
+        now = datetime.now(timezone.utc)
+        outcome = await free_uploader_service.try_use_free_upload(db, user_id, now)
+        if outcome == free_uploader_service.USER_CAP:
+            raise HTTPException(status_code=429, detail=_free_uploader_user_cap_message(limit))
+        if outcome == free_uploader_service.GLOBAL_CAP:
+            raise HTTPException(status_code=429, detail=YOUTUBE_DAILY_UPLOADS_USED_MESSAGE)
+        if outcome != free_uploader_service.RESERVED:
+            raise HTTPException(status_code=503, detail="Free uploads are unavailable right now. Please try again in a minute.")
+        reserved_day = youtube_quota_service.quota_day(now)
+        payload["free_upload_day"] = reserved_day
+
+        job_doc = await _create_youtube_upload_job(current_user=current_user, payload=payload)
+        reserved_day = None  # the job owns the slot now; a failed job gives it back
+        used = await free_uploader_service.used_today(db, user_id, now)
+        logger.info("Free YouTube upload job queued id=%s user_id=%s tag_set=%s", job_doc.get("id"), user_id, payload.get("tag_set"))
+        return {
+            "success": True,
+            "job_id": job_doc.get("id"),
+            "job": _sanitize_upload_job_doc(job_doc),
+            "left_today": max(0, limit - used),
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Free YouTube upload queueing error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to queue YouTube upload. Please try again.")
+    finally:
+        if reserved_day:
+            await free_uploader_service.release_free_upload(db, user_id, reserved_day)
 
 
 # ---- Pros: producers who made it on YouTube, and plans to copy their moves -------------------
@@ -11029,6 +13484,7 @@ async def cancel_my_job(job_id: str, current_user: dict = Depends(get_current_us
             "progress": 100,
             "message": "Cancelled.",
             "cancel_requested": True,
+            "cancel_requested_by": "user",
             "error_code": "USER_CANCELLED",
             "failed_at": now,
             "updated_at": now,
@@ -11036,10 +13492,11 @@ async def cancel_my_job(job_id: str, current_user: dict = Depends(get_current_us
     )
     if getattr(queued, "modified_count", 0):
         await _refund_job_credit(job)
+        await _release_free_upload_for_job(job)
     else:
         await db.upload_jobs.update_one(
             {"id": job_id, "user_id": current_user["id"]},
-            {"$set": {"cancel_requested": True, "message": "Cancelling…", "updated_at": now}},
+            {"$set": {"cancel_requested": True, "cancel_requested_by": "user", "message": "Cancelling…", "updated_at": now}},
         )
     updated = await db.upload_jobs.find_one({"id": job_id, "user_id": current_user["id"]}, {"_id": 0}) or job
     return {"success": True, "cancelled": True, "job": _sanitize_upload_job_doc(updated)}
@@ -11078,6 +13535,15 @@ async def _clear_user_spotlight_records(user_id: str) -> dict[str, int]:
     profile_result = await db.producer_profiles.delete_many({"user_id": user_id})
     stats_result = await db.producer_stats_cache.delete_many({"user_id": user_id})
     cache_result = await db.spotlight_cache.delete_many({})
+    # A deleted account no longer owns its Underground profile; it goes back to what the admin entered.
+    try:
+        await db[underground_service.CLAIMS].delete_many({"user_id": user_id, "status": "pending"})
+        await db[underground_service.PROFILES].update_many(
+            {"claimed_by": user_id}, {"$set": {"claimed_by": None, "claimed_at": None}}
+        )
+        _invalidate_underground_cache()
+    except Exception as exc:
+        logging.warning(f"Underground release failed for {user_id}: {exc}")
     return {
         "producer_profiles": int(getattr(profile_result, "deleted_count", 0) or 0),
         "producer_stats_cache": int(getattr(stats_result, "deleted_count", 0) or 0),
@@ -11111,6 +13577,211 @@ def _serialize_admin_user(user_doc: dict, youtube_by_user: dict[str, dict]) -> d
         "deleted_at": user_doc.get("deleted_at"),
         "deleted_by": user_doc.get("deleted_by"),
     }
+
+
+def _admin_reward_fields(user_doc: dict) -> dict:
+    """The free Plus or Pro an account has right now (launch week, streak or a gift), for the admin list."""
+    reward = rewards_service.active_reward(user_doc)
+    return {
+        "reward_plan": reward["plan"] if reward else None,
+        "reward_kind": reward["kind"] if reward else None,
+        "reward_ends_at": reward["ends_at"] if reward else None,
+        "pays": _resolve_subscription_plan(user_doc) != "free",
+        "gift_expires_at": (gift_plan_service.active_gift(user_doc) or {}).get("expires_at"),
+    }
+
+
+# Beat of the Week: the admin picks one producer and one of their YouTube videos. Spotlight shows it
+# at the top with a shout-out, and the producer gets a congrats email.
+
+BEAT_OF_WEEK_CACHE_SECONDS = 30
+_beat_of_week_cache: dict[str, Any] = {"at": 0.0, "value": None, "loaded": False}
+
+
+def _invalidate_beat_of_week_cache() -> None:
+    _beat_of_week_cache["loaded"] = False
+
+
+async def _beat_of_week_producer(user_id: str) -> Optional[dict]:
+    """The producer's live name and picture, or None when their account is gone."""
+    user = await db.users.find_one({"id": user_id, "deleted": {"$ne": True}}, {"_id": 0, "id": 1, "username": 1})
+    if not user:
+        return None
+    profile = await db.producer_profiles.find_one(
+        {"user_id": user_id}, {"_id": 0, "username": 1, "avatar_url": 1, "social_links": 1, "top_beat": 1, "top_beat_url": 1}
+    ) or {}
+    return {
+        "user_id": user_id,
+        "username": profile.get("username") or user.get("username") or "producer",
+        "avatar_url": _normalize_spotlight_avatar_url(profile.get("avatar_url")) or None,
+        "social_links": profile.get("social_links") or {},
+        "top_beat_url": (profile.get("top_beat") or {}).get("url") or profile.get("top_beat_url") or "",
+    }
+
+
+async def _current_beat_of_week() -> Optional[dict]:
+    now = time.monotonic()
+    if _beat_of_week_cache["loaded"] and now - _beat_of_week_cache["at"] < BEAT_OF_WEEK_CACHE_SECONDS:
+        return _beat_of_week_cache["value"]
+    doc = await db[beat_of_week_service.COLLECTION].find_one(
+        {"ended_at": None}, {"_id": 0}, sort=[("created_at", -1)]
+    )
+    value = None
+    if doc:
+        producer = await _beat_of_week_producer(doc.get("user_id") or "")
+        if producer:
+            value = beat_of_week_service.public_view(doc, producer)
+    _beat_of_week_cache.update({"at": now, "value": value, "loaded": True})
+    return value
+
+
+async def _beat_of_week_recipient(user_id: str) -> Optional[str]:
+    """Where the congrats email goes: the account email, else the Google email they connected."""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "email": 1})
+    email = ((user or {}).get("email") or "").strip()
+    if not email:
+        connection = await db.youtube_connections.find_one({"user_id": user_id}, {"_id": 0, "google_email": 1})
+        email = ((connection or {}).get("google_email") or "").strip()
+    return email if "@" in email else None
+
+
+async def _user_said_yes_to_email(user_id: str) -> bool:
+    """Whether this producer said yes to emails from SendMyBeat (unasked counts as no)."""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "email_opt_in": 1, "deleted": 1})
+    return email_consent_service.can_email(user)
+
+
+async def _beat_of_week_email(request: BeatOfWeekRequest) -> tuple[dict, dict]:
+    producer = await _beat_of_week_producer(request.user_id)
+    if not producer:
+        raise HTTPException(status_code=404, detail="That producer's account doesn't exist anymore.")
+    email = beat_of_week_service.congrats_email(
+        username=producer["username"],
+        video_id=beat_of_week_service.youtube_video_id(request.youtube_url),
+        title=beat_of_week_service.clean_text(request.title, beat_of_week_service.TITLE_MAX),
+        note=beat_of_week_service.clean_text(request.note, beat_of_week_service.NOTE_MAX),
+        site_url=FRONTEND_URL,
+        unsubscribe_url=_email_unsubscribe_links(request.user_id)["page"],
+    )
+    return producer, email
+
+
+@api_router.get("/beat-of-week")
+async def get_beat_of_week():
+    return {"beat_of_week": await _current_beat_of_week()}
+
+
+@api_router.get("/admin/beat-of-week")
+async def admin_get_beat_of_week(current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    docs = await db[beat_of_week_service.COLLECTION].find({}, {"_id": 0}).sort("created_at", -1).to_list(12)
+    current = next((d for d in docs if not d.get("ended_at")), None)
+    return {
+        "current": beat_of_week_service.admin_view(current) if current else None,
+        "history": [beat_of_week_service.admin_view(d) for d in docs],
+        "email_configured": _email_sending_configured(),
+    }
+
+
+@api_router.get("/admin/beat-of-week/producers")
+async def admin_beat_of_week_producers(search: str = "", current_user: dict = Depends(get_current_user)):
+    """Producers to pick from: SendMyBeat accounts whose name matches, with their YouTube links."""
+    _require_admin(current_user)
+    text = (search or "").strip()[:60]
+    query: dict[str, Any] = {"deleted": {"$ne": True}}
+    if text:
+        query["username"] = {"$regex": re.escape(text), "$options": "i"}
+    users = await db.users.find(query, {"_id": 0, "id": 1, "username": 1, "email": 1, "email_opt_in": 1}).sort("created_at", -1).to_list(12)
+    ids = [u["id"] for u in users if u.get("id")]
+    profiles = {
+        p["user_id"]: p
+        for p in await db.producer_profiles.find(
+            {"user_id": {"$in": ids}},
+            {"_id": 0, "user_id": 1, "username": 1, "avatar_url": 1, "social_links": 1, "top_beat": 1, "top_beat_url": 1},
+        ).to_list(len(ids) or 1)
+    }
+    out = []
+    for user in users:
+        profile = profiles.get(user["id"]) or {}
+        top_beat = (profile.get("top_beat") or {}).get("url") or profile.get("top_beat_url") or ""
+        recipient = await _beat_of_week_recipient(user["id"])
+        out.append({
+            "user_id": user["id"],
+            "username": profile.get("username") or user.get("username") or "producer",
+            "avatar_url": _normalize_spotlight_avatar_url(profile.get("avatar_url")) or None,
+            "youtube_channel": (profile.get("social_links") or {}).get("youtube") or None,
+            # Their top beat, when it's a YouTube video, so the admin can use it with one tap.
+            "top_beat_youtube": top_beat if beat_of_week_service.youtube_video_id(top_beat) else None,
+            "email": beat_of_week_service.mask_email(recipient),
+            # Beat of the Week congrats only go to producers who said yes to emails.
+            "email_opt_in": email_consent_service.can_email(user),
+        })
+    return {"producers": out}
+
+
+@api_router.post("/admin/beat-of-week/preview")
+async def admin_preview_beat_of_week(request: BeatOfWeekRequest, current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    _, email = await _beat_of_week_email(request)
+    recipient = await _beat_of_week_recipient(request.user_id)
+    return {
+        "subject": email["subject"],
+        "html": email["html"],
+        "to": beat_of_week_service.mask_email(recipient),
+        "email_opt_in": await _user_said_yes_to_email(request.user_id),
+    }
+
+
+@api_router.post("/admin/beat-of-week")
+async def admin_set_beat_of_week(request: BeatOfWeekRequest, current_user: dict = Depends(get_current_user)):
+    """Make this the Beat of the Week (the one before it ends) and, if asked, email the producer."""
+    _require_admin(current_user)
+    producer, email = await _beat_of_week_email(request)
+    now = datetime.now(timezone.utc)
+    collection = db[beat_of_week_service.COLLECTION]
+    await collection.update_many({"ended_at": None}, {"$set": {"ended_at": now}})
+    doc = {
+        "id": uuid.uuid4().hex,
+        "user_id": request.user_id,
+        "username": producer["username"],
+        "video_id": beat_of_week_service.youtube_video_id(request.youtube_url),
+        "title": beat_of_week_service.clean_text(request.title, beat_of_week_service.TITLE_MAX),
+        "note": beat_of_week_service.clean_text(request.note, beat_of_week_service.NOTE_MAX),
+        "created_by": current_user["id"],
+        "created_at": now,
+        "ended_at": None,
+        "email_status": "skipped",
+        "email_to": None,
+    }
+    if request.send_email:
+        recipient = await _beat_of_week_recipient(request.user_id)
+        if not recipient:
+            doc["email_status"] = "no_email"
+        elif not await _user_said_yes_to_email(request.user_id):
+            doc["email_status"] = "not_opted_in"
+        elif not _email_sending_configured():
+            doc["email_status"] = "not_configured"
+        else:
+            sent = await _send_account_email(
+                recipient, email["subject"], email["text"], email["html"],
+                unsubscribe_url=_email_unsubscribe_links(request.user_id)["one_click"],
+            )
+            doc["email_status"] = "sent" if sent else "failed"
+            doc["email_to"] = beat_of_week_service.mask_email(recipient)
+    await collection.insert_one(dict(doc))
+    _invalidate_beat_of_week_cache()
+    return {"feature": beat_of_week_service.admin_view(doc), "email_status": doc["email_status"]}
+
+
+@api_router.delete("/admin/beat-of-week")
+async def admin_end_beat_of_week(current_user: dict = Depends(get_current_user)):
+    """Take the current Beat of the Week off Spotlight."""
+    _require_admin(current_user)
+    result = await db[beat_of_week_service.COLLECTION].update_many(
+        {"ended_at": None}, {"$set": {"ended_at": datetime.now(timezone.utc)}}
+    )
+    _invalidate_beat_of_week_cache()
+    return {"ended": result.modified_count}
 
 
 @api_router.get("/admin/users")
@@ -11158,6 +13829,15 @@ async def get_admin_users(
             "deleted": 1,
             "deleted_at": 1,
             "deleted_by": 1,
+            "reward_plus_until": 1,
+            "reward_plus_kind": 1,
+            "reward_plan": 1,
+            "gift_plan": 1,
+            "gift_plan_expires_at": 1,
+            "subscription_plan": 1,
+            "subscription_status": 1,
+            "stripe_subscription_id": 1,
+            "stripe_customer_id": 1,
         },
     ).sort("created_at", -1).skip((safe_page - 1) * safe_page_size).limit(safe_page_size).to_list(safe_page_size)
 
@@ -11167,10 +13847,24 @@ async def get_admin_users(
         {"_id": 0, "user_id": 1, "google_email": 1},
     ).to_list(len(user_ids) or 1)
     youtube_by_user = {row.get("user_id"): row for row in youtube_rows if row.get("user_id")}
+    profile_rows = await db.producer_profiles.find(
+        {"user_id": {"$in": user_ids}},
+        {"_id": 0, "user_id": 1, "featured": 1},
+    ).to_list(len(user_ids) or 1)
+    profiles_by_user = {row.get("user_id"): row for row in profile_rows if row.get("user_id")}
+
+    def serialize(user: dict) -> dict:
+        profile = profiles_by_user.get(user.get("id"))
+        return {
+            **_serialize_admin_user(user, youtube_by_user),
+            **_admin_reward_fields(user),
+            "has_profile": profile is not None,
+            "spotlight_featured": bool((profile or {}).get("featured")),
+        }
 
     return {
         "success": True,
-        "users": [_serialize_admin_user(user, youtube_by_user) for user in users],
+        "users": [serialize(user) for user in users],
         "pagination": {
             "page": safe_page,
             "page_size": safe_page_size,
@@ -11241,6 +13935,115 @@ async def delete_admin_user(user_id: str, current_user: dict = Depends(get_curre
         "deleted": bool(getattr(result, "deleted_count", 0)),
         "cleared": cleared,
     }
+
+
+class AdminGiftPlanRequest(BaseModel):
+    # "max" is the plan the app calls Pro. "none" ends a running gift or reward now.
+    plan: Literal["plus", "max", "none"]
+    days: int = Field(default=7, ge=0, le=365)
+    reason: Literal["beat_battle", "admin"] = "beat_battle"
+
+
+@api_router.post("/admin/users/{user_id}/gift-plan")
+async def admin_gift_plan(user_id: str, request: AdminGiftPlanRequest, current_user: dict = Depends(get_current_user)):
+    """Admin: give Plus or Pro free for some days (the beat battle prize). Uses the same free Plus
+    reward as launch week and streaks (services/rewards.py), so it ends on its own and never bills."""
+    if not _is_admin_user(current_user):
+        raise HTTPException(status_code=403, detail="Admin access only")
+    safe_user_id = str(user_id or "").strip()
+    user_doc = await db.users.find_one({"id": safe_user_id, "deleted": {"$ne": True}})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if request.plan == "none":
+        await rewards_service.end_reward(db, safe_user_id)
+        await _cancel_reward_stripe_subscription(safe_user_id)
+        return {"success": True, "user_id": safe_user_id, "reward_plan": None, "reward_ends_at": None}
+    if _resolve_subscription_plan(user_doc) != "free":
+        raise HTTPException(status_code=409, detail="They already pay for a plan, and gifts only apply to free accounts.")
+    if request.days < 1:
+        raise HTTPException(status_code=400, detail="Give at least 1 day.")
+    until = await rewards_service.grant_plus(
+        db, safe_user_id, kind=request.reason, duration=timedelta(days=request.days), plan=request.plan,
+    )
+    await _sync_reward_to_stripe(safe_user_id)
+    refreshed = await db.users.find_one({"id": safe_user_id}) or {}
+    reward = rewards_service.active_reward(refreshed) or {}
+    return {"success": True, "user_id": safe_user_id, "reward_plan": reward.get("plan") or request.plan, "reward_ends_at": until}
+
+
+class AdminGiftProRequest(BaseModel):
+    user_ids: List[str] = Field(min_length=1, max_length=gift_plan_service.MAX_GIFT_USERS_PER_REQUEST)
+    days: int = Field(default=gift_plan_service.DEFAULT_GIFT_DAYS, ge=1, le=gift_plan_service.MAX_GIFT_DAYS)
+    reason: str = Field(default="", max_length=200)
+
+
+@api_router.post("/admin/gift-pro")
+async def admin_gift_pro(request: AdminGiftProRequest, current_user: dict = Depends(get_current_user)):
+    """Admin: give Pro free to some users for `days` (default 7, at most 31). It ends by itself:
+    the plan is worked out from gift_plan_expires_at on every read (services/gift_plan.py). Works for
+    free and paying Plus users; paying Pro users are unaffected. Only gift_* fields are written, never
+    the subscription or Stripe fields, so nothing is billed. An existing longer gift is never shortened."""
+    if not _is_admin_user(current_user):
+        raise HTTPException(status_code=403, detail="Admin access only")
+    user_ids = gift_plan_service.clean_user_ids(request.user_ids)
+    if not user_ids:
+        raise HTTPException(status_code=400, detail="Give at least one user id.")
+    reason = str(request.reason or "").strip()
+    results = []
+    for user_id in user_ids:
+        try:
+            row = await gift_plan_service.grant_gift(
+                db, user_id, days=request.days, reason=reason, granted_by=str(current_user.get("id") or ""),
+            )
+            if row.get("status") != "not_found":
+                user_doc = await db.users.find_one({"id": user_id}, {"_id": 0}) or {}
+                real_plan = _resolve_subscription_plan(user_doc)
+                row["real_plan"] = real_plan
+                row["effective_plan"] = gift_plan_service.effective_plan(real_plan, user_doc)
+                if real_plan == "max":
+                    row["note"] = "Already pays for Pro; the gift changes nothing for them."
+        except Exception as exc:
+            logging.error(f"Pro gift failed for user {user_id}: {exc}")
+            row = {"user_id": user_id, "status": "error"}
+        results.append(row)
+    logging.info(
+        f"Admin {current_user.get('id')} gifted Pro for {request.days} days to "
+        f"{sum(1 for r in results if r.get('status') in {'granted', 'extended', 'kept_longer_gift'})} of {len(user_ids)} users"
+    )
+    return {"success": True, "days": request.days, "results": results}
+
+
+class AdminSpotlightFeatureRequest(BaseModel):
+    featured: bool
+
+
+@api_router.post("/admin/users/{user_id}/spotlight-feature")
+async def admin_feature_on_spotlight(user_id: str, request: AdminSpotlightFeatureRequest, current_user: dict = Depends(get_current_user)):
+    """Admin: put a producer in Spotlight's Featured row (up to 3 show), or take them out."""
+    if not _is_admin_user(current_user):
+        raise HTTPException(status_code=403, detail="Admin access only")
+    safe_user_id = str(user_id or "").strip()
+    result = await db.producer_profiles.update_one(
+        {"user_id": safe_user_id},
+        {"$set": {"featured": bool(request.featured), "updated_at": datetime.now(timezone.utc)}},
+    )
+    if not int(getattr(result, "matched_count", 0) or 0):
+        raise HTTPException(status_code=404, detail="This account has no Spotlight profile yet.")
+    # Mark the cached list stale so the next Spotlight visit rebuilds it with the change.
+    await db.spotlight_cache.update_one(
+        {"key": "global"},
+        {"$set": {"payload_built_at": datetime(1970, 1, 1, tzinfo=timezone.utc)}},
+    )
+    return {"success": True, "user_id": safe_user_id, "featured": bool(request.featured)}
+
+
+@api_router.get("/admin/growth")
+async def get_admin_growth(current_user: dict = Depends(get_current_user)):
+    """DAU, tag quality mix, and short improvement tips for the Growth admin board."""
+    _require_admin(current_user)
+    report = await growth_metrics_service.build_growth_report(db)
+    report["visits"] = await last_seen_service.build_visits_report(db)
+    return report
 
 
 @api_router.get("/admin/costs")
@@ -11324,6 +14127,38 @@ async def get_admin_costs(current_user: dict = Depends(get_current_user)):
     }
 
 
+async def _admin_job_users(jobs: list[dict]) -> dict[str, dict]:
+    """Producer name and email for each user who started one of these jobs (admin pages only)."""
+    user_ids = sorted({str(job.get("user_id")) for job in jobs if job.get("user_id")})
+    if not user_ids:
+        return {}
+    users = await db.users.find(
+        {"id": {"$in": user_ids}}, {"_id": 0, "id": 1, "username": 1, "email": 1}
+    ).to_list(len(user_ids))
+    return {
+        str(u["id"]): {"id": u["id"], "username": u.get("username"), "email": u.get("email")}
+        for u in users
+    }
+
+
+def _admin_job_row(job: dict, job_users: dict[str, dict]) -> dict:
+    row = _sanitize_upload_job_doc(job) or {}
+    user_id = str(job.get("user_id") or "")
+    row["user"] = job_users.get(user_id) or ({"id": user_id, "username": None, "email": None} if user_id else None)
+    return row
+
+
+@api_router.get("/admin/ops/job/{job_id}")
+async def get_admin_ops_job(job_id: str, current_user: dict = Depends(get_current_user)):
+    """One job with its error and the account that started it, for the admin Ops page."""
+    if not _is_admin_user(current_user):
+        raise HTTPException(status_code=403, detail="Admin access only")
+    job = await db.upload_jobs.find_one({"id": job_id}, {"_id": 0})
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return {"job": _admin_job_row(job, await _admin_job_users([job]))}
+
+
 @api_router.get("/admin/ops")
 async def get_admin_ops(current_user: dict = Depends(get_current_user)):
     if not _is_admin_user(current_user):
@@ -11338,9 +14173,10 @@ async def get_admin_ops(current_user: dict = Depends(get_current_user)):
         ]
     ).to_list(None)
 
+    job_users = await _admin_job_users(recent_jobs)
     return {
         "health": health,
-        "recent_jobs": [_sanitize_upload_job_doc(job) for job in recent_jobs],
+        "recent_jobs": [_admin_job_row(job, job_users) for job in recent_jobs],
         "jobs_by_type": [
             {
                 "type": row.get("_id", {}).get("type"),
@@ -11390,6 +14226,7 @@ async def clear_admin_ops_jobs(request: AdminClearJobsRequest, current_user: dic
                 "message": "Job cleared by admin.",
                 "error": "Cleared by admin.",
                 "cancel_requested": True,
+                "cancel_requested_by": "admin",
                 "error_code": "ADMIN_CANCELLED",
                 "failed_stage": "admin_clear",
                 "failed_at": now,
@@ -11433,6 +14270,7 @@ async def clear_admin_ops_job(job_id: str, current_user: dict = Depends(get_curr
                 "message": "Job cleared by admin.",
                 "error": "Cleared by admin.",
                 "cancel_requested": True,
+                "cancel_requested_by": "admin",
                 "error_code": "ADMIN_CANCELLED",
                 "failed_stage": "admin_clear",
                 "failed_at": now,
@@ -11454,8 +14292,100 @@ async def clear_admin_ops_job(job_id: str, current_user: dict = Depends(get_curr
     }
 
 
+# ============ Security watchdog (admin only) ============
+
+
+class WatchdogBlockRequest(BaseModel):
+    ip: str = Field(..., max_length=64)
+    reason: str = Field("", max_length=200)
+    hours: Optional[float] = None
+
+
+class WatchdogUnblockRequest(BaseModel):
+    ip: str = Field(..., max_length=64)
+
+
+async def _watchdog_admin(request: Request, current_user: dict) -> str:
+    if not _is_admin_user(current_user):
+        raise HTTPException(status_code=403, detail="Admin access only")
+    admin_ip = _client_ip(request)
+    try:
+        await watchdog_service.note_admin_ip(db, admin_ip)
+    except Exception as exc:
+        logging.warning(f"Watchdog: could not note admin address: {exc}")
+    return admin_ip
+
+
+@api_router.get("/admin/watchdog/summary")
+async def get_watchdog_summary(request: Request, current_user: dict = Depends(get_current_user)):
+    admin_ip = await _watchdog_admin(request, current_user)
+    return await watchdog_service.summary(db, watchdog, your_ip=admin_ip)
+
+
+@api_router.get("/admin/watchdog/events")
+async def get_watchdog_events(
+    request: Request,
+    ip: Optional[str] = None,
+    severity: Optional[str] = None,
+    limit: int = 200,
+    current_user: dict = Depends(get_current_user),
+):
+    await _watchdog_admin(request, current_user)
+    events = await watchdog_service.list_events(db, watchdog, ip=ip or "", severity=severity or "", limit=limit)
+    return {"events": events}
+
+
+@api_router.get("/admin/watchdog/ips")
+async def get_watchdog_ips(request: Request, days: int = 7, current_user: dict = Depends(get_current_user)):
+    await _watchdog_admin(request, current_user)
+    return {"ips": await watchdog_service.list_ips(db, watchdog, days=days)}
+
+
+@api_router.get("/admin/watchdog/blocklist")
+async def get_watchdog_blocklist(request: Request, current_user: dict = Depends(get_current_user)):
+    await _watchdog_admin(request, current_user)
+    return {"blocked": await watchdog_service.list_blocklist(db)}
+
+
+@api_router.post("/admin/watchdog/block")
+async def watchdog_block(body: WatchdogBlockRequest, request: Request, current_user: dict = Depends(get_current_user)):
+    admin_ip = await _watchdog_admin(request, current_user)
+    try:
+        entry = await watchdog_service.block(
+            db,
+            watchdog,
+            target=body.ip,
+            reason=body.reason,
+            hours=body.hours,
+            admin_ip=admin_ip,
+            admin_name=current_user.get("username") or "",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    logging.warning(f"Watchdog: {current_user.get('username')} blocked {entry.get('ip')}")
+    return {"success": True, "entry": entry}
+
+
+@api_router.post("/admin/watchdog/unblock")
+async def watchdog_unblock(body: WatchdogUnblockRequest, request: Request, current_user: dict = Depends(get_current_user)):
+    await _watchdog_admin(request, current_user)
+    removed = await watchdog_service.unblock(db, watchdog, target=body.ip)
+    logging.warning(f"Watchdog: {current_user.get('username')} unblocked {body.ip}")
+    return {"success": True, "removed": removed}
+
+
+@api_router.post("/admin/watchdog/seen")
+async def watchdog_mark_seen(request: Request, current_user: dict = Depends(get_current_user)):
+    await _watchdog_admin(request, current_user)
+    await watchdog_service.mark_seen(db)
+    return {"success": True}
+
+
 # Include the router in the main app
 app.include_router(api_router)
+
+# Inside CORS, so a blocked answer still carries CORS headers and the site can read it.
+app.add_middleware(watchdog_service.WatchdogMiddleware, watchdog=watchdog)
 
 app.add_middleware(
     CORSMiddleware,
@@ -11562,6 +14492,7 @@ async def _ensure_indexes() -> None:
     specs = [
         (db.producer_likes, [("user_id", 1), ("producer_id", 1)], {"unique": True}),
         (db.producer_follows, [("user_id", 1), ("producer_id", 1)], {"unique": True}),
+        (db.producer_channel_history, [("user_id", 1), ("day", 1)], {"unique": True}),
         (db.users, [("username", 1)], {"unique": True}),
         (db.tag_autocomplete_cache, [("prefix", 1)], {"unique": True}),
         (db.artist_context_cache, [("artist_key", 1)], {"unique": True}),
@@ -11575,6 +14506,7 @@ async def _ensure_indexes() -> None:
         # an index that can't be built because of old duplicate rows would just be skipped.
         (db.users, [("id", 1)], {}),  # every signed-in request (get_current_user)
         (db.users, [("stripe_customer_id", 1)], {"sparse": True}),  # Stripe webhooks
+        (db.users, [("email", 1)], {"sparse": True}),  # log in with email
         (db.upload_jobs, [("id", 1)], {}),  # job status polling every few seconds
         (db.upload_jobs, [("status", 1), ("priority", 1), ("created_at", 1)], {}),  # worker claim, every 2s per lane
         (db.upload_jobs, [("user_id", 1), ("status", 1), ("type", 1), ("created_at", -1)], {}),  # active-job checks
@@ -11597,8 +14529,15 @@ async def _ensure_indexes() -> None:
         (db.security_rate_limits, [("key", 1)], {}),
         (db.tag_history, [("user_id", 1)], {}),
         (db.users, [("google_sub", 1)], {"sparse": True}),  # Google sign-in
+        (db.users, [("active_days", 1)], {}),  # daily visitors on the Growth board
         (db.oauth_states, [("state_hash", 1)], {}),
-        (db.free_tag_uses, [("key", 1)], {"unique": True}),  # one free tag run per visitor
+        # Free tag run counters, one doc per key per day ("ip:<hash>:<day>", "visitor:<hash>:<day>",
+        # "site:<day>"). The day keeps keys unique, so the index from the one-run-ever days stays.
+        (db.free_tag_uses, [("key", 1)], {"unique": True}),
+        (db.free_tag_uses, [("expires_at", 1)], {"expireAfterSeconds": 0}),  # drops old day counters
+        (db[seo_trending_service.SNAPSHOT_COLLECTION], [("computed_at", -1)], {}),  # trending snapshots
+        (db.tag_generations, [("created_at", -1)], {}),  # trending: the last two weeks of tag runs
+        (db[free_uploader_service.COLLECTION], [("key", 1)], {"unique": True}),  # free uploader daily caps
     ]
     for collection, keys, options in specs:
         try:
@@ -11610,9 +14549,14 @@ async def _ensure_indexes() -> None:
 @app.on_event("startup")
 async def startup_background_tasks():
     global _upload_job_worker_task, _job_watchdog_task, _spotlight_refresh_task, _tag_outcome_task, _job_worker_tasks
+    global _trending_refresh_task
     _validate_security_configuration()
     _configure_thread_pool()
     await _ensure_indexes()
+    try:
+        await watchdog.start(db)
+    except Exception as exc:
+        logging.error(f"Watchdog failed to start (requests still flow; events stay in memory): {exc}")
     await _log_admin_id_hint()
     _log_youtube_render_timeout_configuration()
     await _requeue_stale_background_jobs()
@@ -11633,14 +14577,22 @@ async def startup_background_tasks():
     if _tag_outcome_task is None:
         _tag_outcome_task = asyncio.create_task(tag_outcomes_service.collect_loop(db, _outcome_youtube_client))
         logger.info("Upload outcome loop started")
+    if _trending_refresh_task is None:
+        _trending_refresh_task = asyncio.create_task(seo_trending_service.refresh_loop(db))
+        logger.info("Trending artists refresh loop started")
+    _reward_backfill = asyncio.create_task(_backfill_reward_stripe_subscriptions())
+    _reward_sync_tasks.add(_reward_backfill)
+    _reward_backfill.add_done_callback(_reward_sync_tasks.discard)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
     global _upload_job_worker_task, _job_watchdog_task, _spotlight_refresh_task, _tag_outcome_task, _job_worker_tasks
+    global _trending_refresh_task
     for task in _job_worker_tasks:
         task.cancel()
     _job_worker_tasks = []
     _upload_job_worker_task = None
+    await watchdog.stop()
     if _job_watchdog_task:
         _job_watchdog_task.cancel()
         _job_watchdog_task = None
@@ -11650,4 +14602,7 @@ async def shutdown_db_client():
     if _tag_outcome_task:
         _tag_outcome_task.cancel()
         _tag_outcome_task = None
+    if _trending_refresh_task:
+        _trending_refresh_task.cancel()
+        _trending_refresh_task = None
     client.close()

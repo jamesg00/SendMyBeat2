@@ -6,32 +6,53 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as api from '@/api/endpoints';
-import { FEEDBACK_STATUS_LABEL, type FeedbackKind } from '@/api/endpoints';
+import { type FeedbackKind, type FeedbackStatus } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
 import { AppIcon, Button, Segmented, TopLight } from '@/components/ui';
+import { useT } from '@/i18n';
 import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
 // Report a bug or suggest a feature. The app adds its version and the phone model, so a report
 // is useful without the producer having to know them. Admins read these in Admin · Feedback.
 
-const SCREENS = ['Workflow', 'Upload Studio', 'Spotlight', 'Analytics', 'Pros', 'Profile', 'Plans', 'Other'];
+// The screen names are sent with the report in English (admins read them); the chips show
+// the translated label.
+const SCREENS: { value: string; label: string }[] = [
+  { value: 'Workflow', label: 'appSettings.screenWorkflow' },
+  { value: 'Upload Studio', label: 'appSettings.screenStudio' },
+  { value: 'Spotlight', label: 'appSettings.screenSpotlight' },
+  { value: 'Analytics', label: 'appSettings.screenAnalytics' },
+  { value: 'Pros', label: 'appSettings.screenPros' },
+  { value: 'Profile', label: 'appSettings.screenProfile' },
+  { value: 'Plans', label: 'appSettings.screenPlans' },
+  { value: 'Other', label: 'appSettings.screenOther' },
+];
 
+// Translation keys, looked up at render so a language change shows at once.
 const COPY: Record<FeedbackKind, { prompt: string; placeholder: string; thanks: string }> = {
   bug: {
-    prompt: 'What went wrong?',
-    placeholder: 'What did you tap, what did you expect, and what happened instead?',
-    thanks: 'Thanks for the report. We’ll look into it.',
+    prompt: 'appSettings.bugPrompt',
+    placeholder: 'appSettings.bugPlaceholder',
+    thanks: 'appSettings.bugThanks',
   },
   idea: {
-    prompt: 'What would you like to see?',
-    placeholder: 'Describe the feature and how it would help your uploads.',
-    thanks: 'Thanks for the idea. We read every one.',
+    prompt: 'appSettings.ideaPrompt',
+    placeholder: 'appSettings.ideaPlaceholder',
+    thanks: 'appSettings.ideaThanks',
   },
+};
+
+const STATUS: Record<FeedbackStatus, string> = {
+  new: 'appSettings.statusSent',
+  planned: 'appSettings.statusPlanned',
+  fixed: 'appSettings.statusFixed',
+  closed: 'appSettings.statusClosed',
 };
 
 export default function FeedbackScreen() {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const mine = useRequest(api.myFeedback);
   const [kind, setKind] = useState<FeedbackKind>('bug');
@@ -65,7 +86,7 @@ export default function FeedbackScreen() {
       setScreen(null);
       void mine.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Couldn’t send that. Try again.');
+      setError(e instanceof Error ? e.message : t('appSettings.sendError'));
     } finally {
       setBusy(false);
     }
@@ -75,24 +96,24 @@ export default function FeedbackScreen() {
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={s.topBar}>
         <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button">
-          <Text style={s.topAction}>Close</Text>
+          <Text style={s.topAction}>{t('appSettings.close')}</Text>
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 32 }]} keyboardShouldPersistTaps="handled">
         <View style={s.head}>
           <AppIcon size={48} />
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={s.title}>Help make SendMyBeat better</Text>
-            <Text style={s.sub}>Found a bug or want something added? Tell us here.</Text>
+            <Text style={s.title}>{t('appSettings.feedbackTitle')}</Text>
+            <Text style={s.sub}>{t('appSettings.feedbackSub')}</Text>
           </View>
         </View>
 
         {sent ? (
           <View style={s.thanks} accessibilityLiveRegion="polite">
             <TopLight />
-            <Text style={s.thanksTitle}>✓ Sent</Text>
-            <Text style={s.sub}>{copy.thanks}</Text>
-            <Button title="Send another" variant="secondary" size="md" onPress={() => setSent(false)} />
+            <Text style={s.thanksTitle}>✓ {t('appSettings.sent')}</Text>
+            <Text style={s.sub}>{t(copy.thanks)}</Text>
+            <Button title={t('appSettings.sendAnother')} variant="secondary" size="md" onPress={() => setSent(false)} />
           </View>
         ) : (
           <>
@@ -100,18 +121,18 @@ export default function FeedbackScreen() {
               value={kind}
               onChange={setKind}
               options={[
-                { value: 'bug', label: 'Report a bug' },
-                { value: 'idea', label: 'Suggest a feature' },
+                { value: 'bug', label: t('appSettings.reportBug') },
+                { value: 'idea', label: t('appSettings.suggestFeature') },
               ]}
             />
 
             <View style={{ gap: 8 }}>
               <Text style={s.label}>
                 <Text style={s.slash}>{'// '}</Text>
-                {kind === 'bug' ? 'WHERE DID IT HAPPEN?' : 'WHERE WOULD IT GO?'} (OPTIONAL)
+                {kind === 'bug' ? t('appSettings.whereHappened') : t('appSettings.whereWouldGo')}
               </Text>
               <View style={s.chips}>
-                {SCREENS.map((name) => {
+                {SCREENS.map(({ value: name, label }) => {
                   const on = screen === name;
                   return (
                     <Pressable
@@ -120,7 +141,7 @@ export default function FeedbackScreen() {
                       style={[s.chip, on && { borderColor: C.accLine, backgroundColor: C.accSoft }]}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: on }}>
-                      <Text style={[s.chipText, on && { color: C.acc }]}>{name}</Text>
+                      <Text style={[s.chipText, on && { color: C.acc }]}>{t(label)}</Text>
                     </Pressable>
                   );
                 })}
@@ -130,24 +151,24 @@ export default function FeedbackScreen() {
             <View style={{ gap: 8 }}>
               <Text style={s.label}>
                 <Text style={s.slash}>{'// '}</Text>
-                {copy.prompt.toUpperCase()}
+                {t(copy.prompt).toUpperCase()}
               </Text>
               <TextInput
                 value={message}
                 onChangeText={setMessage}
-                placeholder={copy.placeholder}
+                placeholder={t(copy.placeholder)}
                 placeholderTextColor={C.t3}
                 multiline
                 maxLength={4000}
                 style={s.input}
                 textAlignVertical="top"
-                accessibilityLabel={copy.prompt}
+                accessibilityLabel={t(copy.prompt)}
               />
-              <Text style={s.fine}>We’ll include your app version and phone model. No passwords or personal details, please.</Text>
+              <Text style={s.fine}>{t('appSettings.feedbackFine')}</Text>
             </View>
 
             {error ? <Text style={s.error}>{error}</Text> : null}
-            <Button title={busy ? 'Sending…' : kind === 'bug' ? 'Send report' : 'Send idea'} onPress={ready && !busy ? () => void send() : undefined} variant={ready ? 'primary' : 'secondary'} />
+            <Button title={busy ? t('appSettings.sending') : kind === 'bug' ? t('appSettings.sendReport') : t('appSettings.sendIdea')} onPress={ready && !busy ? () => void send() : undefined} variant={ready ? 'primary' : 'secondary'} />
           </>
         )}
 
@@ -155,19 +176,19 @@ export default function FeedbackScreen() {
           <View style={{ gap: 8 }}>
             <Text style={s.label}>
               <Text style={s.slash}>{'// '}</Text>
-              WHAT YOU’VE SENT
+              {t('appSettings.whatYouSent')}
             </Text>
             <View style={s.list}>
               <TopLight />
               {mine.data.items.map((item, i) => (
                 <View key={item.id} style={[s.row, i === 0 && { borderTopWidth: 0 }]}>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={s.rowKind}>{item.kind === 'bug' ? 'Bug' : 'Idea'}</Text>
+                    <Text style={s.rowKind}>{item.kind === 'bug' ? t('appSettings.kindBug') : t('appSettings.kindIdea')}</Text>
                     <Text style={s.rowText} numberOfLines={2}>
                       {item.message}
                     </Text>
                   </View>
-                  <Text style={[s.status, item.status === 'fixed' && { color: C.acc, borderColor: C.accLine }]}>{FEEDBACK_STATUS_LABEL[item.status]}</Text>
+                  <Text style={[s.status, item.status === 'fixed' && { color: C.acc, borderColor: C.accLine }]}>{STATUS[item.status] ? t(STATUS[item.status]) : item.status}</Text>
                 </View>
               ))}
             </View>

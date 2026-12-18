@@ -80,9 +80,19 @@ a { color: inherit; }
   white-space: nowrap;
 }
 
-/* The app icon beside the wordmark, rounded like it is on a phone home screen. */
-.smb-wordmark--icon { display: inline-flex; align-items: center; gap: 9px; }
-.smb-wordmark-icon { width: 22px; height: 22px; border-radius: 22.5%; flex-shrink: 0; display: block; }
+/* The full logo (icon S + name as one mark). Dark file on dark palettes, light file on light ones. */
+.smb-brand { display: inline-flex; align-items: center; text-decoration: none; line-height: 0; flex-shrink: 0; }
+.smb-logo { display: inline-flex; align-items: center; }
+/* The site-wide img rule in App.css forces height:auto and max-width:100% with !important,
+   which collapses the logo to 0 wide inside its shrink-to-fit header link. Size it with a
+   variable and override that rule here. */
+.smb-logo-img { display: block; }
+img.smb-logo-img { height: var(--smb-logo-h, 22px) !important; width: auto !important; max-width: none !important; aspect-ratio: 3376 / 323; }
+.smb-logo-img--light { display: none; }
+html:not(.dark) .smb-logo-img--dark { display: none; }
+html:not(.dark) .smb-logo-img--light { display: block; }
+/* Phones: scale the logo with the screen so the header never runs off the edge. */
+@media (max-width: 640px) { .smb-brand { --smb-logo-h: clamp(11px, 3.5vw, 16px); } }
 
 /* Tailwind/shadcn neutrals follow the palette */
 .text-muted-foreground { color: var(--c-t2) !important; }
@@ -421,6 +431,26 @@ html:not(.dark) [role="tab"][data-state="active"] {
 }
 .smb-badge--sm { font-size: 11.5px; padding: 1px 7px; margin-left: 8px; border-radius: 6px; vertical-align: 1px; }
 
+.tag-quality {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line-soft);
+  border-radius: var(--r-control);
+  background: var(--c-card2);
+}
+.tag-quality-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.workflow-output-card.is-fresh {
+  border-color: color-mix(in srgb, var(--c-acc) 45%, var(--c-line));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-acc) 25%, transparent);
+}
 .tag-cloud {
   display: flex;
   flex-wrap: wrap;
@@ -550,7 +580,8 @@ html:not(.dark) [role="tab"][data-state="active"] {
   background: color-mix(in srgb, var(--c-bg) 88%, transparent);
   backdrop-filter: blur(8px);
 }
-.smb-side-wordmark { padding: 4px 10px 6px; font-size: 15px; }
+.smb-side-wordmark { padding: 4px 10px 6px; }
+.smb-side-wordmark { --smb-logo-h: 18px; }
 
 .smb-nav { display: grid; gap: 2px; }
 .smb-nav-heading {
@@ -656,6 +687,12 @@ html:not(.dark) [role="tab"][data-state="active"] {
   align-content: start;
   min-width: 0;
 }
+/* Spotlight titles itself in the hero — slightly tighter main padding, but never clip the CTA. */
+.smb-main:has(.sp-page) {
+  padding: 20px 28px 40px;
+  gap: 16px;
+  min-width: 0;
+}
 .smb-main-head {
   display: flex;
   align-items: flex-end;
@@ -693,6 +730,51 @@ html:not(.dark) [role="tab"][data-state="active"] {
 }
 .smb-notice p { flex: 1; min-width: 0; }
 .smb-notice .smb-ico { color: var(--c-t2); }
+
+/* ============================== free Plus offers (FreePlusOffer, streak progress) ============================== */
+
+.smb-fpo { display: grid; gap: 10px; min-width: 0; }
+.smb-fpo--card { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.smb-fpo-panel {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-card);
+  background: linear-gradient(180deg, var(--c-sheen), transparent 120px), var(--c-card);
+  color: var(--c-text);
+}
+.smb-fpo-panel--launch { border-color: var(--c-accline); }
+.smb-fpo-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.smb-fpo-title { margin: 0; font-size: 19px; line-height: 1.25; }
+.smb-fpo-text { margin: 0; font-size: 14px; line-height: 1.55; color: var(--c-t2); }
+.smb-fpo-spots { display: block; height: 6px; border-radius: 999px; background: var(--c-card2); overflow: hidden; }
+.smb-fpo-spots i { display: block; height: 100%; border-radius: inherit; background: var(--c-acc); }
+.smb-fpo-panel .smb-btn { justify-self: start; text-decoration: none; }
+.smb-fpo-strip { align-items: center; }
+.smb-fpo-strip--launch { border-color: var(--c-accline); }
+.smb-fpo-strip-text { margin: 0; line-height: 1.5; }
+.smb-fpo-strip-text b { color: var(--c-text); font-weight: 600; }
+.smb-fpo-strip .smb-btn { flex: none; text-decoration: none; }
+
+.smb-dots { display: inline-flex; align-items: center; gap: 5px; }
+.smb-dots i { display: block; width: 18px; height: 6px; border-radius: 999px; border: 1px solid var(--c-line); background: var(--c-card2); }
+.smb-dots i.is-on { border-color: var(--c-acc); background: var(--c-acc); }
+.smb-dots i.is-next { border-style: dashed; border-color: var(--c-accline); background: transparent; }
+
+.smb-streak-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.smb-streak-body p { margin: 0; }
+.smb-streak-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.smb-streak-count { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--c-text); }
+
+@media (max-width: 640px) {
+  .smb-fpo-panel { padding: 16px; }
+  .smb-fpo-panel .smb-btn { justify-self: stretch; }
+  .smb-fpo-strip { flex-wrap: wrap; }
+  .smb-fpo-strip .smb-btn { width: 100%; }
+}
 
 .smb-tabbar { display: none; }
 
@@ -925,9 +1007,13 @@ html:not(.dark) [role="tab"][data-state="active"] {
 .smb-progress-cancel {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
+  flex: none;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  /* Override the site-wide !important padding that stretches icon buttons. */
+  padding: 0 !important;
+  border-radius: 8px;
   border: 1px solid var(--c-line);
   background: transparent;
   color: var(--c-t2);
@@ -1189,12 +1275,14 @@ html:not(.dark) [role="tab"][data-state="active"] {
     background: color-mix(in srgb, var(--c-bg) 86%, transparent);
     backdrop-filter: blur(12px);
   }
-  .smb-topbar .smb-wordmark { font-size: 15px; }
+  .smb-topbar .smb-brand { --smb-logo-h: clamp(12px, 3.6vw, 16px); }
   .smb-topbar-right { display: flex; align-items: center; gap: 10px; }
   .smb-main { padding: 18px 16px 120px; gap: 16px; }
   .smb-page-title { font-size: 26px; }
   .smb-main-actions { display: none; }
   .smb-ph-only { display: block; }
+  .smb-ph-only.smb-admin-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .smb-admin-strip > .smb-admin-chip { flex: none; white-space: nowrap; }
   .smb-ph-only .smb-credits {
     padding: 14px;
     border: 1px solid var(--c-line);
@@ -1292,7 +1380,8 @@ html:not(.dark) [role="tab"][data-state="active"] {
 
 .spotlight-hero {
   position: relative;
-  overflow: hidden;
+  /* Do not clip Edit My Profile / rainbow glow — ambient wash is clipped on the glow node. */
+  overflow: visible;
   isolation: isolate;
 }
 .spotlight-hero-glow {
@@ -1310,7 +1399,7 @@ html:not(.dark) [role="tab"][data-state="active"] {
 }
 .spotlight-hero-title {
   font-family: var(--font-display);
-  font-size: clamp(34px, 5vw, 48px);
+  font-size: clamp(30px, 4vw, 42px);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.05;
@@ -1334,7 +1423,8 @@ html:not(.dark) [role="tab"][data-state="active"] {
   z-index: 1;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 28px max(16px, env(safe-area-inset-left, 0px)) 56px;
+  padding: 24px max(16px, env(safe-area-inset-left, 0px)) 48px;
+  min-width: 0;
 }
 .producer-card { cursor: pointer; transition: transform 0.25s var(--ease), border-color 0.3s var(--ease) !important; }
 .producer-card:hover { transform: translateY(-2px); }
@@ -1373,3 +1463,48 @@ button.smb-toggle-on::after { display: none; }
 .workflow-toolbar-actions .smb-nav-tag { margin-left: 2px; }
 .workflow-metadata-heading { display: grid; gap: 4px; }
 .workflow-status-card--connected { border-color: var(--c-accline) !important; }
+
+/* danger: for deleting things (Settings > Delete account) */
+.smb-btn.smb-btn--danger {
+  background: color-mix(in srgb, var(--c-danger) 12%, transparent) !important;
+  color: var(--c-danger) !important;
+  border: 1px solid color-mix(in srgb, var(--c-danger) 45%, transparent) !important;
+  box-shadow: none !important;
+}
+.smb-btn.smb-btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--c-danger) 22%, transparent) !important;
+}
+.smb-btn.smb-btn--danger:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ============================== language picker placement ============================== */
+/* Base look lives in App.css (.smb-lang-picker); these only fit it into the shell and footer. */
+
+.smb-side-lang { padding: 0 10px; margin-top: -6px; }
+.smb-side-lang .smb-lang-picker { width: 100%; color: var(--c-t2); }
+.smb-side-lang .smb-lang-picker select {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  height: 34px;
+  border-color: var(--c-line);
+  background: var(--c-card);
+}
+.smb-side-lang .smb-lang-picker:hover { color: var(--c-text); }
+
+/* The phone top bar only shows below the phone breakpoint, so this stays hidden on desktop. */
+.smb-topbar-lang { color: var(--c-t2); }
+.smb-topbar-lang select {
+  height: 30px;
+  max-width: 6.5rem;
+  border-color: var(--c-line);
+  background: var(--c-card);
+}
+@media (max-width: 380px) {
+  .smb-topbar-lang .smb-lang-icon { display: none; }
+  .smb-topbar-lang select { max-width: 5.25rem; padding-left: 0.55rem; padding-right: 0.55rem; }
+}
+
+.app-footer-lang { margin-left: auto; color: var(--c-t3); }
+.app-footer-lang select { border-color: var(--c-line); background: var(--c-bg); }
+.app-footer-lang:hover { color: var(--c-text); }
+.app-footer-lang + .app-footer-text { margin-left: 0; }

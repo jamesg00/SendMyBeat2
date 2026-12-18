@@ -1,17 +1,21 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/api/auth';
 import * as api from '@/api/endpoints';
 import type { Producer, ProducerBeat } from '@/api/endpoints';
 import { useRequest } from '@/api/use-request';
-import { Avatar, followerCount, FollowButton, isVerified, knownProducer, LikeButton, markProfileEdited, openWebLink, pickProfileImage, rememberProducers, TopBeat, topBeatOf, VerifiedBadge } from '@/components/producer';
+import { useBannerCropper } from '@/components/banner-cropper';
+import { Avatar, followerCount, FollowButton, isVerified, knownProducer, LikeButton, markProfileEdited, openWebLink, pickBannerImage, pickProfileImage, rememberProducers, TopBeat, topBeatOf, VerifiedBadge } from '@/components/producer';
+import { ProducerChannelCard } from '@/components/producer-channel';
 import { Button, SectionLabel } from '@/components/ui';
 import { UltraFill } from '@/components/ultra';
+import { useT } from '@/i18n';
 import { loadSocial, useSocial } from '@/state/social';
+import { SITE_URL } from '@/state/visualizer';
 import { F, R, display, font, makeStyles, useColors } from '@/theme';
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
@@ -30,14 +34,18 @@ const SOCIAL_LABELS: Record<string, string> = {
 export default function ProducerScreen() {
   const C = useColors();
   const s = useStyles();
+  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const stats = useRequest(() => api.producerStats(id));
+  // The public page: its share link and the channel's growth readings.
+  const page = useRequest(() => api.producerPage(id));
   const social = useSocial();
   const { user } = useAuth();
   const mine = user?.id === id;
   const [editing, setEditing] = useState<'banner' | 'avatar' | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+  const { cropper, cropBanner } = useBannerCropper();
 
   useEffect(() => {
     void loadSocial();
@@ -56,11 +64,21 @@ export default function ProducerScreen() {
   const changeImage = async (which: 'banner' | 'avatar') => {
     setEditError(null);
     try {
-      const file = await pickProfileImage(which === 'banner' ? [4, 1] : [1, 1]);
-      if (!file) return;
-      setEditing(which);
-      const patch =
-        which === 'banner' ? { banner_url: (await api.uploadBanner(file)).banner_url } : { avatar_url: (await api.uploadAvatar(file)).avatar_url };
+      let patch: Partial<Producer>;
+      if (which === 'banner') {
+        // Pick the photo, then choose the 4:1 part in the cropper; cancelling either uploads nothing.
+        const file = await pickBannerImage();
+        if (!file) return;
+        const crop = await cropBanner(file);
+        if (!crop) return;
+        setEditing(which);
+        patch = { banner_url: (await api.uploadBanner(file, crop)).banner_url };
+      } else {
+        const file = await pickProfileImage([1, 1]);
+        if (!file) return;
+        setEditing(which);
+        patch = { avatar_url: (await api.uploadAvatar(file)).avatar_url };
+      }
       setStats((cur) => {
         if (!cur) return cur as never;
         rememberProducers([{ ...cur.profile, ...patch }]);
@@ -68,7 +86,7 @@ export default function ProducerScreen() {
       });
       markProfileEdited();
     } catch (e) {
-      setEditError(e instanceof Error ? e.message : 'Could not update your picture.');
+      setEditError(e instanceof Error ? e.message : t('spotlight.pictureFailed'));
     } finally {
       setEditing(null);
     }
@@ -83,6 +101,10 @@ export default function ProducerScreen() {
     );
   }
 
+  const share = () => {
+    const path = page.data?.page_path || `/producer/${encodeURIComponent(p.username || id)}`;
+    void Share.share({ message: `${t('spotlight.profileShareText', { name: p.username })} ${SITE_URL}${path}` }).catch(() => {});
+  };
   const st = stats.data?.stats;
   const perf = stats.data?.channel?.performance;
   const beats: ProducerBeat[] = (stats.data?.channel_top_beats?.length ? stats.data.channel_top_beats : stats.data?.top_beats) ?? [];
@@ -103,15 +125,15 @@ export default function ProducerScreen() {
         onPress={mine ? () => void changeImage('banner') : undefined}
         disabled={!mine}
         accessibilityRole={mine ? 'button' : undefined}
-        accessibilityLabel={mine ? 'Change banner' : undefined}>
+        accessibilityLabel={mine ? t('spotlight.changeBanner') : undefined}>
         {p.banner_url ? <Image source={{ uri: p.banner_url }} style={s.banner} contentFit="cover" /> : <View style={s.banner} />}
         {mine ? (
           <View style={s.editPill}>
-            {editing === 'banner' ? <ActivityIndicator color={C.text} size="small" /> : <Text style={s.editPillText}>Edit banner</Text>}
+            {editing === 'banner' ? <ActivityIndicator color={C.text} size="small" /> : <Text style={s.editPillText}>{t('spotlight.editBanner')}</Text>}
           </View>
         ) : null}
       </Pressable>
-      <Pressable onPress={() => router.back()} style={s.grabberHit} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close profile" accessibilityHint="Or swipe down">
+      <Pressable onPress={() => router.back()} style={s.grabberHit} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('spotlight.closeProfile')} accessibilityHint={t('spotlight.orSwipeDown')}>
         <View style={s.grabber} />
       </Pressable>
 
@@ -121,20 +143,21 @@ export default function ProducerScreen() {
             onPress={mine ? () => void changeImage('avatar') : undefined}
             disabled={!mine}
             accessibilityRole={mine ? 'button' : undefined}
-            accessibilityLabel={mine ? 'Change profile picture' : undefined}
+            accessibilityLabel={mine ? t('spotlight.changePicture') : undefined}
             style={s.avatarRing}>
             <Avatar producer={p} size={76} />
             {mine ? (
               <View style={s.avatarBadge}>
                 <UltraFill radius={12} sheen={false} />
-                {editing === 'avatar' ? <ActivityIndicator color={C.onGrad} size="small" /> : <Text style={s.avatarBadgeText}>Edit</Text>}
+                {editing === 'avatar' ? <ActivityIndicator color={C.onGrad} size="small" /> : <Text style={s.avatarBadgeText}>{t('spotlight.edit')}</Text>}
               </View>
             ) : null}
           </Pressable>
           <View style={s.actions}>
+            <Button title={t('spotlight.share')} variant="secondary" size="sm" onPress={share} />
             <LikeButton producer={p} size="md" />
             {mine ? (
-              <Button title="Edit profile" variant="secondary" size="sm" onPress={() => router.push('/profile-edit')} />
+              <Button title={t('spotlight.editProfile')} variant="secondary" size="sm" onPress={() => router.push('/profile-edit')} />
             ) : (
               <FollowButton producer={p} />
             )}
@@ -147,7 +170,7 @@ export default function ProducerScreen() {
             {isVerified(p) ? <VerifiedBadge size={16} /> : null}
           </View>
           <Text style={s.role}>
-            {compact.format(followerCount(social, p))} followers{p.role_tag ? ` · ${p.role_tag}` : ''}
+            {t('spotlight.followers', { count: compact.format(followerCount(social, p)) })}{p.role_tag ? ` · ${p.role_tag}` : ''}
           </Text>
           {social.error ? <Text style={[s.sub, { color: C.danger }]}>{social.error}</Text> : null}
           {editError ? <Text style={[s.sub, { color: C.danger }]}>{editError}</Text> : null}
@@ -155,7 +178,7 @@ export default function ProducerScreen() {
             <Text style={s.sub}>{p.bio}</Text>
           ) : mine ? (
             <Pressable onPress={() => router.push('/profile-edit')} accessibilityRole="button">
-              <Text style={[s.sub, { color: C.t3 }]}>Add a bio ›</Text>
+              <Text style={[s.sub, { color: C.t3 }]}>{t('spotlight.addBio')} ›</Text>
             </Pressable>
           ) : null}
           {socials.length > 0 ? (
@@ -170,16 +193,18 @@ export default function ProducerScreen() {
         </View>
 
         <View style={s.stats}>
-          <Stat label="Tier" value={p.spotlight_tier ?? '–'} />
-          <Stat label="Score" value={String(p.spotlight_score ?? 0)} mono divider />
-          <Stat label="Streak" value={`${st?.current_streak ?? p.current_streak ?? 0}d`} mono divider />
-          <Stat label="Best" value={`${st?.longest_streak ?? 0}d`} mono divider />
+          <Stat label={t('spotlight.tier')} value={p.spotlight_tier ?? '–'} />
+          <Stat label={t('spotlight.score')} value={String(p.spotlight_score ?? 0)} mono divider />
+          <Stat label={t('spotlight.streakLabel')} value={t('spotlight.days', { count: st?.current_streak ?? p.current_streak ?? 0 })} mono divider />
+          <Stat label={t('spotlight.best')} value={t('spotlight.days', { count: st?.longest_streak ?? 0 })} mono divider />
         </View>
 
-        {perf?.subscriber_count ? (
+        {page.data?.youtube ? (
+          <ProducerChannelCard channel={page.data.youtube} />
+        ) : perf?.subscriber_count ? (
           <Text style={s.sub}>
-            YouTube: <Text style={s.mono}>{compact.format(perf.subscriber_count)}</Text> subscribers ·{' '}
-            <Text style={s.mono}>{compact.format(perf.total_views ?? 0)}</Text> views
+            YouTube: <Text style={s.mono}>{compact.format(perf.subscriber_count)}</Text> {t('spotlight.subscribersWord')} ·{' '}
+            <Text style={s.mono}>{compact.format(perf.total_views ?? 0)}</Text> {t('spotlight.viewsWord')}
           </Text>
         ) : null}
 
@@ -189,23 +214,23 @@ export default function ProducerScreen() {
               right={
                 mine ? (
                   <Pressable onPress={() => router.push('/profile-edit')} hitSlop={8} accessibilityRole="button">
-                    <Text style={s.change}>Change</Text>
+                    <Text style={s.change}>{t('spotlight.change')}</Text>
                   </Pressable>
                 ) : undefined
               }>
-              Top beat
+              {t('spotlight.topBeat')}
             </SectionLabel>
             <TopBeat key={topBeat.url} beat={topBeat} />
           </View>
         ) : mine ? (
-          <Button title="Add your top beat" variant="secondary" size="md" onPress={() => router.push('/profile-edit')} />
+          <Button title={t('spotlight.addTopBeat')} variant="secondary" size="md" onPress={() => router.push('/profile-edit')} />
         ) : null}
 
         {(p.tags ?? []).length > 0 ? (
           <View style={s.chips}>
-            {(p.tags ?? []).slice(0, 6).map((t) => (
-              <Text key={t} style={s.chip}>
-                {t}
+            {(p.tags ?? []).slice(0, 6).map((tag) => (
+              <Text key={tag} style={s.chip}>
+                {tag}
               </Text>
             ))}
           </View>
@@ -213,12 +238,12 @@ export default function ProducerScreen() {
 
         <View>
           <View style={{ paddingBottom: 8 }}>
-            <SectionLabel>Latest uploads</SectionLabel>
+            <SectionLabel>{t('spotlight.latestUploads')}</SectionLabel>
           </View>
           {stats.loading ? (
             <ActivityIndicator color={C.t2} style={{ alignSelf: 'flex-start' }} />
           ) : beats.filter((b) => b.url).length === 0 ? (
-            <Text style={s.muted}>No YouTube channel linked yet.</Text>
+            <Text style={s.muted}>{t('spotlight.noChannel')}</Text>
           ) : (
             beats
               .filter((b) => b.url)
@@ -241,6 +266,7 @@ export default function ProducerScreen() {
           )}
         </View>
       </View>
+      {cropper}
     </ScrollView>
   );
 }
@@ -258,7 +284,7 @@ function Stat({ label, value, mono, divider }: { label: string; value: string; m
 const useStyles = makeStyles((C) => ({
   root: { flex: 1, backgroundColor: C.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
-  banner: { height: 150, backgroundColor: C.card2, borderBottomWidth: 1, borderBottomColor: C.lineSoft },
+  banner: { aspectRatio: 4, backgroundColor: C.card2, borderBottomWidth: 1, borderBottomColor: C.lineSoft },
   grabberHit: { position: 'absolute', top: 0, left: 0, right: 0, height: 28, alignItems: 'center', justifyContent: 'center' },
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.85)', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   body: { paddingHorizontal: 20, gap: 18 },
@@ -267,7 +293,8 @@ const useStyles = makeStyles((C) => ({
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 4 },
   editPill: {
     position: 'absolute',
-    left: 16,
+    // Right side: the picture overlaps the banner's lower left corner.
+    right: 12,
     bottom: 10,
     height: 28,
     paddingHorizontal: 10,

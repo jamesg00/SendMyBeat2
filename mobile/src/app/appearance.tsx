@@ -7,6 +7,7 @@ import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { Aurora, useUiStyles } from '@/components/ui';
 import { Wallpaper } from '@/components/wallpaper';
+import { useT } from '@/i18n';
 import { openPaywall, useSubscription } from '@/state/billing';
 import { setWallpaper, useWallpaperId, wallpaperColors, WALLPAPERS, type WallpaperId } from '@/state/wallpaper';
 import { F, R, font, makeStyles, PALETTES, setTheme, THEMES, useColors, useThemeId, type Palette, type ThemeId } from '@/theme';
@@ -19,6 +20,7 @@ export default function AppearanceScreen() {
   const s = useStyles();
   const ui = useUiStyles();
   const C = useColors();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const current = useThemeId();
   const wallpaper = useWallpaperId();
@@ -33,14 +35,14 @@ export default function AppearanceScreen() {
         {paying && wallpaper ? null : <Aurora style={{ top: 10, right: -90 }} />}
         <View style={s.topBar}>
           <Pressable onPress={() => router.back()} hitSlop={10} style={s.done} accessibilityRole="button">
-            <Text style={s.doneText}>Done</Text>
+            <Text style={s.doneText}>{t('appSettings.done')}</Text>
           </Pressable>
         </View>
         <View style={{ gap: 6 }}>
           <Text style={ui.largeTitle} accessibilityRole="header">
-            Appearance
+            {t('appSettings.appearance')}
           </Text>
-          <Text style={s.sub}>Eleven looks. The whole app changes as you pick one.</Text>
+          <Text style={s.sub}>{t('appSettings.appearanceSub')}</Text>
         </View>
         <View style={s.grid} accessibilityRole="radiogroup">
           {THEMES.map((theme) => (
@@ -50,12 +52,12 @@ export default function AppearanceScreen() {
 
         <View style={{ gap: 6, marginTop: 8 }}>
           <Text style={s.sectionTitle} accessibilityRole="header">
-            Wallpaper
+            {t('appSettings.wallpaper')}
           </Text>
-          <Text style={s.sub}>Animated, behind your main tabs, in your theme’s colors. Light themes get a light version.</Text>
+          <Text style={s.sub}>{t('appSettings.wallpaperSub')}</Text>
         </View>
         <View style={s.wallGrid} accessibilityRole="radiogroup">
-          <WallpaperCard id={null} label="None" selected={!paying || wallpaper === null} locked={false} />
+          <WallpaperCard id={null} label={t('appSettings.none')} selected={!paying || wallpaper === null} locked={false} />
           {WALLPAPERS.map((w) => (
             <WallpaperCard
               key={w.id}
@@ -69,7 +71,7 @@ export default function AppearanceScreen() {
         </View>
         {!paying ? (
           <Pressable onPress={() => openPaywall('needs_plan')} style={s.upgrade} accessibilityRole="button">
-            <Text style={[s.upgradeText, { color: C.acc }]}>Choose a plan to pick a wallpaper</Text>
+            <Text style={[s.upgradeText, { color: C.acc }]}>{t('appSettings.wallpaperUpgrade')}</Text>
           </Pressable>
         ) : null}
       </ScrollView>
@@ -92,13 +94,14 @@ function WallpaperCard({
 }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   return (
     <Pressable
       onPress={() => (locked ? openPaywall('needs_plan') : setWallpaper(id))}
       style={({ pressed }) => [s.wallCard, selected && { borderColor: C.acc, borderWidth: 2, padding: 5 }, pressed && { transform: [{ scale: 0.97 }] }]}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={id ? `${label} wallpaper${locked ? ', needs a plan' : ''}` : 'No wallpaper'}>
+      accessibilityLabel={id ? t(locked ? 'appSettings.wallpaperLockedA11y' : 'appSettings.wallpaperA11y', { name: label }) : t('appSettings.noWallpaper')}>
       <View style={s.wallPreview}>
         {preview ? (
           <Image source={preview} style={[{ flex: 1 }, locked && { opacity: 0.55 }]} contentFit="cover" accessibilityIgnoresInvertColors />
@@ -127,13 +130,14 @@ function WallpaperCard({
 function ThemeCard({ id, label, selected }: { id: ThemeId; label: string; selected: boolean }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   return (
     <Pressable
       onPress={() => void setTheme(id)}
       style={({ pressed }) => [s.card, selected && { borderColor: C.acc, borderWidth: 2, padding: 7 }, pressed && { transform: [{ scale: 0.97 }] }]}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={`${label} theme`}>
+      accessibilityLabel={t('appSettings.themeA11y', { name: label })}>
       {id === 'auto' ? (
         <View style={[s.preview, { flexDirection: 'row' }]}>
           <Preview p={PALETTES.light} half />

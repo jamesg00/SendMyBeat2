@@ -13,12 +13,12 @@ export const VIDEO_RENDER_FPS_OPTIONS = [
   {
     value: "30",
     label: "30 fps — Medium",
-    description: "For GIFs, animation is cached up to 15 fps (faster upload); static images use full 30 fps.",
+    description: "Smooth GIFs and scrolling watermark (up to 30 fps). Still covers stay fast at 2 fps.",
   },
   {
     value: "60",
     label: "60 fps — High quality",
-    description: "Slowest encode; use for smooth animation or future visualizer exports.",
+    description: "Smoothest visualizer and watermark scroll; slowest encode. GIFs still mux at up to 30 fps.",
   },
 ];
 
@@ -75,6 +75,16 @@ export const DEFAULT_VISUALIZER_SETTINGS = {
   vizOpacity: 1,
   vizThickness: 1,
   vizSize: 1,
+  // Where the visualizer sits: moved in half-frames and turned in degrees, around its own box.
+  vizX: 0,
+  vizY: 0,
+  vizRot: 0,
+  // Contour (the text style): the text (filled in with "PROD. <producer name>"), font family, fill and the gradient's
+  // bottom colour. They stay when you switch styles.
+  vizText: "",
+  vizFont: "Inter",
+  vizTextFill: "solid",
+  vizTextColor2: "#7cf5ff",
 };
 
 export const VISUALIZER_PRESETS = {
@@ -129,24 +139,20 @@ export const VISUALIZER_PRESETS = {
     monstercatParticleSize: 1.1,
     monstercatParticleCount: 700,
   },
-  // Filled shapes swelling around the logo, three layers deep.
-  "trap-blob": {
-    mode: "blob",
-    bars: 96,
+  // A solid ring around the logo that swells in and out with the music, with a thin line holding the last peak.
+  halo: {
+    mode: "halo",
     intensity: 1.0,
-    particleEnabled: true,
-    trailsEnabled: true,
-    particleIntensity: 0.7,
-    shakeIntensity: 0.2,
-    radius: 0.2,
-    maxBarLength: 0.16,
-    multiColorReactive: true,
+    particleEnabled: false,
+    trailsEnabled: false,
+    shakeIntensity: 0,
+    multiColorReactive: false,
     fillCenter: "image",
     centerImageSpin: false,
+    spectrumColor: "#ffffff",
     spectrumBorderEnabled: true,
     spectrumBorderColor: "#ffffff",
-    fxZoomPulse: 0.7,
-    fxFlash: true,
+    fxZoomPulse: 0.4,
   },
   // Thin glowing lines from a centre line.
   proximity: {
@@ -162,18 +168,16 @@ export const VISUALIZER_PRESETS = {
     fxZoomPulse: 0.4,
     fxVignette: true,
   },
-  // Rippling ribbons of light.
-  wave: {
-    mode: "wave",
-    bars: 96,
+  // A solid lens across the middle that swells with the bass, with a thin line holding the last peak.
+  lens: {
+    mode: "lens",
     intensity: 1.0,
-    particleEnabled: true,
+    particleEnabled: false,
     trailsEnabled: false,
-    particleIntensity: 0.4,
     shakeIntensity: 0,
     multiColorReactive: false,
     spectrumColor: "#ffffff",
-    fxVignette: true,
+    fxZoomPulse: 0.4,
   },
   // Bars on the top and bottom edges, leaving the artwork clear.
   "mirror-bars": {
@@ -186,44 +190,49 @@ export const VISUALIZER_PRESETS = {
     spectrumColor: "#ffffff",
     fxZoomPulse: 0.5,
   },
-  // Rays of dots around the logo.
-  "dot-ring": {
-    mode: "dots",
-    bars: 96,
+  // Two rings of dots around the logo, flung outward on each kick.
+  scatter: {
+    mode: "scatter",
     intensity: 1.0,
-    particleEnabled: true,
-    trailsEnabled: true,
-    particleIntensity: 0.5,
-    shakeIntensity: 0.05,
-    radius: 0.19,
-    maxBarLength: 0.2,
+    particleEnabled: false,
+    trailsEnabled: false,
+    shakeIntensity: 0,
     multiColorReactive: false,
     fillCenter: "image",
     centerImageSpin: false,
     spectrumColor: "#ffffff",
     spectrumBorderEnabled: true,
     spectrumBorderColor: "#ffffff",
+    fxZoomPulse: 0.4,
   },
 };
 
-// The 13 premium styles (paid plans: Plus, and Pro which is the max plan). Each starts in mint and blue with the logo in the middle.
+// The 14 premium styles (paid plans: Plus, and Pro which is the max plan). Each starts in mint and blue with the logo in the middle.
+// The fourth entry, where there is one, is what that style's preset changes from the shared one.
 const PRO_STYLE_LIST = [
   ["ridgeline", "Ridgeline", "Stacked lines of the spectrum"],
   ["ring-ridges", "Ring Ridges", "Spectrum rings around your logo"],
-  ["analyzer-dots", "Analyzer Dots", "Columns of dots with falling peaks"],
+  // A bed of fine grains along a cord across the frame; every kick tosses the grains up to rain back down.
+  ["dust", "Dust", "A bed of grains across the frame that leaps on every kick"],
   ["dot-record", "Dot Record", "A record of dots that spins"],
   ["dot-rings", "Dot Rings", "Rings of dots around your logo"],
   ["jelly-dots", "Jelly Dots", "A wobbling ring of dots"],
   ["jelly", "Jelly", "A soft ring that wobbles on the beat"],
-  ["waterfall", "Waterfall", "The spectrum scrolling down"],
+  // A thick cord across the middle; each kick sends a wave rolling out to both edges, leaving fading afterimages.
+  ["wake", "Wake", "A cord across the middle that ripples on every kick", { fxZoomPulse: 0.4 }],
   ["dot-terrain", "Dot Terrain", "A field of dots in 3D"],
   ["terrain", "Terrain", "Mountains made of your beat"],
-  ["groove", "Groove", "A record groove that ripples"],
-  ["turntable", "Turntable", "A spinning deck with your logo"],
-  ["terrain-sun", "Terrain Sun", "Mountains under a sun"],
+  // A tumbling ball of evenly spaced dots around the logo; the dots light from the inside out and each kick sends a shock wave through it.
+  ["lattice", "Lattice", "A tumbling ball of dots around your logo that lights up with the music", { fxZoomPulse: 0.4 }],
+  // A slowly turning globe of dots around the logo that swells with the bass and spins on each kick.
+  ["sphere", "Sphere", "A turning globe of dots around your logo", { fxZoomPulse: 0.4 }],
+  // A bundle of fine threads across the middle that opens into a mirrored spectrum and fans wide on every kick.
+  ["silk", "Silk", "Silk threads that fan open into a mirrored spectrum"],
+  // Your producer name in a font you pick, with outline copies of it rising like contour lines with the spectrum.
+  ["contour", "Contour", "Your producer name, wrapped by the spectrum like contour lines", { fxZoomPulse: 0.4 }],
 ];
 
-for (const [mode] of PRO_STYLE_LIST) {
+for (const [mode, , , extra] of PRO_STYLE_LIST) {
   VISUALIZER_PRESETS[`pro-${mode}`] = {
     mode,
     intensity: 1,
@@ -238,6 +247,7 @@ for (const [mode] of PRO_STYLE_LIST) {
     shakeIntensity: 0,
     fxFlash: false,
     centerImageSpin: false,
+    ...extra,
   };
 }
 
@@ -250,9 +260,9 @@ export const VISUALIZER_STYLES = [
   { mode: "monstercat", preset: "monstercat-tight", name: "Monstercat", blurb: "Bars along the bottom with falling caps" },
   { mode: "spectrum", preset: "spectrum-analyzer", name: "Spectrum", blurb: "A clean line of the spectrum" },
   { mode: "proximity", preset: "proximity", name: "Proximity", blurb: "Lines that bend toward the beat" },
-  { mode: "blob", preset: "trap-blob", name: "Trap", blurb: "Colour blob around your logo" },
-  { mode: "wave", preset: "wave", name: "Wave", blurb: "Rippling ribbons" },
+  { mode: "halo", preset: "halo", name: "Halo", blurb: "A solid ring that swells around your logo" },
+  { mode: "lens", preset: "lens", name: "Lens", blurb: "A solid lens that swells with the bass" },
   { mode: "mirror", preset: "mirror-bars", name: "Mirror", blurb: "Bars top and bottom" },
-  { mode: "dots", preset: "dot-ring", name: "Dots", blurb: "Rays of dots" },
+  { mode: "scatter", preset: "scatter", name: "Scatter", blurb: "Dots around your logo, flung out on the kick" },
   ...PRO_STYLE_LIST.map(([mode, name, blurb]) => ({ mode, preset: `pro-${mode}`, name, blurb, premium: true })),
 ];

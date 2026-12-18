@@ -31,8 +31,13 @@ export type VizLook = {
   opacity: number;
   /** New styles only: line thickness, 0.5x to 3x. */
   thickness: number;
-  /** New styles only: size, 0.5x to 1.5x. */
+  /** Any style: size, 0.3x to 2.5x. */
   size: number;
+  /** Any style: where it sits, in half-frames from its usual place (1 = its centre on the right or bottom edge). */
+  x: number;
+  y: number;
+  /** Any style: turned this many degrees, -180 to 180. */
+  rot: number;
 };
 
 export type VizSettings = Partial<VizLook> & {
@@ -44,7 +49,15 @@ export type VizSettings = Partial<VizLook> & {
   color2: string;
   /** Reactivity, 0.5 to 2. */
   intensity: number;
+  /** Contour (the text style): the text (unset: "PROD. <producer name>"), font family (one of TEXT_FONTS), fill, and
+   *  the gradient's bottom colour. They stay when you switch styles. */
+  text?: string;
+  font?: string;
+  textFill?: TextFill;
+  textColor2?: string;
 };
+
+export type TextFill = 'solid' | 'gradient';
 
 export const VIZ_DEFAULTS: VizSettings = { enabled: false, mode: 'circle', color: '#ffffff', color2: '#4c8dff', intensity: 1 };
 
@@ -56,31 +69,36 @@ export const VIZ_STYLES: VizStyle[] = [
   { mode: 'monstercat', name: 'Monstercat', pro: false, icon: true },
   { mode: 'spectrum', name: 'Spectrum', pro: false, icon: true },
   { mode: 'proximity', name: 'Proximity', pro: false, icon: true },
-  { mode: 'blob', name: 'Trap', pro: false, icon: false },
-  { mode: 'wave', name: 'Wave', pro: false, icon: false },
+  { mode: 'halo', name: 'Halo', pro: false, icon: true },
+  { mode: 'lens', name: 'Lens', pro: false, icon: true },
   { mode: 'mirror', name: 'Mirror', pro: false, icon: false },
-  { mode: 'dots', name: 'Dots', pro: false, icon: false },
+  { mode: 'scatter', name: 'Scatter', pro: false, icon: true },
   { mode: 'ridgeline', name: 'Ridgeline', pro: true, icon: true },
   { mode: 'ring-ridges', name: 'Ring Ridges', pro: true, icon: true },
-  { mode: 'analyzer-dots', name: 'Analyzer Dots', pro: true, icon: true },
+  { mode: 'dust', name: 'Dust', pro: true, icon: true },
   { mode: 'dot-record', name: 'Dot Record', pro: true, icon: true },
   { mode: 'dot-rings', name: 'Dot Rings', pro: true, icon: true },
   { mode: 'jelly-dots', name: 'Jelly Dots', pro: true, icon: true },
   { mode: 'jelly', name: 'Jelly', pro: true, icon: true },
-  { mode: 'waterfall', name: 'Waterfall', pro: true, icon: true },
+  { mode: 'wake', name: 'Wake', pro: true, icon: true },
   { mode: 'dot-terrain', name: 'Dot Terrain', pro: true, icon: true },
   { mode: 'terrain', name: 'Terrain', pro: true, icon: true },
-  { mode: 'groove', name: 'Groove', pro: true, icon: true },
-  { mode: 'turntable', name: 'Turntable', pro: true, icon: true },
-  { mode: 'terrain-sun', name: 'Terrain Sun', pro: true, icon: true },
+  { mode: 'lattice', name: 'Lattice', pro: true, icon: true },
+  { mode: 'sphere', name: 'Sphere', pro: true, icon: true },
+  { mode: 'silk', name: 'Silk', pro: true, icon: true },
+  { mode: 'contour', name: 'Contour', pro: true, icon: true },
 ];
+
+// Retired styles and the style that took each one's place (RETIRED_MODES in frontend/src/lib/viz2/index.js).
+const RETIRED: Record<string, string> = { blob: 'halo', dots: 'scatter', wave: 'lens', turntable: 'sphere', waterfall: 'wake', groove: 'lattice', 'analyzer-dots': 'dust', 'terrain-sun': 'silk' };
+export const currentMode = (mode: string) => RETIRED[mode] ?? mode;
 
 export const isProStyle = (mode: string) => VIZ_STYLES.some((st) => st.mode === mode && st.pro);
 
 // What each style can change, the same split the website's Visualizer section makes
 // (frontend/src/components/upload-studio/VisualizerSettings.js).
-const LEGACY = new Set(['blob', 'wave', 'mirror', 'dots']);
-const COVER = new Set(['ring-ridges', 'dot-record', 'dot-rings', 'jelly-dots', 'jelly', 'groove', 'turntable', 'terrain-sun', 'circle', 'blob', 'dots']);
+const LEGACY = new Set(['mirror']);
+const COVER = new Set(['ring-ridges', 'dot-record', 'dot-rings', 'jelly-dots', 'jelly', 'lattice', 'sphere', 'circle', 'halo', 'scatter']);
 /** The older styles, with stars, shake, flash and rainbow colours. */
 export const isLegacyStyle = (mode: string) => LEGACY.has(mode);
 /** Styles with your logo or artwork in the middle. */
@@ -104,19 +122,27 @@ const BASE_LOOK: VizLook = {
   opacity: 1,
   thickness: 1,
   size: 1,
+  x: 0,
+  y: 0,
+  rot: 0,
 };
 const PRO_LOOK: Partial<VizLook> = { center: 'image', outline: true, stars: false, shake: 0, flash: false, rainbow: false };
 const STYLE_LOOK: Record<string, Partial<VizLook>> = {
   circle: { stars: true, shake: 0.1, center: 'image', outline: true, zoom: 0.5 },
   spectrum: { stars: true },
   proximity: { stars: true, shake: 0, zoom: 0.4, vignette: true },
-  blob: { stars: true, shake: 0.2, rainbow: true, center: 'image', outline: true, zoom: 0.7, flash: true },
-  wave: { stars: true, shake: 0, vignette: true },
+  halo: { stars: false, shake: 0, center: 'image', outline: true, zoom: 0.4 },
+  lens: { stars: false, shake: 0, zoom: 0.4 },
   mirror: { stars: false, shake: 0, zoom: 0.5 },
-  dots: { stars: true, shake: 0.05, center: 'image', outline: true },
+  scatter: { stars: false, shake: 0, center: 'image', outline: true, zoom: 0.4 },
+  // Premium styles that change something from PRO_LOOK.
+  sphere: { zoom: 0.4 },
+  wake: { zoom: 0.4 },
+  lattice: { zoom: 0.4 },
+  contour: { zoom: 0.4 },
 };
 export function presetLook(mode: string): VizLook {
-  return { ...BASE_LOOK, ...(isProStyle(mode) ? PRO_LOOK : STYLE_LOOK[mode]) };
+  return { ...BASE_LOOK, ...(isProStyle(mode) ? PRO_LOOK : null), ...STYLE_LOOK[mode] };
 }
 /** The look as it will render: your changes over the style's preset. */
 export function lookOf(viz: VizSettings): VizLook {
@@ -135,9 +161,57 @@ export function presetColours(mode: string) {
 /** Picking a style resets it to its recommended look, like the website. */
 export function pickStyle(viz: VizSettings, mode: string): VizSettings {
   // Shadow, glow, opacity, thickness and size are about your artwork, so they stay when you switch.
-  const keep = { shadow: viz.shadow, glow: viz.glow, opacity: viz.opacity, thickness: viz.thickness, size: viz.size };
+  const keep = {
+    shadow: viz.shadow, glow: viz.glow, opacity: viz.opacity, thickness: viz.thickness, size: viz.size,
+    // Contour's text settings are yours too.
+    text: viz.text, font: viz.font, textFill: viz.textFill, textColor2: viz.textColor2,
+  };
   return { enabled: viz.enabled, mode, intensity: 1, ...presetColours(mode), ...keep };
 }
+// ---- Contour, the text style: your text in one of 20 fonts (the website's list, R10FONTS in
+// frontend/src/lib/viz2/styles.js; the page in the WebView loads the font and draws it).
+export const TEXT_FONTS: { name: string; family: string }[] = [
+  { name: 'Clean', family: 'Inter' },
+  { name: 'Condensed', family: 'Anton' },
+  { name: 'Extended', family: 'Syne' },
+  { name: 'Techno', family: 'Orbitron' },
+  { name: 'Old English', family: 'UnifrakturMaguntia' },
+  { name: 'Metal', family: 'Metal Mania' },
+  { name: 'Graffiti', family: 'Sedgwick Ave Display' },
+  { name: 'Street Sign', family: 'Bungee' },
+  { name: 'Luxury Serif', family: 'Playfair Display' },
+  { name: 'Roman', family: 'Cinzel' },
+  { name: 'Rounded', family: 'Fredoka' },
+  { name: 'Brush', family: 'Kaushan Script' },
+  { name: 'Retro Script', family: 'Pacifico' },
+  { name: 'Mono', family: 'Space Mono' },
+  { name: 'Pixel', family: 'Press Start 2P' },
+  { name: 'Stencil', family: 'Black Ops One' },
+  { name: 'Seventies', family: 'Shrikhand' },
+  { name: 'Drip', family: 'Rubik Wet Paint' },
+  { name: 'Slab', family: 'Alfa Slab One' },
+  { name: 'Deco', family: 'Righteous' },
+];
+export const TEXT_MAX_LENGTH = 40;
+export const TEXT_PLACEHOLDER = 'PROD. YOURNAME';
+export const TEXT_COLOURS_2 = ['#7cf5ff', '#4c8dff', '#ff5c8a', '#ffb547', '#b48cff', '#ffffff', '#000000'];
+export const isTextStyle = (mode: string) => currentMode(mode) === 'contour';
+type Producer = { username?: string; needs_producer_name?: boolean } | null | undefined;
+/** "PROD. NAME" from the producer name, or '' before one is picked. */
+export function producerText(user: Producer) {
+  const name = user && !user.needs_producer_name ? (user.username ?? '').trim() : '';
+  return name ? `PROD. ${name.toUpperCase()}`.slice(0, TEXT_MAX_LENGTH) : '';
+}
+/** Contour's settings as the page gets them (the page checks them again). */
+export function textSettingsOf(viz: VizSettings, user: Producer) {
+  return {
+    text: (viz.text ?? producerText(user)).slice(0, TEXT_MAX_LENGTH),
+    font: viz.font && TEXT_FONTS.some((f) => f.family === viz.font) ? viz.font : TEXT_FONTS[0].family,
+    textFill: (viz.textFill === 'gradient' ? 'gradient' : 'solid') as TextFill,
+    textColor2: viz.textColor2 ?? TEXT_COLOURS_2[0],
+  };
+}
+
 export const iconUrl = (mode: string) => `${SITE_URL}/visualizer-icons/${mode}.png`;
 
 /** Colours a tap away (the phone has no colour picker). The first is each style's default. */
@@ -146,7 +220,12 @@ export const COLOURS_2 = ['#4c8dff', '#8bffd0', '#8cc8ff', '#ffffff', '#ff5c8a',
 
 // ---- The preview renders the video; publish() asks it to through this hook.
 export type BakeProgress = { stage: 'rendering' | 'uploading'; value: number };
-export type Baker = (fps: '30' | '60', onProgress: (p: BakeProgress) => void) => Promise<{ fileId: string; fps: number }>;
+/** watermark: draw the watermark into the video, so the server copies it instead of re-encoding it. */
+export type Baker = (
+  fps: '30' | '60',
+  onProgress: (p: BakeProgress) => void,
+  watermark?: boolean,
+) => Promise<{ fileId: string; fps: number }>;
 let baker: Baker | null = null;
 export const setBaker = (next: Baker | null) => {
   baker = next;

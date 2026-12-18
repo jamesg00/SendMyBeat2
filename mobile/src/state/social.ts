@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import * as api from '@/api/endpoints';
 import type { Producer } from '@/api/endpoints';
+import { t } from '@/i18n';
 
 // Which producers you've liked and follow, plus the latest counts, shared by Spotlight and the
 // profile sheet. Taps update instantly and roll back if the server refuses.
@@ -65,7 +66,7 @@ export async function toggleLike(p: Producer) {
     const r = await api.setLike(id, on);
     set({ likes: { ...state.likes, [id]: r.app_likes } });
   } catch (e) {
-    set({ ...before, error: e instanceof Error ? e.message : 'Could not update your like.' });
+    set({ ...before, error: e instanceof Error ? e.message : t('spotlight.likeFailed') });
   }
 }
 
@@ -81,6 +82,6 @@ export async function toggleFollow(p: Producer) {
     const r = await api.setFollow(id, on);
     set({ followers: { ...state.followers, [id]: r.followers } });
   } catch (e) {
-    set({ ...before, error: e instanceof Error ? e.message : 'Could not update your follow.' });
+    set({ ...before, error: e instanceof Error ? e.message : t('spotlight.followFailed') });
   }
 }

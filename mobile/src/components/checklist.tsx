@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { GradientFill } from '@/components/ui';
+import { useLanguage, useT } from '@/i18n';
 import { F, font, makeStyles, useColors } from '@/theme';
 
 // What a screen still needs before you submit: a segmented bar that fills as items get done,
@@ -12,16 +13,20 @@ export type CheckItem = { label: string; done: boolean; optional?: boolean; onPr
 
 export function Checklist({ title, items }: { title?: string; items: CheckItem[] }) {
   const s = useStyles();
+  const t = useT();
+  const lang = useLanguage();
   const required = items.filter((i) => !i.optional);
   const left = required.filter((i) => !i.done);
-  const summary = left.length ? `${required.length - left.length} of ${required.length} ready · add ${left[0].label.toLowerCase()}` : 'All set';
+  // German nouns keep their capital letter mid-sentence.
+  const next = left.length ? (lang === 'de' ? left[0].label : left[0].label.toLowerCase()) : '';
+  const summary = left.length ? t('tour.checkSummary', { done: required.length - left.length, total: required.length, item: next }) : t('tour.allSet');
 
   return (
-    <View style={s.wrap} accessibilityRole="summary" accessibilityLabel={`${title ?? 'Checklist'}: ${summary}`}>
+    <View style={s.wrap} accessibilityRole="summary" accessibilityLabel={`${title ?? t('tour.checklist')}: ${summary}`}>
       <View style={s.head}>
         <Text style={s.title}>
           <Text style={s.slash}>{'// '}</Text>
-          {title ?? 'BEFORE YOU SUBMIT'}
+          {title ?? t('tour.beforeSubmit')}
         </Text>
         <Text style={[s.count, !left.length && s.countDone]}>{summary}</Text>
       </View>
@@ -58,6 +63,7 @@ function Segment({ done }: { done: boolean }) {
 function Chip({ item }: { item: CheckItem }) {
   const s = useStyles();
   const C = useColors();
+  const t = useT();
   const tappable = !item.done && !!item.onPress;
   return (
     <Pressable
@@ -65,14 +71,14 @@ function Chip({ item }: { item: CheckItem }) {
       disabled={!tappable}
       accessibilityRole={tappable ? 'button' : undefined}
       accessibilityState={{ checked: item.done }}
-      accessibilityLabel={`${item.label}${item.optional ? ', optional' : ''}: ${item.done ? 'done' : 'missing'}`}
+      accessibilityLabel={t(item.optional ? 'tour.chipOptionalA11y' : 'tour.chipA11y', { item: item.label, state: item.done ? t('tour.done') : t('tour.missing') })}
       style={({ pressed }) => [s.chip, item.done ? s.chipDone : !item.optional && s.chipTodo, pressed && { opacity: 0.6 }]}>
       <View style={[s.mark, item.done && { backgroundColor: C.acc, borderColor: C.acc }, !item.done && !item.optional && { borderColor: C.text }]}>
         {item.done ? <Text style={s.markText}>✓</Text> : null}
       </View>
       <Text style={[s.chipText, item.done && { color: C.t2 }]}>
         {item.label}
-        {item.optional && !item.done ? <Text style={{ color: C.t3 }}> · optional</Text> : null}
+        {item.optional && !item.done ? <Text style={{ color: C.t3 }}> · {t('tour.optional')}</Text> : null}
       </Text>
     </Pressable>
   );

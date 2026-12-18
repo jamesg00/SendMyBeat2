@@ -32,6 +32,27 @@ with patch("motor.motor_asyncio.AsyncIOMotorClient"), \
         TagJoinRequest,
     )
 
+@pytest.fixture(autouse=True)
+def _offline_tag_sources():
+    """Keep tag runs off the network and off a real database: no autocomplete, no YouTube
+    scraping, no tag caches. Tests still patch the artist lookup and the model themselves."""
+    import backend.server as srv
+
+    async def artist_context(youtube, artist_name, quota_budget):
+        return srv._fetch_artist_context_from_youtube_api(youtube, artist_name)
+
+    empty_context = {"artist_name": "", "channel_found": False, "top_video_titles": [], "type_beat_search_results": [], "is_likely_underground": True}
+    with patch("backend.server._artist_context_with_cache", side_effect=artist_context), \
+         patch("backend.server._fetch_artist_context_no_api", return_value=empty_context), \
+         patch("backend.server._fetch_youtube_typebeat_tags_no_api", return_value=[]), \
+         patch("backend.server.youtube_quota_service.tag_searches_left", new_callable=AsyncMock, return_value=0), \
+         patch("backend.server.tag_autocomplete_service.autocomplete_demand", new_callable=AsyncMock, return_value=({}, {})), \
+         patch("backend.server.tag_outcomes_service.load_track_record", new_callable=AsyncMock, return_value={}), \
+         patch("backend.server.tag_metrics_service.get_cached_tag_metrics", new_callable=AsyncMock, return_value=None), \
+         patch("backend.server.tag_metrics_service.set_cached_tag_metrics", new_callable=AsyncMock):
+        yield
+
+
 def _mock_scored_entry(tag: str, score: int = 72) -> dict:
     return {
         "tag": tag,
@@ -234,12 +255,12 @@ async def test_generate_tags_youtube_search_failure():
         mock_build.side_effect = Exception("YouTube API Error")
 
         # Mock LLM to return valid tags
-        mock_llm_chat.return_value = '{"tags": ["tag1", "tag2"]}'
+        mock_llm_chat.return_value = '{"tags": ["toronto rnb beat", "late night drake type beat"]}'
 
         response = await generate_tags(request_data, current_user=mock_user)
 
         assert response.query == "drake type beat"
-        assert "tag1" in response.tags
+        assert "toronto rnb beat" in response.tags
         # Verify LLM was still called despite YouTube failure
         mock_llm_chat.assert_called_once()
 
@@ -285,7 +306,7 @@ async def test_generate_tags_excludes_previously_removed_tags():
     request_data = TagGenerationRequest(query="drake type beat")
 
     mock_cursor = MagicMock()
-    mock_cursor.to_list = AsyncMock(return_value=[{"excluded_tags": ["tag2"]}])
+    mock_cursor.to_list = AsyncMock(return_value=[{"excluded_tags": ["late night drake type beat"]}])
 
     with patch("backend.server._fetch_youtube_track_seeds_no_api", return_value=[]), \
          patch("backend.server._fetch_spotify_track_seeds", return_value=[]), \
@@ -299,14 +320,14 @@ async def test_generate_tags_excludes_previously_removed_tags():
         mock_db.tag_generations.find.return_value = mock_cursor
         mock_db.tag_generations.insert_one = AsyncMock()
         mock_db.growth_streaks.find_one = AsyncMock(return_value=None)
-        mock_llm_chat.return_value = '{"tags": ["tag1", "tag2", "tag3"]}'
+        mock_llm_chat.return_value = '{"tags": ["toronto rnb beat", "late night drake type beat", "ovo rnb instrumental"]}'
         mock_build.side_effect = Exception("YouTube API Error")
 
         response = await generate_tags(request_data, current_user=mock_user)
 
-        assert "tag2" not in response.tags
-        assert "tag1" in response.tags
-        assert "tag3" in response.tags
+        assert "late night drake type beat" not in response.tags
+        assert "toronto rnb beat" in response.tags
+        assert "ovo rnb instrumental" in response.tags
         mock_consume_credit.assert_awaited_once_with("user123")
 
 

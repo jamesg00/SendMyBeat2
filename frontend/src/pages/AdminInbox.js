@@ -156,6 +156,10 @@ function FeedbackList({ kind, onChanged }) {
               <span className={`smb-pill ${STATUS_PILL[item.status] || ""}`}>{STATUS_LABEL[item.status] || item.status}</span>
             </div>
             <p className="adm-inbox-message">{item.message}</p>
+            {item.source === "launch_week" && <span className="smb-pill">Free Plus week feedback</span>}
+            {item.source === "tag_quality" && (
+              <span className="smb-pill">Tag rating · {(item.rating || "feedback").toString()}</span>
+            )}
             <div className="adm-inbox-foot">
               <span className="smb-mono smb-t3 text-xs">
                 {formatDate(item.created_at)}
@@ -409,6 +413,14 @@ export default function AdminInbox() {
               );
             })}
           </div>
+
+          {summary?.underground?.pending > 0 ? (
+            <div className="smb-notice">
+              <AlertTriangle className="smb-ico" aria-hidden="true" />
+              <p>{summary.underground.pending} Underground {summary.underground.pending === 1 ? "claim is" : "claims are"} waiting for review.</p>
+              <button type="button" className="smb-btn smb-btn--sec smb-btn--sm" onClick={() => navigate("/admin/underground")}>Review claims</button>
+            </div>
+          ) : null}
 
           {tab === "bugs" ? <FeedbackList key="bug" kind="bug" onChanged={loadSummary} /> : null}
           {tab === "ideas" ? <FeedbackList key="idea" kind="idea" onChanged={loadSummary} /> : null}

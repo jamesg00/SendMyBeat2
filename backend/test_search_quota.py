@@ -160,16 +160,17 @@ def test_misspelling_slots_fit_within_500_characters():
     ]
     picked = tag_metrics.select_tag_set(_full_pack(), artist_name="ken carson", misspellings=misspellings)
     chosen = [tag for tag in picked if tag in {m["tag"] for m in misspellings}]
-    assert 2 <= len(chosen) <= 4
+    assert tag_metrics.MISSPELLING_SLOTS_MIN <= len(chosen) <= tag_metrics.MISSPELLING_SLOTS_MAX
     assert tag_metrics.youtube_tags_char_count(picked) <= 500
     assert picked[0] == "ken carson type beat number 0"  # the best tag is never dropped for a typo
+    assert picked[-len(chosen):] == chosen  # misspellings go last
 
 
-def test_room_to_spare_takes_up_to_four_misspellings():
+def test_room_to_spare_takes_the_most_misspellings_allowed():
     regular = [{"tag": "ken carson type beat", "score": 90}, {"tag": "opium type beat", "score": 80}]
     misspellings = [{"tag": f"kencarson type beat {i}", "score": 50} for i in range(6)]
     picked = tag_metrics.select_tag_set(regular, artist_name="ken carson", misspellings=misspellings)
-    assert sum(tag.startswith("kencarson") for tag in picked) == 4
+    assert sum(tag.startswith("kencarson") for tag in picked) == tag_metrics.MISSPELLING_SLOTS_MAX
     assert {"ken carson type beat", "opium type beat"} <= set(picked)
 
 

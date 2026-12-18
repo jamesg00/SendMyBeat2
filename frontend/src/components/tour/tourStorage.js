@@ -32,3 +32,34 @@ export const isNewAccount = (createdAt, now = Date.now()) => {
 /** Whether to open the tour by itself for this account. */
 export const shouldAutoStartTour = (user, now = Date.now()) =>
   Boolean(user?.id) && isNewAccount(user.created_at, now) && !hasSeenTour(user.id);
+
+// A new account's first visit goes straight to quick upload, so the first beat goes up before
+// anything else; the tour opens by itself on a later visit. One id per page load tells the visit
+// the tour was put off on apart from later ones.
+const LATER_KEY = (userId) => `smb.tour.v1.later.${userId || "anon"}`;
+const PAGE_LOAD = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+const readLater = (userId) => {
+  try {
+    return window.localStorage.getItem(LATER_KEY(userId));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * For an account the tour would open for by itself: "upload" on the visit it is put off on (it
+ * is put off the first time this is asked), "tour" on any later visit.
+ */
+export const firstVisitPlan = (userId) => {
+  const later = readLater(userId);
+  if (later && later !== PAGE_LOAD) return "tour";
+  if (!later) {
+    try {
+      window.localStorage.setItem(LATER_KEY(userId), PAGE_LOAD);
+    } catch {
+      // storage blocked: every visit counts as the first, and the tour stays in Settings
+    }
+  }
+  return "upload";
+};
