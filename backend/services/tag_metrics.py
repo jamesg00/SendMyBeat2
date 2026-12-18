@@ -78,6 +78,10 @@ SONG_TAG_MAX = int(os.environ.get("TAG_SONG_MAX", "3"))
 # Five, so the artist's top songs ("sicko mode type beat", at most SONG_TAG_MAX) leave room for an
 # album or a close artist, like the landing page examples.
 OTHER_TYPE_BEAT_MAX = int(os.environ.get("TAG_OTHER_TYPE_BEAT_MAX", "5"))
+# Of those, type beat tags for another artist alone ("osamason type beat" in a Che run): one at
+# most, so a close artist's own tags don't make the list read as theirs.
+OTHER_ARTIST_TYPE_BEAT_MAX = int(os.environ.get("TAG_OTHER_ARTIST_TYPE_BEAT_MAX", "1"))
+OTHER_ARTIST_ALONE_FACTOR = 0.5
 
 
 def tag_bucket(tag: str, artist_name: str = "") -> str:
@@ -165,6 +169,7 @@ def select_tag_set(
     limit: int = YOUTUBE_TAGS_CHAR_LIMIT,
     misspellings: list[dict[str, Any]] | None = None,
     anchor: str | None = None,
+    other_artists: dict[str, str] | None = None,
 ) -> list[str]:
     """Choose the set of tags that best fills YouTube's character limit without repeating itself.
 
@@ -177,6 +182,12 @@ def select_tag_set(
 
     `misspellings` (entries like the others, best first) get up to MISSPELLING_SLOTS_MAX slots.
     Entries may carry a `source`, which helps tell a song title from a producer or close artist.
+
+    `other_artists` (tag_mix.other_artist_names) keeps close artists from crowding the list: each
+    other artist appears in at most one tag, a tag naming two or more other artists is skipped,
+    and at most OTHER_ARTIST_TYPE_BEAT_MAX type beat tags may name another artist but not the
+    searched one ("osamason type beat" in a Che run). Leave it out for a style, where other
+    artists are the point.
 
     Returned with the anchor first, "<artist> type beat" next, then best first, misspellings last.
     """
@@ -205,6 +216,7 @@ def select_tag_set(
                 "kind": kind,
                 "type_beat": tag_mix.is_type_beat(tag),
                 "names_artist": bool(artist_key) and f" {artist_key} " in f" {key} ",
+                "others": tag_mix.artists_named_in(tag, other_artists) if other_artists else set(),
             })
     pool.sort(key=lambda item: -item["score"])
 
@@ -225,6 +237,22 @@ def select_tag_set(
         return sum(1 for item in picked if item["type_beat"])
 
     def allowed(item: dict[str, Any], relaxed: bool) -> bool:
+        if item["others"]:
+            if len(item["others"]) > 1:
+                return False
+            if any(item["others"] & p.get("others", set()) for p in picked):
+                return False
+            if not item["names_artist"] and not relaxed and any(
+                p["names_artist"] and p["others"] == item["others"] for p in pool
+            ):
+                # Hold "osamason" back while "che x osamason type beat" may still go in.
+                return False
+            if (
+                item["type_beat"]
+                and not item["names_artist"]
+                and sum(1 for p in picked if p["type_beat"] and p.get("others") and not p["names_artist"]) >= OTHER_ARTIST_TYPE_BEAT_MAX
+            ):
+                return False
         if item["kind"] == "song" and sum(1 for p in picked if p["kind"] == "song") >= SONG_TAG_MAX:
             return False
         if not item["type_beat"]:
@@ -265,6 +293,10 @@ def select_tag_set(
                     default=0.0,
                 ) if tokens else 0.0
                 value = item["score"] ** 2 * kind_factor * (1 - 0.6 * overlap) / cost ** 0.35
+                if item["others"] and not item["names_artist"]:
+                    # A close artist's slot goes to the pairing ("che x osamason type beat")
+                    # before their name or type beat alone, which don't mention the artist searched.
+                    value *= OTHER_ARTIST_ALONE_FACTOR
                 if value > best_value:
                     best, best_value = item, value
             if best is None:
@@ -612,6 +644,32 @@ async def get_cached_tag_metrics(db: Any, tag_key: str, ttl_seconds: int) -> dic
     return metrics if isinstance(metrics, dict) else None
 
 
+async def get_cached_tag_metrics_many(db: Any, tag_keys: list[str], ttl_seconds: int) -> dict[str, dict[str, Any]]:
+    """Fresh cached metrics for many tags in one query (one round trip, not one per tag)."""
+    keys = [key for key in dict.fromkeys(tag_keys) if key]
+    if db is None or not keys:
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    try:
+        cursor = db[TAG_KEYWORD_CACHE_COLLECTION].find({"tag_key": {"$in": keys}}, {"_id": 0})
+        docs = await cursor.to_list(len(keys))
+    except (AttributeError, TypeError):
+        # A store without find/to_list (some test fakes): one lookup per tag.
+        for key in keys:
+            metrics = await get_cached_tag_metrics(db, key, ttl_seconds)
+            if metrics is not None:
+                out[key] = metrics
+        return out
+    for doc in docs or []:
+        key = (doc or {}).get("tag_key")
+        if key in out or not _cache_is_fresh(doc, ttl_seconds):
+            continue
+        metrics = doc.get("metrics")
+        if isinstance(metrics, dict):
+            out[key] = metrics
+    return out
+
+
 async def set_cached_tag_metrics(db: Any, tag_key: str, metrics: dict[str, Any]) -> None:
     if db is None or not tag_key:
         return
@@ -762,7 +820,11 @@ async def score_tags_with_youtube_proxy(
 
     demand_by_key: dict[str, tuple[float | None, dict[str, Any]]] = {}
     demand_stats: dict[str, Any] = {"enabled": demand_lookup is not None}
-    if demand_lookup is not None and ordered:
+
+    async def lookup_demand() -> None:
+        nonlocal demand_by_key
+        if demand_lookup is None or not ordered:
+            return
         try:
             demand_by_key, lookup_stats = await demand_lookup(db, [tag for tag, _ in ordered])
             demand_stats.update(lookup_stats)
@@ -770,9 +832,19 @@ async def score_tags_with_youtube_proxy(
             logger.warning("Autocomplete demand lookup failed: %s", exc)
             demand_stats["error"] = str(exc)
 
+    async def lookup_cache() -> dict[str, dict[str, Any]]:
+        try:
+            return await get_cached_tag_metrics_many(db, [normalize_tag_key(tag) for tag, _ in ordered], cache_ttl)
+        except Exception as exc:
+            logger.warning("Tag metrics cache read failed: %s", exc)
+            return {}
+
+    # Autocomplete and the competition cache don't depend on each other.
+    _, cached_metrics = await asyncio.gather(lookup_demand(), lookup_cache())
+
     relevance_by_key: dict[str, dict[str, Any]] = {}
-    metrics_by_key: dict[str, dict[str, Any]] = {}
-    cache_hits = 0
+    metrics_by_key: dict[str, dict[str, Any]] = dict(cached_metrics)
+    cache_hits = len(metrics_by_key)
     for tag, source in ordered:
         tag_key = normalize_tag_key(tag)
         relevance_by_key[tag_key] = relevance_scorer(
@@ -784,10 +856,6 @@ async def score_tags_with_youtube_proxy(
             kept_count=kept_counts.get(tag_key, 0),
             removed_count=removed_counts.get(tag_key, 0),
         )
-        cached = await get_cached_tag_metrics(db, tag_key, cache_ttl)
-        if cached is not None:
-            cache_hits += 1
-            metrics_by_key[tag_key] = cached
 
     def demand_of(tag_key: str) -> tuple[float, bool]:
         value, _ = demand_by_key.get(tag_key, (None, {}))
@@ -804,6 +872,7 @@ async def score_tags_with_youtube_proxy(
                 + float(relevance_by_key[normalize_tag_key(item[0])].get("score") or 0)
             )
         )
+        to_search: list[str] = []
         for tag, _source in unsearched:
             if api_calls >= max_lookups or budget[0] < SEARCH_CALL:
                 break
@@ -811,9 +880,12 @@ async def score_tags_with_youtube_proxy(
             if not await youtube_quota.try_use_searches(db, SEARCH_CALL):
                 daily_cap_reached = True
                 break
-            metrics = await asyncio.to_thread(fetch_tag_youtube_metrics, youtube, tag, False)
             budget[0] -= SEARCH_CALL
             api_calls += 1
+            to_search.append(tag)
+        # One at a time: the YouTube client's connection isn't safe to share across threads.
+        for tag in to_search:
+            metrics = await asyncio.to_thread(fetch_tag_youtube_metrics, youtube, tag, False)
             if metrics.get("searched"):
                 metrics_by_key[normalize_tag_key(tag)] = metrics
                 await set_cached_tag_metrics(db, normalize_tag_key(tag), metrics)

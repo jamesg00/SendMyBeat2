@@ -26,7 +26,8 @@ AUTOCOMPLETE_CACHE_COLLECTION = "tag_autocomplete_cache"
 AUTOCOMPLETE_CACHE_TTL_SECONDS = int(os.environ.get("TAG_AUTOCOMPLETE_CACHE_TTL_SECONDS", str(7 * 24 * 3600)))
 # Uncached autocomplete requests per generation; prefixes beyond this are left unknown.
 AUTOCOMPLETE_MAX_FETCHES = int(os.environ.get("TAG_AUTOCOMPLETE_MAX_FETCHES", "80"))
-AUTOCOMPLETE_CONCURRENCY = 6
+# Lookups at once. Each is a small request; 12 halves the wait of the old 6 on a fresh artist.
+AUTOCOMPLETE_CONCURRENCY = max(1, int(os.environ.get("TAG_AUTOCOMPLETE_CONCURRENCY", "12")))
 AUTOCOMPLETE_TIMEOUT_SECONDS = 4
 # Stop asking for the rest of a run after this many failures in a row (blocked or offline).
 AUTOCOMPLETE_FAILURE_LIMIT = 3

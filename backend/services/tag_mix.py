@@ -135,6 +135,63 @@ def known_artist_names() -> set[str]:
     return {normalize(item.get("name")) for item in _knowledge()["artists"].values()}
 
 
+@lru_cache(maxsize=1)
+def _artist_name_groups() -> tuple[tuple[str, frozenset[str]], ...]:
+    """(canonical name, every spelling) for each artist the site knows."""
+    groups = []
+    for slug, item in _knowledge()["artists"].items():
+        canonical = normalize(item.get("name")) or normalize(slug.replace("-", " "))
+        spellings = {canonical, normalize(slug.replace("-", " "))}
+        spellings.update(normalize(alias) for alias in item.get("aliases") or [])
+        groups.append((canonical, frozenset(s for s in spellings if len(s) >= 2)))
+    return tuple(groups)
+
+
+def other_artist_names(artist_name: str, profile: dict[str, Any] | None = None) -> dict[str, str]:
+    """Spellings of artists other than the one searched, mapped to one canonical name each.
+
+    Used so a tag run for one artist doesn't fill up with a close artist's tags: each other
+    artist may appear in one tag. Covers every artist the site knows plus the profile's close
+    artists. The searched artist's own spellings are left out.
+    """
+    own = {normalize(artist_name)}
+    if profile:
+        own.add(normalize(profile.get("name")))
+        own.update(normalize(alias) for alias in profile.get("aliases") or [])
+    own.discard("")
+    out: dict[str, str] = {}
+    for canonical, spellings in _artist_name_groups():
+        if canonical in own or spellings & own:
+            continue
+        for spelling in spellings:
+            out[spelling] = canonical
+    for name in (profile or {}).get("related") or []:
+        key = normalize(name)
+        if key and key not in own:
+            out.setdefault(key, key)
+    return out
+
+
+def artists_named_in(tag: str, names: dict[str, str]) -> set[str]:
+    """The other artists (canonical names) a tag names.
+
+    A name only counts where the tag is about an artist: a type beat tag, a pairing ("a x b"),
+    or the name alone or with "instrumental" / "beat". So "future bass beat" isn't Future.
+    """
+    key = normalize(tag)
+    if not key or not names:
+        return set()
+    about_artist = "type beat" in key or " x " in f" {key} "
+    found: set[str] = set()
+    padded = f" {key} "
+    for spelling, canonical in names.items():
+        if f" {spelling} " not in padded:
+            continue
+        if about_artist or key in (spelling, f"{spelling} instrumental", f"{spelling} beat", f"{spelling} beats"):
+            found.add(canonical)
+    return found
+
+
 def build_mix_candidates(
     artist_name: str,
     query: str = "",

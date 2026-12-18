@@ -620,7 +620,7 @@ const Dashboard = ({ setIsAuthenticated }) => {
         { signal: controller.signal }
       );
       const queuedJobId = response?.data?.job?.id;
-      const resultPayload = queuedJobId ? await pollBackgroundJobUntilDone(queuedJobId, { intervalMs: 2500, maxAttempts: 480 }) : response.data;
+      const resultPayload = queuedJobId ? await pollBackgroundJobUntilDone(queuedJobId, { intervalMs: 1000, maxAttempts: 1200 }) : response.data;
       setGeneratedTags(resultPayload.tags);
       setGeneratedTagScores(buildTagScoreMap(resultPayload?.scored_tags || []));
       setActiveTagHistoryId(resultPayload.id);
