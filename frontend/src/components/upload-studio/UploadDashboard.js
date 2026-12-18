@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { Check, ChevronDown, Image as ImageIcon, Music, Upload, Wand2, Youtube } from "lucide-react";
+import { Check, ChevronDown, Image as ImageIcon, Music, Sparkles, Upload, Wand2, X, Youtube } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
-import { SCENE_BACKGROUNDS, sceneTileBackground } from "@/lib/sceneBackgrounds";
+import { SCENE_BACKGROUNDS, sceneThumbUrl, sceneTileBackground } from "@/lib/sceneBackgrounds";
+import { track } from "@/lib/analytics";
 
 const AUDIO_EXTENSIONS = [".mp3", ".wav", ".m4a", ".flac", ".ogg"];
 const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".heic", ".heif"];
@@ -41,8 +42,18 @@ const UploadDashboard = ({
   const ready = audioFile && hasImageReady;
   const imageName = hasImageReady ? selectedImageLabel || imageFile?.name || t("studio.artworkReady") : null;
 
+  const tryScenes = () => {
+    setScenesOpen(true);
+    track("new_scenes_banner_try");
+    // Let the panel mount, then bring it into view (it sits under the artwork step on phones).
+    window.requestAnimationFrame(() => {
+      document.getElementById("up-scene-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  };
+
   return (
     <section className="smb-card up-card">
+      <NewScenesBanner canTry={youtubeConnected && !locked} onTry={tryScenes} />
       <div className="smb-card-head">
         <h3 className="smb-card-title">{t("studio.newUpload")}</h3>
         <span className="smb-mono smb-t3 text-xs">{t("studio.newUploadFlow")}</span>
@@ -256,6 +267,69 @@ const ScenePanel = ({ selectedId, busy, locked, onPick, onClose }) => {
           );
         })}
       </div>
+    </div>
+  );
+};
+
+// "New" banner for the animated scenes. It shows for two weeks after launch (Dec 17, 2026),
+// then goes away by itself. Hiding it is remembered in this browser.
+const NEW_SCENES_UNTIL = Date.UTC(2026, 11, 31, 8, 0, 0); // Dec 31, 2026, midnight Pacific
+const NEW_SCENES_HIDE_KEY = "smb_new_scenes_banner_hidden";
+
+const newScenesBannerWanted = () => {
+  if (Date.now() >= NEW_SCENES_UNTIL) return false;
+  try {
+    return !window.localStorage.getItem(NEW_SCENES_HIDE_KEY);
+  } catch {
+    return true;
+  }
+};
+
+const NewScenesBanner = ({ canTry, onTry }) => {
+  const { t } = useI18n();
+  const [shown, setShown] = useState(newScenesBannerWanted);
+  if (!shown) return null;
+
+  const hide = () => {
+    setShown(false);
+    track("new_scenes_banner_hide");
+    try {
+      window.localStorage.setItem(NEW_SCENES_HIDE_KEY, "1");
+    } catch {
+      // ignore
+    }
+  };
+
+  // Start on the brightest scenes, and list the strip twice so the slow scroll can loop without a jump.
+  const order = [...SCENE_BACKGROUNDS.slice(3), ...SCENE_BACKGROUNDS.slice(0, 3)];
+  const strip = [...order, ...order];
+
+  return (
+    <div className="up-new-scenes" role="region" aria-label={t("studio.newScenesTitle")}>
+      <div className="up-new-scenes-strip" aria-hidden="true">
+        <div className="up-new-scenes-track">
+          {strip.map((s, i) => (
+            <img key={`${s.id}-${i}`} src={sceneThumbUrl(s.id)} alt="" loading="lazy" decoding="async" draggable="false" />
+          ))}
+        </div>
+      </div>
+      <div className="up-new-scenes-shade" aria-hidden="true" />
+      <div className="up-new-scenes-body">
+        <span className="up-new-pill">
+          <Sparkles className="h-3 w-3" aria-hidden="true" />
+          {t("studio.newScenesBadge")}
+        </span>
+        <b className="up-new-scenes-title">{t("studio.newScenesTitle")}</b>
+        <p className="up-new-scenes-text">{t("studio.newScenesBody")}</p>
+        {canTry ? (
+          <button type="button" className="up-new-scenes-try" onClick={onTry}>
+            {t("studio.newScenesTry")}
+          </button>
+        ) : null}
+      </div>
+      <button type="button" className="up-new-scenes-x" onClick={hide} aria-label={t("studio.newScenesHide")} title={t("studio.newScenesHide")}>
+        <X className="h-4 w-4" />
+      </button>
     </div>
   );
 };

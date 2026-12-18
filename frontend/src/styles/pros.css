@@ -1824,3 +1824,37 @@ fieldset.us-lock:disabled > * { opacity: 0.5; pointer-events: none; }
   .up-scene-panel { padding: 12px; }
   .up-art-btn { height: 36px; }
 }
+
+/* "New" banner for the animated scenes (shown until Dec 31, 2026). The scenes scroll slowly
+   behind a dark shade, so the text stays white and readable in every theme. */
+.up-new-scenes { position: relative; overflow: hidden; isolation: isolate; min-height: 136px; margin-bottom: 14px; border-radius: var(--r-card); border: 1px solid rgba(160, 120, 255, 0.35); background: #05060c; color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.03) inset, 0 10px 30px -18px rgba(123, 92, 255, 0.7); animation: up-new-in 0.5s var(--ease) both; }
+@keyframes up-new-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.up-new-scenes-strip { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
+.up-new-scenes-track { display: flex; gap: 6px; height: 100%; width: max-content; animation: up-new-pan 70s linear infinite; }
+.up-new-scenes-track img { height: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; user-select: none; }
+@keyframes up-new-pan { from { transform: translateX(0); } to { transform: translateX(calc(-50% - 3px)); } }
+.up-new-scenes-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(4, 5, 12, 0.94) 0%, rgba(4, 5, 12, 0.72) 36%, rgba(4, 5, 12, 0.12) 66%, rgba(4, 5, 12, 0) 100%); }
+.up-new-scenes-body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 520px; padding: 16px 56px 16px 18px; }
+.up-new-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #fff; background: linear-gradient(90deg, #ff4fd8, #7b5cff, #2fe3ff, #ff4fd8); background-size: 300% 100%; animation: up-new-shine 5s linear infinite; box-shadow: 0 0 14px rgba(255, 79, 216, 0.45); }
+@keyframes up-new-shine { from { background-position: 0% 50%; } to { background-position: 300% 50%; } }
+.up-new-scenes-title { font-size: 17px; font-weight: 700; line-height: 1.25; color: #fff; }
+.up-new-scenes-text { margin: 0; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, 0.78); }
+/* The app's global button rule sets padding and font size with !important, so these do too. */
+.up-new-scenes-try { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; height: 32px; margin-top: 4px; padding: 0 14px !important; border-radius: 999px; background: #fff; color: #0a0a14; font-size: 12.5px !important; font-weight: 600; cursor: pointer; transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+.up-new-scenes-try:hover { transform: translateY(-1px); box-shadow: 0 6px 18px -6px rgba(47, 227, 255, 0.6); }
+.up-new-scenes-try:focus-visible, .up-new-scenes-x:focus-visible { outline: 2px solid #2fe3ff; outline-offset: 2px; }
+.up-new-scenes-x { all: unset; box-sizing: border-box; position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; display: grid; place-items: center; padding: 0 !important; border-radius: 50%; background: rgba(0, 0, 0, 0.5); color: rgba(255, 255, 255, 0.85); cursor: pointer; transition: background-color 0.2s var(--ease); }
+.up-new-scenes-x:hover { background: rgba(0, 0, 0, 0.75); color: #fff; }
+/* On a phone the scenes get a strip of their own on top, so they show at full strength. */
+@container (max-width: 460px) {
+  .up-new-scenes { min-height: 0; }
+  .up-new-scenes-strip { position: relative; z-index: 0; height: 92px; }
+  .up-new-scenes-shade { inset: 0 0 auto 0; height: 92px; z-index: 0; background: linear-gradient(180deg, rgba(5, 6, 12, 0) 45%, #05060c 100%); }
+  .up-new-scenes-body { position: relative; z-index: 1; margin-top: -14px; padding: 0 14px 14px; }
+  .up-new-scenes-x { z-index: 2; }
+  .up-new-scenes-title { font-size: 15.5px; }
+  .up-new-scenes-try { height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .up-new-scenes, .up-new-scenes-track, .up-new-pill { animation: none; }
+}
