@@ -36,6 +36,20 @@ def spotlight_trending_score(
         score += BEAT_OF_WEEK_TRENDING_BONUS
     return score
 
+# Fields on a producer profile that only the producer and the admin may see: the verification
+# application they sent (reason, notable work, links), the admin's review note and when they applied.
+# Anything served to the public, like the stats card, drops these.
+PRIVATE_PROFILE_FIELDS = ("verification_application", "verification_note", "verification_applied_at")
+
+
+def strip_private_profile_fields(payload: Any) -> Any:
+    """A stats payload with the private verification fields taken out of its profile."""
+    if not isinstance(payload, dict) or not isinstance(payload.get("profile"), dict):
+        return payload
+    profile = {k: v for k, v in payload["profile"].items() if k not in PRIVATE_PROFILE_FIELDS}
+    return {**payload, "profile": profile}
+
+
 class SpotlightService:
     def __init__(
         self,
@@ -210,7 +224,7 @@ class SpotlightService:
             spotlight_views = int(channel_perf.get("total_views") or 0)
 
         return {
-            "profile": profile_with_role.model_dump(),
+            "profile": strip_private_profile_fields({"profile": profile_with_role.model_dump()})["profile"],
             "stats": {
                 "likes": spotlight_likes,
                 "views": spotlight_views,

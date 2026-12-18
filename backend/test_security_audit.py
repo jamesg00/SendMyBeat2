@@ -208,3 +208,52 @@ def test_uploads_are_rate_limited():
     with pytest.raises(HTTPException) as err:
         server._enforce_upload_rate_limit('spammer')
     assert err.value.status_code == 429
+
+
+# --- Public producer stats showed the verification application and the admin's note ---------
+
+PRIVATE_APPLICATION = {
+    'user_id': 'u1', 'username': 'p', 'verification_status': 'pending',
+    'verification_note': 'Application submitted and awaiting review.',
+    'verification_applied_at': '2026-12-01T00:00:00+00:00',
+    'verification_application': {'reason': 'private reason', 'notable_work': 'x', 'links': ['https://a.example']},
+}
+
+
+@pytest.mark.asyncio
+async def test_public_producer_stats_hide_the_verification_application():
+    from services.spotlight_service import SpotlightService
+
+    db = MagicMock()
+    db.producer_profiles.find_one = AsyncMock(return_value={'user_id': 'u1', 'username': 'p', 'social_links': {}})
+    db.users.find_one = AsyncMock(return_value={'username': 'p', 'created_at': '2026-01-01'})
+    db.descriptions.count_documents = AsyncMock(return_value=0)
+    db.tag_history.count_documents = AsyncMock(return_value=0)
+    db.growth_streaks.find_one = AsyncMock(return_value=None)
+    db.youtube_connections.find_one = AsyncMock(return_value=None)
+    uploads = MagicMock()
+    uploads.to_list = AsyncMock(return_value=[])
+    db.uploads.find = MagicMock(return_value=uploads)
+    svc = SpotlightService.__new__(SpotlightService)
+    svc.db = db
+    svc.profile_with_role_tag = AsyncMock(return_value=SimpleNamespace(model_dump=lambda: dict(PRIVATE_APPLICATION)))
+    svc.fetch_channel_top_viewed_beats = lambda url, n: ([], {})
+    svc.record_channel_snapshot = AsyncMock()
+    payload = await svc.compute_producer_stats_payload('u1')
+    profile = payload['profile']
+    for key in ('verification_application', 'verification_note', 'verification_applied_at'):
+        assert key not in profile
+    assert profile['verification_status'] == 'pending'  # the badge state is still public
+
+
+@pytest.mark.asyncio
+async def test_cached_stats_from_before_the_fix_are_stripped():
+    db = MagicMock()
+    db.users.find_one = AsyncMock(return_value={'id': 'u1'})
+    db.producer_stats_cache.find_one = AsyncMock(return_value={'payload': {'profile': dict(PRIVATE_APPLICATION), 'channel': {}}})
+    request = SimpleNamespace(client=SimpleNamespace(host='203.0.113.10'), headers={})
+    with patch.object(server, 'db', db):
+        out = await server.get_producer_stats('u1', request)
+    assert 'verification_application' not in out['profile']
+    assert 'verification_note' not in out['profile']
+    assert out['profile']['username'] == 'p'

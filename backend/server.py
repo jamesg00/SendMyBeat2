@@ -51,7 +51,7 @@ try:
     from backend.storage import media_storage
     from backend.services.channel_insights import explain_insights
     from backend.services.background_jobs import BackgroundJobService
-    from backend.services.spotlight_service import SpotlightService
+    from backend.services.spotlight_service import SpotlightService, strip_private_profile_fields
     from backend.services import tag_metrics as tag_metrics_service  # noqa: F401
     from backend.services import tag_mix as tag_mix_service  # noqa: F401
     from backend.services import tag_autocomplete as tag_autocomplete_service  # noqa: F401
@@ -93,7 +93,7 @@ except ImportError:
     from storage import media_storage
     from services.channel_insights import explain_insights
     from services.background_jobs import BackgroundJobService
-    from services.spotlight_service import SpotlightService
+    from services.spotlight_service import SpotlightService, strip_private_profile_fields
     from services import tag_metrics as tag_metrics_service
     from services import tag_mix as tag_mix_service
     from services import tag_autocomplete as tag_autocomplete_service
@@ -11191,11 +11191,12 @@ async def get_producer_stats(user_id: str, request: Request):
 async def _producer_stats_payload_cached(user_id: str) -> dict:
     cached = await db.producer_stats_cache.find_one({"user_id": user_id}, {"_id": 0, "payload": 1})
     if cached and isinstance(cached.get("payload"), dict) and "email" not in ((cached["payload"].get("channel") or {})):
-        return cached["payload"]
+        # Payloads cached before the fix still hold the verification application; strip them on the way out.
+        return strip_private_profile_fields(cached["payload"])
 
     await _ensure_producer_youtube_channel_id(user_id)
     payload = await _compute_producer_stats_payload(user_id)
-    return _serialize_for_cache(payload)
+    return strip_private_profile_fields(_serialize_for_cache(payload))
 
 
 async def _find_page_producer(handle: str) -> Optional[dict]:
