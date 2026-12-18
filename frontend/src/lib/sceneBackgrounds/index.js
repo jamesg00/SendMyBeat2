@@ -23,6 +23,15 @@ export const SCENE_BACKGROUNDS = [
   { id: "snowlit-bay", n: 73, label: "Snowlit Bay", swatch: "linear-gradient(180deg,#040c22 0%,#1d4290 55%,#061230 100%)" },
 ];
 
+// Pictures of each scene, rendered from scenes.js (one frame, 4.6 s in) and kept in public/scenes:
+// a small one for the pickers and a 1280x720 still that stands in as the artwork file when a
+// producer picks a scene instead of uploading a picture.
+const PUBLIC_URL = (typeof process !== "undefined" && process.env && process.env.PUBLIC_URL) || "";
+export const sceneThumbUrl = (id) => `${PUBLIC_URL}/scenes/${id}-thumb.webp`;
+export const sceneStillUrl = (id) => `${PUBLIC_URL}/scenes/${id}.jpg`;
+/** CSS background for a scene tile: the rendered picture, with the colour swatch under it. */
+export const sceneTileBackground = (scene) => `url("${sceneThumbUrl(scene.id)}") center / cover no-repeat, ${scene.swatch}`;
+
 export const SCENE_PREFIX = "scene:";
 export const sceneValue = (id) => `${SCENE_PREFIX}${id}`;
 export const isSceneBackground = (value) => typeof value === "string" && value.startsWith(SCENE_PREFIX);
