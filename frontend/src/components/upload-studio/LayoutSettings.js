@@ -4,6 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DEFAULT_VIDEO_RENDER_FPS, VIDEO_RENDER_FPS_OPTIONS } from "@/lib/constants";
 import StudioSection, { StudioSwitch } from "@/components/upload-studio/StudioSection";
 import { useI18n } from "@/lib/i18n";
+import { SCENE_BACKGROUNDS, SCENE_BACKGROUNDS_PAID_ONLY, sceneById, sceneValue } from "@/lib/sceneBackgrounds";
 
 // Video: the frame shape, frame rate, background behind the artwork, and the watermark.
 // Labels are translation keys, looked up at render.
@@ -49,6 +50,17 @@ const LayoutSettings = ({
   const selectedFpsOption = VIDEO_RENDER_FPS_OPTIONS.find((option) => option.value === String(videoRenderFps)) || VIDEO_RENDER_FPS_OPTIONS[0];
   const aspect = ASPECTS.find((a) => a.value === videoAspectRatio) || ASPECTS[0];
 
+  const scene = sceneById(backgroundColor);
+  const backgroundLabel = scene ? scene.label : t(BACKGROUNDS.find((b) => b.value === backgroundColor)?.label || "studio.bgBlack");
+  const pickScene = (id) => {
+    if (locked) return;
+    if (SCENE_BACKGROUNDS_PAID_ONLY && !isPaid) {
+      onUpgrade?.();
+      return;
+    }
+    setBackgroundColor(sceneValue(id));
+  };
+
   const toggleWatermark = (next) => {
     if (locked) return;
     if (!isPaid && next) {
@@ -60,11 +72,12 @@ const LayoutSettings = ({
 
   let note = null;
   if (isAnimatedVisual && String(videoRenderFps) === "2") note = { tone: "warn", text: t("studio.noteAnimated2fps") };
+  else if (scene) note = { tone: "acc", text: t("studio.noteScene", { scene: scene.label }) };
   else if (visualizerEnabled) note = { tone: "acc", text: t("studio.noteVisualizerFps") };
   else if (!isAnimatedVisual && ["30", "60"].includes(String(videoRenderFps))) note = { tone: "warn", text: t("studio.noteStillArtwork") };
 
   return (
-    <StudioSection icon={Film} tone="amber" locked={locked} title={t("studio.video")} summary={t("studio.videoSummary", { aspect: `${aspect.value} ${t(aspect.label)}`, fps: selectedFpsOption.label.split(" ")[0], background: t(BACKGROUNDS.find((b) => b.value === backgroundColor)?.label || "studio.bgBlack") })}>
+    <StudioSection icon={Film} tone="amber" locked={locked} title={t("studio.video")} summary={t("studio.videoSummary", { aspect: `${aspect.value} ${t(aspect.label)}`, fps: selectedFpsOption.label.split(" ")[0], background: backgroundLabel })}>
       <div className="us-field">
         <span className="us-label">{t("studio.shape")}</span>
         <div className="us-aspects" role="radiogroup" aria-label={t("studio.videoShape")}>
@@ -92,6 +105,23 @@ const LayoutSettings = ({
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="us-field">
+        <span className="us-label">{t("studio.animatedScenes")}</span>
+        <div className="us-scenes" role="radiogroup" aria-label={t("studio.animatedScenes")}>
+          {SCENE_BACKGROUNDS.map((s) => {
+            const value = sceneValue(s.id);
+            const active = backgroundColor === value;
+            return (
+              <button key={s.id} type="button" role="radio" aria-checked={active} className={`us-scene ${active ? "is-active" : ""}`} onClick={() => pickScene(s.id)}>
+                <span className="us-scene-swatch" style={{ backgroundImage: s.swatch }} aria-hidden="true" />
+                <span className="us-scene-name">{s.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <span className="us-hint">{t("studio.sceneHint")}</span>
       </div>
 
       <div className="us-field">

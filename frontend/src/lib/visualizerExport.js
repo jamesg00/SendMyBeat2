@@ -48,7 +48,7 @@ async function pickEncoderConfig(width, height, fps, bitrate) {
  * @param {object} job
  * @param {import("./offlineAnalysis").OfflineAnalyser} job.analyser  analysis of the decoded beat
  * @param {import("./viz2/track").BeatTrack} [job.beatTrack]  beat-engine frames for the new styles
- * @param {object} job.options        drawing options (buildVisualizerOptions)
+ * @param {object|null} job.options   drawing options (buildVisualizerOptions); null for no visualizer
  * @param {[number, number]} job.size       output size in pixels
  * @param {[number, number]} job.designSize layout size the visualizer is designed in
  * @param {number} job.fps            30 or 60
@@ -58,13 +58,16 @@ async function pickEncoderConfig(width, height, fps, bitrate) {
  *        each time the animated artwork (backdropFrames) moves to a new frame
  * @param {{ frameAt: (t: number) => Promise<number> } | null} [job.backdropFrames]  an animated
  *        GIF (openAnimatedGif): stepped to each video frame's time; drawBackdrop draws its current frame
+ * @param {(ctx: CanvasRenderingContext2D, w: number, h: number, seconds: number, step: number) => void} [job.drawAnimatedBackdrop]
+ *        draws a moving background (an animated scene) under the backdrop, every frame; the
+ *        backdrop is drawn over it, so it should leave its own background transparent
  * @param {{ spec: object, strip: HTMLImageElement } | null} [job.watermark]  from prepareWatermark; drawn
  *        on top of every frame so the server can copy the video instead of re-encoding it
  * @param {(fraction: number) => void} [job.onProgress]
  * @param {AbortSignal} [job.signal]
  * @returns {Promise<{ blob: Blob, frames: number, fps: number, width: number, height: number, codec: string, seconds: number, watermarked: boolean }>}
  */
-export async function exportVisualizerVideo({ analyser, beatTrack, options, size, designSize, fps, duration, drawBackdrop, backdropFrames, watermark, onProgress, signal }) {
+export async function exportVisualizerVideo({ analyser, beatTrack, options, size, designSize, fps, duration, drawBackdrop, drawAnimatedBackdrop, backdropFrames, watermark, onProgress, signal }) {
   if (!canExportOffline()) throw new Error("This browser can't encode video.");
   const [width, height] = size;
   const totalFrames = Math.max(1, Math.ceil(duration * fps));
@@ -87,20 +90,25 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
   if (backdropFrames) backdropFrame = await backdropFrames.frameAt(0);
   drawBackdrop(backdropCtx, width, height);
 
-  // The visualizer draws into its own canvas at the exact output size.
-  const vizCanvas = document.createElement("canvas");
-  const viz = new AudioVisualizer(vizCanvas, options);
-  viz.setDesignSize(designSize[0], designSize[1]);
-  viz.setOutputSize(width, height);
+  // The visualizer draws into its own canvas at the exact output size. With no options (an
+  // animated background alone) there is no visualizer.
   let step = 0;
-  viz.setAnalysisProvider({
-    fftSize: analyser.fftSize,
-    sampleRate: analyser.sampleRate,
-    fill: (out) => analyser.fillStep(step, out),
-  });
-  if (beatTrack) viz.setBeatProvider((A) => beatTrack.fillStep(step, A));
-  // Pictures, and the text style's font, before the first frame, so no frame is drawn without them.
-  await Promise.all([waitForImage(viz.centerImage), waitForImage(viz.recordImage), ensureTextFont(options)]);
+  let vizCanvas = null;
+  let viz = null;
+  if (options) {
+    vizCanvas = document.createElement("canvas");
+    viz = new AudioVisualizer(vizCanvas, options);
+    viz.setDesignSize(designSize[0], designSize[1]);
+    viz.setOutputSize(width, height);
+    viz.setAnalysisProvider({
+      fftSize: analyser.fftSize,
+      sampleRate: analyser.sampleRate,
+      fill: (out) => analyser.fillStep(step, out),
+    });
+    if (beatTrack) viz.setBeatProvider((A) => beatTrack.fillStep(step, A));
+    // Pictures, and the text style's font, before the first frame, so no frame is drawn without them.
+    await Promise.all([waitForImage(viz.centerImage), waitForImage(viz.recordImage), ensureTextFont(options)]);
+  }
 
   const composite = document.createElement("canvas");
   composite.width = width;
@@ -134,11 +142,16 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
         }
       }
 
-      for (let s = 0; s < stepsPerFrame; s += 1) {
-        viz.renderFrame(1 / SIM_HZ);
-        step += 1;
+      if (viz) {
+        for (let s = 0; s < stepsPerFrame; s += 1) {
+          viz.renderFrame(1 / SIM_HZ);
+          step += 1;
+        }
+      } else {
+        step += stepsPerFrame;
       }
-      const zoom = viz.getZoom();
+      if (drawAnimatedBackdrop) drawAnimatedBackdrop(ctx, width, height, frame / fps, step);
+      const zoom = viz ? viz.getZoom() : 1;
       if (zoom > 1.0005) {
         // Artwork zoom on the kick: scale the whole backdrop about the centre of the frame.
         const zw = width * zoom;
@@ -147,7 +160,7 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
       } else {
         ctx.drawImage(backdrop, 0, 0);
       }
-      ctx.drawImage(vizCanvas, 0, 0);
+      if (vizCanvas) ctx.drawImage(vizCanvas, 0, 0);
       if (watermark) drawWatermark(ctx, watermark, frame, fps);
 
       const videoFrame = new window.VideoFrame(composite, { timestamp: Math.round(frame * frameDuration), duration: Math.round(frameDuration) });
@@ -173,7 +186,7 @@ export async function exportVisualizerVideo({ analyser, beatTrack, options, size
     } catch {
       // already closed
     }
-    viz.destroy();
+    viz?.destroy();
   }
   onProgress?.(1);
   return {
