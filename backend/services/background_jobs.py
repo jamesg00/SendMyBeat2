@@ -31,6 +31,8 @@ class BackgroundJobService:
         self.worker_id = worker_id or f"job-worker-{uuid.uuid4().hex[:10]}"
         self.now_factory = now_factory or (lambda: datetime.now(timezone.utc).isoformat())
         self.handlers: dict[str, JobHandler] = {}
+        # Set when a job is queued, so an idle worker starts it at once instead of at its next poll.
+        self._job_queued = asyncio.Event()
 
     def set_handlers(self, handlers: dict[str, JobHandler]) -> None:
         self.handlers = handlers
@@ -133,7 +135,16 @@ class BackgroundJobService:
             "updated_at": now,
         }
         await self.db.upload_jobs.insert_one(job_doc)
+        self._job_queued.set()
         return job_doc
+
+    async def _wait_for_work(self) -> None:
+        """Sleep until the next poll, or until a job is queued in this process."""
+        try:
+            await asyncio.wait_for(self._job_queued.wait(), timeout=self.poll_interval_seconds)
+        except asyncio.TimeoutError:
+            return
+        self._job_queued.clear()
 
     @staticmethod
     def _queued_filter(
@@ -445,7 +456,7 @@ class BackgroundJobService:
             try:
                 job = await self.claim_next_job(job_types=job_types, exclude_types=exclude_types)
                 if not job:
-                    await asyncio.sleep(self.poll_interval_seconds)
+                    await self._wait_for_work()
                     continue
                 self.logger.info(
                     "Worker lane=%s claimed job id=%s type=%s user_id=%s",

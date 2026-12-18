@@ -8810,7 +8810,8 @@ Pre-qualified candidates (scored on YouTube search demand; prefer these):
 RETURN about {target_count} tags in this mix:
 - "{artist_name} type beat" first, then 3-5 strong variants of it ("free ...", the year, an album or era, a pairing like "{artist_name} x <close artist> type beat").
 - The artist WITHOUT "type beat": "{artist_name}", "{artist_name} instrumental", "{artist_name} beat".
-- 3-6 close artists in the same lane: their bare names or "<name> instrumental", at most two as "<name> type beat".
+- 3-6 close artists in the same lane: their bare names or "<name> instrumental", at most one as "<name> type beat".
+  Each close artist appears in ONE tag only, and never two other artists in the same tag.
 - 4-6 sound tags WITHOUT the word "type": genre, mood and subgenre, like "dark trap beat", "rnb instrumental", "melodic rap beat".
 - At most 3 song or album names with "type beat", only ones from the trusted context above.
 
@@ -9011,6 +9012,21 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             "soundcloud": "missing",
         }
         youtube = None
+        stage_started = time.monotonic()
+        timings_ms: dict[str, int] = {}
+
+        def mark_stage(name: str) -> None:
+            nonlocal stage_started
+            now = time.monotonic()
+            timings_ms[name] = int((now - stage_started) * 1000)
+            stage_started = now
+
+        run_started = stage_started
+        # Spotify and SoundCloud don't depend on the YouTube lookup, so they run alongside it.
+        seeds_task = asyncio.gather(
+            asyncio.to_thread(_fetch_spotify_track_seeds, artist_name),
+            asyncio.to_thread(_fetch_soundcloud_track_seeds, artist_name),
+        )
         # YouTube searches this generation may make, shared by the artist lookup and tag scoring.
         quota_budget = [tag_metrics_service.TAG_SEARCH_CALL_BUDGET]
         searches_left_today = await youtube_quota_service.tag_searches_left(db)
@@ -9025,13 +9041,13 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             if user and user.get('youtube_token'):
                 credentials_dict = user['youtube_token']
                 credentials = Credentials(**credentials_dict)
-                youtube = build('youtube', 'v3', credentials=credentials)
+                youtube = await asyncio.to_thread(build, 'youtube', 'v3', credentials=credentials)
                 source_status["youtube"] = "youtube_oauth"
             else:
                 youtube_api_key = os.environ.get("YOUTUBE_API_KEY") or os.environ.get("GOOGLE_API_KEY")
                 if not youtube_api_key:
                     raise RuntimeError("Missing YOUTUBE_API_KEY/GOOGLE_API_KEY")
-                youtube = build('youtube', 'v3', developerKey=youtube_api_key)
+                youtube = await asyncio.to_thread(build, 'youtube', 'v3', developerKey=youtube_api_key)
                 source_status["youtube"] = "youtube_api_key"
 
             artist_context = await _artist_context_with_cache(youtube, artist_name, quota_budget)
@@ -9088,10 +9104,9 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
                 artist_context.get("top_video_titles") or artist_context.get("type_beat_search_results")
             ) else "fallback_context_empty"
 
-        spotify_seeds, soundcloud_seeds = await asyncio.gather(
-            asyncio.to_thread(_fetch_spotify_track_seeds, artist_name),
-            asyncio.to_thread(_fetch_soundcloud_track_seeds, artist_name),
-        )
+        mark_stage("artist_context")
+        spotify_seeds, soundcloud_seeds = await seeds_task
+        mark_stage("spotify_soundcloud_wait")
 
         spotify_type_beat_tags = [f"{seed} type beat" for seed in spotify_seeds]
         soundcloud_type_beat_tags = [f"{seed} type beat" for seed in soundcloud_seeds]
@@ -9189,6 +9204,7 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             pre_scored_all,
             min_score=min_publish_score,
         )
+        mark_stage("score_candidates")
 
         # Misspelled artist names ("kencarson type beat"): demand from autocomplete only, no search.
         misspelling_entries: list[dict[str, Any]] = []
@@ -9220,6 +9236,7 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             except Exception as exc:
                 logging.warning("Misspelling demand lookup failed: %s", exc)
         source_status["misspellings"] = {"proposed": len(misspelling_candidates), "searched_by_people": len(misspelling_entries)}
+        mark_stage("misspellings")
         tag_metrics_stats["dropped_low_score"] = max(0, len(pre_scored_all) - len(qualified_scored))
         tag_metrics_stats["effective_min_score"] = effective_min_score
         tag_metrics_stats["qualified_candidates"] = len(qualified_scored)
@@ -9256,6 +9273,7 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             fallback_provider=llm_fallback_provider,
         )
 
+        mark_stage("llm")
         tags_text = response.strip()
         if "```json" in tags_text:
             start = tags_text.find("```json") + 7
@@ -9350,11 +9368,17 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             if clean and not _is_low_intent_tag(clean):
                 llm_clean.append(clean)
 
-        if llm_clean:
+        # Most of the model's tags are candidates already scored above; only its new ones need
+        # demand and competition looked up (this second pass used to redo every tag).
+        llm_new = list(dict.fromkeys(
+            tag for tag in llm_clean if tag_metrics_service.normalize_tag_key(tag) not in scored_by_key
+        ))
+        source_status.setdefault("llm", {})["new_tags_scored"] = len(llm_new)
+        if llm_new:
             llm_scored, llm_metrics_stats = await tag_metrics_service.score_tags_with_youtube_proxy(
                 youtube=youtube,
                 db=db,
-                tags_with_sources=[(tag, "llm") for tag in llm_clean],
+                tags_with_sources=[(tag, "llm") for tag in llm_new],
                 query=request.query,
                 artist_name=artist_name,
                 beat_tokens=beat_tokens,
@@ -9365,7 +9389,7 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
                 min_score=effective_min_score,
                 quota_budget=quota_budget,
                 demand_lookup=tag_autocomplete_service.autocomplete_demand,
-                track_record=await tag_outcomes_service.load_track_record(db, llm_clean),
+                track_record=await tag_outcomes_service.load_track_record(db, llm_new),
             )
             tag_metrics_stats["api_calls"] = int(tag_metrics_stats.get("api_calls") or 0) + int(
                 llm_metrics_stats.get("api_calls") or 0
@@ -9378,6 +9402,7 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
                 if key:
                     scored_by_key[key] = entry
 
+        mark_stage("score_llm_tags")
         # The model's own relevance judgement replaces most of the keyword-rule relevance, so a
         # popular but wrong-fit tag drops in the ranking (or below the publish score) and a
         # well-fitting one rises. Tags it didn't score keep their keyword-rule score.
@@ -9450,9 +9475,16 @@ async def generate_tags(request: TagGenerationRequest, current_user: dict = Depe
             artist_name=artist_name,
             misspellings=misspelling_entries,
             anchor=_tag_anchor(request.query, artist_name),
+            # One tag per close artist, so a Che run doesn't read like an OsamaSon run. Styles
+            # ("rage type beat") are about other artists, so they keep them all.
+            other_artists=None if (tag_profile or {}).get("kind") == "style" else tag_mix_service.other_artist_names(artist_name, tag_profile),
         )
         kept_keys = {_tag_exact_key(tag) for tag in final_tags}
         selected_tags_debug = [entry for entry in selected_tags_debug if _tag_exact_key(entry.get("tag", "")) in kept_keys]
+        mark_stage("select")
+        timings_ms["total"] = int((time.monotonic() - run_started) * 1000)
+        source_status["timings_ms"] = timings_ms
+        logging.info("Tag run timings for %r (guest=%s): %s", request.query, bool(current_user.get("_guest")), timings_ms)
 
         source_counts = {
             "youtube_seed_tags": len(youtube_type_beat_tags),
@@ -9684,23 +9716,74 @@ async def free_tag_generate(body: FreeTagRequest, request: Request):
             "message": "The free tag generator is unavailable right now. Try again in a minute, or sign up free.",
         })
     guest = {"id": f"guest:{keys[1][-16:]}", "_execute_inline": True, "_guest": True}
-    try:
-        result = await generate_tags(TagGenerationRequest(query=body.query), current_user=guest)
-    except BaseException:
-        # A failed (or cancelled) run doesn't count against them.
-        await free_tag_runs_service.release_run(db, keys, day)
-        raise
+    cached = await _free_tag_cached_result(body.query)
+    if cached is not None:
+        query_text, tags, scored_tags = cached["query"], cached["tags"], cached["scored_tags"]
+    else:
+        try:
+            result = await generate_tags(TagGenerationRequest(query=body.query), current_user=guest)
+        except BaseException:
+            # A failed (or cancelled) run doesn't count against them.
+            await free_tag_runs_service.release_run(db, keys, day)
+            raise
+        query_text, tags, scored_tags = result.query, result.tags, result.scored_tags
+        await _store_free_tag_result(body.query, query_text, tags, scored_tags)
     try:
         runs_left = max(0, FREE_TAG_RUNS_PER_DAY - await free_tag_runs_service.runs_used_today(db, keys))
     except Exception:
         runs_left = None
     return {
-        "query": result.query,
-        "tags": result.tags,
-        "scored_tags": result.scored_tags,
+        "query": query_text,
+        "tags": tags,
+        "scored_tags": scored_tags,
         "runs_left": runs_left,
         "runs_per_day": FREE_TAG_RUNS_PER_DAY,
     }
+
+
+# The free page's results are the same for everyone who types the same search (a guest has no
+# history or removed tags), so one run serves the next visitors for a while: instant for them,
+# and no extra Grok tokens or YouTube searches. It still counts as one of their runs.
+FREE_TAG_RESULT_CACHE_SECONDS = int(os.environ.get("FREE_TAG_RESULT_CACHE_SECONDS", str(12 * 3600)))
+
+
+async def _free_tag_cached_result(query: str) -> Optional[dict]:
+    if FREE_TAG_RESULT_CACHE_SECONDS <= 0:
+        return None
+    try:
+        doc = await db.free_tag_result_cache.find_one({"query_key": _normalize_query_key(query)}, {"_id": 0})
+    except Exception as exc:
+        logging.warning(f"Free tag cache read failed: {exc}")
+        return None
+    if not doc or not isinstance(doc.get("tags"), list) or not doc["tags"]:
+        return None
+    stored = doc.get("stored_at")
+    if not isinstance(stored, datetime):
+        return None
+    if stored.tzinfo is None:
+        stored = stored.replace(tzinfo=timezone.utc)
+    if (datetime.now(timezone.utc) - stored).total_seconds() > FREE_TAG_RESULT_CACHE_SECONDS:
+        return None
+    return {"query": doc.get("query") or query, "tags": doc["tags"], "scored_tags": doc.get("scored_tags") or []}
+
+
+async def _store_free_tag_result(query: str, query_text: str, tags: list, scored_tags: list) -> None:
+    if FREE_TAG_RESULT_CACHE_SECONDS <= 0 or not tags:
+        return
+    try:
+        await db.free_tag_result_cache.update_one(
+            {"query_key": _normalize_query_key(query)},
+            {"$set": {
+                "query_key": _normalize_query_key(query),
+                "query": query_text,
+                "tags": list(tags),
+                "scored_tags": list(scored_tags or []),
+                "stored_at": datetime.now(timezone.utc),
+            }},
+            upsert=True,
+        )
+    except Exception as exc:
+        logging.warning(f"Free tag cache write failed: {exc}")
 
 
 SEO_SEARCHES_IP_LIMIT_PER_HOUR = int(os.environ.get("SEO_SEARCHES_IP_LIMIT_PER_HOUR", "60"))
