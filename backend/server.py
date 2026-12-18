@@ -76,6 +76,7 @@ try:
     from backend.services import email_consent as email_consent_service
     from backend.services import growth_metrics as growth_metrics_service  # noqa: F401
     from backend.services import last_seen as last_seen_service
+    from backend.services import service_credits as service_credits_service
     from backend.models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
@@ -118,6 +119,7 @@ except ImportError:
     from services import email_consent as email_consent_service
     from services import growth_metrics as growth_metrics_service
     from services import last_seen as last_seen_service
+    from services import service_credits as service_credits_service
     from models_spotlight import (
         ProducerProfile,
         ProducerProfileUpdate,
@@ -14183,6 +14185,14 @@ async def get_admin_ops(current_user: dict = Depends(get_current_user)):
             for row in jobs_by_type
         ],
     }
+
+
+@api_router.get("/admin/service-credits")
+async def get_admin_service_credits(refresh: bool = False, current_user: dict = Depends(get_current_user)):
+    """Credits or quota left on each outside service, for the admin Ops page. Admin only; keys never leave the server."""
+    if not _is_admin_user(current_user):
+        raise HTTPException(status_code=403, detail="Admin access only")
+    return await service_credits_service.collect(db, youtube_quota=youtube_quota_service, refresh=refresh)
 
 
 @api_router.put("/admin/ops/controls")
