@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DEFAULT_VIDEO_RENDER_FPS, VIDEO_RENDER_FPS_OPTIONS } from "@/lib/constants";
 import StudioSection, { StudioSwitch } from "@/components/upload-studio/StudioSection";
 import { useI18n } from "@/lib/i18n";
-import { SCENE_BACKGROUNDS, SCENE_BACKGROUNDS_PAID_ONLY, sceneById, sceneValue } from "@/lib/sceneBackgrounds";
+import { SCENE_BACKGROUNDS, SCENE_BACKGROUNDS_PAID_ONLY, sceneById, sceneTileBackground, sceneValue } from "@/lib/sceneBackgrounds";
 
 // Video: the frame shape, frame rate, background behind the artwork, and the watermark.
 // Labels are translation keys, looked up at render.
@@ -115,7 +115,7 @@ const LayoutSettings = ({
             const active = backgroundColor === value;
             return (
               <button key={s.id} type="button" role="radio" aria-checked={active} className={`us-scene ${active ? "is-active" : ""}`} onClick={() => pickScene(s.id)}>
-                <span className="us-scene-swatch" style={{ backgroundImage: s.swatch }} aria-hidden="true" />
+                <span className="us-scene-swatch" style={{ background: sceneTileBackground(s) }} aria-hidden="true" />
                 <span className="us-scene-name">{s.label}</span>
               </button>
             );

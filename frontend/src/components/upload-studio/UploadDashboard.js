@@ -1,7 +1,8 @@
-import React from "react";
-import { Check, Image as ImageIcon, Music, Wand2, Youtube } from "lucide-react";
+import React, { useState } from "react";
+import { Check, ChevronDown, Image as ImageIcon, Music, Upload, Wand2, Youtube } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
+import { SCENE_BACKGROUNDS, sceneTileBackground } from "@/lib/sceneBackgrounds";
 
 const AUDIO_EXTENSIONS = [".mp3", ".wav", ".m4a", ".flac", ".ogg"];
 const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".heic", ".heif"];
@@ -13,6 +14,8 @@ const UploadDashboard = ({
   onConnectYouTube,
   handleAudioUpload,
   handleImageUpload,
+  onPickSceneArtwork,
+  artworkSceneId = "",
   uploadingAudio,
   uploadProgress,
   audioFile,
@@ -32,6 +35,7 @@ const UploadDashboard = ({
   locked = false,
 }) => {
   const { t } = useI18n();
+  const [scenesOpen, setScenesOpen] = useState(false);
   const running = currentUploadJob && ["queued", "processing"].includes(currentUploadJob.status);
   const progress = typeof uploadJobProgress === "number" ? uploadJobProgress : currentUploadJob?.progress || 0;
   const ready = audioFile && hasImageReady;
@@ -61,19 +65,15 @@ const UploadDashboard = ({
               chosen={audioFile?.name}
               locked={locked}
             />
-            <Picker
-              id="image-input"
-              step="2"
-              title={t("studio.artwork")}
-              formats="JPG, PNG, WEBP, GIF"
-              accept={IMAGE_EXTENSIONS.join(",")}
-              Icon={ImageIcon}
+            <ArtworkStep
               active={isImageDragActive}
               setActive={setIsImageDragActive}
               onFile={handleImageUpload}
               status={uploadingImage ? t("studio.uploading") : null}
               chosen={imageName}
               locked={locked}
+              scenesOpen={scenesOpen}
+              setScenesOpen={setScenesOpen}
             />
             <div className={`up-step up-step--go ${ready ? "is-done" : ""}`}>
               <span className="up-step-num">3</span>
@@ -85,6 +85,18 @@ const UploadDashboard = ({
                 {t("studio.enterStudio")} <Wand2 className="h-4 w-4" />
               </Button>
             </div>
+            {scenesOpen ? (
+              <ScenePanel
+                selectedId={artworkSceneId}
+                busy={uploadingImage}
+                locked={locked}
+                onPick={(id) => {
+                  setScenesOpen(false);
+                  onPickSceneArtwork?.(id);
+                }}
+                onClose={() => setScenesOpen(false)}
+              />
+            ) : null}
           </div>
           <p className="smb-t3 text-xs">{locked ? t("studio.filesLockedHint") : t("studio.dropFilesHint")}</p>
         </>
@@ -152,6 +164,99 @@ const Picker = ({ id, step, title, formats, accept, Icon, active, setActive, onF
     </span>
     <span className="up-step-action">{chosen ? t("studio.change") : t("studio.choose")}</span>
   </label>
+  );
+};
+
+// Step 2: the artwork is either a picture the producer uploads or one of the animated scenes.
+// The whole box still takes a dropped file; the two buttons pick which way.
+const ArtworkStep = ({ active, setActive, onFile, status, chosen, locked, scenesOpen, setScenesOpen }) => {
+  const { t } = useI18n();
+  return (
+    <div
+      className={`up-step up-step--art ${active ? "is-active" : ""} ${chosen ? "is-done" : ""} ${locked ? "is-locked" : ""}`}
+      aria-disabled={locked || undefined}
+      style={locked ? { opacity: 0.55 } : undefined}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!locked) setActive(true);
+      }}
+      onDragLeave={() => setActive(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setActive(false);
+        onFile(e.dataTransfer.files[0]);
+      }}
+    >
+      <input type="file" id="image-input" accept={IMAGE_EXTENSIONS.join(",")} className="hidden" disabled={locked} onChange={(e) => onFile(e.target.files[0])} />
+      <span className="up-step-num">{chosen ? <Check className="h-3.5 w-3.5" /> : "2"}</span>
+      <label htmlFor="image-input" className="up-step-body" style={{ cursor: locked ? "not-allowed" : "pointer" }}>
+        <b>
+          <ImageIcon className="inline h-4 w-4 mr-1.5 -mt-0.5" aria-hidden="true" />
+          {t("studio.artwork")}
+        </b>
+        <span className={`text-xs truncate ${chosen ? "" : "smb-t3"}`}>{status || chosen || t("studio.artworkOrScene")}</span>
+      </label>
+      <span className="up-art-actions">
+        <label htmlFor="image-input" className={`up-art-btn ${locked ? "is-locked" : ""}`} aria-disabled={locked || undefined}>
+          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+          {t("studio.uploadOwn")}
+        </label>
+        <button
+          type="button"
+          className={`up-art-btn ${scenesOpen ? "is-open" : ""}`}
+          aria-expanded={scenesOpen}
+          aria-controls="up-scene-panel"
+          disabled={locked}
+          onClick={() => setScenesOpen(!scenesOpen)}
+        >
+          {t("studio.scenesButton")}
+          <ChevronDown className="h-3.5 w-3.5 up-art-chev" aria-hidden="true" />
+        </button>
+      </span>
+    </div>
+  );
+};
+
+// The scenes, as pictures. Picking one makes it the artwork: it fills the video and moves with the beat.
+const ScenePanel = ({ selectedId, busy, locked, onPick, onClose }) => {
+  const { t } = useI18n();
+  return (
+    <div id="up-scene-panel" className="up-scene-panel" role="region" aria-label={t("studio.pickScene")}>
+      <div className="up-scene-panel-head">
+        <div className="min-w-0">
+          <b>{t("studio.pickScene")}</b>
+          <p className="smb-t3 text-xs">{t("studio.pickSceneHint")}</p>
+        </div>
+        <button type="button" className="up-art-btn" onClick={onClose}>
+          {t("studio.closeScenes")}
+        </button>
+      </div>
+      <div className="up-scene-grid" role="radiogroup" aria-label={t("studio.animatedScenes")}>
+        {SCENE_BACKGROUNDS.map((s) => {
+          const active = selectedId === s.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              disabled={locked || busy}
+              className={`up-scene-tile ${active ? "is-active" : ""}`}
+              onClick={() => onPick(s.id)}
+            >
+              <span className="up-scene-pic" style={{ background: sceneTileBackground(s) }} aria-hidden="true">
+                {active ? (
+                  <span className="up-scene-check">
+                    <Check className="h-3.5 w-3.5" />
+                  </span>
+                ) : null}
+              </span>
+              <span className="up-scene-name">{s.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 };
 

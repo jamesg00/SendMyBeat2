@@ -82,7 +82,7 @@ import ImageEditorControls from "./upload-studio/ImageEditorControls";
 import LayoutSettings from "./upload-studio/LayoutSettings";
 import VisualizerCanvas from "./upload-studio/VisualizerCanvas";
 import SceneBackdropCanvas from "./upload-studio/SceneBackdropCanvas";
-import { SceneRenderer, isSceneBackground, loadSceneDraw, sceneBeatState } from "@/lib/sceneBackgrounds";
+import { SceneRenderer, isSceneBackground, loadSceneDraw, sceneBeatState, sceneById, sceneStillUrl, sceneValue } from "@/lib/sceneBackgrounds";
 import { createFrame } from "@/lib/viz2/engine";
 import UploadJobProgress from "./upload-studio/UploadJobProgress";
 
@@ -138,6 +138,9 @@ const UploadStudio = ({
   const [audioFileId, setAudioFileId] = useState("");
   const [imageFileId, setImageFileId] = useState("");
   const [selectedImageLabel, setSelectedImageLabel] = useState("");
+  // Set when the artwork is one of the animated scenes instead of an uploaded picture. The scene's
+  // still stands in as the image file; while the scene is the background it isn't drawn on top.
+  const [artworkSceneId, setArtworkSceneId] = useState("");
   const [uploadingAudio, setUploadingAudio] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -330,6 +333,9 @@ const UploadStudio = ({
   );
   // An animated scene background is drawn in the browser into the video, like the visualizer.
   const sceneBackgroundOn = isSceneBackground(backgroundColor);
+  // Scene picked as the artwork, and still the background: the moving scene is the whole picture.
+  const artworkIsScene = Boolean(artworkSceneId) && sceneBackgroundOn;
+  const currentScene = sceneBackgroundOn ? sceneById(backgroundColor) : null;
   const previewUsesBlurredBackground = Boolean(
     backgroundColor === "blurred" &&
     imagePreviewUrl &&
@@ -1070,6 +1076,7 @@ const UploadStudio = ({
       setImageFile(file);
       setImageFileId(response.data.file_id);
       setSelectedImageLabel(file.name || t("studio.uploadedImageFallback"));
+      setArtworkSceneId("");
       setBeatMetaPromptShown(false);
       const url = URL.createObjectURL(file);
       setImagePreviewUrl(url);
@@ -1099,6 +1106,48 @@ const UploadStudio = ({
     }
   };
 
+  // A scene as the artwork: its still goes up as the image file (the server needs one), the scene
+  // becomes the moving background, and the picture itself isn't drawn over it.
+  const handlePickSceneArtwork = async (id) => {
+    const scene = sceneById(id);
+    if (!scene) return;
+    if (studioLockedRef.current) {
+      notifyLocked();
+      return;
+    }
+    if (!youtubeConnected) {
+      toast.error(t("studio.errConnectBeforeArtwork"));
+      onConnectYouTube?.();
+      return;
+    }
+    setUploadingImage(true);
+    try {
+      const res = await fetch(sceneStillUrl(scene.id));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const file = new File([blob], `${scene.id}.jpg`, { type: "image/jpeg" });
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await axios.post(`${API}/upload/image`, formData);
+      setImageFile(file);
+      setImageFileId(response.data.file_id);
+      setSelectedImageLabel(t("studio.sceneArtworkName", { scene: scene.label }));
+      setArtworkSceneId(scene.id);
+      setBackgroundColor(sceneValue(scene.id));
+      setBeatMetaPromptShown(false);
+      setImagePreviewUrl(URL.createObjectURL(file));
+      setImageMeta({ width: 1280, height: 720, ratio: 16 / 9 });
+      fitImageToFrame();
+      setCenterLockEnabled(false);
+      toast.success(t("studio.sceneReady", { scene: scene.label }));
+    } catch (error) {
+      const detail = error?.response?.data?.detail;
+      toast.error(typeof detail === "string" ? detail : t("studio.errSceneArtwork"));
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
   // "Make it move" on the quick upload card: take its files (already uploaded) and details, and open.
   const appliedHandoffKey = useRef(null);
   useEffect(() => {
@@ -1118,6 +1167,7 @@ const UploadStudio = ({
       setImageFile(file);
       setImageFileId(handoff.imageFileId);
       setSelectedImageLabel(file.name || t("studio.uploadedImageFallback"));
+      setArtworkSceneId("");
       const url = URL.createObjectURL(file);
       setImagePreviewUrl(url);
       const img = new Image();
@@ -1455,6 +1505,7 @@ const UploadStudio = ({
         ctx.fillStyle = backgroundColor === "white" ? "#ffffff" : "#000000";
         ctx.fillRect(0, 0, w, h);
       }
+      if (artworkIsScene) return; // the scene is the artwork
       const fit = Math.min(w / artNaturalW, h / artNaturalH);
       const artW = artNaturalW * fit * imageScaleX;
       const artH = artNaturalH * fit * imageScaleY;
@@ -1819,6 +1870,7 @@ const UploadStudio = ({
     setImageFile(null);
     setImageFileId("");
     setSelectedImageLabel("");
+    setArtworkSceneId("");
     setImagePreviewUrl("");
     setImageMeta({ width: 0, height: 0, ratio: 1 });
     setThumbnailFileId("");
@@ -2289,12 +2341,14 @@ const UploadStudio = ({
         onConnectYouTube={onConnectYouTube}
         handleAudioUpload={handleAudioUpload}
         handleImageUpload={handleImageUpload}
+        onPickSceneArtwork={handlePickSceneArtwork}
+        artworkSceneId={artworkIsScene ? currentScene?.id || "" : ""}
         uploadingAudio={uploadingAudio}
         uploadProgress={uploadProgress}
         audioFile={audioFile}
         uploadingImage={uploadingImage}
         imageFile={imageFile}
-        selectedImageLabel={selectedImageLabel}
+        selectedImageLabel={artworkIsScene && currentScene ? t("studio.sceneArtworkName", { scene: currentScene.label }) : selectedImageLabel}
         hasImageReady={hasImageReady}
         isAudioDragActive={isAudioDragActive}
         setIsAudioDragActive={setIsAudioDragActive}
@@ -2429,12 +2483,14 @@ const UploadStudio = ({
                      transition: imageSettingsOpen || dragState || pinchState ? "none" : "transform 0.1s ease-out"
                   }}
                >
+                  {!artworkIsScene && (
                   <img
                     src={imagePreviewUrl}
                     alt={t("studio.previewAlt")}
                     className="upload-preview-image w-full h-full object-contain pointer-events-none select-none"
                     style={{ opacity: visualizerEnabled ? visualizerSettings.backgroundOpacity : 1 }}
                   />
+                  )}
                </div>
                </div>
 
